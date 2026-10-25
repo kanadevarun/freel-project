@@ -3525,43 +3525,43 @@ export default function QuotationsPage() {
             <table className="qt-table">
               <thead>
                 <tr>
-                  <th style={{ width: '17%' }}>
+                  <th style={{ width: '190px', minWidth: '190px' }}>
                     <div className="qt-th-inner">
                       <FileText size={12} className="qt-th-icon" />
                       <span>QUOTATION</span>
                     </div>
                   </th>
-                  <th style={{ width: '18%' }}>
+                  <th style={{ width: '200px', minWidth: '200px' }}>
                     <div className="qt-th-inner">
                       <User size={12} className="qt-th-icon" />
                       <span>CUSTOMER</span>
                     </div>
                   </th>
-                  <th style={{ width: '25%' }}>
+                  <th style={{ width: '250px', minWidth: '250px' }}>
                     <div className="qt-th-inner">
                       <Compass size={12} className="qt-th-icon" />
                       <span>ROUTE & SERVICE</span>
                     </div>
                   </th>
-                  <th style={{ width: '14%' }}>
+                  <th style={{ width: '150px', minWidth: '150px' }}>
                     <div className="qt-th-inner">
                       <DollarSign size={12} className="qt-th-icon" />
                       <span>AMOUNT & MARGIN</span>
                     </div>
                   </th>
-                  <th style={{ width: '11%' }}>
+                  <th style={{ width: '125px', minWidth: '125px' }}>
                     <div className="qt-th-inner">
                       <Sparkles size={12} className="qt-th-icon" />
                       <span>STATUS</span>
                     </div>
                   </th>
-                  <th style={{ width: '10%' }}>
+                  <th style={{ width: '135px', minWidth: '135px' }}>
                     <div className="qt-th-inner">
                       <Calendar size={12} className="qt-th-icon" />
                       <span>VALID TILL</span>
                     </div>
                   </th>
-                  <th style={{ width: '5%', textAlign: 'right' }}>
+                  <th style={{ width: '130px', minWidth: '130px', textAlign: 'right' }}>
                     <div className="qt-th-inner" style={{ justifyContent: 'flex-end' }}>
                       <span>ACTIONS</span>
                     </div>
@@ -3630,43 +3630,43 @@ export default function QuotationsPage() {
             <table className="qt-table">
               <thead>
                 <tr>
-                  <th style={{ width: '17%' }}>
+                  <th style={{ width: '190px', minWidth: '190px' }}>
                     <div className="qt-th-inner">
                       <FileText size={12} className="qt-th-icon" />
                       <span>QUOTATION</span>
                     </div>
                   </th>
-                  <th style={{ width: '18%' }}>
+                  <th style={{ width: '200px', minWidth: '200px' }}>
                     <div className="qt-th-inner">
                       <User size={12} className="qt-th-icon" />
                       <span>CUSTOMER</span>
                     </div>
                   </th>
-                  <th style={{ width: '25%' }}>
+                  <th style={{ width: '250px', minWidth: '250px' }}>
                     <div className="qt-th-inner">
                       <Compass size={12} className="qt-th-icon" />
                       <span>ROUTE & SERVICE</span>
                     </div>
                   </th>
-                  <th style={{ width: '14%' }}>
+                  <th style={{ width: '150px', minWidth: '150px' }}>
                     <div className="qt-th-inner">
                       <DollarSign size={12} className="qt-th-icon" />
                       <span>AMOUNT & MARGIN</span>
                     </div>
                   </th>
-                  <th style={{ width: '11%' }}>
+                  <th style={{ width: '125px', minWidth: '125px' }}>
                     <div className="qt-th-inner">
                       <Sparkles size={12} className="qt-th-icon" />
                       <span>STATUS</span>
                     </div>
                   </th>
-                  <th style={{ width: '10%' }}>
+                  <th style={{ width: '135px', minWidth: '135px' }}>
                     <div className="qt-th-inner">
                       <Calendar size={12} className="qt-th-icon" />
                       <span>VALID TILL</span>
                     </div>
                   </th>
-                  <th style={{ width: '5%', textAlign: 'right' }}>
+                  <th style={{ width: '130px', minWidth: '130px', textAlign: 'right' }}>
                     <div className="qt-th-inner" style={{ justifyContent: 'flex-end' }}>
                       <span>ACTIONS</span>
                     </div>
@@ -3744,31 +3744,22 @@ export default function QuotationsPage() {
                                 <span className="qt-port-name">{originInfo.city}</span>
                                 {originInfo.code && <span className="qt-port-code">{originInfo.code}</span>}
                               </div>
-                              <div className="qt-route-track">
-                                <span className="qt-route-line" />
-                                <div
-                                  className="qt-route-mode-badge"
-                                  style={{ color: modeMeta.color, background: modeMeta.bg }}
-                                  title={modeMeta.label}
-                                >
-                                  <ModeIcon size={12} />
-                                </div>
-                                <span className="qt-route-line" />
-                              </div>
+                              <span className="qt-route-sep-arrow">→</span>
                               <div className="qt-route-point dest">
                                 <span className="qt-port-name">{destInfo.city}</span>
                                 {destInfo.code && <span className="qt-port-code">{destInfo.code}</span>}
                               </div>
                             </div>
                             <div className="qt-route-meta-row">
+                              {q.transport_mode && (
+                                <span className="qt-mode-chip" style={{ color: modeMeta.color, background: modeMeta.bg, borderColor: 'transparent' }}>
+                                  <ModeIcon size={11} />
+                                  <span>{formatServiceLabel(q.transport_mode)}</span>
+                                </span>
+                              )}
                               {q.service_type && (
                                 <span className="qt-service-chip">
                                   {formatServiceLabel(q.service_type)}
-                                </span>
-                              )}
-                              {q.transport_mode && (
-                                <span className="qt-mode-chip">
-                                  {formatServiceLabel(q.transport_mode)}
                                 </span>
                               )}
                               <SHCBadge item={q} size="xs" variant="compact" />

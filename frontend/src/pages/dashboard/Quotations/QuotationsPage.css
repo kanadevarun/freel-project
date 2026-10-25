@@ -167,29 +167,29 @@
 
 .qt-kpi-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
-  margin-bottom: 22px;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+  margin-bottom: 20px;
 }
 
 .qt-kpi-card {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  padding: 14px 16px;
+  border-radius: 10px;
+  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02), 0 2px 6px rgba(0, 0, 0, 0.02);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
   position: relative;
   overflow: hidden;
 }
 
 .qt-kpi-card:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   border-color: #CBD5E1;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
 }
 
 .qt-kpi-top-row {
@@ -199,9 +199,9 @@
 }
 
 .qt-kpi-icon {
-  width: 36px;
-  height: 36px;
-  border-radius: 9px;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -212,27 +212,27 @@
   font-size: 10px;
   font-weight: 700;
   text-transform: uppercase;
-  padding: 2px 7px;
-  border-radius: 12px;
+  padding: 1.5px 6px;
+  border-radius: 6px;
   letter-spacing: 0.3px;
 }
 
 .qt-kpi-body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
 }
 
 .qt-kpi-value {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 800;
   color: #0F172A;
   line-height: 1.1;
-  letter-spacing: -0.5px;
+  letter-spacing: -0.4px;
 }
 
 .qt-kpi-label {
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   color: #64748B;
   white-space: nowrap;
@@ -241,11 +241,11 @@
 .qt-kpi-trend {
   display: flex;
   align-items: center;
-  gap: 4px;
-  font-size: 11px;
+  gap: 3px;
+  font-size: 10.5px;
   font-weight: 600;
   color: #16A34A;
-  margin-top: 4px;
+  margin-top: 3px;
 }
 
 .qt-kpi-trend.negative {
@@ -500,37 +500,49 @@
 
 .qt-tabs {
   display: flex;
-  gap: 6px;
-  border-bottom: 1px solid #E2E8F0;
+  align-items: center;
+  gap: 4px;
+  background: #F1F5F9;
+  border: 1px solid #E2E8F0;
+  border-radius: 10px;
+  padding: 4px;
   margin-bottom: 16px;
   overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.qt-tabs::-webkit-scrollbar {
+  height: 4px;
+}
+
+.qt-tabs::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
 }
 
 .qt-tab {
-  padding: 9px 16px;
-  font-size: 13px;
+  padding: 6px 14px;
+  font-size: 12.5px;
   font-weight: 500;
   color: #64748B;
-  background: none;
+  background: transparent;
   border: none;
-  border-bottom: 2px solid transparent;
+  border-radius: 7px;
   cursor: pointer;
-  margin-bottom: -1px;
   transition: all 0.15s ease;
   white-space: nowrap;
-  border-radius: 6px 6px 0 0;
 }
 
 .qt-tab:hover {
   color: #0F172A;
-  background: rgba(241, 245, 249, 0.6);
+  background: rgba(255, 255, 255, 0.6);
 }
 
 .qt-tab.active {
-  color: #2563EB;
+  color: #0F172A;
   font-weight: 600;
-  border-bottom-color: #2563EB;
-  background: #EFF6FF;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 
 /* ── Filter Bar ──────────────────────────────────────────────────────────── */
@@ -688,14 +700,36 @@
 .qt-table-wrap {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
-  border-radius: 16px;
-  overflow: hidden;
+  border-radius: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
   box-shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 2px 6px -1px rgba(15, 23, 42, 0.03);
   margin-top: 14px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.qt-table-wrap::-webkit-scrollbar {
+  height: 6px;
+}
+
+.qt-table-wrap::-webkit-scrollbar-track {
+  background: #F8FAFC;
+  border-bottom-left-radius: 14px;
+  border-bottom-right-radius: 14px;
+}
+
+.qt-table-wrap::-webkit-scrollbar-thumb {
+  background: #CBD5E1;
+  border-radius: 4px;
+}
+
+.qt-table-wrap::-webkit-scrollbar-thumb:hover {
+  background: #94A3B8;
 }
 
 .qt-table {
   width: 100%;
+  min-width: 1180px;
   border-collapse: separate;
   border-spacing: 0;
   font-size: 13px;
@@ -709,7 +743,7 @@
   font-weight: 700;
   letter-spacing: 0.05em;
   text-align: left;
-  padding: 14px 18px;
+  padding: 13px 16px;
   border-bottom: 1px solid #E2E8F0;
   white-space: nowrap;
   user-select: none;
@@ -752,7 +786,7 @@
 }
 
 .qt-table td {
-  padding: 15px 18px;
+  padding: 14px 16px;
   vertical-align: middle;
   border-bottom: 1px solid #F1F5F9;
 }
@@ -761,13 +795,14 @@
 .qt-id-cell {
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
+  white-space: nowrap;
 }
 
 .qt-id-icon-wrap {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   background: #EFF6FF;
   color: #2563EB;
   border: 1px solid #DBEAFE;
@@ -779,7 +814,7 @@
 }
 
 .qt-row:hover .qt-id-icon-wrap {
-  transform: scale(1.06);
+  transform: scale(1.05);
   background: #2563EB;
   color: #FFFFFF;
   border-color: #2563EB;
@@ -790,12 +825,14 @@
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+  white-space: nowrap;
 }
 
 .qt-id-number-row {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .qt-id-num {
@@ -804,6 +841,8 @@
   color: #0F172A;
   font-size: 13px;
   letter-spacing: -0.2px;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
 }
 
 .qt-mini-copy-btn {
@@ -907,20 +946,21 @@
 .qt-route-corridor-cell {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
 .qt-route-ports-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
+  white-space: nowrap;
 }
 
 .qt-route-point {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
 }
 
 .qt-port-name {
@@ -931,9 +971,9 @@
 }
 
 .qt-port-code {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 700;
-  padding: 1.5px 5.5px;
+  padding: 1px 5px;
   border-radius: 4px;
   background: #F1F5F9;
   color: #475569;
@@ -941,38 +981,17 @@
   letter-spacing: 0.3px;
 }
 
-.qt-route-track {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-grow: 1;
-  max-width: 76px;
-  min-width: 48px;
-}
-
-.qt-route-line {
-  flex: 1;
-  height: 1.5px;
-  background: #CBD5E1;
-  border-radius: 1px;
-}
-
-.qt-route-mode-badge {
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  border: 1px solid rgba(0, 0, 0, 0.08);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+.qt-route-sep-arrow {
+  color: #94A3B8;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
 }
 
 .qt-route-meta-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-wrap: wrap;
 }
 
@@ -988,13 +1007,13 @@
 }
 
 .qt-mode-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 10.5px;
   font-weight: 600;
-  color: #2563EB;
-  background: #EFF6FF;
   padding: 1.5px 6.5px;
   border-radius: 4px;
-  border: 1px solid #DBEAFE;
   white-space: nowrap;
 }
 
@@ -1159,6 +1178,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
+  white-space: nowrap;
 }
 
 .qt-view-details-btn {
