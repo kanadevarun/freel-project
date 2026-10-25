@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
+import './CustomDropdown.css';
 
 export default function CustomDropdown({
   label,

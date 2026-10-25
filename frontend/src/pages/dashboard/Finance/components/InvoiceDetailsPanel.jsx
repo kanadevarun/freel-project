@@ -52,6 +52,11 @@ export default function InvoiceDetailsPanel({
     onActionClick?.('downloadPdf', invoice);
   };
 
+  const handleViewPdf = () => {
+    generateInvoicePDF(invoice, 'view');
+    onActionClick?.('viewPdf', invoice);
+  };
+
   const handleCopy = (text, fieldName) => {
     if (!text) return;
     navigator.clipboard.writeText(text);
@@ -165,6 +170,15 @@ export default function InvoiceDetailsPanel({
             title="Copy Invoice Number"
           >
             {copiedField === 'Invoice Number' ? <Check size={14} className="text-emerald-600" /> : <Copy size={14} />}
+          </button>
+
+          <button
+            className="panel-header-btn"
+            onClick={handleViewPdf}
+            title="View PDF"
+            id="inv-header-view-pdf-btn"
+          >
+            <Printer size={14} />
           </button>
 
           <button
@@ -479,8 +493,8 @@ export default function InvoiceDetailsPanel({
                 <button onClick={() => { setShowMoreActions(false); handleDownloadPdf(); }}>
                   <Download size={13} /> Download PDF
                 </button>
-                <button onClick={() => { setShowMoreActions(false); handleDownloadPdf(); }}>
-                  <Printer size={13} /> Print Invoice
+                <button onClick={() => { setShowMoreActions(false); handleViewPdf(); }}>
+                  <Printer size={13} /> View / Print PDF
                 </button>
                 {invoice.status !== 'Paid' && (
                   <button

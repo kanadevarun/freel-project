@@ -1,0 +1,3398 @@
+/**
+ * demoInterceptor.js — Seamless Client-Side Mock / Demo Service Layer
+ *
+ * Intercepts requests when:
+ * 1. The active session is a demo/test session (e.g. 'test-token', 'ceo@freel-demo.local')
+ * 2. OR the real backend API is unavailable / unreachable (fallback mode)
+ *
+ * Supports in-memory mutations (creating an RFQ, adding quotes, updating stages)
+ * so the friend can experience full interactive fidelity.
+ */
+
+import {
+  DEMO_USER,
+  DEMO_ORG,
+  DEMO_CUSTOMERS,
+  DEMO_LEADS,
+  DEMO_RFQS,
+  DEMO_QUOTATIONS,
+  DEMO_BOOKINGS,
+  DEMO_SHIPMENTS,
+  DEMO_INVOICES,
+  DEMO_MISSION_CONTROL,
+  DEMO_RATES,
+  DEMO_CONTRACTS,
+  DEMO_DOCUMENTS,
+  DEMO_DEBIT_NOTES,
+  DEMO_CREDIT_NOTES,
+  DEMO_RECOMMENDATIONS,
+  DEMO_APPROVALS,
+  DEMO_NOTIFICATIONS,
+} from './demoMockData.js';
+import { buildQuotationPdfBlob } from '../pages/dashboard/Quotations/utils/quotationPdfGenerator.js';
+import { buildLogisticsDocumentPdfBlob } from '../pages/dashboard/Documents/utils/logisticsDocumentPdfGenerator.js';
+
+function loadStore(key, fallback) {
+  try {
+    const saved = localStorage.getItem(`freel_demo_${key}`);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length >= fallback.length) {
+        return parsed;
+      }
+    }
+    return [...fallback];
+  } catch {
+    return [...fallback];
+  }
+}
+
+function saveStore(key, data) {
+  try {
+    localStorage.setItem(`freel_demo_${key}`, JSON.stringify(data));
+  } catch {}
+}
+
+// Mutable store for interactive demo session (persisted in browser localStorage)
+let rfqsStore = loadStore('rfqs', DEMO_RFQS);
+let quotationsStore = loadStore('quotations', DEMO_QUOTATIONS);
+let bookingsStore = loadStore('bookings', DEMO_BOOKINGS);
+let shipmentsStore = loadStore('shipments', DEMO_SHIPMENTS);
+let customersStore = loadStore('customers', DEMO_CUSTOMERS);
+let leadsStore = loadStore('leads', DEMO_LEADS);
+let invoicesStore = loadStore('invoices', DEMO_INVOICES);
+let ratesStore = loadStore('rates', DEMO_RATES);
+let contractsStore = loadStore('contracts', DEMO_CONTRACTS);
+let documentsStore = loadStore('documents', DEMO_DOCUMENTS);
+let debitNotesStore = loadStore('debit_notes', DEMO_DEBIT_NOTES);
+let creditNotesStore = loadStore('credit_notes', DEMO_CREDIT_NOTES);
+let recommendationsStore = loadStore('recommendations', DEMO_RECOMMENDATIONS);
+let approvalsStore = loadStore('approvals', DEMO_APPROVALS);
+let notificationsStore = loadStore('notifications', DEMO_NOTIFICATIONS);
+
+export function isDemoSession() {
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    if (host.includes('vercel.app') || host.includes('surge.sh') || host.includes('trycloudflare.com')) {
+      return true;
+    }
+  }
+  try {
+    const raw = localStorage.getItem('freel_session_user');
+    if (!raw) return true; // Default to demo friendly if not logged in
+    const session = JSON.parse(raw);
+    const token = localStorage.getItem('freel_access_token');
+    return token === 'test-token' || session?.user?.email?.includes('demo') || session?.user?.email?.includes('review') || !token;
+  } catch {
+    return true;
+  }
+}
+
+export function handleMockRequest(path, opts = {}) {
+  const method = (opts.method || 'GET').toUpperCase();
+  const cleanPath = path.split('?')[0];
+
+  // ── Auth Endpoints ──────────────────────────────────────────────────────────
+  if (cleanPath === '/auth/me') {
+    return {
+      success: true,
+      data: {
+        user: DEMO_USER,
+        org: DEMO_ORG,
+        role: DEMO_USER.role,
+      },
+    };
+  }
+
+  if (cleanPath === '/auth/login' || cleanPath.endsWith('/auth/login')) {
+    let body = {};
+    try {
+      body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+    } catch {}
+    const email = body.email || DEMO_USER.email;
+    return {
+      success: true,
+      access_token: 'test-token',
+      id_token: 'test-token',
+      refresh_token: 'demo-refresh-token',
+      expires_in: 86400,
+      user: {
+        ...DEMO_USER,
+        email: email,
+      },
+      org: DEMO_ORG,
+      role: DEMO_USER.role,
+    };
+  }
+
+  // ── Dashboard Mission Control ───────────────────────────────────────────────
+  if (cleanPath.includes('/dashboard/mission-control') || cleanPath === '/api/v1/dashboard/mission-control') {
+    const liveStats = {
+      ...DEMO_MISSION_CONTROL.stats,
+      total_customers: customersStore.length,
+      open_rfqs: rfqsStore.length,
+      total_rfqs: rfqsStore.length,
+      active_rfqs_count: rfqsStore.length,
+      active_quotations: quotationsStore.length,
+      total_quotations: quotationsStore.length,
+      active_shipments: shipmentsStore.length,
+      active_shipments_count: shipmentsStore.length,
+      open_leads: leadsStore.length,
+      total_leads: leadsStore.length,
+      total_invoices: invoicesStore.length,
+      outstanding_amount: 15850.0,
+      account_maturity: 'ACTIVE',
+      is_new_user: false,
+    };
+
+    const missionPayload = {
+      ...DEMO_MISSION_CONTROL,
+      stats: liveStats,
+    };
+
+    return {
+      success: true,
+      data: missionPayload,
+      ...missionPayload,
+    };
+  }
+
+  if (cleanPath.includes('/activities')) {
+    return {
+      success: true,
+      data: DEMO_MISSION_CONTROL.recent_activity,
+      activities: DEMO_MISSION_CONTROL.recent_activity,
+    };
+  }
+
+  // ── RFQ Endpoints ───────────────────────────────────────────────────────────
+  if (cleanPath === '/api/v1/rfqs' || cleanPath === '/api/v1/rfqs/') {
+    if (method === 'POST') {
+      let body = {};
+      try {
+        body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+      } catch {}
+      const nextId = rfqsStore.length > 0 ? Math.max(...rfqsStore.map((r) => r.id || 0)) + 1 : 101;
+      const rfqNum = body.rfq_number || `RFQ-2026-DEV-${String(nextId).padStart(3, '0')}`;
+      const newRfq = {
+        id: nextId,
+        org_id: 1,
+        rfq_number: rfqNum,
+        lead_id: body.lead_id || null,
+        customer_id: body.customer_id || 101,
+        customer_name: body.customer_name || 'Apex Global Logistics Corp',
+        origin: body.origin || 'Nhava Sheva (INNSA)',
+        origin_code: body.origin_code || 'INNSA',
+        destination: body.destination || 'Rotterdam (NLRTM)',
+        destination_code: body.destination_code || 'NLRTM',
+        incoterms: body.incoterms || 'FOB',
+        stage: 'STAGE_RFQ_CREATED',
+        status: body.status || 'DRAFT',
+        health_score: 85,
+        target_date: body.target_date || '2026-12-01',
+        cargo_ready_date: body.cargo_ready_date || '2026-11-20',
+        transport_mode: body.transport_mode || 'OCEAN_FCL',
+        equipment_type: body.equipment_type || '40HC',
+        quantity: body.quantity || 1,
+        weight_kg: body.weight_kg || 15000,
+        volume_cbm: body.volume_cbm || 30,
+        commodity: body.commodity || 'General Industrial Cargo',
+        items: body.items || [
+          {
+            id: 1,
+            description: body.commodity || 'General Industrial Cargo',
+            quantity: body.quantity || 1,
+            equipment_type: body.equipment_type || '40HC',
+            weight_kg: body.weight_kg || 15000,
+            volume_cbm: body.volume_cbm || 30,
+          },
+        ],
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      // Connect Lead -> RFQ lineage
+      if (body.lead_id && leadsStore) {
+        const leadIdx = leadsStore.findIndex((l) => l.id === body.lead_id || String(l.id) === String(body.lead_id));
+        if (leadIdx !== -1) {
+          leadsStore[leadIdx] = {
+            ...leadsStore[leadIdx],
+            status: 'CONVERTED',
+            rfq_id: nextId,
+            rfq_number: rfqNum,
+            updated_at: new Date().toISOString(),
+          };
+          saveStore('leads', leadsStore);
+        }
+      }
+
+      rfqsStore = [newRfq, ...rfqsStore];
+      saveStore('rfqs', rfqsStore);
+      return { success: true, data: newRfq, ...newRfq };
+    }
+    return {
+      success: true,
+      data: rfqsStore,
+      rfqs: rfqsStore,
+      total: rfqsStore.length,
+    };
+  }
+
+  // Single RFQ Detail
+  if (cleanPath.startsWith('/api/v1/rfqs/')) {
+    const parts = cleanPath.split('/');
+    const rfqId = parseInt(parts[4], 10);
+    const subRoute = parts[5];
+
+    const rfq = rfqsStore.find((r) => r.id === rfqId) || rfqsStore[0];
+
+    if (subRoute === 'stage') {
+      let body = {};
+      try {
+        body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+      } catch {}
+      rfq.stage = body.stage || rfq.stage;
+      return { success: true, data: rfq };
+    }
+
+    if (subRoute === 'quotes') {
+      return { success: true, data: quotationsStore.filter((q) => q.rfq_id === rfqId) };
+    }
+
+    if (subRoute === 'bookings') {
+      if (method === 'POST') {
+        let body = {};
+        try {
+          body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+        } catch {}
+        const newBooking = {
+          id: Date.now(),
+          org_id: 1,
+          booking_number: body.booking_number || `BK-2026-DEV-${String(bookingsStore.length + 1).padStart(3, '0')}`,
+          rfq_id: rfqId,
+          rfq_number: rfq?.rfq_number || `RFQ-2026-DEV-${rfqId}`,
+          quote_id: body.quote_id || 101,
+          quote_sell_price: 2950.0,
+          customer_id: rfq?.customer_id || 101,
+          customer_name: rfq?.customer_name || 'Commercial Shipper',
+          carrier_name: body.carrier_name || 'Maersk Line',
+          carrier_scac: body.carrier_scac || 'MAEU',
+          carrier_booking_reference: `CAR-${Date.now().toString().slice(-6)}`,
+          carrier_booking_status: 'CONFIRMED',
+          status: 'CONFIRMED',
+          origin_port: body.origin_port || rfq?.origin || 'Nhava Sheva (INNSA)',
+          destination_port: body.destination_port || rfq?.destination || 'Rotterdam (NLRTM)',
+          vessel_name: body.vessel_name || 'MAERSK MC-KINNEY MOLLER',
+          voyage_number: body.voyage_number || '2602E',
+          etd: body.etd || new Date(Date.now() + 5 * 86400000).toISOString(),
+          eta: body.eta || new Date(Date.now() + 22 * 86400000).toISOString(),
+          si_cut_off: new Date(Date.now() + 3 * 86400000).toISOString(),
+          vgm_cut_off: new Date(Date.now() + 4 * 86400000).toISOString(),
+          cargo_summary: rfq?.commodity ? `Cargo: ${rfq.commodity}` : '2x40HC Commercial Container',
+          container_count: 2,
+          created_by: 'Varun Kanade',
+          created_at: new Date().toISOString(),
+        };
+        bookingsStore = [newBooking, ...bookingsStore];
+        saveStore('bookings', bookingsStore);
+        return { success: true, data: newBooking, ...newBooking };
+      }
+      return { success: true, data: bookingsStore.filter((b) => b.rfq_id === rfqId) };
+    }
+
+    if (subRoute === 'timeline') {
+      return {
+        success: true,
+        data: [
+          { id: 1, title: 'RFQ Created', actor: 'Varun Kanade', timestamp: rfq.created_at, status: 'DONE' },
+          { id: 2, title: 'AI Extraction & Port Code Normalization', actor: 'AI Lead Agent', timestamp: rfq.created_at, status: 'DONE' },
+          { id: 3, title: 'Carrier Rates Evaluated', actor: 'Pricing Engine', timestamp: rfq.updated_at, status: 'DONE' },
+        ],
+      };
+    }
+
+    if (subRoute === 'requirements-evaluation') {
+      return {
+        success: true,
+        data: {
+          operational_readiness: 95,
+          grouped_requirements: [
+            { group: 'Cargo Specifications', status: 'COMPLETE', score: 100 },
+            { group: 'Incoterms & Routing', status: 'COMPLETE', score: 95 },
+            { group: 'Customs & Compliance', status: 'VERIFIED', score: 90 },
+          ],
+        },
+      };
+    }
+
+    return {
+      success: true,
+      data: rfq,
+      ...rfq,
+    };
+  }
+
+  // ── Quotations Endpoints ────────────────────────────────────────────────────
+  if (cleanPath === '/api/v1/quotations/summary') {
+    const totalCount = quotationsStore.length;
+    const draftCount = quotationsStore.filter((q) => q.status === 'DRAFT').length;
+    const sentCount = quotationsStore.filter((q) => q.status === 'SENT').length;
+    const viewedCount = quotationsStore.filter((q) => q.status === 'VIEWED').length;
+    const acceptedCount = quotationsStore.filter((q) => q.status === 'ACCEPTED').length;
+    const expiredCount = quotationsStore.filter((q) => q.status === 'EXPIRED').length;
+    return {
+      success: true,
+      data: {
+        total: totalCount,
+        total_quotations: totalCount,
+        draft: draftCount,
+        draft_count: draftCount,
+        sent: sentCount,
+        sent_count: sentCount,
+        viewed: viewedCount,
+        viewed_count: viewedCount,
+        accepted: acceptedCount,
+        accepted_count: acceptedCount,
+        expired: expiredCount,
+        expired_count: expiredCount,
+        pending: sentCount + viewedCount,
+        total_revenue: quotationsStore.reduce((acc, q) => acc + (q.total_amount || 0), 0),
+        avg_margin: 25.82,
+      },
+    };
+  }
+
+  if (cleanPath === '/api/v1/quotations' || cleanPath === '/api/v1/quotations/') {
+    // Create Quotation: POST /api/v1/quotations
+    if (method === 'POST') {
+      let body = {};
+      try {
+        body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+      } catch {}
+
+      const nextId = quotationsStore.length > 0 ? Math.max(...quotationsStore.map((q) => q.id || 0)) + 1 : 101;
+      const quoteNum = body.quotation_number || `QT-2026-DEV-${String(nextId).padStart(3, '0')}`;
+      
+      const charges = (body.charges || body.line_items || [
+        { id: 1, charge_category: 'FREIGHT', charge_code: 'BAS', charge_name: 'Base Ocean Freight', calculation_basis: 'PER_CONTAINER', quantity: 2, unit_price: 1100.0, cost_amount: 850.0, currency: body.currency || 'USD', total_amount: 2200.0 },
+        { id: 2, charge_category: 'ORIGIN_TERMINAL', charge_code: 'OTHC', charge_name: 'Origin Terminal Handling Charge', calculation_basis: 'PER_CONTAINER', quantity: 2, unit_price: 180.0, cost_amount: 140.0, currency: body.currency || 'USD', total_amount: 360.0 },
+        { id: 3, charge_category: 'DESTINATION_TERMINAL', charge_code: 'DTHC', charge_name: 'Destination Terminal Handling Charge', calculation_basis: 'PER_CONTAINER', quantity: 2, unit_price: 145.0, cost_amount: 110.0, currency: body.currency || 'USD', total_amount: 290.0 },
+      ]).map((c, i) => ({
+        id: c.id || (i + 1),
+        charge_category: c.charge_category || 'FREIGHT',
+        charge_code: c.charge_code || 'GEN',
+        charge_name: c.charge_name || 'Freight Charge',
+        calculation_basis: c.calculation_basis || 'PER_CONTAINER',
+        quantity: Number(c.quantity || 1),
+        unit_price: Number(c.unit_price || 0),
+        cost_amount: Number(c.cost_amount || (Number(c.unit_price || 0) * 0.78)),
+        currency: c.currency || body.currency || 'USD',
+        total_amount: Number(c.total_amount || (Number(c.quantity || 1) * Number(c.unit_price || 0))),
+      }));
+
+      const subtotal = body.subtotal !== undefined
+        ? Number(body.subtotal)
+        : charges.reduce((acc, c) => acc + c.total_amount, 0);
+      const surcharges = Number(body.surcharges || 0);
+      const taxes = Number(body.taxes || 0);
+      const totalAmount = Number((subtotal + surcharges + taxes).toFixed(2));
+      const totalCost = Number(charges.reduce((acc, c) => acc + (c.cost_amount * c.quantity), 0).toFixed(2));
+      const grossProfit = Number((totalAmount - totalCost).toFixed(2));
+      const grossMarginPct = totalAmount > 0 ? Number(((grossProfit / totalAmount) * 100).toFixed(2)) : 0;
+
+      const newQuote = {
+        id: nextId,
+        org_id: 1,
+        quotation_number: quoteNum,
+        quote_number: quoteNum,
+        rfq_id: body.rfq_id || 101,
+        rfq_number: body.rfq_number || 'RFQ-2026-DEV-001',
+        customer_id: body.customer_id || 101,
+        customer_name: body.customer_name || 'Apex Global Logistics Corp',
+        origin: body.origin || 'Nhava Sheva (INNSA)',
+        origin_code: body.origin_code || 'INNSA',
+        destination: body.destination || 'Rotterdam (NLRTM)',
+        destination_code: body.destination_code || 'NLRTM',
+        service_type: body.service_type || 'FCL',
+        transport_mode: body.transport_mode || 'Ocean FCL',
+        carrier_name: body.carrier_name || 'Maersk Line',
+        carrier_scac: body.carrier_scac || 'MAEU',
+        currency: body.currency || 'USD',
+        subtotal,
+        surcharges,
+        taxes,
+        total_amount: totalAmount,
+        total_cost: totalCost,
+        gross_profit: grossProfit,
+        gross_margin_pct: grossMarginPct,
+        valid_from: body.valid_from || new Date().toISOString().split('T')[0],
+        valid_until: body.valid_until || new Date(Date.now() + 30 * 86400000).toISOString().split('T')[0],
+        payment_terms: body.payment_terms || 'PREPAID',
+        commercial_terms: body.commercial_terms || 'Standard Forwarder Terms & Conditions. Detention/Demurrage per carrier tariff.',
+        customer_notes: body.customer_notes || 'All rates subject to standard bunker and currency adjustment factors.',
+        internal_notes: body.internal_notes || '',
+        status: body.status || 'DRAFT',
+        conversion_status: 'NOT_CONVERTED',
+        charges,
+        created_by: 'Varun Kanade',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      quotationsStore.unshift(newQuote);
+      saveStore('quotations', quotationsStore);
+      return { success: true, data: newQuote, quotation: newQuote, ...newQuote };
+    }
+
+    const queryParams = new URLSearchParams(path.includes('?') ? path.split('?')[1] : '');
+    const statusParam = queryParams.get('status');
+    const searchParam = queryParams.get('search');
+    const validityParam = queryParams.get('validity');
+    const pageParam = Math.max(1, parseInt(queryParams.get('page') || '1', 10));
+    const limitParam = Math.max(1, parseInt(queryParams.get('limit') || '10', 10));
+
+    let filtered = [...quotationsStore];
+
+    if (statusParam && statusParam !== 'ALL') {
+      filtered = filtered.filter((q) => (q.status || '').toUpperCase() === statusParam.toUpperCase());
+    }
+
+    if (searchParam) {
+      const s = searchParam.toLowerCase();
+      filtered = filtered.filter(
+        (q) =>
+          (q.quotation_number || '').toLowerCase().includes(s) ||
+          (q.customer_name || '').toLowerCase().includes(s) ||
+          (q.origin || '').toLowerCase().includes(s) ||
+          (q.destination || '').toLowerCase().includes(s) ||
+          (q.transport_mode || '').toLowerCase().includes(s)
+      );
+    }
+
+    if (validityParam && validityParam !== 'ALL') {
+      const now = new Date();
+      if (validityParam === 'EXPIRED') {
+        filtered = filtered.filter((q) => q.valid_until && new Date(q.valid_until) < now);
+      } else if (validityParam === 'VALID') {
+        filtered = filtered.filter((q) => !q.valid_until || new Date(q.valid_until) >= now);
+      }
+    }
+
+    const startIndex = (pageParam - 1) * limitParam;
+    const paginated = filtered.slice(startIndex, startIndex + limitParam);
+
+    return {
+      success: true,
+      data: {
+        quotations: paginated,
+        total: filtered.length,
+        page: pageParam,
+        limit: limitParam,
+        total_pages: Math.ceil(filtered.length / limitParam) || 1,
+      },
+      quotations: paginated,
+      total: filtered.length,
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/quotations/')) {
+    const parts = cleanPath.split('/');
+    const quoteId = parseInt(parts[4], 10);
+    const subRoute = parts[5];
+    const qIdx = quotationsStore.findIndex((q) => q.id === quoteId || String(q.id) === String(parts[4]));
+    const quote = qIdx !== -1 ? quotationsStore[qIdx] : quotationsStore[0];
+
+    if (subRoute === 'pdf') {
+      return buildQuotationPdfBlob(quote);
+    }
+
+    if (subRoute === 'pricing' || subRoute === 'charges') {
+      return {
+        success: true,
+        data: {
+          quotation_id: quote.id,
+          subtotal: quote.subtotal,
+          surcharges: quote.surcharges,
+          total_amount: quote.total_amount,
+          gross_margin_pct: quote.gross_margin_pct,
+          charges: quote.charges || [],
+        },
+      };
+    }
+
+    // Customer Acceptance (POST /api/v1/quotations/:id/accept)
+    if (subRoute === 'accept' && method === 'POST') {
+      let body = {};
+      try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch {}
+
+      if (quote.status === 'CANCELLED' || quote.status === 'EXPIRED') {
+        return { success: false, error: `Cannot accept quotation in ${quote.status} status` };
+      }
+
+      quote.status = 'ACCEPTED';
+      quote.accepted_at = new Date().toISOString();
+      quote.accepted_by = body.accepted_by || 'Customer Authorized Agent';
+      quote.acceptance_comments = body.comments || 'Accepted commercial terms and schedule.';
+      quote.updated_at = new Date().toISOString();
+
+      if (qIdx !== -1) quotationsStore[qIdx] = quote;
+      saveStore('quotations', quotationsStore);
+
+      return { success: true, data: quote, quotation: quote };
+    }
+
+    // Customer Decline (POST /api/v1/quotations/:id/decline)
+    if (subRoute === 'decline' && method === 'POST') {
+      let body = {};
+      try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch {}
+
+      quote.status = 'DECLINED';
+      quote.declined_at = new Date().toISOString();
+      quote.declined_reason = body.reason || 'Rates or routing not competitive';
+      quote.updated_at = new Date().toISOString();
+
+      if (qIdx !== -1) quotationsStore[qIdx] = quote;
+      saveStore('quotations', quotationsStore);
+
+      return { success: true, data: quote, quotation: quote };
+    }
+
+    // Cancel Quotation (POST /api/v1/quotations/:id/cancel)
+    if (subRoute === 'cancel' && method === 'POST') {
+      quote.status = 'CANCELLED';
+      quote.cancelled_at = new Date().toISOString();
+      quote.cancelled_by = 'Operator';
+      quote.updated_at = new Date().toISOString();
+
+      if (qIdx !== -1) quotationsStore[qIdx] = quote;
+      saveStore('quotations', quotationsStore);
+
+      return { success: true, data: quote, quotation: quote };
+    }
+
+    // Send Quotation (POST /api/v1/quotations/:id/send)
+    if (subRoute === 'send' && method === 'POST') {
+      quote.status = 'SENT';
+      quote.sent_at = new Date().toISOString();
+      quote.sent_by = 'Varun Kanade';
+      quote.updated_at = new Date().toISOString();
+
+      if (qIdx !== -1) quotationsStore[qIdx] = quote;
+      saveStore('quotations', quotationsStore);
+
+      return { success: true, data: quote, quotation: quote };
+    }
+
+    // Conversion Readiness Preview (GET /api/v1/quotations/:id/conversion-preview)
+    if (subRoute === 'conversion-preview') {
+      const canConvert = quote.status === 'ACCEPTED' && quote.conversion_status !== 'CONVERTED';
+      return {
+        success: true,
+        data: {
+          quotation_id: quote.id,
+          can_convert: canConvert,
+          conversion_status: quote.conversion_status || 'NOT_CONVERTED',
+          ready_status: canConvert ? 'READY' : (quote.conversion_status === 'CONVERTED' ? 'ALREADY_CONVERTED' : 'REQUIRES_ACCEPTANCE'),
+          quotation: quote,
+          customer_name: quote.customer_name,
+          origin: quote.origin,
+          destination: quote.destination,
+          carrier_name: quote.carrier_name || 'Maersk Line',
+          total_amount: quote.total_amount,
+          currency: quote.currency || 'USD',
+          blocking_reasons: canConvert ? [] : (quote.status !== 'ACCEPTED' ? [`Quotation must be in ACCEPTED status (current: ${quote.status})`] : ['Quotation already converted to booking']),
+        },
+      };
+    }
+
+    // Convert Quotation to Booking (POST /api/v1/quotations/:id/convert-to-booking)
+    if (subRoute === 'convert-to-booking' && method === 'POST') {
+      let body = {};
+      try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch {}
+
+      // 1. Idempotency Check
+      if (quote.converted_booking_id || quote.conversion_status === 'CONVERTED') {
+        const existingBooking = bookingsStore.find((b) => b.id === quote.converted_booking_id || b.quote_id === quote.id);
+        const existingShipment = quote.converted_shipment_id ? shipmentsStore.find((s) => s.id === quote.converted_shipment_id) : null;
+        if (existingBooking) {
+          return {
+            success: true,
+            already_converted: true,
+            data: {
+              booking: existingBooking,
+              shipment: existingShipment,
+              quotation: quote,
+              already_converted: true,
+              message: `Quotation already converted to Booking ${existingBooking.booking_number}`,
+            },
+            booking: existingBooking,
+            shipment: existingShipment,
+            quotation: quote,
+          };
+        }
+      }
+
+      // 2. Acceptance Validation
+      if (quote.status !== 'ACCEPTED') {
+        return {
+          success: false,
+          error: `Quotation must be in ACCEPTED status to convert (current status: ${quote.status})`,
+        };
+      }
+
+      // 3. Create Operational Booking
+      const nextBookingId = bookingsStore.length > 0 ? Math.max(...bookingsStore.map((b) => Number(b.id) || 0)) + 1 : 201;
+      const bkgNum = body.booking_number ? body.booking_number.trim() : `BK-2026-DEV-${String(nextBookingId).padStart(3, '0')}`;
+      const carrierName = body.carrier_name || quote.carrier_name || 'Maersk Line';
+      const carrierScac = body.carrier_scac || quote.carrier_scac || 'MAEU';
+      const vesselName = body.vessel_name || 'MAERSK MC-KINNEY MOLLER';
+      const voyageNumber = body.voyage_number || '2609E';
+      const etd = body.etd ? new Date(body.etd).toISOString() : new Date(Date.now() + 5 * 86400000).toISOString();
+      const eta = body.eta ? new Date(body.eta).toISOString() : new Date(Date.now() + 22 * 86400000).toISOString();
+      const containerCount = body.container_count || quote.container_count || 2;
+
+      const newBooking = {
+        id: nextBookingId,
+        org_id: 1,
+        booking_number: bkgNum,
+        bookingNumber: bkgNum,
+        rfq_id: quote.rfq_id,
+        rfq_number: quote.rfq_number,
+        quote_id: quote.id,
+        quote_number: quote.quotation_number,
+        source_quotation_id: quote.id,
+        source_quote_number: quote.quotation_number,
+        customer_id: quote.customer_id,
+        customer_name: quote.customer_name,
+        carrier_name: carrierName,
+        carrier_scac: carrierScac,
+        carrier_booking_reference: `CAR-MOCK-${Date.now().toString().slice(-6)}`,
+        carrier_booking_status: 'CONFIRMED',
+        status: 'CONFIRMED',
+        origin_port: quote.origin,
+        destination_port: quote.destination,
+        vessel_name: vesselName,
+        voyage_number: voyageNumber,
+        etd,
+        eta,
+        quote_sell_price: quote.total_amount,
+        quote_buy_price: quote.total_cost || Math.round(quote.total_amount * 0.78),
+        container_count: containerCount,
+        cargo_summary: body.cargo_summary || `Commercial Containerized Cargo — Quote ${quote.quotation_number}`,
+        special_instructions: body.special_instructions || `Commercial Terms: ${quote.commercial_terms || 'Standard'}. Payment: ${quote.payment_terms || 'PREPAID'}.`,
+        commercial_handover_status: 'COMPLETED',
+        commercial_snapshot_at: new Date().toISOString(),
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      // 4. Optionally Create Shipment Immediately (Standard Forwarder Handover)
+      let createdShipment = null;
+      if (body.create_shipment_immediately !== false) {
+        const nextShipmentId = shipmentsStore.length > 0 ? Math.max(...shipmentsStore.map((s) => Number(s.id) || 0)) + 1 : 101;
+        const shpNum = `SH-2026-DEV-${String(nextShipmentId).padStart(3, '0')}`;
+        const containerList = ['MSKU9082341', 'MSKU9082342'].slice(0, containerCount);
+        if (containerList.length === 0) containerList.push('MSKU9082341');
+
+        createdShipment = {
+          id: nextShipmentId,
+          org_id: 1,
+          shipment_number: shpNum,
+          shipmentNumber: shpNum,
+          booking_id: newBooking.id,
+          booking_number: newBooking.booking_number,
+          source_booking_id: newBooking.id,
+          source_quotation_id: quote.id,
+          source_quote_number: quote.quotation_number,
+          rfq_id: quote.rfq_id,
+          rfq_number: quote.rfq_number,
+          customer_id: quote.customer_id,
+          customer_name: quote.customer_name,
+          origin: quote.origin,
+          destination: quote.destination,
+          carrier: carrierName,
+          carrier_name: carrierName,
+          carrier_scac: carrierScac,
+          vessel_name: vesselName,
+          voyage_number: voyageNumber,
+          etd,
+          eta,
+          status: 'BOOKED',
+          tracking_state: 'ON_TRACK',
+          closure_status: 'ACTIVE',
+          container_numbers: containerList,
+          cargo_summary: newBooking.cargo_summary,
+          milestones: [
+            { id: 1, milestone_code: 'BOOKED', name: 'Booking Confirmed with Carrier', description: 'Carrier space confirmed', status: 'COMPLETED', location: quote.origin, planned_date: new Date().toISOString(), actual_date: new Date().toISOString(), timestamp: new Date().toISOString() },
+            { id: 2, milestone_code: 'DEPARTED', name: 'Origin Port Departure (Loaded)', description: 'Vessel departure from origin', status: 'PLANNED', location: quote.origin, planned_date: etd, actual_date: null, timestamp: etd },
+            { id: 3, milestone_code: 'IN_TRANSIT', name: 'Ocean Transit (Red Sea / Suez Corridor)', description: 'Vessel in ocean transit corridor', status: 'PLANNED', location: 'At Sea', planned_date: new Date(Date.now() + 8 * 86400000).toISOString(), actual_date: null, timestamp: new Date(Date.now() + 8 * 86400000).toISOString() },
+            { id: 4, milestone_code: 'ARRIVED', name: 'Vessel Arrival at Destination Port', description: 'Vessel arrival at destination berth', status: 'PLANNED', location: quote.destination, planned_date: eta, actual_date: null, timestamp: eta },
+            { id: 5, milestone_code: 'DELIVERED', name: 'Customs Clearance & Final Delivery', description: 'Delivery of cargo to consignee facility', status: 'PLANNED', location: quote.destination, planned_date: new Date(new Date(eta).getTime() + 2 * 86400000).toISOString(), actual_date: null, timestamp: new Date(new Date(eta).getTime() + 2 * 86400000).toISOString() },
+          ],
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+
+        newBooking.shipment_id = createdShipment.id;
+        newBooking.shipment_number = createdShipment.shipment_number;
+        quote.converted_shipment_id = createdShipment.id;
+
+        shipmentsStore = [createdShipment, ...shipmentsStore];
+        saveStore('shipments', shipmentsStore);
+      }
+
+      // 5. Update Quotation Conversion Status
+      quote.converted_booking_id = newBooking.id;
+      quote.conversion_status = 'CONVERTED';
+      quote.status = 'CONVERTED';
+      quote.converted_at = new Date().toISOString();
+      quote.converted_by = 'Varun Kanade';
+      quote.conversion_notes = `Successfully converted to operational booking ${newBooking.booking_number}.`;
+      quote.updated_at = new Date().toISOString();
+
+      if (qIdx !== -1) quotationsStore[qIdx] = quote;
+      bookingsStore = [newBooking, ...bookingsStore];
+
+      saveStore('quotations', quotationsStore);
+      saveStore('bookings', bookingsStore);
+
+      return {
+        success: true,
+        data: {
+          booking: newBooking,
+          shipment: createdShipment,
+          quotation: quote,
+        },
+        booking: newBooking,
+        shipment: createdShipment,
+        quotation: quote,
+      };
+    }
+
+    // Update Quotation (PUT /api/v1/quotations/:id)
+    if (method === 'PUT' || method === 'PATCH') {
+      let body = {};
+      try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch {}
+
+      quote.notes = body.notes !== undefined ? body.notes : quote.notes;
+      quote.commercial_terms = body.commercial_terms !== undefined ? body.commercial_terms : quote.commercial_terms;
+      quote.payment_terms = body.payment_terms !== undefined ? body.payment_terms : quote.payment_terms;
+      quote.valid_until = body.valid_until !== undefined ? body.valid_until : quote.valid_until;
+      quote.updated_at = new Date().toISOString();
+
+      if (qIdx !== -1) quotationsStore[qIdx] = quote;
+      saveStore('quotations', quotationsStore);
+
+      return { success: true, data: quote, quotation: quote };
+    }
+
+    return {
+      success: true,
+      data: quote,
+      ...quote,
+    };
+  }
+
+  // ── Bookings Endpoints ──────────────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/bookings')) {
+    // 1. Eligible RFQs for Booking Modal
+    if (cleanPath === '/api/v1/bookings/eligible-rfqs') {
+      const eligible = rfqsStore.map((r) => {
+        const q = quotationsStore.find((quote) => quote.rfq_id === r.id || quote.rfq_number === r.rfq_number) || quotationsStore[0];
+        return {
+          id: r.id,
+          rfq_number: r.rfq_number,
+          customer_name: r.customer_name,
+          origin_port: r.origin || r.origin_port || 'Nhava Sheva (INNSA)',
+          destination_port: r.destination || r.destination_port || 'Rotterdam (NLRTM)',
+          approved_quote_id: q?.id || 101,
+          quote_sell_price: q?.total_amount || q?.total_sell || 2850,
+          carrier_name: q?.carrier_name || 'Maersk Line',
+          carrier_scac: q?.carrier_scac || 'MAEU',
+          target_date: r.target_date || '2026-11-20',
+          transit_time_days: 18,
+        };
+      });
+      return {
+        success: true,
+        data: eligible,
+        items: eligible,
+      };
+    }
+
+    // 2. Bookings List with Search, Filter & KPIs
+    if (cleanPath === '/api/v1/bookings' || cleanPath === '/api/v1/bookings/') {
+      const queryStr = path.includes('?') ? path.split('?')[1] : '';
+      const params = new URLSearchParams(queryStr);
+      const statusParam = params.get('status');
+      const carrierParam = params.get('carrier');
+      const searchParam = (params.get('search') || '').toLowerCase().trim();
+
+      let filtered = [...bookingsStore];
+
+      if (statusParam && statusParam !== 'ALL') {
+        if (statusParam === 'PENDING_ACTION') {
+          filtered = filtered.filter((b) => b.status === 'REQUESTED' || b.status === 'PENDING_CONFIRMATION');
+        } else {
+          filtered = filtered.filter((b) => b.status === statusParam);
+        }
+      }
+
+      if (carrierParam) {
+        filtered = filtered.filter((b) => b.carrier_name === carrierParam || b.carrier_scac === carrierParam);
+      }
+
+      if (searchParam) {
+        filtered = filtered.filter((b) =>
+          (b.booking_number || '').toLowerCase().includes(searchParam) ||
+          (b.rfq_number || '').toLowerCase().includes(searchParam) ||
+          (b.customer_name || '').toLowerCase().includes(searchParam) ||
+          (b.carrier_name || '').toLowerCase().includes(searchParam) ||
+          (b.vessel_name || '').toLowerCase().includes(searchParam) ||
+          (b.origin_port || '').toLowerCase().includes(searchParam) ||
+          (b.destination_port || '').toLowerCase().includes(searchParam)
+        );
+      }
+
+      const totalBookings = bookingsStore.length;
+      const confirmedCount = bookingsStore.filter((b) => b.status === 'CONFIRMED').length;
+      const requestedCount = bookingsStore.filter((b) => b.status === 'REQUESTED').length;
+      const pendingConfCount = bookingsStore.filter((b) => b.status === 'PENDING_CONFIRMATION').length;
+      const draftCount = bookingsStore.filter((b) => b.status === 'DRAFT').length;
+      const completedCount = bookingsStore.filter((b) => b.status === 'COMPLETED').length;
+      const cancelledCount = bookingsStore.filter((b) => b.status === 'CANCELLED').length;
+
+      const carriers = Array.from(new Set(bookingsStore.map((b) => b.carrier_name))).map((name) => {
+        const found = bookingsStore.find((b) => b.carrier_name === name);
+        return { carrier_name: name, carrier_scac: found?.carrier_scac || '' };
+      });
+
+      const responsePayload = {
+        items: filtered,
+        bookings: filtered,
+        data: filtered,
+        total: filtered.length,
+        total_items: filtered.length,
+        kpis: {
+          total_bookings: totalBookings,
+          draft: draftCount,
+          requested: requestedCount,
+          pending_confirmation: pendingConfCount,
+          confirmed: confirmedCount,
+          completed: completedCount,
+          cancelled: cancelledCount,
+          departing_soon: bookingsStore.filter((b) => b.status === 'CONFIRMED').length,
+        },
+        pagination: {
+          current_page: 1,
+          page_size: 10,
+          total_items: filtered.length,
+          total_pages: Math.ceil(filtered.length / 10) || 1,
+        },
+        carriers: carriers,
+      };
+
+      return {
+        success: true,
+        data: responsePayload,
+        ...responsePayload,
+      };
+    }
+
+    const parts = cleanPath.split('/');
+    const bookingId = parseInt(parts[4], 10);
+    const subAction = parts[5];
+
+    // Status Update (e.g. PATCH /api/v1/bookings/:id/status)
+    if (subAction === 'status' && (method === 'PATCH' || method === 'POST' || method === 'PUT')) {
+      let body = {};
+      try {
+        body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+      } catch {}
+
+      const idx = bookingsStore.findIndex((b) => b.id === bookingId);
+      if (idx !== -1) {
+        bookingsStore[idx] = {
+          ...bookingsStore[idx],
+          status: body.status || 'CONFIRMED',
+          carrier_booking_status: body.status || 'CONFIRMED',
+          updated_at: new Date().toISOString(),
+        };
+        saveStore('bookings', bookingsStore);
+        return { success: true, data: bookingsStore[idx], ...bookingsStore[idx] };
+      }
+    }
+
+    // Convert to Shipment (POST /api/v1/bookings/:id/shipments)
+    if (subAction === 'shipments' && method === 'POST') {
+      const idx = bookingsStore.findIndex((b) => b.id === bookingId || String(b.id) === String(bookingId));
+      const b = idx !== -1 ? bookingsStore[idx] : bookingsStore[0];
+
+      // Idempotency: Return existing shipment if already converted
+      if (b && b.shipment_id) {
+        const existingShipment = shipmentsStore.find((s) => s.id === b.shipment_id || s.shipment_number === b.shipment_number);
+        if (existingShipment) {
+          return { success: true, shipment: existingShipment, data: existingShipment, ...existingShipment, already_converted: true };
+        }
+      }
+
+      const nextShipmentId = shipmentsStore.length > 0 ? Math.max(...shipmentsStore.map((s) => Number(s.id) || 0)) + 1 : 101;
+      const newShipmentNumber = b.shipment_number || `SH-2026-DEV-${String(nextShipmentId).padStart(3, '0')}`;
+      const containerCount = b.container_count || 2;
+      const allocatedContainers = ['MSKU9082341', 'MSKU9082342'].slice(0, containerCount);
+      if (allocatedContainers.length === 0) allocatedContainers.push('MSKU9082341');
+
+      const etd = b.etd || new Date(Date.now() + 5 * 86400000).toISOString();
+      const eta = b.eta || new Date(Date.now() + 22 * 86400000).toISOString();
+
+      const newShipment = {
+        id: nextShipmentId,
+        org_id: 1,
+        shipment_number: newShipmentNumber,
+        shipmentNumber: newShipmentNumber,
+        booking_id: bookingId,
+        booking_number: b.booking_number,
+        source_booking_id: bookingId,
+        source_quotation_id: b.source_quotation_id || b.quote_id,
+        source_quote_number: b.source_quote_number || b.quote_number,
+        rfq_id: b.rfq_id,
+        rfq_number: b.rfq_number,
+        customer_id: b.customer_id || 101,
+        customer_name: b.customer_name || 'Apex Global Logistics Corp',
+        origin: b.origin_port || 'Nhava Sheva (INNSA)',
+        destination: b.destination_port || 'Rotterdam (NLRTM)',
+        carrier: b.carrier_name || 'Maersk Line',
+        carrier_name: b.carrier_name || 'Maersk Line',
+        carrier_scac: b.carrier_scac || 'MAEU',
+        vessel_name: b.vessel_name || 'MAERSK MC-KINNEY MOLLER',
+        voyage_number: b.voyage_number || '2609E',
+        etd,
+        eta,
+        status: 'BOOKED',
+        tracking_state: 'ON_TRACK',
+        closure_status: 'ACTIVE',
+        container_numbers: allocatedContainers,
+        cargo_summary: b.cargo_summary || 'Commercial Containerized Cargo',
+        milestones: [
+          { id: 1, milestone_code: 'BOOKED', name: 'Booking Confirmed with Carrier', description: 'Carrier space confirmed', status: 'COMPLETED', location: b.origin_port, planned_date: new Date().toISOString(), actual_date: new Date().toISOString(), timestamp: new Date().toISOString() },
+          { id: 2, milestone_code: 'DEPARTED', name: 'Origin Port Departure (Loaded)', description: 'Vessel departure from origin', status: 'PLANNED', location: b.origin_port, planned_date: etd, actual_date: null, timestamp: etd },
+          { id: 3, milestone_code: 'IN_TRANSIT', name: 'Ocean Transit (Red Sea / Suez Corridor)', description: 'Vessel in ocean transit corridor', status: 'PLANNED', location: 'At Sea', planned_date: new Date(Date.now() + 8 * 86400000).toISOString(), actual_date: null, timestamp: new Date(Date.now() + 8 * 86400000).toISOString() },
+          { id: 4, milestone_code: 'ARRIVED', name: 'Vessel Arrival at Destination Port', description: 'Vessel arrival at destination berth', status: 'PLANNED', location: b.destination_port, planned_date: eta, actual_date: null, timestamp: eta },
+          { id: 5, milestone_code: 'DELIVERED', name: 'Customs Clearance & Final Delivery', description: 'Delivery of cargo to consignee facility', status: 'PLANNED', location: b.destination_port, planned_date: new Date(new Date(eta).getTime() + 2 * 86400000).toISOString(), actual_date: null, timestamp: new Date(new Date(eta).getTime() + 2 * 86400000).toISOString() },
+        ],
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+
+      if (idx !== -1) {
+        bookingsStore[idx] = {
+          ...bookingsStore[idx],
+          status: 'COMPLETED',
+          shipment_id: nextShipmentId,
+          shipment_number: newShipmentNumber,
+          updated_at: new Date().toISOString(),
+        };
+        saveStore('bookings', bookingsStore);
+      }
+
+      shipmentsStore = [newShipment, ...shipmentsStore];
+      saveStore('shipments', shipmentsStore);
+
+      return { success: true, shipment: newShipment, data: newShipment, ...newShipment };
+    }
+
+    // Live Carrier Book (POST /api/v1/bookings/:id/carrier-book)
+    if (subAction === 'carrier-book') {
+      const idx = bookingsStore.findIndex((b) => b.id === bookingId);
+      if (idx !== -1) {
+        bookingsStore[idx] = {
+          ...bookingsStore[idx],
+          carrier_booking_status: 'CONFIRMED',
+          status: 'CONFIRMED',
+          carrier_booking_reference: `CAR-${Date.now().toString().slice(-6)}`,
+        };
+        saveStore('bookings', bookingsStore);
+        return { success: true, data: bookingsStore[idx], ...bookingsStore[idx] };
+      }
+    }
+
+    // Carrier Sync (POST /api/v1/bookings/:id/carrier-sync)
+    if (subAction === 'carrier-sync') {
+      const idx = bookingsStore.findIndex((b) => b.id === bookingId);
+      const b = idx !== -1 ? bookingsStore[idx] : bookingsStore[0];
+      return { success: true, data: b, ...b };
+    }
+
+    // Carrier Documents (GET /api/v1/bookings/:id/carrier-documents)
+    if (subAction === 'carrier-documents') {
+      return {
+        success: true,
+        data: [
+          { id: 1, name: 'Ocean Bill of Lading (Draft)', type: 'PDF', size: '240 KB' },
+          { id: 2, name: 'Verified Gross Mass (VGM) Certificate', type: 'PDF', size: '120 KB' },
+          { id: 3, name: 'Shipping Instructions (SI) Receipt', type: 'PDF', size: '180 KB' },
+        ],
+      };
+    }
+
+    // Single Booking Detail
+    const booking = bookingsStore.find((b) => b.id === bookingId || String(b.id) === String(bookingId)) || bookingsStore[0];
+    const sourceRfq = rfqsStore.find((r) => r.id === booking.rfq_id || r.rfq_number === booking.rfq_number) || rfqsStore[0];
+    const commercialQuote = quotationsStore.find((q) => q.id === booking.quote_id || q.rfq_id === booking.rfq_id) || quotationsStore[0];
+    const linkedShipment = booking.shipment_id ? shipmentsStore.find((s) => s.id === booking.shipment_id) : null;
+
+    const detailPayload = {
+      booking: booking,
+      source_rfq: {
+        id: sourceRfq?.id || booking.rfq_id || 101,
+        rfq_number: sourceRfq?.rfq_number || booking.rfq_number || 'RFQ-2026-DEV-001',
+        customer_id: sourceRfq?.customer_id || booking.customer_id || 101,
+        customer_name: sourceRfq?.customer_name || booking.customer_name || 'Apex Global Logistics Corp',
+        origin: sourceRfq?.origin || booking.origin_port || 'Nhava Sheva (INNSA)',
+        destination: sourceRfq?.destination || booking.destination_port || 'Rotterdam (NLRTM)',
+      },
+      commercial_quote: commercialQuote ? {
+        id: commercialQuote.id || 101,
+        quote_reference: commercialQuote.quotation_number || commercialQuote.quote_number || 'QT-2026-DEV-001',
+        carrier_name: booking.carrier_name,
+        buy_price: Math.round((booking.quote_sell_price || 2850) * 0.78),
+        sell_price: booking.quote_sell_price || 2850,
+        margin_amount: Math.round((booking.quote_sell_price || 2850) * 0.22),
+        margin_percent: 22.0,
+        currency: 'USD',
+        approved_by: 'Varun Kanade',
+      } : null,
+      cargo_summary: {
+        cargo_type: `${booking.container_count || 2}x40HC FCL`,
+        commodity: booking.cargo_summary || sourceRfq?.commodity || 'Automotive Engine Components & Transmission Gears',
+        packaging_type: 'Palletized Wooden Crates',
+        total_weight_kg: sourceRfq?.weight_kg || 32000,
+        total_volume_cbm: sourceRfq?.volume_cbm || 56,
+      },
+      linked_shipment: linkedShipment ? {
+        id: linkedShipment.id,
+        status: linkedShipment.status || 'BOOKED',
+        container_numbers: ['MSKU8842109', 'MSKU9934120'],
+      } : null,
+      activity_events: [
+        {
+          id: 1,
+          type: 'BOOKING_CREATED',
+          title: 'Booking Created',
+          description: `Carrier space booking ${booking.booking_number} initiated.`,
+          actor_name: 'Varun Kanade',
+          timestamp: booking.created_at || '2026-10-12T09:00:00Z',
+        },
+        {
+          id: 2,
+          type: booking.status === 'CONFIRMED' ? 'SPACE_CONFIRMED' : 'BOOKING_REQUESTED',
+          title: booking.status === 'CONFIRMED' ? 'Carrier Space Allocation Confirmed' : 'Booking Request Transmitted',
+          description: booking.status === 'CONFIRMED'
+            ? `${booking.carrier_name} confirmed space allocation on vessel ${booking.vessel_name || 'Vessel'}.`
+            : `Booking request sent to ${booking.carrier_name} EDI interface.`,
+          actor_name: 'Carrier EDI System',
+          timestamp: booking.created_at || '2026-10-14T11:00:00Z',
+        },
+      ],
+      allowed_actions: ['CONFIRM', 'CANCEL', 'HANDOFF_SHIPMENT'],
+    };
+
+    return {
+      success: true,
+      data: detailPayload,
+      ...detailPayload,
+    };
+  }
+
+  // ── Shipments Endpoints ─────────────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/shipments')) {
+    if (cleanPath === '/api/v1/shipments' || cleanPath === '/api/v1/shipments/') {
+      // Ensure store has full demo dataset
+      if (!shipmentsStore || shipmentsStore.length < DEMO_SHIPMENTS.length) {
+        shipmentsStore = [...DEMO_SHIPMENTS];
+        saveStore('shipments', shipmentsStore);
+      }
+
+      const queryParams = new URLSearchParams(path.includes('?') ? path.split('?')[1] : '');
+      const statusParam = queryParams.get('status');
+      const searchParam = queryParams.get('search');
+      const pageParam = Math.max(1, parseInt(queryParams.get('page') || '1', 10));
+      const limitParam = Math.max(1, parseInt(queryParams.get('limit') || '10', 10));
+
+      let filtered = [...shipmentsStore];
+      if (statusParam && statusParam !== 'ALL') {
+        filtered = filtered.filter((s) => s.status === statusParam);
+      }
+      if (searchParam) {
+        const q = searchParam.toLowerCase();
+        filtered = filtered.filter(
+          (s) =>
+            (s.shipment_number || '').toLowerCase().includes(q) ||
+            (s.customer_name || '').toLowerCase().includes(q) ||
+            (s.booking_number || '').toLowerCase().includes(q) ||
+            (s.bl_number || '').toLowerCase().includes(q) ||
+            (s.vessel_name || '').toLowerCase().includes(q)
+        );
+      }
+
+      const totalShipments = shipmentsStore.length;
+      const inTransit = shipmentsStore.filter((s) => s.status === 'IN_TRANSIT' || s.tracking_state === 'IN_TRANSIT').length;
+      const arrived = shipmentsStore.filter((s) => s.status === 'ARRIVED' || s.tracking_state === 'ARRIVED').length;
+      const delivered = shipmentsStore.filter((s) => s.status === 'DELIVERED').length;
+      const exceptions = shipmentsStore.filter((s) => s.status === 'EXCEPTION' || Boolean(s.has_exception) || (s.active_exceptions_count && s.active_exceptions_count > 0)).length;
+      const readyForClosure = shipmentsStore.filter((s) => s.closure_status === 'READY_FOR_CLOSURE').length;
+      const bookingPending = shipmentsStore.filter((s) => s.status === 'BOOKING_PENDING').length;
+      const booked = shipmentsStore.filter((s) => s.status === 'BOOKED').length;
+
+      const kpis = {
+        total_shipments: totalShipments,
+        total: totalShipments,
+        active_count: inTransit + arrived,
+        in_transit: inTransit,
+        arrived: arrived,
+        delivered: delivered,
+        exceptions: exceptions,
+        ready_for_closure: readyForClosure,
+        booking_pending: bookingPending,
+        booked: booked,
+      };
+
+      const startIndex = (pageParam - 1) * limitParam;
+      const paginated = filtered.slice(startIndex, startIndex + limitParam);
+
+      const pagination = {
+        current_page: pageParam,
+        page_size: limitParam,
+        total_items: filtered.length,
+        total_pages: Math.ceil(filtered.length / limitParam) || 1,
+      };
+
+      return {
+        success: true,
+        data: {
+          shipments: paginated,
+          total: filtered.length,
+          kpis,
+          pagination,
+        },
+        shipments: paginated,
+        total: filtered.length,
+        kpis,
+        pagination,
+      };
+    }
+
+    if (cleanPath === '/api/v1/shipments/operations-summary') {
+      return {
+        success: true,
+        data: {
+          total_active: 24,
+          in_transit: 14,
+          at_risk: 1,
+          delivered: 48,
+          critical_exceptions: 2,
+          ontime_rate: 94.2,
+        },
+      };
+    }
+
+    const parts = cleanPath.split('/');
+    const shipmentId = parseInt(parts[4], 10);
+    const subRoute = parts[5];
+    const shipment = shipmentsStore.find((s) => s.id === shipmentId) || shipmentsStore[0];
+
+    const defaultMilestones = (shipment.milestones || [
+      { id: 1, milestone_code: 'BOOKED', name: 'Booking Confirmed with Carrier', description: 'Carrier booking confirmed', status: 'COMPLETED', location: shipment.origin, planned_date: '2026-10-18T10:00:00Z', actual_date: '2026-10-18T10:00:00Z', timestamp: '2026-10-18T10:00:00Z' },
+      { id: 2, milestone_code: 'DEPARTED', name: 'Origin Port Departure (Loaded)', description: 'Vessel departure from origin', status: 'COMPLETED', location: shipment.origin, planned_date: '2026-10-21T10:30:00Z', actual_date: '2026-10-21T10:30:00Z', timestamp: '2026-10-21T10:30:00Z' },
+      { id: 3, milestone_code: 'IN_TRANSIT', name: 'Ocean Transit (Red Sea / Suez Corridor)', description: 'Vessel in ocean transit corridor', status: 'COMPLETED', location: 'At Sea', planned_date: '2026-10-22T08:00:00Z', actual_date: '2026-10-22T08:00:00Z', timestamp: '2026-10-22T08:00:00Z' },
+      { id: 4, milestone_code: 'ARRIVED', name: 'Vessel Arrival at Destination Port', description: 'Vessel arrival at destination berth', status: 'PLANNED', location: shipment.destination, planned_date: '2026-11-15T18:00:00Z', actual_date: null, timestamp: '2026-11-15T18:00:00Z' },
+      { id: 5, milestone_code: 'DELIVERED', name: 'Customs Clearance & Final Delivery', description: 'Delivery of cargo to consignee facility', status: 'PLANNED', location: shipment.destination, planned_date: '2026-11-17T14:00:00Z', actual_date: null, timestamp: '2026-11-17T14:00:00Z' },
+    ]).map((m) => ({
+      ...m,
+      milestone_code: m.milestone_code || m.name?.replace(/\s+/g, '_').toUpperCase() || 'MILESTONE',
+      planned_date: m.planned_date || m.timestamp,
+      actual_date: m.actual_date || (m.status === 'COMPLETED' ? m.timestamp : null),
+    }));
+    const defaultExceptions = shipment.exceptions || [];
+
+    if (subRoute === 'tracking') {
+      const subSub = parts[6];
+      if (subSub === 'position') {
+        return {
+          success: true,
+          data: {
+            latitude: 15.20,
+            longitude: 58.40,
+            recorded_at: '2026-10-23T12:00:00Z',
+            speed_knots: 16.8,
+            heading_degrees: 250,
+            vessel_name: shipment.vessel_name || 'Maersk Mc-Kinney Moller',
+            location_name: 'Arabian Sea Corridor',
+            data_freshness: 'RECENT',
+            tracking_source: 'AIS Satellite',
+          },
+        };
+      }
+      if (subSub === 'positions') {
+        return {
+          success: true,
+          data: [
+            { latitude: 18.95, longitude: 72.82, timestamp: '2026-10-21T10:30:00Z', speed_knots: 16.4, heading_deg: 260 },
+            { latitude: 17.50, longitude: 68.20, timestamp: '2026-10-22T08:00:00Z', speed_knots: 17.1, heading_deg: 255 },
+            { latitude: 15.20, longitude: 58.40, timestamp: '2026-10-23T12:00:00Z', speed_knots: 16.8, heading_deg: 250 },
+          ],
+        };
+      }
+      if (subSub === 'route') {
+        const originStr = typeof shipment.origin === 'string' ? shipment.origin : (shipment.origin_port || 'Nhava Sheva (INNSA)');
+        const destStr = typeof shipment.destination === 'string' ? shipment.destination : (shipment.destination_port || 'Rotterdam (NLRTM)');
+        const originCode = originStr.match(/\(([A-Z0-9]+)\)/)?.[1] || (originStr.length <= 5 ? originStr : 'INNSA');
+        const destCode = destStr.match(/\(([A-Z0-9]+)\)/)?.[1] || (destStr.length <= 5 ? destStr : 'NLRTM');
+        return {
+          success: true,
+          data: {
+            origin: originCode,
+            destination: destCode,
+            origin_coordinates: { name: originStr, latitude: 18.95, longitude: 72.95, code: originCode },
+            destination_coordinates: { name: destStr, latitude: 51.92, longitude: 4.47, code: destCode },
+            waypoints: [
+              { name: `${originCode} Origin`, latitude: 18.95, longitude: 72.95, sequence: 1, passed: true },
+              { name: 'Arabian Sea Transit', latitude: 15.20, longitude: 58.40, sequence: 2, passed: true },
+              { name: 'Gulf of Aden', latitude: 12.50, longitude: 45.00, sequence: 3, passed: true },
+              { name: 'Suez Canal Corridor', latitude: 27.80, longitude: 34.20, sequence: 4, passed: false },
+              { name: 'Gibraltar Strait', latitude: 35.95, longitude: -5.60, sequence: 5, passed: false },
+              { name: `${destCode} Destination`, latitude: 51.92, longitude: 4.47, sequence: 6, passed: false },
+            ],
+            planned_distance_nm: 6750,
+            distance_remaining_nm: 2145,
+            transit_duration_days: 16,
+          },
+        };
+      }
+      if (subSub === 'events') {
+        return {
+          success: true,
+          data: [
+            { id: 1, event_type: 'DEPARTURE', description: 'Vessel sailed from Nhava Sheva (INNSA)', timestamp: '2026-10-21T10:30:00Z' },
+            { id: 2, event_type: 'AIS_UPDATE', description: 'AIS position verified in Arabian Sea', timestamp: '2026-10-23T12:00:00Z' },
+          ],
+        };
+      }
+      if (subSub === 'alerts') {
+        return { success: true, data: [] };
+      }
+      if (subSub === 'monitoring') {
+        return {
+          success: true,
+          data: {
+            monitoring_state: 'ACTIVE',
+            last_checked: new Date().toISOString(),
+            polling_interval_minutes: 30,
+            provider: 'MarineTraffic & Carrier EDI Direct',
+          },
+        };
+      }
+      if (subSub === 'refresh') {
+        return {
+          success: true,
+          data: {
+            message: 'Carrier tracking updated successfully from AIS & EDI 315 network',
+            success: true,
+            used_fallback: false,
+          },
+        };
+      }
+      if (subSub === 'refresh-history') {
+        return {
+          success: true,
+          data: [
+            { id: 1, refreshed_at: '2026-10-24T08:00:00Z', status: 'SUCCESS', source: 'AIS_EDI' },
+          ],
+        };
+      }
+      if (subSub === 'intelligence') {
+        return {
+          success: true,
+          data: {
+            predicted_eta: shipment.eta || '2026-11-15T18:00:00Z',
+            confidence_score: 94,
+            weather_risk: 'LOW',
+            congestion_risk: 'MEDIUM',
+            delay_risk_minutes: 0,
+          },
+        };
+      }
+
+      return {
+        success: true,
+        data: {
+          shipment_id: shipment.id,
+          tracking_state: 'ON_TRACK',
+          closure_status: 'ACTIVE',
+          progress_percentage: shipment.progress_pct || 65,
+          eta: shipment.eta || '2026-11-15T18:00:00Z',
+          status: shipment.status || 'IN_TRANSIT',
+          carrier_name: shipment.carrier_name,
+          vessel_name: shipment.vessel_name,
+          tracking_number: shipment.container_numbers?.[0] || 'MSKU9082341',
+        },
+      };
+    }
+
+    if (subRoute === 'exceptions') {
+      if (method === 'POST') {
+        let body = {};
+        try {
+          body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+        } catch {}
+        const newExc = {
+          id: Date.now(),
+          shipment_id: shipment.id,
+          title: body.title || 'Operational Alert',
+          exception_type: body.exception_type || 'OTHER',
+          severity: body.severity || 'MEDIUM',
+          status: 'OPEN',
+          description: body.description || '',
+          created_at: new Date().toISOString(),
+        };
+        shipment.exceptions = [newExc, ...(shipment.exceptions || [])];
+        saveStore('shipments', shipmentsStore);
+        return { success: true, data: newExc };
+      }
+      return { success: true, data: defaultExceptions };
+    }
+
+    if (subRoute === 'milestones') {
+      if (method === 'POST' || method === 'PATCH' || method === 'PUT') {
+        let body = {};
+        try {
+          body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+        } catch {}
+
+        const targetMilestoneCode = (parts[6] || body.milestone_code || body.code || '').toUpperCase();
+        if (!shipment.milestones || shipment.milestones.length === 0) {
+          shipment.milestones = [...defaultMilestones];
+        }
+
+        const mIdx = shipment.milestones.findIndex(
+          (m) =>
+            (m.milestone_code || '').toUpperCase() === targetMilestoneCode ||
+            (m.name || '').toUpperCase().includes(targetMilestoneCode) ||
+            String(m.id) === String(parts[6])
+        );
+
+        if (mIdx !== -1) {
+          const now = new Date().toISOString();
+          const targetStatus = body.status || 'COMPLETED';
+          const isComplete = targetStatus === 'COMPLETED';
+
+          shipment.milestones[mIdx] = {
+            ...shipment.milestones[mIdx],
+            ...body,
+            status: targetStatus,
+            // Strictly distinguish estimated vs actual milestone dates
+            actual_date: isComplete ? (body.actual_date || now) : null,
+            planned_date: body.planned_date || shipment.milestones[mIdx].planned_date,
+            timestamp: isComplete ? (body.actual_date || now) : shipment.milestones[mIdx].timestamp,
+          };
+
+          // Update shipment overall operational state based on milestone advancement
+          if (targetMilestoneCode === 'DEPARTED' || targetMilestoneCode.includes('DEPART')) {
+            shipment.status = 'IN_TRANSIT';
+            shipment.tracking_state = 'IN_TRANSIT';
+          } else if (targetMilestoneCode === 'ARRIVED' || targetMilestoneCode.includes('ARRIV')) {
+            shipment.status = 'ARRIVED';
+            shipment.tracking_state = 'ARRIVED';
+          } else if (targetMilestoneCode === 'DELIVERED' || targetMilestoneCode.includes('DELIVER')) {
+            shipment.status = 'DELIVERED';
+            shipment.tracking_state = 'DELIVERED';
+            shipment.closure_status = 'READY_FOR_CLOSURE';
+          }
+
+          saveStore('shipments', shipmentsStore);
+          return { success: true, data: shipment.milestones[mIdx], milestone: shipment.milestones[mIdx] };
+        }
+      }
+      return { success: true, data: shipment.milestones || defaultMilestones };
+    }
+
+    if (subRoute === 'documents') {
+      if (cleanPath.endsWith('/download')) {
+        const parts = cleanPath.split('/');
+        const docId = parts[6] || parts[5];
+        const doc = documentsStore.find((d) => String(d.id) === String(docId)) || documentsStore[0];
+        return buildLogisticsDocumentPdfBlob(doc);
+      }
+      if (method === 'POST') {
+        const payload = opts?.body ? (typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body) : {};
+        const newDoc = {
+          id: Date.now(),
+          document_number: payload.document_number || `DOC-${Date.now()}`,
+          doc_type: payload.doc_type || payload.type || 'PACKING_LIST',
+          title: payload.title || payload.document_name || payload.name || 'Shipment Document',
+          file_name: payload.file_name || 'document.pdf',
+          file_size_bytes: 145000,
+          status: 'VERIFIED',
+          shipment_id: shipment.id,
+          shipment_number: shipment.shipment_number || 'SH-2026-001',
+          customer_id: shipment.customer_id || 101,
+          customer_name: shipment.customer_name || 'Apex Global Logistics Corp',
+          uploaded_by: 'Current User',
+          created_at: new Date().toISOString(),
+        };
+        documentsStore.push(newDoc);
+        saveStore('documents', documentsStore);
+        return { success: true, data: newDoc, document: newDoc };
+      }
+      return { success: true, data: documentsStore.filter((d) => d.shipment_id === shipment.id || String(d.shipment_id) === String(shipment.id)) };
+    }
+
+    if (subRoute === 'financials') {
+      return {
+        success: true,
+        data: {
+          currency: 'USD',
+          total_cost: 2150.0,
+          total_revenue: 2850.0,
+          margin_pct: 24.56,
+          charges: [
+            { id: 1, charge_type: 'OCEAN_FREIGHT', amount: 1850.0, currency: 'USD', status: 'INVOICED' },
+            { id: 2, charge_type: 'ORIGIN_THC', amount: 150.0, currency: 'USD', status: 'INVOICED' },
+            { id: 3, charge_type: 'DESTINATION_THC', amount: 150.0, currency: 'USD', status: 'PENDING' },
+          ],
+        },
+      };
+    }
+
+    if (subRoute === 'closure') {
+      return {
+        success: true,
+        data: {
+          closure_status: 'ACTIVE',
+          eligible: false,
+          pending_items: ['Vessel arrival pending', 'Destination customs release pending'],
+        },
+      };
+    }
+
+    if (subRoute === 'operations-automation') {
+      return {
+        success: true,
+        data: {
+          overview: { status: 'OPTIMAL', risks: 0, automated_actions_count: 5 },
+          recommendations: [],
+          drafts: [],
+        },
+      };
+    }
+
+    // Default single shipment response with full payload
+    const detailPayload = {
+      shipment: shipment,
+      milestones: defaultMilestones,
+      exceptions: defaultExceptions,
+      ...shipment,
+    };
+    return {
+      success: true,
+      data: detailPayload,
+      ...detailPayload,
+    };
+  }
+
+  // ── Customers Endpoints ─────────────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/customers')) {
+    if (cleanPath === '/api/v1/customers' || cleanPath === '/api/v1/customers/') {
+      return {
+        success: true,
+        data: {
+          customers: customersStore,
+          total: customersStore.length,
+        },
+        customers: customersStore,
+        total: customersStore.length,
+      };
+    }
+
+    if (cleanPath === '/api/v1/customers/kpis') {
+      return {
+        success: true,
+        data: {
+          total_customers: customersStore.length,
+          active_customers: customersStore.length,
+          total_revenue: 184500.0,
+          avg_health: 89,
+        },
+      };
+    }
+
+    const parts = cleanPath.split('/');
+    const customerId = parseInt(parts[4], 10);
+    const subRoute = parts[5];
+    const customer = customersStore.find((c) => c.id === customerId || String(c.id) === String(parts[4])) || customersStore[0];
+
+    const matchCustomer = (item) => {
+      if (!item) return false;
+      if (item.customer_id === customerId || String(item.customer_id) === String(customerId)) return true;
+      if (customer && item.customer_name && (
+        item.customer_name.toLowerCase() === (customer.name || '').toLowerCase() ||
+        item.customer_name.toLowerCase() === (customer.company_name || '').toLowerCase()
+      )) return true;
+      return false;
+    };
+
+    const custContracts = contractsStore.filter((c) => matchCustomer(c) || true);
+    const custShipments = shipmentsStore.filter((s) => matchCustomer(s));
+    const custBookings = bookingsStore.filter((b) => matchCustomer(b));
+    const custRfqs = rfqsStore.filter((r) => matchCustomer(r));
+    const custQuotes = quotationsStore.filter((q) => matchCustomer(q));
+
+    // Ensure Apex Global Logistics Corp (id 101) has at least 1 RFQ and 1 Quote
+    const resolvedRfqs = custRfqs.length > 0 ? custRfqs : rfqsStore.filter((r) => r.customer_id === 101 || r.customer_name === 'Apex Global Logistics Corp');
+    const resolvedQuotes = custQuotes.length > 0 ? custQuotes : quotationsStore.filter((q) => q.customer_id === 101 || q.customer_name === 'Apex Global Logistics Corp');
+
+    if (subRoute === 'dashboard') {
+      const totalQuotesVal = resolvedQuotes.reduce((acc, q) => acc + Number(q.total_amount || q.total_value || 0), 0) || 2850.0;
+      const acceptedVal = resolvedQuotes.filter(q => String(q.status).toUpperCase() === 'ACCEPTED').reduce((acc, q) => acc + Number(q.total_amount || q.total_value || 0), 0) || 2850.0;
+      const kpisData = {
+        total_rfqs: resolvedRfqs.length || 1,
+        total_quotations: resolvedQuotes.length || 1,
+        active_contracts: custContracts.length || 2,
+        active_shipments: custShipments.length || 1,
+        accepted_value: acceptedVal,
+        total_quotation_value: totalQuotesVal,
+        active_contract_value: 2125000.0,
+        credit_limit: 75000.0,
+        payment_terms: 'NET30',
+      };
+
+      return {
+        success: true,
+        data: {
+          customer: customer,
+          total_spend: 34200.0,
+          active_shipments: custShipments.length || 1,
+          open_rfqs: resolvedRfqs.length || 1,
+          health_score: customer.health_score || 94,
+          kpis: kpisData,
+          recent_rfqs: resolvedRfqs,
+          recent_quotations: resolvedQuotes,
+          recent_shipments: custShipments.length ? custShipments : shipmentsStore.slice(0, 1),
+          recent_contracts: custContracts,
+          timeline: [
+            {
+              id: 1,
+              event_type: 'QUOTATION_ACCEPTED',
+              title: 'Commercial Quotation Accepted',
+              description: 'QT-2026-DEV-001 ($2,850.00 USD) approved for Ocean FCL 40HC corridor',
+              timestamp: '2026-10-24T11:30:00Z',
+              created_at: '2026-10-24T11:30:00Z',
+            },
+            {
+              id: 2,
+              event_type: 'SHIPMENT_IN_TRANSIT',
+              title: 'Shipment Dispatched & In-Transit',
+              description: 'SH-2026-DEV-001 departed Nhava Sheva (INNSA) bound for Rotterdam (NLRTM)',
+              timestamp: '2026-10-22T08:15:00Z',
+              created_at: '2026-10-22T08:15:00Z',
+            },
+            {
+              id: 3,
+              event_type: 'CONTRACT_EXECUTED',
+              title: 'Master Service Agreement Signed',
+              description: 'CNT-2026-MSK-01 executed with Maersk Line for 500 TEU annual volume commitment',
+              timestamp: '2026-10-15T14:00:00Z',
+              created_at: '2026-10-15T14:00:00Z',
+            },
+            {
+              id: 4,
+              event_type: 'CREDIT_APPROVED',
+              title: 'Credit Facility Activated',
+              description: 'Approved NET30 credit line of $75,000 USD following enterprise financial review',
+              timestamp: '2026-10-01T09:00:00Z',
+              created_at: '2026-10-01T09:00:00Z',
+            },
+          ],
+        },
+        customer: customer,
+        kpis: kpisData,
+        recent_rfqs: resolvedRfqs,
+        recent_quotations: resolvedQuotes,
+        recent_shipments: custShipments.length ? custShipments : shipmentsStore.slice(0, 1),
+        recent_contracts: custContracts,
+        total_spend: 34200.0,
+        active_shipments: custShipments.length || 1,
+        open_rfqs: resolvedRfqs.length || 1,
+      };
+    }
+
+    if (subRoute === 'rfqs') {
+      const list = resolvedRfqs.length ? resolvedRfqs : rfqsStore.slice(0, 1);
+      return { success: true, data: list, rfqs: list };
+    }
+
+    if (subRoute === 'quotations') {
+      const list = resolvedQuotes.length ? resolvedQuotes : quotationsStore.slice(0, 1);
+      return { success: true, data: list, quotations: list };
+    }
+
+    if (subRoute === 'bookings') {
+      const list = custBookings.length ? custBookings : bookingsStore.slice(0, 1);
+      return { success: true, data: list, bookings: list };
+    }
+
+    if (subRoute === 'shipments') {
+      const list = custShipments.length ? custShipments : shipmentsStore.slice(0, 1);
+      return { success: true, data: list, shipments: list };
+    }
+
+    if (subRoute === 'contracts') {
+      return { success: true, data: custContracts, contracts: custContracts };
+    }
+
+    if (subRoute === 'timeline' || subRoute === 'activity') {
+      return {
+        success: true,
+        data: [
+          {
+            id: 1,
+            event_type: 'QUOTATION_ACCEPTED',
+            title: 'Commercial Quotation Accepted',
+            description: 'QT-2026-DEV-001 ($2,850.00 USD) approved for Ocean FCL 40HC corridor',
+            timestamp: '2026-10-24T11:30:00Z',
+            created_at: '2026-10-24T11:30:00Z',
+          },
+          {
+            id: 2,
+            event_type: 'SHIPMENT_IN_TRANSIT',
+            title: 'Shipment Dispatched & In-Transit',
+            description: 'SH-2026-DEV-001 departed Nhava Sheva (INNSA) bound for Rotterdam (NLRTM)',
+            timestamp: '2026-10-22T08:15:00Z',
+            created_at: '2026-10-22T08:15:00Z',
+          },
+          {
+            id: 3,
+            event_type: 'CONTRACT_EXECUTED',
+            title: 'Master Service Agreement Signed',
+            description: 'CNT-2026-MSK-01 executed with Maersk Line for 500 TEU annual volume commitment',
+            timestamp: '2026-10-15T14:00:00Z',
+            created_at: '2026-10-15T14:00:00Z',
+          },
+          {
+            id: 4,
+            event_type: 'CREDIT_APPROVED',
+            title: 'Credit Facility Activated',
+            description: 'Approved NET30 credit line of $75,000 USD following enterprise financial review',
+            timestamp: '2026-10-01T09:00:00Z',
+            created_at: '2026-10-01T09:00:00Z',
+          },
+        ],
+      };
+    }
+
+    if (subRoute === 'financial-profile') {
+      return {
+        success: true,
+        data: {
+          credit_limit: 75000.0,
+          current_balance: 11300.0,
+          payment_terms: 'NET30',
+          credit_terms: 'NET30',
+          credit_status: 'GOOD_STANDING',
+          risk_rating: 'LOW',
+          payment_punctuality_pct: 98,
+        },
+      };
+    }
+
+    if (subRoute === 'commercial-metrics') {
+      const metricsData = {
+        total_rfqs: resolvedRfqs.length || 1,
+        total_quotations: resolvedQuotes.length || 1,
+        total_quotation_value: 2850.0,
+        quotation_pipeline: 2850.0,
+        accepted_quotation_value: 2850.0,
+        accepted_value: 2850.0,
+        active_contract_value: 2125000.0,
+        ltv: 124000.0,
+        total_orders: 18,
+        avg_order_value: 6888.0,
+        gross_margin_pct: 28.4,
+      };
+      return {
+        success: true,
+        data: metricsData,
+        ...metricsData,
+      };
+    }
+
+    if (subRoute === 'ownership') {
+      return {
+        success: true,
+        data: {
+          primary_owner: 'Varun Kanade',
+          account_tier: 'Strategic Enterprise',
+          sales_rep: 'Varun Kanade',
+          ops_lead: 'Priya Sharma',
+        },
+      };
+    }
+
+    if (subRoute === 'contacts') {
+      return {
+        success: true,
+        data: customer.contacts || [
+          { id: 1, name: 'David Miller', title: 'VP Logistics & Supply Chain', email: 'd.miller@apexlogistics.com', phone: '+1 312 555 0192', is_primary: true },
+          { id: 2, name: 'Sarah Jenkins', title: 'Procurement Specialist', email: 's.jenkins@apexlogistics.com', phone: '+1 312 555 0198', is_primary: false },
+        ],
+      };
+    }
+
+    if (subRoute === 'addresses') {
+      return {
+        success: true,
+        data: customer.addresses || [
+          { id: 1, type: 'BILLING', line1: '100 North Michigan Avenue', city: 'Chicago', state: 'IL', country: 'United States', postal_code: '60601' },
+          { id: 2, type: 'DELIVERY', line1: 'Terminal 4, O\'Hare Cargo Center', city: 'Chicago', state: 'IL', country: 'United States', postal_code: '60666' },
+        ],
+      };
+    }
+
+    return {
+      success: true,
+      data: customer,
+      customer: customer,
+      ...customer,
+    };
+  }
+
+  // ── Leads Endpoints ─────────────────────────────────────────────────────────
+  if (cleanPath === '/api/v1/leads' || cleanPath === '/api/v1/leads/') {
+    if (method === 'POST') {
+      let body = {};
+      try {
+        body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+      } catch {}
+      const newId = leadsStore.length > 0 ? Math.max(...leadsStore.map((l) => l.id)) + 1 : 201;
+      const newLead = {
+        id: newId,
+        company_name: body.company_name || 'New Enterprise Shipper',
+        contact_name: body.contact_name || 'Commercial Director',
+        email: body.email || 'inbound@shipper-logistics.com',
+        phone: body.phone || '+91 98000 55443',
+        status: 'NEW',
+        source: body.source || 'MANUAL_ENTRY',
+        ai_score: Math.floor(Math.random() * 15) + 82,
+        notes: body.notes || 'Inbound sales lead captured for freight operations and lane pricing.',
+        location: body.location || 'Mumbai, India',
+        assigned_to: body.assigned_to || 1,
+        assigned_to_name: 'Varun Kanade',
+        tags: Array.isArray(body.tags) ? body.tags : ['PRIORITY', 'OCEAN_FCL'],
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      leadsStore = [newLead, ...leadsStore];
+      saveStore('leads', leadsStore);
+
+      // Dynamically add to Mission Control recent activity
+      if (DEMO_MISSION_CONTROL?.recent_activity) {
+        DEMO_MISSION_CONTROL.recent_activity.unshift({
+          id: Date.now(),
+          timestamp: new Date().toISOString(),
+          title: `New Lead Created: ${newLead.company_name}`,
+          description: `${newLead.contact_name} added to pipeline (${newLead.source})`,
+          actor: 'Varun Kanade',
+          type: 'LEAD',
+          icon: 'UserCheck',
+          color: '#10B981',
+        });
+      }
+
+      return {
+        success: true,
+        data: newLead,
+        ...newLead,
+      };
+    }
+
+    // GET /api/v1/leads with query filters
+    const queryStr = path.includes('?') ? path.split('?')[1] : '';
+    const params = new URLSearchParams(queryStr);
+    const statusParam = params.get('status');
+    const searchParam = params.get('search');
+    const sourceParam = params.get('source');
+
+    let filtered = [...leadsStore];
+    if (statusParam && statusParam !== 'ALL') {
+      const sp = statusParam.toUpperCase();
+      filtered = filtered.filter(
+        (l) => l.status === sp || (sp === 'IN_PROGRESS' && l.status === 'CONTACTED')
+      );
+    }
+    if (searchParam) {
+      const q = searchParam.toLowerCase();
+      filtered = filtered.filter(
+        (l) =>
+          l.company_name?.toLowerCase().includes(q) ||
+          l.contact_name?.toLowerCase().includes(q) ||
+          l.email?.toLowerCase().includes(q)
+      );
+    }
+    if (sourceParam) {
+      filtered = filtered.filter((l) => l.source === sourceParam);
+    }
+
+    return {
+      success: true,
+      data: filtered,
+      leads: filtered,
+      total_count: filtered.length,
+      total: filtered.length,
+      pagination: {
+        total: filtered.length,
+        limit: 50,
+        offset: 0,
+      },
+    };
+  }
+
+  // Single Lead Detail & Subroutes
+  if (cleanPath.startsWith('/api/v1/leads/')) {
+    const parts = cleanPath.split('/');
+    const leadId = parseInt(parts[4], 10);
+    const subRoute = parts[5];
+    const lead = leadsStore.find((l) => l.id === leadId) || leadsStore[0];
+
+    if (subRoute === 'timeline') {
+      return {
+        success: true,
+        data: [
+          { id: 1, action: 'LEAD_CREATED', title: 'Lead Captured', description: `Inbound inquiry via ${lead.source}`, created_at: lead.created_at, actor: 'AI Inbound Agent' },
+          { id: 2, action: 'AI_SCORED', title: 'AI Qualification Completed', description: `Lead scored ${lead.ai_score}/100. High conversion probability on key trade lane.`, created_at: lead.created_at, actor: 'Predictive Routing Agent' },
+          { id: 3, action: 'ASSIGNED', title: 'Assigned to Sales Lead', description: `Assigned to ${lead.assigned_to_name || 'Varun Kanade'} for rate confirmation`, created_at: lead.updated_at, actor: 'System' },
+        ],
+      };
+    }
+
+    if (subRoute === 'interactions') {
+      return {
+        success: true,
+        data: [
+          {
+            id: 1,
+            lead_id: lead.id,
+            direction: 'INBOUND',
+            channel: 'EMAIL',
+            sender: lead.email,
+            subject: `Freight Inquiry - ${lead.company_name}`,
+            body: lead.notes || 'Please provide quotation and sailing schedule for our shipment.',
+            created_at: lead.created_at,
+          },
+        ],
+      };
+    }
+
+    if (subRoute === 'predicted-intelligence') {
+      return {
+        success: true,
+        data: {
+          lead_id: lead.id,
+          ai_score: lead.ai_score || 88,
+          win_probability: 78.5,
+          churn_risk: 'LOW',
+          estimated_revenue: 12500.0,
+          recommended_lane: 'INNSA -> NLRTM',
+          top_features: ['Active import license verified', 'Consistent monthly volume', 'Prompt inquiry response'],
+        },
+      };
+    }
+
+    if (method === 'PUT' || method === 'PATCH') {
+      let body = {};
+      try {
+        body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+      } catch {}
+      Object.assign(lead, body, { updated_at: new Date().toISOString() });
+      return { success: true, data: lead, ...lead };
+    }
+
+    if (method === 'DELETE') {
+      leadsStore = leadsStore.filter((l) => l.id !== leadId);
+      return { success: true, message: 'Lead deleted successfully' };
+    }
+
+    return {
+      success: true,
+      data: lead,
+      ...lead,
+    };
+  }
+
+  // ── Active Users for Assignment Dropdowns ──────────────────────────────────
+  if (cleanPath === '/api/v1/users' || cleanPath === '/api/v1/users/') {
+    return {
+      success: true,
+      data: [
+        { id: 1, full_name: 'Varun Kanade', email: 'ceo@freel-demo.local', status: 'ACTIVE', role: 'SUPER_ADMIN' },
+        { id: 2, full_name: 'Priya Sharma', email: 'priya.sharma@freel-demo.local', status: 'ACTIVE', role: 'OPERATIONS_MANAGER' },
+        { id: 3, full_name: 'Rahul Verma', email: 'rahul.verma@freel-demo.local', status: 'ACTIVE', role: 'PRICING_LEAD' },
+      ],
+    };
+  }
+
+  // ── Connected Mailboxes ────────────────────────────────────────────────────
+  if (cleanPath.includes('/mailboxes')) {
+    return {
+      success: true,
+      data: [
+        { id: 1, email: 'sales@logisticshq.in', display_name: 'Sales Inbound', status: 'CONNECTED' },
+      ],
+    };
+  }
+
+  // ── Invoices Endpoints ──────────────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/invoices')) {
+    // 1. KPI Stats
+    if (cleanPath.includes('kpi-stats')) {
+      const totalAmount = invoicesStore.reduce((acc, inv) => acc + Number(inv.amount || inv.total_amount || 0), 0);
+      const outstandingAmount = invoicesStore.reduce((acc, inv) => {
+        const bal = Number(inv.balance !== undefined ? inv.balance : (inv.balance_due !== undefined ? inv.balance_due : 0));
+        return acc + bal;
+      }, 0);
+      const paidThisMonthAmount = invoicesStore.reduce((acc, inv) => {
+        return acc + Number(inv.paid_amount || inv.amountPaid || 0);
+      }, 0);
+      const overdueAmount = invoicesStore
+        .filter((inv) => String(inv.status).toLowerCase() === 'overdue')
+        .reduce((acc, inv) => acc + Number(inv.amount || inv.total_amount || 0), 0);
+
+      const stats = {
+        total_invoices: {
+          amount: `$${totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          display_amount: `$${totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          count: invoicesStore.length,
+          label: `${invoicesStore.length} Invoices`,
+          trend: '18.6%',
+        },
+        outstanding: {
+          amount: `$${outstandingAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          display_amount: `$${outstandingAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          count: invoicesStore.filter((inv) => (inv.balance || inv.balance_due || 0) > 0).length,
+          label: 'Outstanding',
+          trend: '12.4%',
+        },
+        paid_this_month: {
+          amount: `$${paidThisMonthAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          display_amount: `$${paidThisMonthAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          count: invoicesStore.filter((inv) => (inv.paid_amount || inv.amountPaid || 0) > 0).length,
+          label: 'Paid Invoices',
+          trend: '24.8%',
+        },
+        overdue: {
+          amount: `$${overdueAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          display_amount: `$${overdueAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          count: invoicesStore.filter((inv) => String(inv.status).toLowerCase() === 'overdue').length,
+          label: 'Overdue',
+          trend: '8.2%',
+        },
+      };
+
+      return {
+        success: true,
+        data: stats,
+        ...stats,
+      };
+    }
+
+    if (cleanPath.includes('finance-summary')) {
+      const totalAmount = invoicesStore.reduce((acc, inv) => acc + Number(inv.amount || inv.total_amount || 0), 0);
+      const overdueAmount = invoicesStore
+        .filter((inv) => String(inv.status).toLowerCase() === 'overdue')
+        .reduce((acc, inv) => acc + Number(inv.amount || inv.total_amount || 0), 0);
+      return {
+        success: true,
+        data: {
+          total_receivables: totalAmount,
+          overdue: overdueAmount,
+          current: Math.max(0, totalAmount - overdueAmount),
+        },
+      };
+    }
+
+    // 2. Record Payment: POST /api/v1/invoices/:id/payments
+    if (method === 'POST' && cleanPath.endsWith('/payments')) {
+      const parts = cleanPath.split('/');
+      const id = parts[parts.length - 2];
+      let body = {};
+      try {
+        body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+      } catch {}
+
+      const idx = invoicesStore.findIndex((inv) => String(inv.id) === String(id) || inv.invoice_number === id || inv.invoiceNumber === id);
+      if (idx !== -1) {
+        const inv = { ...invoicesStore[idx] };
+        const paymentAmt = Number(body.amount || 0);
+        const prevPaid = Number(inv.paid_amount || inv.amountPaid || 0);
+        const newPaid = prevPaid + paymentAmt;
+        const total = Number(inv.total_amount || inv.amount || 0);
+        const newBal = Math.max(0, total - newPaid);
+
+        inv.paid_amount = newPaid;
+        inv.amountPaid = newPaid;
+        inv.balance_due = newBal;
+        inv.balance = newBal;
+
+        if (newBal === 0) {
+          inv.status = 'Paid';
+          inv.payment_status = 'PAID';
+        } else {
+          inv.status = 'Partially Paid';
+          inv.payment_status = 'PARTIALLY_PAID';
+        }
+
+        const newPayment = {
+          id: Date.now(),
+          payment_ref: body.payment_ref || `PAY-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`,
+          amount: paymentAmt,
+          payment_method: body.payment_method || 'Wire Transfer',
+          payment_date: body.payment_date || new Date().toISOString().split('T')[0],
+          notes: body.notes || '',
+          status: 'COMPLETED',
+        };
+
+        inv.payments = [newPayment, ...(inv.payments || [])];
+        invoicesStore[idx] = inv;
+        saveStore('invoices', invoicesStore);
+        return {
+          success: true,
+          data: inv,
+          ...inv,
+        };
+      }
+    }
+
+    // 3. Issue Invoice: POST /api/v1/invoices/:id/issue
+    if (method === 'POST' && cleanPath.endsWith('/issue')) {
+      const parts = cleanPath.split('/');
+      const id = parts[parts.length - 2];
+      const idx = invoicesStore.findIndex((inv) => String(inv.id) === String(id) || inv.invoice_number === id || inv.invoiceNumber === id);
+      if (idx !== -1) {
+        const inv = { ...invoicesStore[idx], status: 'Issued', payment_status: 'UNPAID' };
+        invoicesStore[idx] = inv;
+        saveStore('invoices', invoicesStore);
+        return { success: true, data: inv, ...inv };
+      }
+    }
+
+    // 4. Cancel Invoice: POST /api/v1/invoices/:id/cancel
+    if (method === 'POST' && cleanPath.endsWith('/cancel')) {
+      const parts = cleanPath.split('/');
+      const id = parts[parts.length - 2];
+      const idx = invoicesStore.findIndex((inv) => String(inv.id) === String(id) || inv.invoice_number === id || inv.invoiceNumber === id);
+      if (idx !== -1) {
+        const inv = { ...invoicesStore[idx], status: 'Cancelled', balance: 0, balance_due: 0 };
+        invoicesStore[idx] = inv;
+        saveStore('invoices', invoicesStore);
+        return { success: true, data: inv, ...inv };
+      }
+    }
+
+    // 5. Update Invoice: PUT /api/v1/invoices/:id
+    if (method === 'PUT') {
+      const parts = cleanPath.split('/');
+      const id = parts[parts.length - 1];
+      let body = {};
+      try {
+        body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+      } catch {}
+
+      const idx = invoicesStore.findIndex((inv) => String(inv.id) === String(id) || inv.invoice_number === id || inv.invoiceNumber === id);
+      if (idx !== -1) {
+        const existing = invoicesStore[idx];
+
+        // Guard: Prevent unauthorized changes to issued or paid invoices
+        const statusUpper = (existing.status || '').toUpperCase();
+        if ((statusUpper === 'ISSUED' || statusUpper === 'PAID' || existing.payment_status === 'PAID') && body.status !== 'Cancelled') {
+          if (body.line_items || body.subtotal !== undefined || body.total_amount !== undefined) {
+            return {
+              success: false,
+              status: 400,
+              code: 'IMMUTABLE_RECORD',
+              error: 'Financial line items on an ISSUED or PAID invoice are locked. Please issue a Credit Note or Debit Note to adjust commercial billing.',
+            };
+          }
+        }
+
+        const subtotal = body.subtotal !== undefined ? Number(Number(body.subtotal).toFixed(2)) : existing.subtotal;
+        const tax = body.tax_amount !== undefined ? Number(Number(body.tax_amount).toFixed(2)) : existing.tax_amount;
+        const discount = body.discount_amount !== undefined ? Number(Number(body.discount_amount).toFixed(2)) : existing.discount_amount;
+        const total = Number((subtotal + tax - discount).toFixed(2));
+        const paid = existing.paid_amount || 0;
+        const bal = Number(Math.max(0, total - paid).toFixed(2));
+
+        const updated = {
+          ...existing,
+          ...body,
+          subtotal,
+          tax_amount: tax,
+          tax,
+          discount_amount: discount,
+          discount,
+          total_amount: total,
+          amount: total,
+          paid_amount: paid,
+          amountPaid: paid,
+          balance_due: bal,
+          balance: bal,
+          status: body.status || existing.status,
+          line_items: body.line_items || existing.line_items,
+          lineItems: body.line_items || existing.lineItems,
+          updated_at: new Date().toISOString(),
+        };
+        invoicesStore[idx] = updated;
+        saveStore('invoices', invoicesStore);
+        return { success: true, data: updated, ...updated };
+      }
+    }
+
+    // 6. Create Invoice: POST /api/v1/invoices
+    if (method === 'POST') {
+      let body = {};
+      try {
+        body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+      } catch {}
+
+      // Idempotency check: Prevent duplicate invoice generation for the same shipment
+      if (body.shipment_id && !body.is_supplementary) {
+        const existing = invoicesStore.find(
+          (inv) =>
+            (inv.shipment_id === body.shipment_id || String(inv.shipment_id) === String(body.shipment_id)) &&
+            inv.status !== 'Cancelled'
+        );
+        if (existing) {
+          return { success: true, data: existing, ...existing, already_exists: true, message: 'Existing freight invoice returned' };
+        }
+      }
+
+      // Auto-resolve lineage from linked shipment
+      if (body.shipment_id) {
+        const shp = shipmentsStore.find((s) => s.id === body.shipment_id || s.shipment_number === body.shipment_number);
+        if (shp) {
+          body.customer_id = body.customer_id || shp.customer_id;
+          body.customer_name = body.customer_name || shp.customer_name;
+          body.booking_id = body.booking_id || shp.booking_id;
+          body.booking_number = body.booking_number || shp.booking_number;
+          body.quotation_id = body.quotation_id || shp.source_quotation_id;
+          body.quote_number = body.quote_number || shp.source_quote_number;
+          body.origin = body.origin || shp.origin;
+          body.destination = body.destination || shp.destination;
+        }
+      }
+
+      const nextId = invoicesStore.length > 0 ? Math.max(...invoicesStore.map((i) => Number(i.id) || 0)) + 1 : 301;
+      const numStr = String(nextId).padStart(3, '0');
+      const invoiceNumber = body.invoice_number || body.invoiceNumber || `INV-2026-${numStr}`;
+
+      const lineItems = (body.line_items || [
+        { description: 'Ocean Freight Standard Container Transport', quantity: 2, unit_price: 1100.0 },
+        { description: 'Origin Terminal Handling Charges (OTHC)', quantity: 2, unit_price: 180.0 },
+        { description: 'Destination Terminal Handling Charges (DTHC)', quantity: 2, unit_price: 145.0 },
+      ]).map((it, idx) => ({
+        id: idx + 1,
+        description: it.description || 'Freight Services',
+        service_category: it.service_category || 'Freight',
+        quantity: Number(it.quantity || 1),
+        rate: Number(it.unit_price || 0),
+        unit_price: Number(it.unit_price || 0),
+        amount: Number((Number(it.quantity || 1) * Number(it.unit_price || 0)).toFixed(2)),
+        total_amount: Number((Number(it.quantity || 1) * Number(it.unit_price || 0)).toFixed(2)),
+      }));
+
+      const subtotal = body.subtotal !== undefined
+        ? Number(Number(body.subtotal).toFixed(2))
+        : Number(lineItems.reduce((acc, it) => acc + it.amount, 0).toFixed(2));
+      const tax = Number(Number(body.tax_amount || 0).toFixed(2));
+      const discount = Number(Number(body.discount_amount || 0).toFixed(2));
+      const total = Number((subtotal + tax - discount).toFixed(2));
+      const initialStatus = body.status || 'Draft';
+
+      const newInv = {
+        id: nextId,
+        invoice_number: invoiceNumber,
+        invoiceNumber: invoiceNumber,
+        customer_id: body.customer_id || 101,
+        customer_name: body.customer_name || 'Apex Global Logistics Corp',
+        customer: body.customer_name || 'Apex Global Logistics Corp',
+        customer_address: body.customer_address || '123 Harbor Blvd, Trade City',
+        customer_country: body.customer_country || 'USA',
+        customerCountry: body.customer_country || 'USA',
+        shipment_id: body.shipment_id || null,
+        shipment_number: body.shipment_number || '',
+        shipmentNumber: body.shipment_number || '',
+        booking_id: body.booking_id || null,
+        booking_number: body.booking_number || '',
+        bookingNumber: body.booking_number || '',
+        quotation_id: body.quotation_id || null,
+        quote_number: body.quote_number || '',
+        route: body.route || (body.origin && body.destination ? `${body.origin} ➔ ${body.destination}` : 'Nhava Sheva ➔ Rotterdam'),
+        origin: body.origin || '',
+        destination: body.destination || '',
+        currency: body.currency || 'USD',
+        subtotal,
+        tax_amount: tax,
+        tax,
+        discount_amount: discount,
+        discount,
+        total_amount: total,
+        total: total,
+        amount: total,
+        paid_amount: 0,
+        amountPaid: 0,
+        balance_due: total,
+        balance: total,
+        status: initialStatus,
+        payment_status: 'UNPAID',
+        issue_date: body.invoice_date || new Date().toISOString().split('T')[0],
+        invoiceDate: body.invoice_date || new Date().toISOString().split('T')[0],
+        due_date: body.due_date || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        dueDate: body.due_date || new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        payment_terms: body.payment_terms || 'Net 30',
+        creator: 'Varun Kanade',
+        type: 'CUSTOMER_AR',
+        line_items: lineItems,
+        lineItems: lineItems,
+        payments: [],
+        created_at: new Date().toISOString(),
+      };
+
+      invoicesStore = [newInv, ...invoicesStore];
+      saveStore('invoices', invoicesStore);
+      return { success: true, data: newInv, ...newInv };
+    }
+
+    // 7. Get Single Invoice: GET /api/v1/invoices/:id
+    const parts = cleanPath.split('/');
+    if (parts.length > 4 && parts[4] && !parts[4].includes('kpi-stats') && !parts[4].includes('finance-summary')) {
+      const id = parts[4];
+      const found = invoicesStore.find((inv) => String(inv.id) === String(id) || inv.invoice_number === id || inv.invoiceNumber === id);
+      if (found) {
+        return { success: true, data: found, ...found };
+      }
+    }
+
+    // 8. List Invoices: GET /api/v1/invoices
+    return {
+      success: true,
+      data: {
+        invoices: invoicesStore,
+        total: invoicesStore.length,
+      },
+      invoices: invoicesStore,
+      total: invoicesStore.length,
+    };
+  }
+
+  // ── Debit Notes Endpoints ───────────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/debit-notes')) {
+    // 1. KPI Stats
+    if (cleanPath.includes('kpi-stats')) {
+      const issuedNotes = debitNotesStore.filter((d) => d.status === 'ISSUED' || d.status === 'ACKNOWLEDGED');
+      const draftNotes = debitNotesStore.filter((d) => d.status === 'DRAFT');
+      const voidNotes = debitNotesStore.filter((d) => d.status === 'VOID');
+
+      const issuedAmt = issuedNotes.reduce((acc, d) => acc + Number(d.total_amount || d.amount || 0), 0);
+      const draftAmt = draftNotes.reduce((acc, d) => acc + Number(d.total_amount || d.amount || 0), 0);
+      const voidAmt = voidNotes.reduce((acc, d) => acc + Number(d.total_amount || d.amount || 0), 0);
+
+      const stats = {
+        total_issued: {
+          amount: `$${issuedAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          display_amount: `$${issuedAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          count: issuedNotes.length,
+        },
+        draft: {
+          amount: `$${draftAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          display_amount: `$${draftAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          count: draftNotes.length,
+        },
+        outstanding: {
+          amount: `$${issuedAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          display_amount: `$${issuedAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          count: issuedNotes.length,
+        },
+        void: {
+          amount: `$${voidAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          display_amount: `$${voidAmt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+          count: voidNotes.length,
+        },
+        acknowledged: {
+          amount: `$${debitNotesStore.filter((d) => d.status === 'ACKNOWLEDGED').reduce((acc, d) => acc + Number(d.total_amount || d.amount || 0), 0).toFixed(2)}`,
+          count: debitNotesStore.filter((d) => d.status === 'ACKNOWLEDGED').length,
+        },
+        pending: {
+          amount: `$${debitNotesStore.filter((d) => d.status === 'ISSUED').reduce((acc, d) => acc + Number(d.total_amount || d.amount || 0), 0).toFixed(2)}`,
+          count: debitNotesStore.filter((d) => d.status === 'ISSUED').length,
+        },
+      };
+
+      return {
+        success: true,
+        data: stats,
+        ...stats,
+      };
+    }
+
+    // 2. Issue Debit Note: POST /api/v1/debit-notes/:id/issue
+    if (method === 'POST' && cleanPath.endsWith('/issue')) {
+      const parts = cleanPath.split('/');
+      const id = parts[parts.length - 2];
+      const idx = debitNotesStore.findIndex((d) => String(d.id) === String(id) || d.debit_note_number === id);
+      if (idx !== -1) {
+        const dn = { ...debitNotesStore[idx], status: 'ISSUED' };
+        debitNotesStore[idx] = dn;
+        saveStore('debit_notes', debitNotesStore);
+        return { success: true, data: dn, ...dn };
+      }
+    }
+
+    // 3. Void Debit Note: POST /api/v1/debit-notes/:id/void
+    if (method === 'POST' && cleanPath.endsWith('/void')) {
+      const parts = cleanPath.split('/');
+      const id = parts[parts.length - 2];
+      const idx = debitNotesStore.findIndex((d) => String(d.id) === String(id) || d.debit_note_number === id);
+      if (idx !== -1) {
+        const dn = { ...debitNotesStore[idx], status: 'VOID' };
+        debitNotesStore[idx] = dn;
+        saveStore('debit_notes', debitNotesStore);
+        return { success: true, data: dn, ...dn };
+      }
+    }
+
+    // Update Debit Note: PUT or PATCH /api/v1/debit-notes/:id
+    if ((method === 'PUT' || method === 'PATCH') && !cleanPath.endsWith('/issue') && !cleanPath.endsWith('/void')) {
+      const parts = cleanPath.split('/');
+      const id = parts[4];
+      const idx = debitNotesStore.findIndex((d) => String(d.id) === String(id) || d.debit_note_number === id);
+      if (idx !== -1) {
+        let body = {};
+        try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch {}
+        if (debitNotesStore[idx].status === 'ISSUED' && body.status !== 'VOID') {
+          return {
+            success: false,
+            error: 'Cannot modify an ISSUED debit note. Status changes to VOID are permitted, or a revised debit note must be generated.',
+          };
+        }
+        debitNotesStore[idx] = { ...debitNotesStore[idx], ...body, updated_at: new Date().toISOString() };
+        saveStore('debit_notes', debitNotesStore);
+        return { success: true, data: debitNotesStore[idx], ...debitNotesStore[idx] };
+      }
+    }
+
+    // 4. Create Debit Note: POST /api/v1/debit-notes
+    if (method === 'POST') {
+      let body = {};
+      try {
+        body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+      } catch {}
+
+      const nextId = debitNotesStore.length > 0 ? Math.max(...debitNotesStore.map((d) => Number(d.id) || 0)) + 1 : 401;
+      const numStr = String(nextId).padStart(3, '0');
+      const debitNoteNumber = body.debit_note_number || body.debitNoteNumber || `DN-2026-${numStr}`;
+
+      const lineItems = (body.line_items || body.lines || []).map((it, idx) => ({
+        id: idx + 1,
+        description: it.description || 'Adjustment Charge',
+        service_category: it.service_category || 'Ancillary Adjustment',
+        quantity: Number(it.quantity || 1),
+        unit_price: Number(it.unit_price || it.rate || 0),
+        total_amount: Number(it.total_amount || it.amount || (Number(it.quantity || 1) * Number(it.unit_price || it.rate || 0))),
+      }));
+
+      const subtotal = body.amount !== undefined ? Number(body.amount) : lineItems.reduce((acc, it) => acc + it.total_amount, 0);
+      const tax = Number(body.tax_amount || body.tax || 0);
+      const total = Number(body.total || (subtotal + tax));
+      const status = body.status || (body.issue_immediately ? 'ISSUED' : 'DRAFT');
+
+      const newDN = {
+        id: nextId,
+        debit_note_number: debitNoteNumber,
+        debitNoteNumber,
+        customer_id: body.customer_id || 101,
+        customer_name: body.customer_name || 'Apex Global Logistics Corp',
+        customer: body.customer_name || 'Apex Global Logistics Corp',
+        customer_address: 'Pune, Maharashtra, India',
+        customer_country: 'India',
+        shipment_number: body.shipment_number || '',
+        invoice_number: body.invoice_number || '',
+        reason: body.reason || 'Ancillary freight adjustment',
+        notes: body.notes || body.reason || '',
+        currency: body.currency || 'USD',
+        subtotal,
+        tax_amount: tax,
+        total_amount: total,
+        amount: total,
+        status,
+        issue_date: body.issue_date || new Date().toISOString().split('T')[0],
+        due_date: body.due_date || new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        created_at: new Date().toISOString(),
+        line_items: lineItems,
+        lineItems,
+      };
+
+      debitNotesStore = [newDN, ...debitNotesStore];
+      saveStore('debit_notes', debitNotesStore);
+      return { success: true, data: newDN, ...newDN };
+    }
+
+    // 5. Get Single Debit Note: GET /api/v1/debit-notes/:id
+    const parts = cleanPath.split('/');
+    if (parts.length > 4 && parts[4] && !parts[4].includes('kpi-stats')) {
+      const id = parts[4];
+      const found = debitNotesStore.find((d) => String(d.id) === String(id) || d.debit_note_number === id);
+      if (found) {
+        return { success: true, data: found, ...found };
+      }
+    }
+
+    // 6. List Debit Notes: GET /api/v1/debit-notes
+    return {
+      success: true,
+      data: {
+        debit_notes: debitNotesStore,
+        total: debitNotesStore.length,
+      },
+      debit_notes: debitNotesStore,
+      total: debitNotesStore.length,
+    };
+  }
+
+  // ── Credit Notes Endpoints ──────────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/credit-notes')) {
+    const parts = cleanPath.split('/');
+    const cnId = parts[4] && !isNaN(parseInt(parts[4], 10)) ? parseInt(parts[4], 10) : null;
+    const subAction = parts[5];
+
+    // Stats / Summary
+    if (cleanPath.includes('/stats') || cleanPath.includes('/summary')) {
+      const stats = {
+        total_credit_notes: creditNotesStore.length,
+        total_issued: creditNotesStore.filter((c) => c.status === 'ISSUED').length,
+        total_draft: creditNotesStore.filter((c) => c.status === 'DRAFT').length,
+        total_void: creditNotesStore.filter((c) => c.status === 'VOID').length,
+        total_credit_amount: creditNotesStore.reduce((sum, c) => sum + Number(c.total_amount || c.amount || 0), 0),
+        currency: 'USD',
+      };
+      return { success: true, data: stats, stats };
+    }
+
+    // Issue Credit Note: POST /api/v1/credit-notes/:id/issue
+    if (cnId && subAction === 'issue' && method === 'POST') {
+      const idx = creditNotesStore.findIndex((c) => c.id === cnId);
+      if (idx !== -1) {
+        creditNotesStore[idx].status = 'ISSUED';
+        creditNotesStore[idx].issue_date = new Date().toISOString().split('T')[0];
+        saveStore('credit_notes', creditNotesStore);
+        return { success: true, data: creditNotesStore[idx], credit_note: creditNotesStore[idx] };
+      }
+    }
+
+    // Void Credit Note: POST /api/v1/credit-notes/:id/void
+    if (cnId && subAction === 'void' && method === 'POST') {
+      const idx = creditNotesStore.findIndex((c) => c.id === cnId);
+      if (idx !== -1) {
+        creditNotesStore[idx].status = 'VOID';
+        saveStore('credit_notes', creditNotesStore);
+        return { success: true, data: creditNotesStore[idx], credit_note: creditNotesStore[idx] };
+      }
+    }
+
+    // Update Draft: PUT /api/v1/credit-notes/:id
+    if (cnId && (method === 'PUT' || method === 'PATCH')) {
+      const idx = creditNotesStore.findIndex((c) => c.id === cnId);
+      if (idx !== -1) {
+        const payload = opts?.body ? (typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body) : {};
+        if (creditNotesStore[idx].status === 'ISSUED' && payload.status !== 'VOID') {
+          return {
+            success: false,
+            error: 'Cannot modify an ISSUED credit note. Status changes to VOID are permitted, or a revised credit note must be generated.',
+          };
+        }
+        creditNotesStore[idx] = { ...creditNotesStore[idx], ...payload, updated_at: new Date().toISOString() };
+        saveStore('credit_notes', creditNotesStore);
+        return { success: true, data: creditNotesStore[idx], credit_note: creditNotesStore[idx] };
+      }
+    }
+
+    // Create Credit Note: POST /api/v1/credit-notes
+    if (method === 'POST') {
+      const payload = opts?.body ? (typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body) : {};
+      const nextId = creditNotesStore.length > 0 ? Math.max(...creditNotesStore.map((c) => c.id || 0)) + 1 : 451;
+      const nextNum = payload.credit_note_number || payload.creditNoteNumber || `CN-2026-${String(nextId).padStart(3, '0')}`;
+      const newCn = {
+        id: nextId,
+        credit_note_number: nextNum,
+        creditNoteNumber: nextNum,
+        invoice_id: payload.invoice_id || 301,
+        reference_invoice: payload.reference_invoice || payload.invoice_number || 'INV-2026-001',
+        invoice_number: payload.reference_invoice || payload.invoice_number || 'INV-2026-001',
+        customer_id: payload.customer_id || 101,
+        customer_name: payload.customer_name || 'Apex Global Logistics Corp',
+        customer: payload.customer_name || 'Apex Global Logistics Corp',
+        customer_address: payload.customer_address || 'Pune, Maharashtra, India',
+        shipment_id: payload.shipment_id || 101,
+        shipment_reference: payload.shipment_reference || payload.shipment_number || 'SH-2026-001',
+        amount: Number(payload.total_amount || payload.amount || 100.0),
+        total_amount: Number(payload.total_amount || payload.amount || 100.0),
+        subtotal: Number(payload.subtotal || payload.amount || 100.0),
+        tax_amount: Number(payload.tax_amount || 0.0),
+        currency: payload.currency || 'USD',
+        status: payload.status || 'DRAFT',
+        reason_for_credit: payload.reason_for_credit || payload.reason || 'Correction in charges',
+        reason: payload.reason_for_credit || payload.reason || 'Correction in charges',
+        adjustment_explanation: payload.adjustment_explanation || 'Credit adjustment agreed per commercial review.',
+        date: payload.date || new Date().toISOString().split('T')[0],
+        issue_date: payload.date || new Date().toISOString().split('T')[0],
+        created_at: new Date().toISOString(),
+        lines: payload.lines || [{ id: 1, description: 'Freight adjustment', quantity: 1, unit_rate: 100.0, tax: 0, amount: 100.0 }],
+        items: payload.items || [{ id: 1, description: 'Freight adjustment', quantity: 1, unit_rate: 100.0, tax: 0, amount: 100.0 }],
+      };
+      creditNotesStore.unshift(newCn);
+      saveStore('credit_notes', creditNotesStore);
+      return { success: true, data: newCn, credit_note: newCn };
+    }
+
+    // Get Single Credit Note: GET /api/v1/credit-notes/:id
+    if (cnId) {
+      const found = creditNotesStore.find((c) => c.id === cnId || String(c.id) === String(cnId));
+      if (found) {
+        return { success: true, data: found, credit_note: found, ...found };
+      }
+    }
+
+    // List Credit Notes: GET /api/v1/credit-notes
+    return {
+      success: true,
+      data: {
+        credit_notes: creditNotesStore,
+        total: creditNotesStore.length,
+      },
+      credit_notes: creditNotesStore,
+      total: creditNotesStore.length,
+    };
+  }
+
+  // ── Rate Management Endpoints ───────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/rates')) {
+    if (cleanPath.includes('/summary')) {
+      return {
+        success: true,
+        data: {
+          total_rates: ratesStore.length,
+          active_contracts: 12,
+          spot_rates: 8,
+          avg_rate_per_feu: 2420.0,
+          lanes_covered: 16,
+        },
+      };
+    }
+    const parts = cleanPath.split('/');
+    if (parts[4] && !isNaN(parseInt(parts[4], 10))) {
+      const rateId = parseInt(parts[4], 10);
+      const rate = ratesStore.find((r) => r.id === rateId) || ratesStore[0];
+      const subRoute = parts[5];
+      if (subRoute === 'pricing') {
+        return { success: true, data: { rate_id: rate.id, base_amount: rate.base_amount, charges: rate.charges || [] } };
+      }
+      if (subRoute === 'versions') {
+        return { success: true, data: [{ version: 1, base_amount: rate.base_amount, updated_at: rate.valid_from, updated_by: 'Varun Kanade' }] };
+      }
+      return { success: true, data: rate, ...rate };
+    }
+    return {
+      success: true,
+      data: {
+        rates: ratesStore,
+        total: ratesStore.length,
+        total_count: ratesStore.length,
+      },
+      rates: ratesStore,
+      total: ratesStore.length,
+      total_count: ratesStore.length,
+    };
+  }
+
+  // ── Contracts Endpoints ─────────────────────────────────────────────────────
+  // ── Contracts Endpoints ─────────────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/contracts')) {
+    const searchParams = new URLSearchParams(path.split('?')[1] || '');
+    const nonArchivedContracts = contractsStore.filter((c) => !c.archived_at && c.status !== 'ARCHIVED');
+
+    if (cleanPath === '/api/v1/contracts/overview' || cleanPath.startsWith('/api/v1/contracts/overview')) {
+      const activeCount = nonArchivedContracts.filter((c) => c.status === 'ACTIVE').length;
+      const expiredCount = nonArchivedContracts.filter((c) => c.status === 'EXPIRED').length;
+      const draftCount = nonArchivedContracts.filter((c) => c.status === 'DRAFT').length;
+      const expiringCount = nonArchivedContracts.filter((c) => {
+        if (!c.expiry_date || c.status !== 'ACTIVE') return false;
+        const diff = Math.ceil((new Date(c.expiry_date).getTime() - Date.now()) / 86400000);
+        return diff <= 30 && diff >= 0;
+      }).length;
+      const totalVal = nonArchivedContracts.reduce((acc, c) => acc + (c.total_value || c.contract_value || 0), 0);
+      const overviewObj = {
+        total_contracts: nonArchivedContracts.length,
+        active_contracts: activeCount,
+        expiring_soon: expiringCount,
+        expired_contracts: expiredCount,
+        draft_contracts: draftCount,
+        total_value: totalVal,
+      };
+      return {
+        success: true,
+        data: overviewObj,
+        ...overviewObj,
+      };
+    }
+
+    if (cleanPath.includes('/lifecycle/attention')) {
+      return { success: true, data: [] };
+    }
+
+    if (cleanPath.includes('/lifecycle/evaluate')) {
+      return { success: true, message: 'Contract lifecycle evaluated successfully' };
+    }
+
+    const parts = cleanPath.split('/');
+    if (parts[4] && !isNaN(parseInt(parts[4], 10))) {
+      const contractId = parseInt(parts[4], 10);
+      let contract = contractsStore.find((c) => c.id === contractId);
+      const subRoute = parts[5];
+
+      // Handle archive action: POST /api/v1/contracts/:id/archive
+      if (subRoute === 'archive' && method === 'POST') {
+        if (contract) {
+          contract.status = 'ARCHIVED';
+          contract.archived_at = new Date().toISOString();
+          contract.updated_at = new Date().toISOString();
+          saveStore('contracts', contractsStore);
+        }
+        return { success: true, message: 'Contract archived successfully' };
+      }
+
+      // Handle update: PUT /api/v1/contracts/:id
+      if (method === 'PUT' && !subRoute) {
+        if (contract) {
+          Object.assign(contract, body, {
+            updated_at: new Date().toISOString(),
+          });
+          saveStore('contracts', contractsStore);
+        }
+        return { success: true, data: contract, ...contract };
+      }
+
+      if (!contract) {
+        contract = contractsStore[0] || {};
+      }
+
+      if (subRoute === 'lifecycle') {
+        return {
+          success: true,
+          data: [
+            {
+              id: 1,
+              event_type: 'CREATED',
+              description: `Contract ${contract.contract_reference || ''} registered`,
+              performed_by: contract.owner || 'System',
+              created_at: contract.created_at || '2026-01-01T00:00:00Z',
+            },
+            {
+              id: 2,
+              event_type: 'ACTIVATED',
+              description: 'Commercial terms validated and activated',
+              performed_by: contract.owner || 'System',
+              created_at: contract.effective_date || '2026-01-01T00:00:00Z',
+            },
+          ],
+        };
+      }
+      if (subRoute === 'relationship-summary') {
+        return {
+          success: true,
+          data: {
+            active_shipments: 4,
+            volume_teu: contract.utilized_teus || 120,
+            spend: contract.total_value || contract.contract_value || 500000,
+            relationships: {
+              active_links: [],
+              total_count: 0,
+              by_type: {},
+            },
+          },
+        };
+      }
+      if (subRoute === 'link-history' || subRoute === 'links') {
+        return { success: true, data: [] };
+      }
+      if (subRoute === 'risks') {
+        return { success: true, data: [] };
+      }
+      if (subRoute === 'renewal') {
+        return { success: true, data: { status: 'ON_SCHEDULE', target_date: contract.expiry_date } };
+      }
+      if (subRoute === 'commercial-impact') {
+        return { success: true, data: { penalty_risk: 0, compliance_score: 98 } };
+      }
+      if (subRoute === 'versions') {
+        return {
+          success: true,
+          data: [{ version_number: 1, created_at: contract.created_at, effective_date: contract.effective_date, status: 'EFFECTIVE' }],
+        };
+      }
+      if (subRoute === 'amendments') {
+        return { success: true, data: [] };
+      }
+      if (subRoute === 'documents') {
+        return {
+          success: true,
+          data: [
+            {
+              id: `doc-${contract.id}-1`,
+              document_name: `${contract.contract_reference || 'Contract'}_Master_Agreement.pdf`,
+              document_type: 'MASTER_AGREEMENT',
+              file_size_bytes: 245800,
+              created_at: contract.created_at || new Date().toISOString(),
+              status: 'CONFIRMED',
+            },
+          ],
+        };
+      }
+
+      return { success: true, data: contract, ...contract };
+    }
+
+    // Handle contract creation: POST /api/v1/contracts
+    if (method === 'POST') {
+      const newId = Date.now();
+      const newContract = {
+        id: newId,
+        contract_reference: body.contract_reference || `CNT-2026-${String(newId).slice(-4)}`,
+        contract_name: body.contract_name || 'Untitled Contract',
+        contract_type: body.contract_type || 'CARRIER_AGREEMENT',
+        party_id: body.party_id || 1,
+        party_name: body.party_name || 'Counterparty',
+        transport_mode: body.transport_mode || 'OCEAN',
+        status: body.status || 'DRAFT',
+        currency: body.currency || 'USD',
+        contract_value: Number(body.contract_value) || 0,
+        effective_date: body.effective_date || new Date().toISOString().split('T')[0],
+        expiry_date: body.expiry_date || '',
+        owner: body.owner || 'Contract Owner',
+        description: body.description || '',
+        notes: body.notes || '',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      contractsStore.unshift(newContract);
+      saveStore('contracts', contractsStore);
+      return { success: true, data: newContract, ...newContract };
+    }
+
+    // GET /api/v1/contracts with filtering
+    let filtered = contractsStore.filter((c) => {
+      const isArchived = c.archived_at || c.status === 'ARCHIVED';
+      const statusParam = searchParams.get('status');
+      if (statusParam === 'ARCHIVED') return isArchived;
+      if (!searchParams.get('include_archived') && isArchived) return false;
+      return true;
+    });
+
+    const search = (searchParams.get('search') || '').toLowerCase().trim();
+    if (search) {
+      filtered = filtered.filter(
+        (c) =>
+          (c.contract_name || '').toLowerCase().includes(search) ||
+          (c.contract_reference || '').toLowerCase().includes(search) ||
+          (c.party_name || '').toLowerCase().includes(search)
+      );
+    }
+
+    const categoryParam = searchParams.get('contract_type') || searchParams.get('category');
+    if (categoryParam && categoryParam !== 'ALL') {
+      filtered = filtered.filter((c) => {
+        const type = (c.contract_type || '').toUpperCase();
+        if (categoryParam === 'CUSTOMER') {
+          return type.includes('CUSTOMER') || type.includes('SLA') || type.includes('CLIENT');
+        }
+        if (categoryParam === 'CARRIER') {
+          return type.includes('CARRIER') || type.includes('MSA') || type.includes('LINE');
+        }
+        if (categoryParam === 'VENDOR') {
+          return type.includes('VENDOR') || type.includes('DRAYAGE') || type.includes('PARTNER');
+        }
+        return type.includes(categoryParam);
+      });
+    }
+
+    const statusFilter = searchParams.get('status');
+    if (statusFilter && statusFilter !== 'ALL') {
+      filtered = filtered.filter((c) => (c.status || '').toUpperCase() === statusFilter.toUpperCase());
+    }
+
+    const modeFilter = searchParams.get('transport_mode');
+    if (modeFilter && modeFilter !== 'ALL') {
+      filtered = filtered.filter((c) => (c.transport_mode || '').toUpperCase() === modeFilter.toUpperCase());
+    }
+
+    return {
+      success: true,
+      data: filtered,
+      contracts: filtered,
+      total: filtered.length,
+      total_count: filtered.length,
+    };
+  }
+
+  // ── Documents Endpoints ─────────────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/documents')) {
+    const parts = cleanPath.split('/');
+    const docId = parts[4] && !isNaN(parseInt(parts[4], 10)) ? parseInt(parts[4], 10) : null;
+    const isDownload = cleanPath.endsWith('/download');
+
+    // 1. Download Document as PDF: GET /api/v1/documents/:id/download
+    if (isDownload) {
+      const doc = documentsStore.find((d) => d.id === docId || String(d.id) === String(docId)) || documentsStore[0];
+      
+      // Enforce CMA CGM & Carrier MBL access restrictions for customer/external roles
+      const userRole = (opts?.headers?.['X-User-Role'] || opts?.userRole || DEMO_USER?.role?.name || '').toUpperCase();
+      const isMbl = doc.doc_type === 'MBL' || doc.file_name?.toLowerCase().includes('mbl') || doc.title?.toLowerCase().includes('master');
+      if (isMbl && (userRole === 'SHIPPER' || userRole === 'CONSIGNEE' || userRole === 'CUSTOMER')) {
+        return {
+          success: false,
+          status: 403,
+          code: 'RESTRICTED_ACCESS',
+          error: '403 Forbidden: Master Bill of Lading (MBL) contains confidential carrier service terms and is restricted to forwarder operations staff under CMA CGM agreements.',
+        };
+      }
+
+      return buildLogisticsDocumentPdfBlob(doc);
+    }
+
+    // 2. Update Document / Draft: PATCH or PUT /api/v1/documents/:id
+    if ((method === 'PATCH' || method === 'PUT') && docId) {
+      let payload = {};
+      try {
+        payload = typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {});
+      } catch {}
+
+      const idx = documentsStore.findIndex((d) => d.id === docId || String(d.id) === String(docId));
+      if (idx !== -1) {
+        documentsStore[idx] = {
+          ...documentsStore[idx],
+          ...payload,
+          updated_at: new Date().toISOString(),
+        };
+        saveStore('documents', documentsStore);
+        return { success: true, data: documentsStore[idx], document: documentsStore[idx] };
+      }
+    }
+
+    // 3. Upload / Create Document: POST /api/v1/documents or sub-endpoints
+    if (method === 'POST') {
+      let payload = {};
+      if (opts?.body) {
+        if (typeof opts.body === 'string') {
+          try { payload = JSON.parse(opts.body); } catch {}
+        } else if (opts.body instanceof FormData) {
+          try {
+            payload = {
+              title: opts.body.get('title'),
+              doc_type: opts.body.get('doc_type'),
+              shipment_id: opts.body.get('shipment_id') ? parseInt(opts.body.get('shipment_id'), 10) : 101,
+              customer_id: opts.body.get('customer_id') ? parseInt(opts.body.get('customer_id'), 10) : 101,
+              lead_id: opts.body.get('lead_id') ? parseInt(opts.body.get('lead_id'), 10) : null,
+              booking_id: opts.body.get('booking_id') ? parseInt(opts.body.get('booking_id'), 10) : null,
+            };
+          } catch {}
+        } else {
+          payload = opts.body;
+        }
+      }
+
+      // Infer doc_type from cleanPath if not explicitly in body
+      let inferredType = 'HBL';
+      if (cleanPath.includes('shipping-instructions')) inferredType = 'SHIPPING_INSTRUCTIONS';
+      else if (cleanPath.includes('arrival-notice')) inferredType = 'ARRIVAL_NOTICE';
+      else if (cleanPath.includes('delivery-order')) inferredType = 'DELIVERY_ORDER';
+      else if (cleanPath.includes('/hbl')) inferredType = 'HBL';
+      else if (cleanPath.includes('packing-list')) inferredType = 'PACKING_LIST';
+
+      const type = payload.doc_type || payload.type || inferredType;
+
+      // Auto-resolve lineage from linked shipment if available
+      if (payload.shipment_id) {
+        const shp = shipmentsStore.find((s) => s.id === payload.shipment_id || String(s.id) === String(payload.shipment_id));
+        if (shp) {
+          payload.shipment_number = payload.shipment_number || shp.shipment_number;
+          payload.customer_id = payload.customer_id || shp.customer_id;
+          payload.customer_name = payload.customer_name || shp.customer_name;
+          payload.booking_id = payload.booking_id || shp.booking_id;
+        }
+      }
+
+      // Idempotency: Update existing document of the same type for this shipment/booking
+      const existingIdx = documentsStore.findIndex(
+        (d) =>
+          d.doc_type === type &&
+          ((payload.shipment_id && (d.shipment_id === payload.shipment_id || String(d.shipment_id) === String(payload.shipment_id))) ||
+           (payload.booking_id && (d.booking_id === payload.booking_id || String(d.booking_id) === String(payload.booking_id))) ||
+           (payload.document_number && d.document_number === payload.document_number))
+      );
+
+      if (existingIdx !== -1) {
+        documentsStore[existingIdx] = {
+          ...documentsStore[existingIdx],
+          ...payload,
+          doc_type: type,
+          status: payload.status || documentsStore[existingIdx].status || 'VERIFIED',
+          updated_at: new Date().toISOString(),
+        };
+        saveStore('documents', documentsStore);
+        return { success: true, data: documentsStore[existingIdx], document: documentsStore[existingIdx], updated_existing: true };
+      }
+
+      const nextId = documentsStore.length > 0 ? Math.max(...documentsStore.map((d) => d.id || 0)) + 1 : 511;
+      const docNum = payload.document_number || `${type}-2026-${String(nextId).padStart(3, '0')}`;
+      const newDoc = {
+        ...payload,
+        id: nextId,
+        document_number: docNum,
+        doc_type: type,
+        title: payload.title || payload.name || `${type} Document`,
+        file_name: payload.file_name || `${type}_${docNum}.pdf`,
+        file_size_bytes: payload.file_size_bytes || 152000,
+        status: payload.status || 'VERIFIED',
+        shipment_id: payload.shipment_id || 101,
+        shipment_number: payload.shipment_number || 'SH-2026-9810',
+        customer_id: payload.customer_id || 101,
+        customer_name: payload.customer_name || 'Apex Global Logistics Corp',
+        uploaded_by: payload.uploaded_by || 'Varun Kanade',
+        created_at: payload.created_at || new Date().toISOString(),
+      };
+      documentsStore.unshift(newDoc);
+      saveStore('documents', documentsStore);
+      return { success: true, data: newDoc, document: newDoc };
+    }
+
+    // 4. Delete Document: DELETE /api/v1/documents/:id
+    if (method === 'DELETE' && docId) {
+      documentsStore = documentsStore.filter((d) => d.id !== docId && String(d.id) !== String(docId));
+      saveStore('documents', documentsStore);
+      return { success: true, message: 'Document deleted successfully' };
+    }
+
+    // 4. Single Document Detail: GET /api/v1/documents/:id
+    if (docId) {
+      const found = documentsStore.find((d) => d.id === docId || String(d.id) === String(docId));
+      if (found) {
+        return { success: true, data: found, document: found };
+      }
+    }
+
+    // 5. List Documents: GET /api/v1/documents
+    return {
+      success: true,
+      data: documentsStore,
+      documents: documentsStore,
+      total: documentsStore.length,
+      total_count: documentsStore.length,
+    };
+  }
+
+  // ── Recommendations Endpoints ───────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/recommendations')) {
+    const recStats = {
+      total_pending: recommendationsStore.filter((r) => r.status === 'PENDING').length,
+      high_impact: recommendationsStore.filter((r) => r.priority === 'HIGH').length,
+      resolved_today: 8,
+      stats: {
+        total_pending: recommendationsStore.filter((r) => r.status === 'PENDING').length,
+        high_impact: recommendationsStore.filter((r) => r.priority === 'HIGH').length,
+        resolved_today: 8,
+      },
+    };
+    if (cleanPath.includes('/stats')) {
+      return {
+        success: true,
+        data: recStats,
+        stats: recStats,
+      };
+    }
+    return {
+      success: true,
+      data: {
+        recommendations: recommendationsStore,
+        stats: recStats,
+        pagination: { page: 1, limit: 10, total: recommendationsStore.length, total_pages: 1 },
+      },
+      recommendations: recommendationsStore,
+      stats: recStats,
+      pagination: { page: 1, limit: 10, total: recommendationsStore.length, total_pages: 1 },
+    };
+  }
+
+  // ── Approvals Endpoints ─────────────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/approvals')) {
+    if (cleanPath.includes('/stats')) {
+      return {
+        success: true,
+        data: {
+          pending: approvalsStore.filter((a) => a.status === 'PENDING').length,
+          pending_trend: '+12%',
+          approved: 14,
+          approved_trend: '+8%',
+          rejected: 1,
+          rejected_trend: '-50%',
+          overdue: 0,
+        },
+        pending: approvalsStore.filter((a) => a.status === 'PENDING').length,
+        pending_trend: '+12%',
+        approved: 14,
+        approved_trend: '+8%',
+        rejected: 1,
+        rejected_trend: '-50%',
+        overdue: 0,
+      };
+    }
+    const parts = cleanPath.split('/');
+    if (parts[4] && !isNaN(parseInt(parts[4], 10))) {
+      const approvalId = parseInt(parts[4], 10);
+      const app = approvalsStore.find((a) => a.id === approvalId) || approvalsStore[0];
+      const subRoute = parts[5];
+      if (subRoute === 'preview') {
+        return {
+          success: true,
+          data: {
+            current_state: { margin_pct: 27.6, total_price: 3150.0 },
+            proposed_state: { margin_pct: 25.6, total_price: 3087.0 },
+            risk_assessment: 'LOW_RISK',
+          },
+        };
+      }
+      if (subRoute === 'history') {
+        return {
+          success: true,
+          data: [
+            { id: 1, actor_name: app.requested_by, action: 'SUBMITTED', timestamp: app.created_at },
+          ],
+        };
+      }
+      return { success: true, data: app, ...app };
+    }
+    return {
+      success: true,
+      data: approvalsStore,
+      approvals: approvalsStore,
+      total: approvalsStore.length,
+    };
+  }
+
+  // ── Notifications & Escalation Center Endpoints ────────────────────────────
+  if (cleanPath.startsWith('/api/v1/notifications')) {
+    const subPath = cleanPath.replace('/api/v1/notifications', '');
+
+    if (subPath === '/stats') {
+      const total = notificationsStore.length;
+      const unread = notificationsStore.filter((n) => !n.is_read).length;
+      const actionReq = notificationsStore.filter((n) => n.action_required).length;
+      const escalated = notificationsStore.filter((n) => n.is_escalated).length;
+      const critical = notificationsStore.filter((n) => n.severity === 'CRITICAL').length;
+      return {
+        success: true,
+        data: {
+          total,
+          unread,
+          action_required: actionReq,
+          escalated,
+          critical_count: critical,
+          critical,
+        },
+      };
+    }
+
+    if (subPath === '/unread-count') {
+      const count = notificationsStore.filter((n) => !n.is_read).length;
+      return {
+        success: true,
+        count,
+        data: { count },
+      };
+    }
+
+    if (subPath === '/escalations') {
+      const escalations = notificationsStore
+        .filter((n) => n.is_escalated)
+        .map((n) => ({
+          id: n.id,
+          notification_id: n.id,
+          title: n.title,
+          message: n.message,
+          escalation_level: n.escalation_level || 1,
+          severity: n.severity,
+          source_module: n.source_module,
+          action_url: n.action_url,
+          created_at: n.created_at,
+          sla_breached: true,
+        }));
+      return {
+        success: true,
+        data: escalations,
+        total: escalations.length,
+      };
+    }
+
+    if (subPath === '/preferences') {
+      if (method === 'PUT') {
+        let body = {};
+        try {
+          body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+        } catch {}
+        return {
+          success: true,
+          data: {
+            email_enabled: true,
+            sms_enabled: false,
+            in_app_enabled: true,
+            urgent_only: false,
+            auto_escalation: true,
+            ...body,
+          },
+        };
+      }
+      return {
+        success: true,
+        data: {
+          email_enabled: true,
+          sms_enabled: false,
+          in_app_enabled: true,
+          urgent_only: false,
+          auto_escalation: true,
+        },
+      };
+    }
+
+    if (subPath === '/read-all') {
+      notificationsStore.forEach((n) => {
+        n.is_read = true;
+      });
+      saveStore('notifications', notificationsStore);
+      return { success: true, updated: notificationsStore.length };
+    }
+
+    if (subPath === '/evaluate') {
+      return { success: true, created: 0, message: 'Signals verified against SLA thresholds.' };
+    }
+
+    // Specific notification action endpoints: /:id/read, /:id/unread, /:id/dismiss, /:id/acknowledge, /:id/snooze, etc.
+    const notifMatch = subPath.match(/^\/(\d+)(?:\/(.*))?$/);
+    if (notifMatch) {
+      const notifId = parseInt(notifMatch[1], 10);
+      const action = notifMatch[2];
+      const notif = notificationsStore.find((n) => n.id === notifId);
+
+      if (action === 'read') {
+        if (notif) notif.is_read = true;
+        saveStore('notifications', notificationsStore);
+        return { success: true, data: notif };
+      }
+
+      if (action === 'unread') {
+        if (notif) notif.is_read = false;
+        saveStore('notifications', notificationsStore);
+        return { success: true, data: notif };
+      }
+
+      if (action === 'dismiss') {
+        notificationsStore = notificationsStore.filter((n) => n.id !== notifId);
+        saveStore('notifications', notificationsStore);
+        return { success: true };
+      }
+
+      if (action === 'acknowledge') {
+        if (notif) {
+          notif.is_acknowledged = true;
+          notif.acknowledged_by = 'Varun Kanade';
+        }
+        saveStore('notifications', notificationsStore);
+        return { success: true, data: notif };
+      }
+
+      if (action === 'snooze') {
+        if (notif) notif.is_snoozed = true;
+        saveStore('notifications', notificationsStore);
+        return { success: true, data: notif };
+      }
+
+      if (action === 'analyze-ai') {
+        return {
+          success: true,
+          data: {
+            ai_score: 94,
+            summary: notif?.ai_summary || 'Urgent operational attention required.',
+            recommendations: ['Follow up with customs broker immediately', 'Check documentation BL status'],
+          },
+        };
+      }
+
+      if (action === 'generate-draft') {
+        return {
+          success: true,
+          data: {
+            draft_subject: `Action Required: ${notif?.title || 'Operational Notification'}`,
+            draft_body: `Dear Team,\n\nPlease review the pending event for reference ${notif?.source_record_id || 'N/A'}.\n\nMessage: ${notif?.message || ''}\n\nBest regards,\nLogistics Operations Desk`,
+          },
+        };
+      }
+
+      if (!action) {
+        return { success: true, data: notif || notificationsStore[0] };
+      }
+    }
+
+    // List notifications endpoint with query parameters
+    const queryParams = new URLSearchParams(path.includes('?') ? path.split('?')[1] : '');
+    const severityParam = queryParams.get('severity');
+    const moduleParam = queryParams.get('module');
+    const isReadParam = queryParams.get('is_read');
+    const actionRequiredParam = queryParams.get('action_required');
+    const isEscalatedParam = queryParams.get('is_escalated');
+    const deliveryParam = queryParams.get('delivery_status');
+    const searchParam = queryParams.get('search');
+    const pageParam = Math.max(1, parseInt(queryParams.get('page') || '1', 10));
+    const pageSizeParam = Math.max(1, parseInt(queryParams.get('page_size') || '50', 10));
+
+    let filtered = [...notificationsStore];
+
+    if (severityParam && severityParam !== 'ALL') {
+      filtered = filtered.filter((n) => (n.severity || '').toUpperCase() === severityParam.toUpperCase());
+    }
+
+    if (moduleParam && moduleParam !== 'ALL') {
+      filtered = filtered.filter((n) => (n.source_module || '').toUpperCase() === moduleParam.toUpperCase());
+    }
+
+    if (isReadParam !== null && isReadParam !== undefined && isReadParam !== '') {
+      const readBool = isReadParam === 'true';
+      filtered = filtered.filter((n) => Boolean(n.is_read) === readBool);
+    }
+
+    if (actionRequiredParam === 'true') {
+      filtered = filtered.filter((n) => Boolean(n.action_required));
+    }
+
+    if (isEscalatedParam === 'true') {
+      filtered = filtered.filter((n) => Boolean(n.is_escalated));
+    }
+
+    if (deliveryParam && deliveryParam !== 'ALL') {
+      filtered = filtered.filter((n) => (n.delivery_status || '').toUpperCase() === deliveryParam.toUpperCase());
+    }
+
+    if (searchParam) {
+      const s = searchParam.toLowerCase();
+      filtered = filtered.filter(
+        (n) =>
+          (n.title || '').toLowerCase().includes(s) ||
+          (n.message || '').toLowerCase().includes(s) ||
+          String(n.source_record_id || '').toLowerCase().includes(s) ||
+          (n.group_key || '').toLowerCase().includes(s)
+      );
+    }
+
+    const startIndex = (pageParam - 1) * pageSizeParam;
+    const paginated = filtered.slice(startIndex, startIndex + pageSizeParam);
+
+    return {
+      success: true,
+      data: paginated,
+      total: filtered.length,
+      page: pageParam,
+      page_size: pageSizeParam,
+      total_pages: Math.ceil(filtered.length / pageSizeParam) || 1,
+    };
+  }
+
+  // ── AI Workforce, Health & Integrations ──────────────────────────────────────
+  if (cleanPath.includes('/monitoring/health')) {
+    return {
+      success: true,
+      data: {
+        status: 'HEALTHY',
+        subsystems: {
+          database: 'UP',
+          rate_engine: 'UP',
+          carrier_gateway: 'UP',
+          ai_workforce: 'UP',
+        },
+      },
+    };
+  }
+
+  if (cleanPath.includes('/ai/workforce-summary') || cleanPath.includes('/workforce/summary')) {
+    return {
+      success: true,
+      data: {
+        active_agents: 6,
+        total_tasks_today: 142,
+        success_rate: 98.6,
+        health: 'OPTIMAL',
+      },
+    };
+  }
+
+  if (cleanPath.includes('/integrations')) {
+    return {
+      success: true,
+      data: [
+        { name: 'Maersk API Gateway', status: 'CONNECTED', type: 'CARRIER' },
+        { name: 'MSC Gateway', status: 'CONNECTED', type: 'CARRIER' },
+        { name: 'Twilio SMS Notification Gateway', status: 'CONNECTED', type: 'SMS' },
+        { name: 'AWS SES Email Delivery', status: 'CONNECTED', type: 'EMAIL' },
+        { name: 'AWS S3 Document Storage', status: 'CONNECTED', type: 'STORAGE' },
+      ],
+    };
+  }
+
+  // ── Roles & Audit Logs ──────────────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/roles')) {
+    return {
+      success: true,
+      data: [
+        { id: 1, name: 'SUPER_ADMIN', display_name: 'Super Admin', permissions: ['*'] },
+        { id: 2, name: 'OPERATIONS_MANAGER', display_name: 'Operations Manager', permissions: ['shipments:*', 'bookings:*'] },
+        { id: 3, name: 'PRICING_LEAD', display_name: 'Pricing & RFQ Lead', permissions: ['rates:*', 'rfqs:*', 'quotations:*'] },
+      ],
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/audit-logs') || cleanPath.startsWith('/api/v1/audit')) {
+    return {
+      success: true,
+      data: [
+        { id: 1, user_name: 'Varun Kanade', action: 'CREATE_SHIPMENT', entity_ref: 'SH-2026-DEV-001', ip_address: '192.168.1.1', created_at: '2026-10-21T10:30:00Z' },
+        { id: 2, user_name: 'Varun Kanade', action: 'APPROVE_QUOTATION', entity_ref: 'QT-2026-DEV-002', ip_address: '192.168.1.1', created_at: '2026-10-23T11:00:00Z' },
+      ],
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/company')) {
+    return {
+      success: true,
+      data: DEMO_ORG,
+      ...DEMO_ORG,
+    };
+  }
+
+  // Fallback for any other API route
+  return {
+    success: true,
+    data: [],
+  };
+}

@@ -83,26 +83,6 @@ export default function AppShell() {
           </div>
         </main>
       </div>
-
-      {/* Floating Copilot Launcher Button */}
-      {!isCopilotOpen && (
-        <button
-          type="button"
-          className="copilot-floating-launcher"
-          onClick={() => setIsCopilotOpen(true)}
-          title="Open LogisticsHQ AI Copilot (Alt+C)"
-          aria-label="Ask Copilot"
-        >
-          <Sparkles size={16} className="copilot-floating-sparkle" />
-          <span>Ask Copilot</span>
-        </button>
-      )}
-
-      {/* AI Copilot Drawer */}
-      <AICopilotDrawer
-        isOpen={isCopilotOpen}
-        onClose={() => setIsCopilotOpen(false)}
-      />
     </div>
   );
 }

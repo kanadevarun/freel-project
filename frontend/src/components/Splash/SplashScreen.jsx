@@ -42,7 +42,12 @@ export default function SplashScreen({ onComplete }) {
   }, [onComplete]);
 
   return (
-    <div className={`lhq-splash-overlay ${stage === 'exit' ? 'fade-out' : ''}`}>
+    <div
+      className={`lhq-splash-overlay ${stage === 'exit' ? 'fade-out' : ''}`}
+      onClick={onComplete}
+      title="Click to skip"
+      style={{ cursor: 'pointer' }}
+    >
       <div className="lhq-splash-ambient-glow" />
       <div className="lhq-splash-grid-mesh" />
       

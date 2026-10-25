@@ -34,6 +34,7 @@ import {
   UserCheck,
   ChevronDown,
   Info,
+  RotateCcw,
 } from 'lucide-react';
 import { notificationCenterService } from '../../../services/notificationCenterService';
 import './NotificationCenterPage.css';
@@ -1023,172 +1024,309 @@ export default function NotificationCenterPage() {
       {/* ── TAB 3: NOTIFICATION PREFERENCES ── */}
       {activeTab === 'preferences' && preferences && (
         <div className="notif-tab-content">
-          <div className="preferences-panel-card">
-            <div className="pref-header">
-              <h3 className="pref-title">In-App Notification Preferences</h3>
-              <p className="pref-desc">
-                Configure your minimum alert severity threshold and enabled module categories.
-              </p>
-            </div>
-
-            <form onSubmit={handleSavePreferences}>
-              <div className="pref-section">
-                <h4 className="pref-section-title">Thresholds & Delivery</h4>
-
-                <div className="pref-row">
-                  <div className="pref-row-info">
-                    <span className="pref-label">In-App Notifications</span>
-                    <span className="pref-help">Enable or pause the central notification center for your account.</span>
-                  </div>
-                  <label className="switch">
-                    <input
-                      type="checkbox"
-                      checked={preferences.in_app_enabled}
-                      onChange={(e) => setPreferences({ ...preferences, in_app_enabled: e.target.checked })}
-                    />
-                    <span className="slider round"></span>
-                  </label>
+          <div className="ncp-prefs-wrapper">
+            {/* Header & Quick Summary Banner */}
+            <div className="ncp-prefs-banner">
+              <div className="ncp-prefs-banner-content">
+                <div className="ncp-prefs-badge-row">
+                  <span className={`ncp-prefs-status-badge ${preferences.in_app_enabled ? 'active' : 'paused'}`}>
+                    <span className="ncp-status-dot"></span>
+                    {preferences.in_app_enabled ? 'In-App Notifications Active' : 'Notifications Paused'}
+                  </span>
+                  <span className="ncp-prefs-pill">
+                    Min Severity: <strong>{preferences.min_severity || 'INFORMATIONAL'}</strong>
+                  </span>
+                  <span className="ncp-prefs-pill">
+                    Scope: <strong>{preferences.assigned_only ? 'Assigned Items Only' : 'All Tenant Events'}</strong>
+                  </span>
                 </div>
-
-                <div className="pref-row">
-                  <div className="pref-row-info">
-                    <span className="pref-label">Minimum Severity Threshold</span>
-                    <span className="pref-help">Only receive notifications meeting or exceeding this severity level.</span>
-                  </div>
-                  <select
-                    className="pref-select"
-                    value={preferences.min_severity}
-                    onChange={(e) => setPreferences({ ...preferences, min_severity: e.target.value })}
-                  >
-                    <option value="INFORMATIONAL">Informational (All Notifications)</option>
-                    <option value="LOW">Low & Above</option>
-                    <option value="MEDIUM">Medium & Above</option>
-                    <option value="HIGH">High & Critical Only</option>
-                    <option value="CRITICAL">Critical Breaches Only</option>
-                  </select>
-                </div>
-
-                <div className="pref-row">
-                  <div className="pref-row-info">
-                    <span className="pref-label">Assigned Items Only</span>
-                    <span className="pref-help">Only notify me when an action or recommendation is assigned specifically to me.</span>
-                  </div>
-                  <label className="switch">
-                    <input
-                      type="checkbox"
-                      checked={preferences.assigned_only}
-                      onChange={(e) => setPreferences({ ...preferences, assigned_only: e.target.checked })}
-                    />
-                    <span className="slider round"></span>
-                  </label>
-                </div>
+                <h2 className="ncp-prefs-title">In-App Notification & Escalation Preferences</h2>
+                <p className="ncp-prefs-desc">
+                  Customize real-time alert thresholds, operational module subscriptions, and delivery triggers for your workspace.
+                </p>
               </div>
 
-              <div className="pref-section">
-                <h4 className="pref-section-title">Enabled Module Categories</h4>
-
-                <div className="pref-row">
-                  <div className="pref-row-info">
-                    <span className="pref-label">Approvals & Sign-offs</span>
-                    <span className="pref-help">Document, quotation, and human-in-the-loop review requests.</span>
-                  </div>
-                  <label className="switch">
-                    <input
-                      type="checkbox"
-                      checked={preferences.approvals_enabled}
-                      onChange={(e) => setPreferences({ ...preferences, approvals_enabled: e.target.checked })}
-                    />
-                    <span className="slider round"></span>
-                  </label>
-                </div>
-
-                <div className="pref-row">
-                  <div className="pref-row-info">
-                    <span className="pref-label">AI Automations & Background Jobs</span>
-                    <span className="pref-help">Failed jobs, partial executions, and schedule retries.</span>
-                  </div>
-                  <label className="switch">
-                    <input
-                      type="checkbox"
-                      checked={preferences.automations_enabled}
-                      onChange={(e) => setPreferences({ ...preferences, automations_enabled: e.target.checked })}
-                    />
-                    <span className="slider round"></span>
-                  </label>
-                </div>
-
-                <div className="pref-row">
-                  <div className="pref-row-info">
-                    <span className="pref-label">AI Operational Recommendations</span>
-                    <span className="pref-help">High-priority cost, routing, and carrier intelligence.</span>
-                  </div>
-                  <label className="switch">
-                    <input
-                      type="checkbox"
-                      checked={preferences.recommendations_enabled}
-                      onChange={(e) => setPreferences({ ...preferences, recommendations_enabled: e.target.checked })}
-                    />
-                    <span className="slider round"></span>
-                  </label>
-                </div>
-
-                <div className="pref-row">
-                  <div className="pref-row-info">
-                    <span className="pref-label">Finance & Overdue Collections</span>
-                    <span className="pref-help">Invoice overdue risk alerts and payment collections.</span>
-                  </div>
-                  <label className="switch">
-                    <input
-                      type="checkbox"
-                      checked={preferences.finance_enabled}
-                      onChange={(e) => setPreferences({ ...preferences, finance_enabled: e.target.checked })}
-                    />
-                    <span className="slider round"></span>
-                  </label>
-                </div>
-
-                <div className="pref-row">
-                  <div className="pref-row-info">
-                    <span className="pref-label">Operations & Shipment Exceptions</span>
-                    <span className="pref-help">Critical vessel delays, missed milestones, and tracking alerts.</span>
-                  </div>
-                  <label className="switch">
-                    <input
-                      type="checkbox"
-                      checked={preferences.operations_enabled}
-                      onChange={(e) => setPreferences({ ...preferences, operations_enabled: e.target.checked })}
-                    />
-                    <span className="slider round"></span>
-                  </label>
-                </div>
-
-                <div className="pref-row">
-                  <div className="pref-row-info">
-                    <span className="pref-label">Contracts & Document Compliance</span>
-                    <span className="pref-help">Contract expiration, rate extraction issues, and missing files.</span>
-                  </div>
-                  <label className="switch">
-                    <input
-                      type="checkbox"
-                      checked={preferences.compliance_enabled}
-                      onChange={(e) => setPreferences({ ...preferences, compliance_enabled: e.target.checked })}
-                    />
-                    <span className="slider round"></span>
-                  </label>
-                </div>
-              </div>
-
-              <div className="pref-footer">
+              <div className="ncp-prefs-banner-actions">
                 <button
-                  type="submit"
-                  className="notif-btn notif-btn-primary"
+                  type="button"
+                  className="ncp-btn ncp-btn-ghost"
+                  onClick={() => {
+                    setPreferences({
+                      in_app_enabled: true,
+                      min_severity: 'INFORMATIONAL',
+                      assigned_only: false,
+                      approvals_enabled: true,
+                      automations_enabled: true,
+                      recommendations_enabled: true,
+                      finance_enabled: true,
+                      operations_enabled: true,
+                      compliance_enabled: true,
+                    });
+                    showToast('Reset to recommended enterprise defaults');
+                  }}
+                  title="Reset to recommended defaults"
+                >
+                  <RotateCcw size={13} />
+                  <span>Reset Defaults</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="ncp-btn ncp-btn-primary"
+                  onClick={handleSavePreferences}
                   disabled={savingPrefs}
                 >
                   <Check size={14} />
-                  <span>{savingPrefs ? 'Saving...' : 'Save Preferences'}</span>
+                  <span>{savingPrefs ? 'Saving Settings...' : 'Save Preferences'}</span>
                 </button>
               </div>
-            </form>
+            </div>
+
+            {/* 2-Column Responsive Layout Grid */}
+            <div className="ncp-prefs-grid">
+              {/* Column 1: Delivery Rules & Trigger Thresholds */}
+              <div className="ncp-settings-card">
+                <div className="ncp-card-header">
+                  <div className="ncp-card-header-icon blue">
+                    <SlidersHorizontal size={18} />
+                  </div>
+                  <div>
+                    <h3 className="ncp-card-title">Delivery Channels & Thresholds</h3>
+                    <p className="ncp-card-subtitle">Control in-app alerts and minimum priority filters.</p>
+                  </div>
+                </div>
+
+                <div className="ncp-card-body">
+                  {/* Master In-App Notification Toggle */}
+                  <div className="ncp-setting-row">
+                    <div className="ncp-setting-info">
+                      <div className="ncp-setting-label-row">
+                        <span className="ncp-setting-title">In-App Notification Center</span>
+                        <span className={`ncp-state-tag ${preferences.in_app_enabled ? 'on' : 'off'}`}>
+                          {preferences.in_app_enabled ? 'Enabled' : 'Paused'}
+                        </span>
+                      </div>
+                      <p className="ncp-setting-desc">
+                        Enable or pause real-time notification alerts, top bar badge counts, and unread feeds for your account.
+                      </p>
+                    </div>
+                    <label className="ncp-switch">
+                      <input
+                        type="checkbox"
+                        checked={preferences.in_app_enabled}
+                        onChange={(e) => setPreferences({ ...preferences, in_app_enabled: e.target.checked })}
+                      />
+                      <span className="ncp-slider round"></span>
+                    </label>
+                  </div>
+
+                  {/* Minimum Severity Selector */}
+                  <div className="ncp-setting-row block-style">
+                    <div className="ncp-setting-info">
+                      <span className="ncp-setting-title">Minimum Severity Threshold</span>
+                      <p className="ncp-setting-desc">
+                        Only receive alerts meeting or exceeding this operational threshold. Lower-severity notifications will be filtered from your active feed.
+                      </p>
+                    </div>
+                    <div className="ncp-severity-picker">
+                      {[
+                        { val: 'INFORMATIONAL', label: 'All (Info+)', color: '#2563eb', desc: 'All notices' },
+                        { val: 'LOW', label: 'Low+', color: '#0d9488', desc: 'Routine updates' },
+                        { val: 'MEDIUM', label: 'Medium+', color: '#d97706', desc: 'Requires attention' },
+                        { val: 'HIGH', label: 'High+', color: '#ea580c', desc: 'Urgent risks' },
+                        { val: 'CRITICAL', label: 'Critical Only', color: '#dc2626', desc: 'SLA breaches' },
+                      ].map((sev) => (
+                        <button
+                          key={sev.val}
+                          type="button"
+                          className={`ncp-severity-chip ${preferences.min_severity === sev.val ? 'active' : ''}`}
+                          onClick={() => setPreferences({ ...preferences, min_severity: sev.val })}
+                        >
+                          <span className="ncp-chip-dot" style={{ backgroundColor: sev.color }}></span>
+                          <span className="ncp-chip-name">{sev.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Assigned Items Only */}
+                  <div className="ncp-setting-row">
+                    <div className="ncp-setting-info">
+                      <div className="ncp-setting-label-row">
+                        <span className="ncp-setting-title">Directly Assigned Items Only</span>
+                        <span className={`ncp-state-tag ${preferences.assigned_only ? 'on' : 'neutral'}`}>
+                          {preferences.assigned_only ? 'Filtered' : 'All Tenant'}
+                        </span>
+                      </div>
+                      <p className="ncp-setting-desc">
+                        When enabled, broadcast messages are silenced. You only receive notifications when an action, approval, or recommendation is assigned directly to you.
+                      </p>
+                    </div>
+                    <label className="ncp-switch">
+                      <input
+                        type="checkbox"
+                        checked={preferences.assigned_only}
+                        onChange={(e) => setPreferences({ ...preferences, assigned_only: e.target.checked })}
+                      />
+                      <span className="ncp-slider round"></span>
+                    </label>
+                  </div>
+
+                  {/* Informational SLA Note */}
+                  <div className="ncp-info-callout">
+                    <Info size={16} className="text-blue-600 flex-shrink-0" />
+                    <p>
+                      <strong>Guaranteed SLA Delivery:</strong> Escalations exceeding contractual SLA thresholds (Level 1 & Level 2) will always remain visible in your Escalation Audit view regardless of mute preferences.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Column 2: Enabled Operational Module Categories */}
+              <div className="ncp-settings-card">
+                <div className="ncp-card-header">
+                  <div className="ncp-card-header-icon emerald">
+                    <Layers size={18} />
+                  </div>
+                  <div>
+                    <h3 className="ncp-card-title">Operational Module Subscriptions</h3>
+                    <p className="ncp-card-subtitle">Choose which freight-forwarding events trigger notifications.</p>
+                  </div>
+                </div>
+
+                <div className="ncp-card-body">
+                  {/* Category 1: Approvals & Sign-offs */}
+                  <div className="ncp-category-row">
+                    <div className="ncp-category-icon bg-blue">
+                      <CheckCircle2 size={16} />
+                    </div>
+                    <div className="ncp-category-info">
+                      <span className="ncp-category-title">Approvals & Sign-offs</span>
+                      <span className="ncp-category-desc">Document sign-offs, commercial quotation sign-offs, and authority review gates.</span>
+                    </div>
+                    <label className="ncp-switch">
+                      <input
+                        type="checkbox"
+                        checked={preferences.approvals_enabled}
+                        onChange={(e) => setPreferences({ ...preferences, approvals_enabled: e.target.checked })}
+                      />
+                      <span className="ncp-slider round"></span>
+                    </label>
+                  </div>
+
+                  {/* Category 2: Automations & Background Jobs */}
+                  <div className="ncp-category-row">
+                    <div className="ncp-category-icon bg-purple">
+                      <Cpu size={16} />
+                    </div>
+                    <div className="ncp-category-info">
+                      <span className="ncp-category-title">System Automations & Scheduled Sweeps</span>
+                      <span className="ncp-category-desc">Nightly cron jobs, SLA sweep runs, webhook delivery retries, and data sync alerts.</span>
+                    </div>
+                    <label className="ncp-switch">
+                      <input
+                        type="checkbox"
+                        checked={preferences.automations_enabled}
+                        onChange={(e) => setPreferences({ ...preferences, automations_enabled: e.target.checked })}
+                      />
+                      <span className="ncp-slider round"></span>
+                    </label>
+                  </div>
+
+                  {/* Category 3: Operational Routing & Recommendations */}
+                  <div className="ncp-category-row">
+                    <div className="ncp-category-icon bg-indigo">
+                      <Compass size={16} />
+                    </div>
+                    <div className="ncp-category-info">
+                      <span className="ncp-category-title">Operational Routing & Lane Advice</span>
+                      <span className="ncp-category-desc">High-priority cost anomaly alerts, carrier route alternatives, and dispatch recommendations.</span>
+                    </div>
+                    <label className="ncp-switch">
+                      <input
+                        type="checkbox"
+                        checked={preferences.recommendations_enabled}
+                        onChange={(e) => setPreferences({ ...preferences, recommendations_enabled: e.target.checked })}
+                      />
+                      <span className="ncp-slider round"></span>
+                    </label>
+                  </div>
+
+                  {/* Category 4: Finance & Overdue Collections */}
+                  <div className="ncp-category-row">
+                    <div className="ncp-category-icon bg-emerald">
+                      <CreditCard size={16} />
+                    </div>
+                    <div className="ncp-category-info">
+                      <span className="ncp-category-title">Finance, Invoicing & Collections</span>
+                      <span className="ncp-category-desc">Overdue invoices, debtor collection alerts, debit/credit note settlements, and payment syncs.</span>
+                    </div>
+                    <label className="ncp-switch">
+                      <input
+                        type="checkbox"
+                        checked={preferences.finance_enabled}
+                        onChange={(e) => setPreferences({ ...preferences, finance_enabled: e.target.checked })}
+                      />
+                      <span className="ncp-slider round"></span>
+                    </label>
+                  </div>
+
+                  {/* Category 5: Operations & Shipment Exceptions */}
+                  <div className="ncp-category-row">
+                    <div className="ncp-category-icon bg-cyan">
+                      <Ship size={16} />
+                    </div>
+                    <div className="ncp-category-info">
+                      <span className="ncp-category-title">Operations & Shipment Exceptions</span>
+                      <span className="ncp-category-desc">Vessel tracking deviations, port transshipment delays, missed delivery milestones, and AIS alerts.</span>
+                    </div>
+                    <label className="ncp-switch">
+                      <input
+                        type="checkbox"
+                        checked={preferences.operations_enabled}
+                        onChange={(e) => setPreferences({ ...preferences, operations_enabled: e.target.checked })}
+                      />
+                      <span className="ncp-slider round"></span>
+                    </label>
+                  </div>
+
+                  {/* Category 6: Contracts & Document Compliance */}
+                  <div className="ncp-category-row">
+                    <div className="ncp-category-icon bg-amber">
+                      <FileText size={16} />
+                    </div>
+                    <div className="ncp-category-info">
+                      <span className="ncp-category-title">Contracts & Document Compliance</span>
+                      <span className="ncp-category-desc">Carrier contract expirations, missing ocean bills of lading, and compliance checklists.</span>
+                    </div>
+                    <label className="ncp-switch">
+                      <input
+                        type="checkbox"
+                        checked={preferences.compliance_enabled}
+                        onChange={(e) => setPreferences({ ...preferences, compliance_enabled: e.target.checked })}
+                      />
+                      <span className="ncp-slider round"></span>
+                    </label>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Bottom Save Action Bar */}
+            <div className="ncp-prefs-footer-bar">
+              <span className="ncp-footer-status">
+                All changes take effect immediately on next event dispatch.
+              </span>
+              <button
+                type="button"
+                className="ncp-btn ncp-btn-primary"
+                onClick={handleSavePreferences}
+                disabled={savingPrefs}
+              >
+                <Check size={14} />
+                <span>{savingPrefs ? 'Saving Preferences...' : 'Save Preferences'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}

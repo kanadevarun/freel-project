@@ -11,8 +11,6 @@ import ReturnModal from './ReturnModal';
 import { approvalsService } from '../../../services/approvalsService';
 import { useAuth } from '../../../context/AuthContext';
 import { INITIAL_APPROVAL_STATS } from './constants';
-import WorkloadCapacityPredictiveCard from '../../../components/predictions/WorkloadCapacityPredictiveCard';
-import ResourceBottleneckPredictiveCard from '../../../components/predictions/ResourceBottleneckPredictiveCard';
 import './ApprovalsPage.css';
 
 export default function ApprovalsPage() {
@@ -480,11 +478,7 @@ export default function ApprovalsPage() {
         }}
       />
 
-      {/* Predictive Planning Intelligence (Phase 4 Task 4.10) */}
-      <WorkloadCapacityPredictiveCard defaultTab="approvals" />
 
-      {/* Predictive Resource Allocation & Bottleneck Intelligence (Phase 4 Task 4.11) */}
-      <ResourceBottleneckPredictiveCard defaultTab="approvals" />
 
       {/* Category Tabs & Toolbar Filters */}
       <ApprovalFilters

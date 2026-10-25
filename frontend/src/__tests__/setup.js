@@ -10,5 +10,7 @@ import '@testing-library/jest-dom';
 
 // Reset localStorage between tests to prevent bleed.
 afterEach(() => {
-  localStorage.clear();
+  if (typeof localStorage !== 'undefined' && typeof localStorage.clear === 'function') {
+    localStorage.clear();
+  }
 });

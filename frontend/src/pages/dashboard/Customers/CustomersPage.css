@@ -624,25 +624,35 @@
 .cust-toolbar-card {
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  padding: 0.875rem 1.25rem;
+  border-radius: 14px;
+  padding: 0.85rem 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  box-shadow: 0 2px 8px -2px rgba(15, 23, 42, 0.04), 0 1px 3px rgba(0, 0, 0, 0.02);
+  flex-wrap: wrap;
 }
 
 .cust-search-box {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.65rem;
   background: #f8fafc;
   border: 1px solid #cbd5e1;
   border-radius: 8px;
-  padding: 0.5rem 0.875rem;
+  padding: 0 0.875rem;
+  height: 38px;
   flex: 1;
+  min-width: 260px;
   max-width: 480px;
+  transition: all 0.15s ease;
+}
+
+.cust-search-box:focus-within {
+  border-color: #2563eb;
+  background: #ffffff;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
 }
 
 .cust-search-box input {
@@ -650,34 +660,65 @@
   background: transparent;
   outline: none;
   width: 100%;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
+  color: #0f172a;
+  font-family: inherit;
+}
+
+.cust-search-box input::placeholder {
+  color: #94a3b8;
+}
+
+.cust-search-box .search-icon {
+  color: #94a3b8;
+  flex-shrink: 0;
+}
+
+.cust-search-clear-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  transition: color 0.15s ease;
+}
+
+.cust-search-clear-btn:hover {
   color: #0f172a;
 }
 
 .cust-filters-group {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: 0.65rem;
+  flex-wrap: wrap;
 }
 
-.cust-filter-select {
-  display: flex;
+.cust-reset-filter-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 5px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px dashed #cbd5e1;
+  background: #f8fafc;
+  color: #64748b;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s ease;
 }
 
-.cust-filter-select select {
-  padding: 0.45rem 0.75rem;
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 0.8rem;
-  color: #0f172a;
-  outline: none;
-  cursor: pointer;
+.cust-reset-filter-btn:hover {
+  background: #fee2e2;
+  color: #b91c1c;
+  border-color: #fca5a5;
+  border-style: solid;
 }
 
 /* ── Customer Table Section ── */

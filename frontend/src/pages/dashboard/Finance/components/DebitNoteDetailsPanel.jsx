@@ -39,21 +39,30 @@ export default function DebitNoteDetailsPanel({ debitNote: dn, onClose, onIssue,
     return new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   };
 
+  const totalAmount = dn.total_amount !== undefined ? dn.total_amount : (dn.amount !== undefined ? dn.amount : 0);
+  const subtotalAmount = dn.subtotal !== undefined ? dn.subtotal : totalAmount;
+
   const handleDownloadPDF = () => {
-    generateDebitNotePDF(dn);
+    generateDebitNotePDF(dn, 'download');
+  };
+
+  const handleViewPDF = () => {
+    generateDebitNotePDF(dn, 'view');
   };
 
   // Ensure line items have at least one fallback row if empty so user sees full itemization
-  const items = dn.line_items && dn.line_items.length > 0 ? dn.line_items : [
-    {
-      id: 'default-1',
-      description: dn.reason || 'Ancillary freight adjustment & demurrage/detention charge',
-      service_category: 'Ancillary Surcharge',
-      quantity: 1,
-      unit_price: dn.subtotal || dn.total_amount || 0,
-      total_amount: dn.subtotal || dn.total_amount || 0,
-    }
-  ];
+  const items = dn.line_items && dn.line_items.length > 0 ? dn.line_items : (
+    dn.lineItems && dn.lineItems.length > 0 ? dn.lineItems : [
+      {
+        id: 'default-1',
+        description: dn.reason || 'Ancillary freight adjustment & demurrage/detention charge',
+        service_category: 'Ancillary Surcharge',
+        quantity: 1,
+        unit_price: subtotalAmount,
+        total_amount: subtotalAmount,
+      }
+    ]
+  );
 
   return (
     <div className="dn-details-panel">
@@ -62,7 +71,7 @@ export default function DebitNoteDetailsPanel({ debitNote: dn, onClose, onIssue,
         <div className="dn-details-header-title-block">
           <div className="dn-details-tag">COMMERCIAL DEBIT NOTE</div>
           <div className="dn-details-title-row">
-            <h2 className="dn-details-dn-number">{dn.debit_note_number}</h2>
+            <h2 className="dn-details-dn-number">{dn.debit_note_number || dn.debitNoteNumber}</h2>
             <StatusBadge status={dn.status} />
           </div>
         </div>
@@ -70,8 +79,18 @@ export default function DebitNoteDetailsPanel({ debitNote: dn, onClose, onIssue,
         <div className="dn-details-header-actions">
           <button
             className="dn-btn-pdf-header"
+            onClick={handleViewPDF}
+            title="View PDF"
+            id="dn-header-view-pdf-btn"
+            style={{ marginRight: 6 }}
+          >
+            <Printer size={15} />
+            <span>View PDF</span>
+          </button>
+          <button
+            className="dn-btn-pdf-header"
             onClick={handleDownloadPDF}
-            title="Download / Print PDF"
+            title="Download PDF"
             id="dn-header-download-pdf-btn"
           >
             <Download size={15} />
@@ -95,7 +114,7 @@ export default function DebitNoteDetailsPanel({ debitNote: dn, onClose, onIssue,
           <div className="dn-hero-info">
             <span className="dn-hero-label">Total Amount Payable</span>
             <div className="dn-hero-amount">
-              {formatCurrency(dn.total_amount)}
+              {formatCurrency(totalAmount)}
             </div>
             <div className="dn-hero-chips">
               <span className="dn-hero-chip">
@@ -104,9 +123,9 @@ export default function DebitNoteDetailsPanel({ debitNote: dn, onClose, onIssue,
               <span className="dn-hero-chip">
                 <Calendar size={11} /> Due: <strong>{formatDate(dn.due_date)}</strong>
               </span>
-              {dn.invoice_number && (
+              {(dn.invoice_number || dn.invoiceNumber) && (
                 <span className="dn-hero-chip accent">
-                  <FileText size={11} /> Inv Ref: <strong>{dn.invoice_number}</strong>
+                  <FileText size={11} /> Inv Ref: <strong>{dn.invoice_number || dn.invoiceNumber}</strong>
                 </span>
               )}
             </div>
@@ -237,17 +256,17 @@ export default function DebitNoteDetailsPanel({ debitNote: dn, onClose, onIssue,
           <div className="dn-totals-card">
             <div className="dn-totals-row">
               <span className="dn-totals-label">Subtotal</span>
-              <span className="dn-totals-val font-mono">{formatCurrency(dn.subtotal || dn.total_amount)}</span>
+              <span className="dn-totals-val font-mono">{formatCurrency(subtotalAmount)}</span>
             </div>
-            {Number(dn.tax_amount) > 0 && (
+            {Number(dn.tax_amount || dn.tax) > 0 && (
               <div className="dn-totals-row">
                 <span className="dn-totals-label">Tax / VAT</span>
-                <span className="dn-totals-val font-mono">{formatCurrency(dn.tax_amount)}</span>
+                <span className="dn-totals-val font-mono">{formatCurrency(dn.tax_amount || dn.tax)}</span>
               </div>
             )}
             <div className="dn-totals-row grand-total">
               <span className="dn-totals-label">Total Payable</span>
-              <span className="dn-totals-val grand-val font-mono">{formatCurrency(dn.total_amount)}</span>
+              <span className="dn-totals-val grand-val font-mono">{formatCurrency(totalAmount)}</span>
             </div>
           </div>
         </div>

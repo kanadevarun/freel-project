@@ -25,6 +25,7 @@ import {
   Bell,
   PanelLeftClose,
   PanelLeftOpen,
+  FileCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useRBAC } from '../../context/RBACContext';
@@ -59,8 +60,6 @@ const NAV_GROUPS = [
     items: [
       { path: '/dashboard/documents', label: 'Documents', Icon: Folder, module: 'DOCUMENTS', action: 'READ' },
       { path: '/dashboard/approvals', label: 'Approvals', Icon: CheckSquare, module: 'DOCUMENTS', action: 'READ' },
-      { path: '/dashboard/recommendations', label: 'Recommendations', Icon: Compass, module: 'DOCUMENTS', action: 'READ' },
-      { path: '/dashboard/automations', label: 'AI Automations', Icon: Cpu, module: 'DOCUMENTS', action: 'READ' },
       { path: '/dashboard/notifications', label: 'Notifications', Icon: Bell, badgeKey: 'unread_notifications', module: 'DOCUMENTS', action: 'READ' },
     ],
   },
@@ -69,6 +68,7 @@ const NAV_GROUPS = [
     items: [
       { path: '/dashboard/invoices', label: 'Invoices', Icon: CreditCard, module: 'FINANCE', action: 'READ', sensitive: true },
       { path: '/dashboard/debit-notes', label: 'Debit Notes', Icon: FileWarning, module: 'FINANCE', action: 'READ', sensitive: true },
+      { path: '/dashboard/credit-notes', label: 'Credit Notes', Icon: FileCheck, module: 'FINANCE', action: 'READ', sensitive: true },
       { path: '/dashboard/reports', label: 'Reports', Icon: TrendingUp, module: 'DASHBOARD', action: 'READ', sensitive: true },
     ],
   },

@@ -3,6 +3,16 @@ import { Ship, Navigation, Anchor, Maximize2, Plus, Minus, RotateCcw, Compass } 
 import { mapService } from '../../services/mapService';
 import './InteractiveTrackingMap.css';
 
+// Helper to safely extract a string port label from string or object
+const getPortCode = (val, fallback = '—') => {
+  if (!val) return fallback;
+  if (typeof val === 'string') return val;
+  if (typeof val === 'object') {
+    return val.code || val.name || fallback;
+  }
+  return String(val);
+};
+
 export default function InteractiveTrackingMap({
   origin,
   destination,
@@ -19,6 +29,14 @@ export default function InteractiveTrackingMap({
   const [zoomLevel, setZoomLevel] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
 
+  const originCode = getPortCode(route?.origin) !== '—'
+    ? getPortCode(route?.origin)
+    : getPortCode(origin, 'INNSA');
+
+  const destCode = getPortCode(route?.destination) !== '—'
+    ? getPortCode(route?.destination)
+    : getPortCode(destination, 'NLRTM');
+
   // Attempt Google Maps initialization if key is configured
   useEffect(() => {
     let isMounted = true;
@@ -28,31 +46,33 @@ export default function InteractiveTrackingMap({
         .then((maps) => {
           if (!isMounted || !mapContainerRef.current) return;
           try {
+            const vesselLat = currentPosition?.latitude ?? currentPosition?.lat ?? 20.0;
+            const vesselLng = currentPosition?.longitude ?? currentPosition?.lng ?? 50.0;
             const map = mapService.createMap(mapContainerRef.current, {
               center: {
-                lat: currentPosition?.latitude || 20.0,
-                lng: currentPosition?.longitude || 50.0,
+                lat: vesselLat,
+                lng: vesselLng,
               },
               zoom: compact ? 3 : 4,
             });
 
             mapService.addMarkers(map, {
               origin: {
-                lat: route?.origin_coordinates?.latitude || 18.9499,
-                lng: route?.origin_coordinates?.longitude || 72.9515,
-                code: route?.origin || 'INNSA',
-                name: route?.origin_coordinates?.name || 'Nhava Sheva',
+                lat: route?.origin_coordinates?.latitude || (typeof route?.origin === 'object' ? route.origin.lat : null) || origin?.lat || 18.9499,
+                lng: route?.origin_coordinates?.longitude || (typeof route?.origin === 'object' ? route.origin.lng : null) || origin?.lng || 72.9515,
+                code: originCode,
+                name: route?.origin_coordinates?.name || (typeof route?.origin === 'object' ? route.origin.name : null) || origin?.name || 'Nhava Sheva',
               },
               destination: {
-                lat: route?.destination_coordinates?.latitude || 51.9244,
-                lng: route?.destination_coordinates?.longitude || 4.4777,
-                code: route?.destination || 'NLRTM',
-                name: route?.destination_coordinates?.name || 'Rotterdam',
+                lat: route?.destination_coordinates?.latitude || (typeof route?.destination === 'object' ? route.destination.lat : null) || destination?.lat || 51.9244,
+                lng: route?.destination_coordinates?.longitude || (typeof route?.destination === 'object' ? route.destination.lng : null) || destination?.lng || 4.4777,
+                code: destCode,
+                name: route?.destination_coordinates?.name || (typeof route?.destination === 'object' ? route.destination.name : null) || destination?.name || 'Rotterdam',
               },
               currentPosition: {
-                lat: currentPosition?.latitude,
-                lng: currentPosition?.longitude,
-                heading: currentPosition?.heading_degrees,
+                lat: vesselLat,
+                lng: vesselLng,
+                heading: currentPosition?.heading_degrees || currentPosition?.heading_deg,
                 vessel_name: currentPosition?.vessel_name,
               },
             });
@@ -76,7 +96,7 @@ export default function InteractiveTrackingMap({
     return () => {
       isMounted = false;
     };
-  }, [route, currentPosition, positionHistory, compact]);
+  }, [route, currentPosition, positionHistory, compact, originCode, destCode, origin, destination]);
 
   const handleZoomIn = () => setZoomLevel((z) => Math.min(z + 0.25, 2.5));
   const handleZoomOut = () => setZoomLevel((z) => Math.max(z - 0.25, 0.75));
@@ -95,28 +115,40 @@ export default function InteractiveTrackingMap({
     const minLat = 5.0;
     const maxLat = 60.0;
 
-    const x = ((lng - minLng) / (maxLng - minLng)) * 800 + 100;
-    const y = 400 - ((lat - minLat) / (maxLat - minLat)) * 320;
+    const safeLat = typeof lat === 'number' && !isNaN(lat) ? lat : 15.0;
+    const safeLng = typeof lng === 'number' && !isNaN(lng) ? lng : 60.0;
+
+    const x = ((safeLng - minLng) / (maxLng - minLng)) * 800 + 100;
+    const y = 400 - ((safeLat - minLat) / (maxLat - minLat)) * 320;
     return {
-      x: Math.max(40, Math.min(960, x)),
-      y: Math.max(30, Math.min(410, y)),
+      x: Math.max(40, Math.min(960, isNaN(x) ? 500 : x)),
+      y: Math.max(30, Math.min(410, isNaN(y) ? 220 : y)),
     };
   };
 
-  const vesselLat = currentPosition?.latitude || 17.5;
-  const vesselLng = currentPosition?.longitude || 68.2;
+  const vesselLat = currentPosition?.latitude ?? currentPosition?.lat ?? 17.5;
+  const vesselLng = currentPosition?.longitude ?? currentPosition?.lng ?? 68.2;
   const vesselSvgPos = latLngToSvg(vesselLat, vesselLng);
 
-  const waypoints = route?.waypoints || [
-    { name: 'INNSA (Nhava Sheva)', latitude: 18.9499, longitude: 72.9515, sequence: 1 },
-    { name: 'Arabian Sea Corridor', latitude: 17.5, longitude: 68.2, sequence: 2 },
-    { name: 'Red Sea Transit Lane', latitude: 20.0, longitude: 38.5, sequence: 3 },
-    { name: 'Suez Canal Southern Entry', latitude: 27.8, longitude: 34.2, sequence: 4 },
-    { name: 'Mediterranean Passage', latitude: 34.5, longitude: 22.0, sequence: 5 },
-    { name: 'Strait of Gibraltar', latitude: 35.96, longitude: -5.6, sequence: 6 },
-    { name: 'English Channel Passage', latitude: 49.5, longitude: -3.5, sequence: 7 },
-    { name: 'NLRTM (Rotterdam)', latitude: 51.9244, longitude: 4.4777, sequence: 8 },
-  ];
+  const rawWaypoints = (route?.waypoints && route.waypoints.length > 0)
+    ? route.waypoints
+    : [
+        { name: 'INNSA (Nhava Sheva)', latitude: 18.9499, longitude: 72.9515, sequence: 1 },
+        { name: 'Arabian Sea Corridor', latitude: 17.5, longitude: 68.2, sequence: 2 },
+        { name: 'Red Sea Transit Lane', latitude: 20.0, longitude: 38.5, sequence: 3 },
+        { name: 'Suez Canal Southern Entry', latitude: 27.8, longitude: 34.2, sequence: 4 },
+        { name: 'Mediterranean Passage', latitude: 34.5, longitude: 22.0, sequence: 5 },
+        { name: 'Strait of Gibraltar', latitude: 35.96, longitude: -5.6, sequence: 6 },
+        { name: 'English Channel Passage', latitude: 49.5, longitude: -3.5, sequence: 7 },
+        { name: 'NLRTM (Rotterdam)', latitude: 51.9244, longitude: 4.4777, sequence: 8 },
+      ];
+
+  const waypoints = rawWaypoints.map((wp) => ({
+    ...wp,
+    name: typeof wp.name === 'string' ? wp.name : (wp.name?.name || 'Waypoint'),
+    latitude: Number(wp.latitude ?? wp.lat ?? 0),
+    longitude: Number(wp.longitude ?? wp.lng ?? 0),
+  }));
 
   const polylinePath = waypoints
     .map((wp, idx) => {
@@ -204,7 +236,7 @@ export default function InteractiveTrackingMap({
                     <circle cx="0" cy="0" r="7" fill="#10b981" />
                     <circle cx="0" cy="0" r="14" fill="#10b981" opacity="0.25" />
                     <text x="-20" y="24" fill="#cbd5e1" fontSize="11" fontWeight="800">
-                      {route?.origin || 'INNSA'} (Origin)
+                      {originCode} (Origin)
                     </text>
                   </g>
                 );
@@ -216,7 +248,7 @@ export default function InteractiveTrackingMap({
                     <circle cx="0" cy="0" r="7" fill="#ef4444" />
                     <circle cx="0" cy="0" r="14" fill="#ef4444" opacity="0.25" />
                     <text x="-30" y="-14" fill="#cbd5e1" fontSize="11" fontWeight="800">
-                      {route?.destination || 'NLRTM'} (Destination)
+                      {destCode} (Destination)
                     </text>
                   </g>
                 );

@@ -191,9 +191,34 @@ export default function ShipmentsPage() {
       setError(null);
       const res = await shipmentService.getShipments({ page, limit: pageSize, status: statusFilter, search });
       if (res) {
-        setShipments(res.shipments || []);
-        setKpis(res.kpis || { total_shipments: 0, booking_pending: 0, booked: 0, in_transit: 0, arrived: 0, delivered: 0, exceptions: 0 });
-        setPagination(res.pagination || { current_page: page, page_size: pageSize, total_items: 0, total_pages: 1 });
+        const rawList = res.shipments || res.data?.shipments || (Array.isArray(res.data) ? res.data : []);
+        const rawKpis = res.kpis || res.data?.kpis || {};
+
+        const totalCount = rawKpis.total_shipments ?? rawKpis.total ?? rawList.length;
+        const inTransitCount = rawKpis.in_transit ?? rawList.filter(s => s.status === 'IN_TRANSIT' || s.tracking_state === 'IN_TRANSIT').length;
+        const arrivedCount = rawKpis.arrived ?? rawList.filter(s => s.status === 'ARRIVED' || s.tracking_state === 'ARRIVED').length;
+        const deliveredCount = rawKpis.delivered ?? rawList.filter(s => s.status === 'DELIVERED').length;
+        const exceptionsCount = rawKpis.exceptions ?? rawList.filter(s => s.status === 'EXCEPTION' || Boolean(s.has_exception) || (s.active_exceptions_count > 0)).length;
+        const readyForCloseCount = rawKpis.ready_for_closure ?? rawList.filter(s => s.closure_status === 'READY_FOR_CLOSURE').length;
+
+        setShipments(rawList);
+        setKpis({
+          total_shipments: totalCount,
+          in_transit: inTransitCount,
+          arrived: arrivedCount,
+          delivered: deliveredCount,
+          exceptions: exceptionsCount,
+          ready_for_closure: readyForCloseCount,
+          booking_pending: rawKpis.booking_pending ?? 0,
+          booked: rawKpis.booked ?? 0,
+          ...rawKpis,
+        });
+        setPagination(res.pagination || res.data?.pagination || {
+          current_page: page,
+          page_size: pageSize,
+          total_items: totalCount,
+          total_pages: Math.ceil(totalCount / pageSize) || 1,
+        });
       }
     } catch (err) {
       console.error('Failed to load shipments:', err);

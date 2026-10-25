@@ -215,8 +215,7 @@ export default function LoginPage() {
             <span>OR</span>
           </div>
 
-          {/* Secondary Auth - Demo sign in disabled / hidden */}
-          {/*
+          {/* Reviewer / Demo Access Quick Launch */}
           <button
             type="button"
             className="login-demo-btn"
@@ -232,16 +231,33 @@ export default function LoginPage() {
               backgroundColor: '#0f172a',
               color: '#38bdf8',
               border: '1px solid #1e293b',
-              fontWeight: 600,
-              fontSize: '0.9rem',
+              fontWeight: 700,
+              fontSize: '0.92rem',
               cursor: 'pointer',
               marginBottom: '12px',
-              boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
+              boxShadow: '0 2px 8px rgba(56, 189, 248, 0.15)',
+              transition: 'all 0.2s ease',
             }}
           >
-            ⚡ Launch Demo Workspace (CEO / Super Admin)
+            ⚡ 1-Click Review Access (Launch Demo Workspace)
           </button>
-          */}
+
+          <div
+            style={{
+              fontSize: '0.78rem',
+              color: '#64748b',
+              backgroundColor: '#f8fafc',
+              border: '1px dashed #cbd5e1',
+              borderRadius: '6px',
+              padding: '8px 12px',
+              marginBottom: '16px',
+              textAlign: 'center',
+              lineHeight: 1.4,
+            }}
+          >
+            <strong style={{ color: '#0f172a' }}>Review Credentials:</strong><br />
+            Email: <code style={{ color: '#2563eb' }}>review@logisticshq.in</code> (or any email) &bull; Password: <code style={{ color: '#2563eb' }}>Demo@2026!</code>
+          </div>
 
           <button type="button" className="login-google-btn" onClick={handleGoogleLogin}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

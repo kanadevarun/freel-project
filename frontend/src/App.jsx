@@ -80,6 +80,7 @@ import AIMonitoringDashboardPage from './pages/dashboard/Monitoring/AIMonitoring
 import AutonomousCommandCenterPage from './pages/dashboard/CommandCenter/AutonomousCommandCenterPage';
 import InvoicesPage from './pages/dashboard/Finance/InvoicesPage';
 import DebitNotesPage from './pages/dashboard/Finance/DebitNotesPage';
+import CreditNotesPage from './pages/dashboard/Finance/CreditNotesPage';
 import CustomersPage from './pages/dashboard/Customers/CustomersPage';
 import CustomerDetailsPage from './pages/dashboard/Customers/CustomerDetailsPage';
 import DocumentsPage from './pages/dashboard/Documents/DocumentsPage';
@@ -247,6 +248,12 @@ function NotFoundPage() {
 export default function App() {
   const [showSplash, setShowSplash] = useState(() => {
     try {
+      if (typeof window !== 'undefined') {
+        const path = window.location.pathname;
+        if (path.startsWith('/login') || path.startsWith('/signup') || path.startsWith('/dashboard') || path.startsWith('/auth')) {
+          return false;
+        }
+      }
       return !sessionStorage.getItem('lhq_splash_shown');
     } catch {
       return false;
@@ -313,15 +320,17 @@ export default function App() {
                 {/* ── 3. DOCUMENTS ── */}
                 <Route path="/dashboard/documents" element={<DocumentsPage />} />
                 <Route path="/dashboard/approvals" element={<ApprovalsPage />} />
-                <Route path="/dashboard/recommendations" element={<RecommendationCenterPage />} />
-                <Route path="/dashboard/automations" element={<WorkflowAutomationsPage />} />
+                <Route path="/dashboard/recommendations" element={<Navigate to="/dashboard/documents" replace />} />
+                <Route path="/dashboard/automations" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard/notifications" element={<NotificationCenterPage />} />
-                <Route path="/dashboard/ai-monitoring" element={<AIMonitoringDashboardPage />} />
+                <Route path="/dashboard/ai-monitoring" element={<Navigate to="/dashboard" replace />} />
 
                 {/* ── 4. FINANCE ── */}
                 <Route path="/dashboard/invoices" element={<InvoicesPage />} />
                 <Route path="/dashboard/finance/invoices" element={<InvoicesPage />} />
                 <Route path="/dashboard/debit-notes" element={<DebitNotesPage />} />
+                <Route path="/dashboard/credit-notes" element={<CreditNotesPage />} />
+                <Route path="/dashboard/finance/credit-notes" element={<CreditNotesPage />} />
                 <Route path="/dashboard/payments" element={<Navigate to="/dashboard/invoices" replace />} />
                 <Route path="/dashboard/reports" element={<ReportsPage />} />
 
@@ -339,9 +348,9 @@ export default function App() {
                   <Route path="company-profile" element={<CompanyProfilePage />} />
                   <Route path="company" element={<Navigate to="company-profile" replace />} />
                   <Route path="workspace" element={<WorkspaceSettingsPage />} />
-                  <Route path="automations" element={<WorkflowAutomationsPage />} />
-                  <Route path="memory" element={<AIMemorySettingsPage />} />
-                  <Route path="monitoring" element={<AIMonitoringDashboardPage />} />
+                  <Route path="automations" element={<Navigate to="workspace" replace />} />
+                  <Route path="memory" element={<Navigate to="workspace" replace />} />
+                  <Route path="monitoring" element={<Navigate to="workspace" replace />} />
                   
                   {/* TEAM & ACCESS */}
                   <Route path="users" element={<UsersPage />} />

@@ -45,42 +45,44 @@ export const customerService = {
 
   // ── Customer 360° Dashboard & Sub-Module Endpoints (Task 22) ───────────
   getCustomerDashboard: async (id) => {
-    return await api.get(`${BASE_URL}/${id}/dashboard`);
+    const res = await api.get(`${BASE_URL}/${id}/dashboard`);
+    return res?.data && (res.data.customer || res.data.kpis) ? { ...res.data, ...res } : (res || {});
   },
 
   getCustomerRFQs: async (id) => {
     const res = await api.get(`${BASE_URL}/${id}/rfqs`);
-    return Array.isArray(res) ? res : [];
+    return Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : (Array.isArray(res?.rfqs) ? res.rfqs : []));
   },
 
   getCustomerQuotations: async (id) => {
     const res = await api.get(`${BASE_URL}/${id}/quotations`);
-    return Array.isArray(res) ? res : [];
+    return Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : (Array.isArray(res?.quotations) ? res.quotations : []));
   },
 
   getCustomerBookings: async (id) => {
     const res = await api.get(`${BASE_URL}/${id}/bookings`);
-    return Array.isArray(res) ? res : [];
+    return Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : (Array.isArray(res?.bookings) ? res.bookings : []));
   },
 
   getCustomerShipments: async (id) => {
     const res = await api.get(`${BASE_URL}/${id}/shipments`);
-    return Array.isArray(res) ? res : [];
+    return Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : (Array.isArray(res?.shipments) ? res.shipments : []));
   },
 
   getCustomerContracts: async (id) => {
     const res = await api.get(`${BASE_URL}/${id}/contracts`);
-    return Array.isArray(res) ? res : [];
+    return Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : (Array.isArray(res?.contracts) ? res.contracts : []));
   },
 
   getCustomerTimeline: async (id) => {
     const res = await api.get(`${BASE_URL}/${id}/activity`);
-    return Array.isArray(res) ? res : [];
+    return Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : (Array.isArray(res?.timeline) ? res.timeline : []));
   },
 
   // ── Customer Financial & Relationship Endpoints (Task 23) ───────────────
   getFinancialProfile: async (id) => {
-    return await api.get(`${BASE_URL}/${id}/financial-profile`);
+    const res = await api.get(`${BASE_URL}/${id}/financial-profile`);
+    return res?.data || res || {};
   },
 
   updateFinancialProfile: async (id, payload) => {
@@ -88,11 +90,13 @@ export const customerService = {
   },
 
   getCommercialMetrics: async (id) => {
-    return await api.get(`${BASE_URL}/${id}/commercial-metrics`);
+    const res = await api.get(`${BASE_URL}/${id}/commercial-metrics`);
+    return res?.data || res || {};
   },
 
   getAccountOwnership: async (id) => {
-    return await api.get(`${BASE_URL}/${id}/account-ownership`);
+    const res = await api.get(`${BASE_URL}/${id}/account-ownership`);
+    return res?.data || res || {};
   },
 
   updateAccountOwnership: async (id, payload) => {
@@ -101,7 +105,7 @@ export const customerService = {
 
   getOwnershipHistory: async (id) => {
     const res = await api.get(`${BASE_URL}/${id}/ownership-history`);
-    return Array.isArray(res) ? res : [];
+    return Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
   },
 
   getRelationshipSummary: async (id) => {

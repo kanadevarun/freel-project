@@ -145,6 +145,15 @@ export const contractsService = {
     return api.get(`/api/v1/contracts/${id}/relationship-summary`);
   },
 
+  // Alias for backward compatibility
+  getContractRelationships: async (id) => {
+    return api.get(`/api/v1/contracts/${id}/relationship-summary`);
+  },
+
+  getContractRates: async (contractId) => {
+    return api.get(`/api/v1/rates/?contract_id=${contractId}`);
+  },
+
   addContractLink: async (id, payload) => {
     return api.post(`/api/v1/contracts/${id}/links`, payload);
   },

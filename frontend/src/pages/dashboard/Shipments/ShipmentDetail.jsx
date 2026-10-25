@@ -6,17 +6,7 @@ import DocumentWorkspace from './DocumentWorkspace';
 import FinanceWorkspace from './FinanceWorkspace';
 import BillingWorkspace from './BillingWorkspace';
 import CustomDropdown from './CustomDropdown';
-import BusinessIntelligenceCard from '../../../components/common/BusinessIntelligenceCard';
-import ShipmentOperationsIntelligenceSection from './components/ShipmentOperationsIntelligenceSection';
-import AutonomousShipmentLifecycleCard from './components/AutonomousShipmentLifecycleCard';
-import AutonomousExceptionLifecycleCard from './components/AutonomousExceptionLifecycleCard';
-import ShipmentOperationsAutomationSection from './components/ShipmentOperationsAutomationSection';
 import ExceptionResolutionDrawer from '../../../components/autonomy/ExceptionResolutionDrawer';
-import ModuleRecommendationsWidget from '../../../components/recommendations/ModuleRecommendationsWidget';
-import ShipmentPredictiveETACard from '../../../components/predictions/ShipmentPredictiveETACard';
-import ShipmentDisruptionForecastCard from '../../../components/predictions/ShipmentDisruptionForecastCard';
-import ShipmentReadinessPredictiveIntelligenceCard from '../../../components/predictions/ShipmentReadinessPredictiveIntelligenceCard';
-import NetworkPerformancePredictiveCard from '../../../components/predictions/NetworkPerformancePredictiveCard';
 import api from '../../../services/api';
 import { shipmentService } from '../../../services/shipmentService';
 import SHCBadge, { detectSHCCode } from '../../../components/common/SHCBadge';
@@ -183,13 +173,14 @@ export default function ShipmentDetail() {
       setError(null);
       const resData = await api.get(`/api/v1/shipments/${id}`);
       if (resData) {
-        setShipment(resData.shipment);
-        setMilestones(resData.milestones || []);
-        setExceptions(resData.exceptions || []);
+        const targetShipment = resData.shipment || (resData.id ? resData : (resData.data?.shipment || resData.data));
+        setShipment(targetShipment || null);
+        setMilestones(resData.milestones || targetShipment?.milestones || resData.data?.milestones || []);
+        setExceptions(resData.exceptions || targetShipment?.exceptions || resData.data?.exceptions || []);
 
         try {
           const trackSummary = await api.get(`/api/v1/shipments/${id}/tracking`);
-          setTrackingSummary(trackSummary);
+          setTrackingSummary(trackSummary?.data || trackSummary);
         } catch (tErr) {
           console.error("Failed to load tracking summary:", tErr);
         }
@@ -1029,15 +1020,6 @@ export default function ShipmentDetail() {
           >
             <DollarSign size={15} /> Financials & Billing
           </button>
-          <button
-            className={`sd-nav-tab ${activeTab === 'intelligence' ? 'active' : ''}`}
-            onClick={() => handleTabChange('intelligence')}
-            id="tab-intelligence"
-            role="tab"
-            aria-selected={activeTab === 'intelligence'}
-          >
-            <Zap size={15} /> Operations Copilot & AI
-          </button>
         </div>
       </div>
 
@@ -1201,10 +1183,10 @@ export default function ShipmentDetail() {
                           </div>
                           <div className="sd-overview-ms-body">
                             <span className="sd-sum-label">NEXT UPCOMING MILESTONE</span>
-                            <h4>{nextMs.milestone_code.replace(/_/g, ' ')}</h4>
-                            {nextMs.description && <p>{nextMs.description}</p>}
+                            <h4>{(nextMs.milestone_code || nextMs.name || 'MILESTONE').replace(/_/g, ' ')}</h4>
+                            {(nextMs.description || nextMs.name) && <p>{nextMs.description || nextMs.name}</p>}
                             <div className="sd-overview-ms-meta">
-                              Planned: <strong>{formatDate(nextMs.planned_date)}</strong>
+                              Planned: <strong>{formatDate(nextMs.planned_date || nextMs.timestamp)}</strong>
                               {nextMs.location && (
                                 <> · Location: <strong>{getPortDetails(nextMs.location).fullName || nextMs.location}</strong></>
                               )}
@@ -1382,28 +1364,6 @@ export default function ShipmentDetail() {
                   </div>
                 )}
               </div>
-
-              {/* AI Operations Copilot Spotlight Card */}
-              <div className="sd-overview-ai-card">
-                <div className="sd-overview-ai-header">
-                  <h3 className="sd-overview-ai-title">
-                    <Zap size={18} /> Operations Copilot Active
-                  </h3>
-                  <span style={{ fontSize: '0.7rem', fontWeight: 700, padding: '2px 8px', borderRadius: '4px', background: '#e0e7ff', color: '#3730a3' }}>
-                    REAL-TIME
-                  </span>
-                </div>
-                <p className="sd-overview-ai-desc">
-                  Autonomous operational intelligence is actively evaluating carrier telemetry, port congestion, customs clearance, and document completeness for this shipment.
-                </p>
-                <button
-                  type="button"
-                  className="sd-overview-ai-btn"
-                  onClick={() => handleTabChange('intelligence')}
-                >
-                  <Zap size={14} /> Open Operations Copilot Workspace →
-                </button>
-              </div>
             </div>
           </div>
         </div>
@@ -1473,7 +1433,7 @@ export default function ShipmentDetail() {
 
                           <div className="sd-ms-content">
                             <div className="sd-ms-header">
-                              <span className="sd-ms-code">{m.milestone_code.replace(/_/g, ' ')}</span>
+                              <span className="sd-ms-code">{(m.milestone_code || m.name || '').replace(/_/g, ' ')}</span>
                               <span
                                 className={`sd-ms-badge ${
                                   done
@@ -1498,15 +1458,15 @@ export default function ShipmentDetail() {
                               )}
                             </div>
 
-                            {m.description && <p className="sd-ms-desc">{m.description}</p>}
+                            {(m.description || m.name) && <p className="sd-ms-desc">{m.description || m.name}</p>}
 
                             <div className="sd-ms-dates">
                               <span className="sd-ms-planned-date">
-                                Planned: <strong>{formatDate(m.planned_date)}</strong>
+                                Planned: <strong>{formatDate(m.planned_date || m.timestamp)}</strong>
                               </span>
                               {done && (
                                 <span className="sd-ms-actual-date">
-                                  ✓ Actual: <strong>{formatDate(m.actual_date)}</strong>
+                                  ✓ Actual: <strong>{formatDate(m.actual_date || m.timestamp)}</strong>
                                 </span>
                               )}
                               {m.location && (
@@ -1519,7 +1479,7 @@ export default function ShipmentDetail() {
                             {activeMilestoneForm?.id === m.id && (
                               <form onSubmit={handleUpdateMilestone} className="sd-ms-form">
                                 <div className="sd-ms-form-header">
-                                  <strong>Complete Milestone: {m.milestone_code.replace(/_/g, ' ')}</strong>
+                                  <strong>Complete Milestone: {(m.milestone_code || m.name || '').replace(/_/g, ' ')}</strong>
                                 </div>
                                 <div className="sd-ms-form-grid">
                                   <div className="sd-form-field">
@@ -1764,9 +1724,6 @@ export default function ShipmentDetail() {
       {/* ── TAB 3: EXCEPTIONS & DIAGNOSTICS ── */}
       {activeTab === 'exceptions' && (
         <div className="sd-tab-content sd-tab-exceptions">
-          {/* Phase 4 Predictive Exception & Disruption Forecasting */}
-          <ShipmentDisruptionForecastCard shipmentId={id} />
-
           <div className="sd-panel" id="exceptions-panel">
             <div className="sd-panel-header">
               <div className="sd-panel-title-row">
@@ -2074,10 +2031,6 @@ export default function ShipmentDetail() {
       {/* ── TAB 4: DOCUMENTS & COMPLIANCE ── */}
       {activeTab === 'documents' && (
         <div className="sd-tab-content sd-tab-documents">
-          <ShipmentReadinessPredictiveIntelligenceCard
-            shipmentId={id}
-            shipment={shipment}
-          />
           <DocumentWorkspace
             shipmentId={id}
             shipment={shipment}
@@ -2103,59 +2056,6 @@ export default function ShipmentDetail() {
         </div>
       )}
 
-      {/* ── TAB 6: OPERATIONS COPILOT & AI INTELLIGENCE ── */}
-      {activeTab === 'intelligence' && (
-        <div className="sd-tab-content sd-tab-intelligence">
-          {/* Phase 3 Task 3.5: Shipment Operations Automation & Exception Response */}
-          {id && (
-            <ShipmentOperationsAutomationSection
-              shipmentId={id}
-              onRefreshShipment={() => fetchShipmentDetails(false)}
-            />
-          )}
-
-          {/* Grounded Recommendations */}
-          {id && (
-            <ModuleRecommendationsWidget
-              sourceType="SHIPMENT"
-              sourceId={id}
-              sourceRef={shipment?.booking_number || `SH-${id}`}
-            />
-          )}
-
-          {/* Phase 7.2 Autonomous Shipment Lifecycle Card */}
-          {id && (
-            <div style={{ marginTop: '20px' }}>
-              <AutonomousShipmentLifecycleCard shipmentId={id} />
-            </div>
-          )}
-
-          {/* Phase 7.4 Autonomous Enterprise Exception Management Card */}
-          {id && (
-            <div style={{ marginTop: '20px' }}>
-              <AutonomousExceptionLifecycleCard entityType="SHIPMENT" entityId={id} />
-            </div>
-          )}
-
-          {/* Deep Shipment Operations Intelligence Section */}
-          {id && (
-            <div style={{ marginTop: '20px' }}>
-              <ShipmentOperationsIntelligenceSection shipmentId={id} />
-            </div>
-          )}
-
-          {/* Unified Business Intelligence Card */}
-          {id && (
-            <div style={{ marginTop: '20px' }}>
-              <BusinessIntelligenceCard
-                entityType="Shipment"
-                entityId={id}
-                title="Shipment Context & Operational Intelligence"
-              />
-            </div>
-          )}
-        </div>
-      )}
 
       {/* Phase 5 Task 5.8: Autonomous Exception Resolution Drawer */}
       <ExceptionResolutionDrawer

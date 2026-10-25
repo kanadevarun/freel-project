@@ -142,13 +142,14 @@ export default function LeadsPage() {
         listLeads({ limit: 0, status: 'CONVERTED' }),
         listLeads({ limit: 0, status: 'REJECTED' }),
       ]);
+      const getCount = (r) => (r?.total_count !== undefined ? r.total_count : (r?.total !== undefined ? r.total : (Array.isArray(r) ? r.length : (Array.isArray(r?.leads) ? r.leads.length : 0))));
       setDbCounts({
-        all: allRes?.total_count || 0,
-        new: newRes?.total_count || 0,
-        qualified: qualRes?.total_count || 0,
-        in_progress: ipRes?.total_count || 0,
-        converted: convRes?.total_count || 0,
-        rejected: rejRes?.total_count || 0,
+        all: getCount(allRes),
+        new: getCount(newRes),
+        qualified: getCount(qualRes),
+        in_progress: getCount(ipRes),
+        converted: getCount(convRes),
+        rejected: getCount(rejRes),
       });
     } catch (e) {
       console.error('Failed to fetch DB counts:', e);

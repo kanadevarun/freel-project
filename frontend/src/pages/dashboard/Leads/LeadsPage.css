@@ -25,29 +25,29 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 24px;
+  margin-bottom: 14px;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 12px;
 }
 
 .leads-badge-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
+  gap: 5px;
+  padding: 3px 8px;
   border-radius: 9999px;
   background: rgba(79, 70, 229, 0.08);
   color: #4F46E5;
-  font-size: 0.75rem;
+  font-size: 0.7rem;
   font-weight: 750;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  margin-bottom: 6px;
+  margin-bottom: 4px;
   border: 1px solid rgba(79, 70, 229, 0.2);
 }
 
 .leads-page-title {
-  font-size: 26px;
+  font-size: 22px;
   font-weight: 850;
   color: #0F172A;
   margin: 0;
@@ -55,24 +55,24 @@
 }
 
 .leads-page-subtitle {
-  font-size: 14px;
+  font-size: 13px;
   color: #64748B;
-  margin: 4px 0 0 0;
-  line-height: 1.5;
+  margin: 2px 0 0 0;
+  line-height: 1.4;
 }
 
 .leads-header-actions {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
-/* ─── Top Stats Row (5 Columns - Rich & Catchy) ─── */
+/* ─── Top Stats Row (5 Columns - Sleek, Compact & Focused) ─── */
 .leads-stats-row {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 16px;
-  margin-bottom: 24px;
+  gap: 10px;
+  margin-bottom: 14px;
 }
 
 @media (max-width: 1200px) {
@@ -89,17 +89,18 @@
 .leads-stat-card {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
-  border-radius: 16px;
-  padding: 20px 22px;
+  border-radius: 12px;
+  padding: 10px 14px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 12px;
-  transition: all 250ms cubic-bezier(0.16, 1, 0.3, 1);
+  gap: 6px;
+  min-height: 82px;
+  transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
   position: relative;
   overflow: hidden;
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03), 0 1px 2px rgba(15, 23, 42, 0.02);
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
   user-select: none;
 }
 
@@ -149,34 +150,34 @@
 
 /* Hover & Active States */
 .leads-stat-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 10px 20px -5px rgba(15, 23, 42, 0.08);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px -3px rgba(15, 23, 42, 0.08);
 }
 
 .leads-stat-card.stat-all.active {
   border-color: #0284C7;
-  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25), 0 8px 16px -4px rgba(2, 132, 199, 0.15);
-  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.25), 0 6px 12px -3px rgba(2, 132, 199, 0.15);
+  transform: translateY(-1px);
 }
 .leads-stat-card.stat-new.active {
   border-color: #4F46E5;
-  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25), 0 8px 16px -4px rgba(79, 70, 229, 0.15);
-  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.25), 0 6px 12px -3px rgba(79, 70, 229, 0.15);
+  transform: translateY(-1px);
 }
 .leads-stat-card.stat-qualified.active {
   border-color: #059669;
-  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.25), 0 8px 16px -4px rgba(5, 150, 105, 0.15);
-  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.25), 0 6px 12px -3px rgba(5, 150, 105, 0.15);
+  transform: translateY(-1px);
 }
 .leads-stat-card.stat-in-progress.active {
   border-color: #D97706;
-  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25), 0 8px 16px -4px rgba(217, 119, 6, 0.15);
-  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25), 0 6px 12px -3px rgba(217, 119, 6, 0.15);
+  transform: translateY(-1px);
 }
 .leads-stat-card.stat-converted.active {
   border-color: #7C3AED;
-  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.25), 0 8px 16px -4px rgba(124, 58, 237, 0.15);
-  transform: translateY(-2px);
+  box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.25), 0 6px 12px -3px rgba(124, 58, 237, 0.15);
+  transform: translateY(-1px);
 }
 
 /* Card Top Elements */
@@ -188,14 +189,19 @@
 }
 
 .leads-stat-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   transition: all 200ms ease;
+}
+
+.leads-stat-icon svg {
+  width: 15px;
+  height: 15px;
 }
 
 .leads-stat-card.stat-all .leads-stat-icon { background: #E0F2FE; color: #0284C7; }
@@ -205,11 +211,11 @@
 .leads-stat-card.stat-converted .leads-stat-icon { background: #EDE9FE; color: #7C3AED; }
 
 .leads-card-pill {
-  font-size: 0.72rem;
+  font-size: 0.65rem;
   font-weight: 750;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  padding: 3px 8px;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.85);
   border: 1px solid rgba(226, 232, 240, 0.8);
@@ -225,60 +231,64 @@
 .leads-stat-info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  margin-top: 4px;
+  gap: 1px;
+  margin-top: 1px;
 }
 
 .leads-stat-value {
-  font-size: 2.25rem;
+  font-size: 1.45rem;
   font-weight: 850;
   color: #0F172A;
-  line-height: 1;
-  letter-spacing: -0.03em;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
 }
 
 .leads-stat-label {
-  font-size: 0.82rem;
+  font-size: 0.72rem;
   color: #475569;
   font-weight: 750;
   text-transform: uppercase;
   letter-spacing: 0.03em;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .leads-stat-subtext {
-  font-size: 0.74rem;
+  font-size: 0.68rem;
   color: #64748B;
   font-weight: 500;
-  line-height: 1.3;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 1px;
 }
 
 /* ─── Tabs Bar ─── */
 .leads-tabs {
   display: flex;
-  gap: 6px;
+  gap: 5px;
   background: #F1F5F9;
   border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  padding: 5px;
+  border-radius: 10px;
+  padding: 3px;
   width: fit-content;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
   overflow-x: auto;
 }
 
 .leads-tab {
-  padding: 8px 16px;
-  border-radius: 8px;
+  padding: 6px 12px;
+  border-radius: 7px;
   border: none;
   background: transparent;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 600;
   color: #64748B;
   cursor: pointer;
   transition: all 150ms ease;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   white-space: nowrap;
 }
 
@@ -312,13 +322,13 @@
 .leads-action-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
-  border-radius: 14px;
-  padding: 12px 18px;
-  margin-bottom: 20px;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+  border-radius: 10px;
+  padding: 8px 14px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
   /* Sticky override handled by inline <style> block in JSX - position: sticky top: 68px */
 }
 

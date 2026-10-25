@@ -24,9 +24,13 @@ import {
   FileSpreadsheet,
   FileCode,
   Tag,
-  Filter
+  Filter,
+  Printer,
+  Lock
 } from 'lucide-react';
 import shipmentService from '../../../services/shipmentService';
+import { generateLogisticsDocumentPdf } from '../Documents/utils/logisticsDocumentPdfGenerator';
+import { useRBAC } from '../../../context/RBACContext';
 import CustomDropdown from './CustomDropdown';
 import {
   DOC_CATEGORIES,
@@ -47,6 +51,9 @@ import {
 import './Shipments.css';
 
 export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipment }) {
+  const { roleName } = useRBAC();
+  const isCustomerRole = roleName === 'SHIPPER' || roleName === 'CONSIGNEE' || roleName === 'CUSTOMER';
+
   const [documents, setDocuments] = useState([]);
   const [compliance, setCompliance] = useState(null);
   const [discrepancies, setDiscrepancies] = useState([]);
@@ -868,17 +875,46 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
                           </button>
                         )}
 
-                        {doc.file_url && (
-                          <a
-                            href={doc.file_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="sd-table-action-btn sd-act-view"
-                            title="Download / View Document"
-                          >
-                            <Download size={12} />
-                          </a>
-                        )}
+                        {(() => {
+                          const isMbl = doc.type === DOC_TYPES.MBL || doc.doc_type === 'MBL' || doc.name?.toLowerCase().includes('mbl') || doc.file_name?.toLowerCase().includes('mbl');
+                          const isMblRestricted = isMbl && isCustomerRole;
+
+                          if (isMblRestricted) {
+                            return (
+                              <button
+                                type="button"
+                                className="sd-table-action-btn"
+                                style={{ opacity: 0.6, cursor: 'not-allowed', color: '#94a3b8' }}
+                                title="Master Bill of Lading is restricted to freight forwarder internal staff under CMA CGM agreements. Please access your House Bill of Lading (HBL)."
+                                disabled
+                              >
+                                <Lock size={12} />
+                              </button>
+                            );
+                          }
+
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                className="sd-table-action-btn sd-act-view"
+                                title="View Printable PDF"
+                                onClick={() => generateLogisticsDocumentPdf({ ...doc, shipment_number: shipment?.shipment_number || doc.shipment_number || 'SH-2026-001', customer_name: shipment?.customer_name || doc.customer_name }, 'view')}
+                              >
+                                <Printer size={12} />
+                              </button>
+
+                              <button
+                                type="button"
+                                className="sd-table-action-btn sd-act-download"
+                                title="Download PDF"
+                                onClick={() => generateLogisticsDocumentPdf({ ...doc, shipment_number: shipment?.shipment_number || doc.shipment_number || 'SH-2026-001', customer_name: shipment?.customer_name || doc.customer_name }, 'download')}
+                              >
+                                <Download size={12} />
+                              </button>
+                            </>
+                          );
+                        })()}
 
                         {doc.source === DOC_SOURCES.SHIPMENT && (
                           <button

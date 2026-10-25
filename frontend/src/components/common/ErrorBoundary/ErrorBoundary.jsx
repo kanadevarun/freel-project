@@ -33,12 +33,12 @@ class ErrorBoundary extends React.Component {
             >
               Refresh Page
             </button>
-            {process.env.NODE_ENV === 'development' && (
-              <details style={{ whiteSpace: 'pre-wrap', marginTop: '24px', textAlign: 'left', background: 'rgba(0,0,0,0.1)', padding: '16px', borderRadius: '8px' }}>
-                <summary>Error Details</summary>
-                {this.state.error && this.state.error.toString()}
-                <br />
-                {this.state.errorInfo && this.state.errorInfo.componentStack}
+            {this.state.error && (
+              <details open style={{ whiteSpace: 'pre-wrap', marginTop: '24px', textAlign: 'left', background: 'rgba(0,0,0,0.05)', padding: '16px', borderRadius: '8px', color: '#b91c1c' }}>
+                <summary style={{ fontWeight: 'bold', cursor: 'pointer' }}>Error Details: {this.state.error.toString()}</summary>
+                <div style={{ marginTop: '8px', fontSize: '12px' }}>
+                  {this.state.errorInfo && this.state.errorInfo.componentStack}
+                </div>
               </details>
             )}
           </div>

@@ -1,20 +1,15 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
-  Plus, Search, Filter, FileText, CheckCircle, 
-  ShieldAlert, FileEdit, ChevronRight, AlertTriangle, 
+  Plus, Search, FileText, ChevronRight, AlertTriangle, 
   AlertCircle, Plane, Ship, Truck, Layers, Calendar, 
-  Clock, DollarSign, ArrowUpRight, Sparkles, ShieldCheck,
-  RefreshCw, X, ArrowUpDown, ArrowUp, ArrowDown, Scale
+  Clock, ShieldCheck, X, ArrowUpDown, ArrowUp, ArrowDown,
+  Edit2, Archive, Eye
 } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { contractsService } from '../../../services/contractsService';
-import PageHeader from '../../../components/dashboard/PageHeader';
 import ContractDrawer from './ContractDrawer';
 import ContractForm from './ContractForm';
-import ContractAttentionPanel from './ContractAttentionPanel';
-import ContractCreationChoiceModal from './ContractCreationChoiceModal';
-import ContractImportModal from './ContractImportModal';
-import ContractImportReviewModal from './ContractImportReviewModal';
-import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
+import ConfirmModal from '../Settings/ConfirmModal';
 import './ContractsPage.css';
 
 export default function ContractsPage() {
@@ -22,26 +17,19 @@ export default function ContractsPage() {
     total_contracts: 0,
     active_contracts: 0,
     expiring_soon: 0,
-    expired_contracts: 0,
-    draft_contracts: 0,
-    total_value: 0
   });
   const [contracts, setContracts] = useState([]);
-  const [attentionItems, setAttentionItems] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isEvaluating, setIsEvaluating] = useState(false);
+  
+  // Search & Category / Secondary Filters
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeTab, setActiveTab] = useState('ALL');
+  const [activeCategory, setActiveCategory] = useState('ALL'); // 'ALL' | 'CUSTOMER' | 'CARRIER' | 'VENDOR'
+  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'ACTIVE' | 'DRAFT' | 'EXPIRED' | 'ARCHIVED'
+  const [modeFilter, setModeFilter] = useState('ALL'); // 'ALL' | 'OCEAN' | 'AIR' | 'ROAD' | 'MULTIMODAL'
   
   // Sorting State
   const [sortField, setSortField] = useState('created_at');
   const [sortDirection, setSortDirection] = useState('desc');
-  
-  // Creation & Import Modals State
-  const [isChoiceModalOpen, setIsChoiceModalOpen] = useState(false);
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
-  const [importData, setImportData] = useState(null);
   
   // Drawer & Form States
   const [selectedContract, setSelectedContract] = useState(null);
@@ -49,110 +37,104 @@ export default function ContractsPage() {
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [contractToEdit, setContractToEdit] = useState(null);
 
+  // Archive Modal State
+  const [contractToArchive, setContractToArchive] = useState(null);
+  const [isArchiving, setIsArchiving] = useState(false);
+
   const fetchData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const [overviewData, contractsList, attentionRes] = await Promise.all([
+      const [overviewData, contractsList] = await Promise.all([
         contractsService.getOverview().catch(() => null),
         contractsService.listContracts({ 
           search: searchQuery,
-          contract_type: activeTab !== 'ALL' ? activeTab : undefined
+          contract_type: activeCategory !== 'ALL' ? activeCategory : undefined,
+          status: statusFilter !== 'ALL' ? statusFilter : undefined,
+          transport_mode: modeFilter !== 'ALL' ? modeFilter : undefined,
+          include_archived: statusFilter === 'ARCHIVED',
         }),
-        contractsService.getAttentionItems().catch(() => ({ data: [] }))
       ]);
 
-      setOverview(overviewData || {
-        total_contracts: 0,
-        active_contracts: 0,
-        expiring_soon: 0,
-        expired_contracts: 0,
-        draft_contracts: 0,
-        total_value: 0
-      });
-      setContracts(contractsList?.data?.data || contractsList?.data || contractsList || []);
-      setAttentionItems(attentionRes?.data || []);
+      const rawContracts = contractsList?.contracts || contractsList?.data?.contracts || contractsList?.data?.data || contractsList?.data || contractsList || [];
+      const contractsArray = Array.isArray(rawContracts) ? rawContracts : [];
+      setContracts(contractsArray);
+
+      // Compute overview figures accurately from backend or loaded records
+      const overviewPayload = overviewData?.data || overviewData || {};
+      if (overviewPayload.total_contracts !== undefined && overviewPayload.active_contracts !== undefined) {
+        setOverview({
+          total_contracts: overviewPayload.total_contracts ?? 0,
+          active_contracts: overviewPayload.active_contracts ?? 0,
+          expiring_soon: overviewPayload.expiring_soon ?? 0,
+        });
+      } else {
+        // Fallback calculation directly from non-archived records
+        const nonArchived = contractsArray.filter(c => !c.archived_at && c.status !== 'ARCHIVED');
+        const activeCount = nonArchived.filter(c => c.status === 'ACTIVE').length;
+        const now = Date.now();
+        const expiringCount = nonArchived.filter(c => {
+          if (!c.expiry_date || c.status !== 'ACTIVE') return false;
+          const diff = Math.ceil((new Date(c.expiry_date).getTime() - now) / 86400000);
+          return diff >= 0 && diff <= 30;
+        }).length;
+
+        setOverview({
+          total_contracts: nonArchived.length,
+          active_contracts: activeCount,
+          expiring_soon: expiringCount,
+        });
+      }
     } catch (err) {
       console.error('Failed to fetch contracts', err);
+      toast.error('Failed to load contracts');
     } finally {
       setIsLoading(false);
     }
-  }, [searchQuery, activeTab]);
+  }, [searchQuery, activeCategory, statusFilter, modeFilter]);
 
   useEffect(() => {
     fetchData();
   }, [fetchData]);
-
-  const handleEvaluate = async () => {
-    setIsEvaluating(true);
-    try {
-      await contractsService.evaluateLifecycle();
-      await fetchData();
-    } catch (err) {
-      console.error('Failed to evaluate lifecycle', err);
-    } finally {
-      setIsEvaluating(false);
-    }
-  };
 
   const handleRowClick = (contract) => {
     setSelectedContract(contract);
     setIsDrawerOpen(true);
   };
 
-  const handleSelectContractById = (contractID) => {
-    const found = contracts.find((c) => c.id === contractID);
-    if (found) {
-      setSelectedContract(found);
-      setIsDrawerOpen(true);
-    } else {
-      contractsService.getContract(contractID).then((res) => {
-        if (res) {
-          setSelectedContract(res.data || res);
-          setIsDrawerOpen(true);
-        }
-      });
-    }
-  };
-
   const handleCreateNew = () => {
-    setIsChoiceModalOpen(true);
-  };
-
-  const handleSelectManual = () => {
-    setIsChoiceModalOpen(false);
     setContractToEdit(null);
     setIsFormOpen(true);
   };
 
-  const handleSelectImport = () => {
-    setIsChoiceModalOpen(false);
-    setIsImportModalOpen(true);
-  };
-
-  const handleExtractionComplete = (res) => {
-    setIsImportModalOpen(false);
-    setImportData(res);
-    setIsReviewModalOpen(true);
-  };
-
-  const handleImportSuccess = (createdContract) => {
-    setIsReviewModalOpen(false);
-    fetchData();
-    if (createdContract) {
-      setSelectedContract(createdContract);
-      setIsDrawerOpen(true);
-    }
-  };
-
-  const handleReupload = () => {
-    setIsReviewModalOpen(false);
-    setIsImportModalOpen(true);
-  };
-
-  const handleEdit = (contract) => {
+  const handleEdit = (contract, e) => {
+    if (e) e.stopPropagation();
     setIsDrawerOpen(false);
     setContractToEdit(contract);
     setIsFormOpen(true);
+  };
+
+  const handleOpenArchiveModal = (contract, e) => {
+    if (e) e.stopPropagation();
+    setContractToArchive(contract);
+  };
+
+  const handleConfirmArchive = async () => {
+    if (!contractToArchive) return;
+    setIsArchiving(true);
+    try {
+      await contractsService.archiveContract(contractToArchive.id);
+      toast.success(`Contract ${contractToArchive.contract_reference || contractToArchive.contract_name} archived successfully`);
+      setContractToArchive(null);
+      if (selectedContract?.id === contractToArchive.id) {
+        setIsDrawerOpen(false);
+      }
+      fetchData();
+    } catch (err) {
+      console.error('Failed to archive contract', err);
+      toast.error(err?.message || 'Failed to archive contract');
+    } finally {
+      setIsArchiving(false);
+    }
   };
 
   const onFormSuccess = () => {
@@ -170,38 +152,26 @@ export default function ContractsPage() {
     }
   };
 
-  const computeAttention = (contract) => {
-    if (contract.status === 'EXPIRED') {
-      return (
-        <span className="attention-pill expired" title="Contract expired">
-          <AlertCircle size={11} /> Expired
-        </span>
-      );
+  const getComputedStatus = (contract) => {
+    if (contract.archived_at || contract.status === 'ARCHIVED') {
+      return 'ARCHIVED';
     }
-    if (contract.status === 'ACTIVE' && contract.expiry_date) {
-      const today = new Date();
-      const expiry = new Date(contract.expiry_date);
-      const diffDays = Math.ceil((expiry.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
-      if (diffDays <= 7 && diffDays >= 0) {
-        return (
-          <span className="attention-pill critical" title={`Critical: Expires in ${diffDays} days`}>
-            <AlertCircle size={11} /> {diffDays}d left
-          </span>
-        );
-      }
-      if (diffDays <= 30 && diffDays > 7) {
-        return (
-          <span className="attention-pill warning" title={`Action required: Expires in ${diffDays} days`}>
-            <AlertTriangle size={11} /> {diffDays}d left
-          </span>
-        );
-      }
+    if (contract.status === 'DRAFT') {
+      return 'DRAFT';
     }
-    return <span className="attention-clean">—</span>;
+    const todayStr = new Date().toISOString().split('T')[0];
+    if (contract.expiry_date && contract.expiry_date < todayStr) {
+      return 'EXPIRED';
+    }
+    if (contract.effective_date && contract.effective_date > todayStr) {
+      return 'DRAFT';
+    }
+    return contract.status || 'ACTIVE';
   };
 
-  const renderStatusBadge = (status) => {
-    switch (status) {
+  const renderStatusBadge = (contract) => {
+    const computed = getComputedStatus(contract);
+    switch (computed) {
       case 'ACTIVE':
         return (
           <span className="status-badge active">
@@ -231,7 +201,7 @@ export default function ContractsPage() {
           </span>
         );
       default:
-        return <span className="status-badge default">{status}</span>;
+        return <span className="status-badge default">{computed}</span>;
     }
   };
 
@@ -255,21 +225,9 @@ export default function ContractsPage() {
     let aVal = a[sortField];
     let bVal = b[sortField];
 
-    if (sortField === 'attention') {
-      const getAttentionRank = (c) => {
-        if (c.status === 'EXPIRED') return 1;
-        if (c.status === 'ACTIVE' && c.expiry_date) {
-          const diff = Math.ceil((new Date(c.expiry_date).getTime() - Date.now()) / 86400000);
-          if (diff <= 7 && diff >= 0) return 2;
-          if (diff <= 30 && diff > 7) return 3;
-        }
-        return 4;
-      };
-      aVal = getAttentionRank(a);
-      bVal = getAttentionRank(b);
-    } else if (sortField === 'expiry_date') {
-      aVal = a.expiry_date ? new Date(a.expiry_date).getTime() : 9999999999999;
-      bVal = b.expiry_date ? new Date(b.expiry_date).getTime() : 9999999999999;
+    if (sortField === 'expiry_date' || sortField === 'effective_date') {
+      aVal = a[sortField] ? new Date(a[sortField]).getTime() : 9999999999999;
+      bVal = b[sortField] ? new Date(b[sortField]).getTime() : 9999999999999;
     } else if (typeof aVal === 'string') {
       aVal = (aVal || '').toLowerCase();
       bVal = (bVal || '').toLowerCase();
@@ -284,62 +242,42 @@ export default function ContractsPage() {
   return (
     <div className="contracts-page">
       
-      {/* ── Top Page Header ── */}
+      {/* ── 2.1 Page Header ── */}
       <div className="contracts-page-header">
         <div className="cph-left">
-          <div className="cph-badge-row">
-            <span className="cph-tag">COMMERCIAL SUITE</span>
-            <span className="cph-dot">·</span>
-            <span className="cph-status-live">
-              <span className="cph-pulse"></span>
-              Live Repository
-            </span>
-          </div>
-          <h1 className="cph-title">Commercial Contracts</h1>
+          <h1 className="cph-title" data-testid="contracts-page-title">Contracts</h1>
           <p className="cph-description">
-            Unified commercial agreement repository, party SLAs, rate integration, and lifecycle management.
+            Manage customer agreements, carrier contracts and vendor agreements.
           </p>
         </div>
         <div className="cph-actions">
-          <button className="cph-btn-primary" onClick={handleCreateNew}>
+          <button className="cph-btn-primary" onClick={handleCreateNew} id="btn-new-contract">
             <Plus size={16} />
             <span>New Contract</span>
           </button>
         </div>
       </div>
 
-      {/* ── Contracts Commercial KPI Strip ── */}
+      {/* ── 2.2 Summary Cards (Exactly 3 Summary Cards) ── */}
       <div className="contracts-kpi-grid">
         
-        {/* 1. Total Repository */}
+        {/* 1. Total Contracts */}
         <div className="contracts-kpi-card kpi-blue">
-          <div className="kpi-watermark-icon">
-            <FileText size={64} />
-          </div>
           <div className="kpi-card-header">
             <div className="kpi-icon-wrapper kpi-icon-blue">
               <FileText size={18} />
             </div>
-            <span className="kpi-tag kpi-tag-blue">All Agreements</span>
+            <span className="kpi-tag kpi-tag-blue">Portfolio</span>
           </div>
           <div className="kpi-card-body">
-            <span className="kpi-card-label">Total Repository</span>
+            <span className="kpi-card-label">Total Contracts</span>
             <div className="kpi-card-number">{overview.total_contracts}</div>
-            <span className="kpi-card-subtitle">Commercial agreements registered</span>
-          </div>
-          <div className="kpi-card-footer">
-            <span className="kpi-indicator-dot dot-blue"></span>
-            <span className="kpi-footer-text">
-              {overview.total_contracts ? `${overview.total_contracts} total active & historical records` : 'Portfolio baseline'}
-            </span>
+            <span className="kpi-card-subtitle">Non-archived agreements</span>
           </div>
         </div>
 
-        {/* 2. In Effect / Active */}
+        {/* 2. Active Contracts */}
         <div className="contracts-kpi-card kpi-emerald">
-          <div className="kpi-watermark-icon">
-            <ShieldCheck size={64} />
-          </div>
           <div className="kpi-card-header">
             <div className="kpi-icon-wrapper kpi-icon-emerald">
               <ShieldCheck size={18} />
@@ -347,106 +285,45 @@ export default function ContractsPage() {
             <span className="kpi-tag kpi-tag-emerald">In Effect</span>
           </div>
           <div className="kpi-card-body">
-            <span className="kpi-card-label">Active Agreements</span>
+            <span className="kpi-card-label">Active Contracts</span>
             <div className="kpi-card-number text-emerald">{overview.active_contracts}</div>
-            <span className="kpi-card-subtitle">Currently in commercial effect</span>
-          </div>
-          <div className="kpi-card-footer">
-            <span className="kpi-indicator-dot dot-emerald"></span>
-            <span className="kpi-footer-text">
-              {overview.total_contracts > 0 
-                ? `${Math.round((overview.active_contracts / overview.total_contracts) * 100)}% portfolio operational` 
-                : '100% operational'}
-            </span>
+            <span className="kpi-card-subtitle">Currently effective commercial terms</span>
           </div>
         </div>
 
-        {/* 3. Action Required / Expiring */}
+        {/* 3. Expiring Soon */}
         <div className="contracts-kpi-card kpi-amber">
-          <div className="kpi-watermark-icon">
-            <Clock size={64} />
-          </div>
           <div className="kpi-card-header">
             <div className="kpi-icon-wrapper kpi-icon-amber">
               <Clock size={18} />
             </div>
-            <span className="kpi-tag kpi-tag-amber">Action Required</span>
+            <span className="kpi-tag kpi-tag-amber">Renewal Notice</span>
           </div>
           <div className="kpi-card-body">
             <span className="kpi-card-label">Expiring Soon</span>
             <div className="kpi-card-number text-amber">{overview.expiring_soon}</div>
-            <span className="kpi-card-subtitle">Expiring within 30 days</span>
-          </div>
-          <div className="kpi-card-footer">
-            <span className="kpi-indicator-dot dot-amber"></span>
-            <span className="kpi-footer-text">
-              {overview.expiring_soon > 0 ? `${overview.expiring_soon} requires renewal review` : 'No immediate renewal actions'}
-            </span>
-          </div>
-        </div>
-
-        {/* 4. Pipeline / Draft */}
-        <div className="contracts-kpi-card kpi-purple">
-          <div className="kpi-watermark-icon">
-            <FileEdit size={64} />
-          </div>
-          <div className="kpi-card-header">
-            <div className="kpi-icon-wrapper kpi-icon-purple">
-              <FileEdit size={18} />
-            </div>
-            <span className="kpi-tag kpi-tag-purple">Pipeline</span>
-          </div>
-          <div className="kpi-card-body">
-            <span className="kpi-card-label">Draft Contracts</span>
-            <div className="kpi-card-number text-purple">{overview.draft_contracts}</div>
-            <span className="kpi-card-subtitle">Awaiting execution & activation</span>
-          </div>
-          <div className="kpi-card-footer">
-            <span className="kpi-indicator-dot dot-purple"></span>
-            <span className="kpi-footer-text">
-              {overview.draft_contracts > 0 ? `${overview.draft_contracts} pending counterparties` : 'Execution queue clear'}
-            </span>
+            <span className="kpi-card-subtitle">Expiring within next 30 days</span>
           </div>
         </div>
 
       </div>
 
-      {/* ── Contextual Portfolio Footer Strip ── */}
-      <div className="contracts-portfolio-strip">
-        <div className="portfolio-strip-left">
-          <Layers size={16} className="portfolio-strip-icon" />
-          <span>
-            <strong>Master Agreement Repository</strong> — Cross-module bindings with Rates, Spot Quotations, and Operational Shipments.
-          </span>
-        </div>
-        <div className="portfolio-strip-right">
-          <span className="cph-pulse"></span>
-          <span>Verified Commercial Records</span>
-        </div>
-      </div>
-
-      {/* ── Attention & Risk Management Intelligence Banner ── */}
-      <ContractAttentionPanel
-        items={attentionItems}
-        loading={isLoading || isEvaluating}
-        onEvaluate={handleEvaluate}
-        onSelectContract={handleSelectContractById}
-      />
-
-      {/* ── Main Workspace Table Card ── */}
+      {/* ── 2.3 & 2.4 Category Navigation & Filter Bar ── */}
       <div className="contracts-workspace">
         <div className="workspace-toolbar">
+          
+          {/* 4 Simple Category Filters */}
           <div className="tabs">
             {[
               { key: 'ALL', label: 'All Contracts' },
-              { key: 'CUSTOMER', label: 'Customer SLAs' },
+              { key: 'CUSTOMER', label: 'Customer Contracts' },
               { key: 'CARRIER', label: 'Carrier Agreements' },
               { key: 'VENDOR', label: 'Vendor Contracts' }
             ].map(tab => (
               <button
                 key={tab.key}
-                className={`tab-btn ${activeTab === tab.key ? 'active' : ''}`}
-                onClick={() => setActiveTab(tab.key)}
+                className={`tab-btn ${activeCategory === tab.key ? 'active' : ''}`}
+                onClick={() => setActiveCategory(tab.key)}
               >
                 <span>{tab.label}</span>
               </button>
@@ -454,11 +331,13 @@ export default function ContractsPage() {
           </div>
 
           <div className="toolbar-actions">
+            
+            {/* Search Field */}
             <div className="search-box">
               <Search size={14} className="search-icon" />
               <input
                 type="text"
-                placeholder="Search by contract name, ref, or party..."
+                placeholder="Search by contract name, ref, or counterparty..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
@@ -467,25 +346,55 @@ export default function ContractsPage() {
                   type="button" 
                   className="search-clear-btn" 
                   onClick={() => setSearchQuery('')}
+                  title="Clear search"
                 >
                   <X size={13} />
                 </button>
               )}
             </div>
+
+            {/* Status Filter */}
+            <select
+              className="contracts-filter-select"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              title="Filter by status"
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="ACTIVE">Active</option>
+              <option value="DRAFT">Draft</option>
+              <option value="EXPIRED">Expired</option>
+              <option value="ARCHIVED">Archived</option>
+            </select>
+
+            {/* Mode Filter */}
+            <select
+              className="contracts-filter-select"
+              value={modeFilter}
+              onChange={(e) => setModeFilter(e.target.value)}
+              title="Filter by transport mode"
+            >
+              <option value="ALL">All Modes</option>
+              <option value="OCEAN">Ocean</option>
+              <option value="AIR">Air</option>
+              <option value="ROAD">Road</option>
+              <option value="MULTIMODAL">Multimodal</option>
+            </select>
+
             <div className="toolbar-count-badge">
               <span>{contracts.length} {contracts.length === 1 ? 'Record' : 'Records'}</span>
             </div>
           </div>
         </div>
 
-        {/* ── Table ── */}
+        {/* ── 2.5 Contracts Table ── */}
         <div className="table-container">
           <table className="data-table">
             <thead>
               <tr>
-                <th style={{ width: '25%' }} className="sortable-th" onClick={() => handleSort('contract_name')}>
+                <th style={{ width: '26%' }} className="sortable-th" onClick={() => handleSort('contract_name')}>
                   <div className="th-content">
-                    <span>Agreement Name</span>
+                    <span>Contract Name</span>
                     {getSortIcon('contract_name')}
                   </div>
                 </th>
@@ -501,16 +410,16 @@ export default function ContractsPage() {
                     {getSortIcon('party_name')}
                   </div>
                 </th>
-                <th style={{ width: '13%' }} className="sortable-th" onClick={() => handleSort('transport_mode')}>
+                <th style={{ width: '14%' }} className="sortable-th" onClick={() => handleSort('transport_mode')}>
                   <div className="th-content">
-                    <span>Mode & Type</span>
+                    <span>Category / Mode</span>
                     {getSortIcon('transport_mode')}
                   </div>
                 </th>
-                <th style={{ width: '11%' }} className="sortable-th" onClick={() => handleSort('status')}>
+                <th style={{ width: '10%' }} className="sortable-th" onClick={() => handleSort('effective_date')}>
                   <div className="th-content">
-                    <span>Status</span>
-                    {getSortIcon('status')}
+                    <span>Effective</span>
+                    {getSortIcon('effective_date')}
                   </div>
                 </th>
                 <th style={{ width: '10%' }} className="sortable-th" onClick={() => handleSort('expiry_date')}>
@@ -519,92 +428,48 @@ export default function ContractsPage() {
                     {getSortIcon('expiry_date')}
                   </div>
                 </th>
-                <th style={{ width: '10%' }} className="sortable-th" onClick={() => handleSort('attention')}>
+                <th style={{ width: '9%' }} className="sortable-th" onClick={() => handleSort('status')}>
                   <div className="th-content">
-                    <span>Attention</span>
-                    {getSortIcon('attention')}
+                    <span>Status</span>
+                    {getSortIcon('status')}
                   </div>
                 </th>
-                <th style={{ width: '11%' }}>
-                  <div className="th-content">
-                    <span>AI Monitor</span>
-                  </div>
-                </th>
-                <th style={{ width: '4%' }}></th>
+                <th style={{ width: '10%', textAlign: 'right' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan="9" className="table-status-cell">
+                  <td colSpan="8" className="table-status-cell">
                     <div className="loading-spinner-wrap">
-                      <Clock size={20} className="spin-animate text-muted" />
-                      <span>Loading commercial agreements...</span>
+                      <Clock size={18} className="spin-animate text-muted" />
+                      <span>Loading contracts...</span>
                     </div>
-                  </td>
-                </tr>
-              ) : sortedContracts.length === 0 && !searchQuery && activeTab === 'ALL' ? (
-                <tr>
-                  <td colSpan="9" style={{ padding: '0', border: 'none' }}>
-                    <ModuleHeroEmptyState
-                      icon={<FileText size={28} />}
-                      badgeTheme="emerald"
-                      title="No Active Commercial Contracts"
-                      description="Govern customer service agreements, carrier master service agreements (MSAs), and SLA commitments with automated expiry tracking and clause management."
-                      primaryAction={{
-                        label: 'Create First Contract',
-                        icon: <Plus size={15} />,
-                        onClick: () => setIsChoiceModalOpen(true),
-                      }}
-                      secondaryAction={{
-                        label: 'Import Contracts',
-                        icon: <Sparkles size={15} />,
-                        onClick: () => setIsImportModalOpen(true),
-                      }}
-                      features={[
-                        {
-                          icon: <ShieldCheck size={18} />,
-                          iconBg: '#eff6ff',
-                          iconColor: '#2563eb',
-                          title: 'Carrier & Shipper Agreements',
-                          desc: 'Track minimum quantity commitments (MQC), free days, detention terms, and rate inclusions.',
-                        },
-                        {
-                          icon: <Clock size={18} />,
-                          iconBg: '#fef3c7',
-                          iconColor: '#d97706',
-                          title: 'Automated Renewal & Expiry Guard',
-                          desc: 'Get proactive alerts before contracts lapse to prevent commercial rate leakage.',
-                        },
-                        {
-                          icon: <FileEdit size={18} />,
-                          iconBg: '#f5f3ff',
-                          iconColor: '#7c3aed',
-                          title: 'Clause & Margin Compliance',
-                          desc: 'Ensure quotation pricing strictly conforms to signed client contractual terms and volume tiers.',
-                        },
-                      ]}
-                    />
                   </td>
                 </tr>
               ) : sortedContracts.length === 0 ? (
                 <tr>
-                  <td colSpan="9" className="table-status-cell">
+                  <td colSpan="8" className="table-status-cell">
                     <div className="table-empty-wrap">
                       <FileText size={32} className="text-muted mb-2" />
                       <p className="empty-head">No Contracts Found</p>
                       <p className="empty-sub">
-                        {searchQuery ? `No contracts matching "${searchQuery}"` : 'No agreements in this category yet. Click "New Contract" to add one.'}
+                        {searchQuery || statusFilter !== 'ALL' || modeFilter !== 'ALL' || activeCategory !== 'ALL'
+                          ? 'No contracts match your selected filters. Try clearing filters or search terms.'
+                          : 'No contracts registered in this organization. Click "New Contract" to add one.'}
                       </p>
                     </div>
                   </td>
                 </tr>
               ) : (
                 sortedContracts.map(contract => {
-                  const attention = computeAttention(contract);
-                  const isPendingParty = !contract.party_name || contract.party_name === 'Pending Resolution' || contract.party_name === 'Pending';
+                  const isArchived = contract.archived_at || contract.status === 'ARCHIVED';
                   return (
-                    <tr key={contract.id} onClick={() => handleRowClick(contract)} className="clickable-row">
+                    <tr 
+                      key={contract.id} 
+                      onClick={() => handleRowClick(contract)} 
+                      className={`clickable-row ${isArchived ? 'row-archived' : ''}`}
+                    >
                       <td>
                         <div className="contract-name-cell">
                           <span className="contract-name-text">{contract.contract_name}</span>
@@ -617,12 +482,12 @@ export default function ContractsPage() {
                         </div>
                       </td>
                       <td>
-                        <span className="contract-ref-badge">{contract.contract_reference}</span>
+                        <span className="contract-ref-badge">{contract.contract_reference || `CNT-${contract.id}`}</span>
                       </td>
                       <td>
                         <div className="party-cell-wrapper">
-                          <span className={`party-name-cell ${isPendingParty ? 'party-pending' : ''}`}>
-                            {contract.party_name || 'Pending Resolution'}
+                          <span className="party-name-cell">
+                            {contract.party_name || 'Standard Partner'}
                           </span>
                         </div>
                       </td>
@@ -632,34 +497,49 @@ export default function ContractsPage() {
                             {getModeIcon(contract.transport_mode)}
                             <span className="mode-name">{contract.transport_mode || 'MULTIMODAL'}</span>
                           </span>
-                          <span className="type-subtext">{contract.contract_type?.replace(/_/g, ' ')}</span>
+                          <span className="type-subtext">
+                            {(contract.contract_type || 'AGREEMENT').replace(/_/g, ' ')}
+                          </span>
                         </div>
                       </td>
                       <td>
-                        {renderStatusBadge(contract.status)}
+                        <span className="date-cell-text">{contract.effective_date || '—'}</span>
                       </td>
                       <td>
-                        <span className="expiry-cell-text">{contract.expiry_date || 'No Expiry'}</span>
+                        <span className="date-cell-text">{contract.expiry_date || 'No Expiry'}</span>
                       </td>
                       <td>
-                        {attention}
+                        {renderStatusBadge(contract)}
                       </td>
-                      <td>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleOpenComplianceDrawer(contract);
-                          }}
-                          className="btn-ai-compliance-pill"
-                          title="Open AI Contract & Compliance Monitor"
-                        >
-                          <Scale size={12} className="text-blue-600" />
-                          <span>AI Monitor</span>
-                        </button>
-                      </td>
-                      <td className="row-action-cell">
-                        <ChevronRight size={15} className="row-chevron" />
+                      <td className="row-action-cell" onClick={(e) => e.stopPropagation()}>
+                        <div className="action-buttons-group">
+                          <button 
+                            type="button" 
+                            className="btn-row-action"
+                            onClick={() => handleRowClick(contract)}
+                            title="View contract details"
+                          >
+                            <Eye size={14} />
+                          </button>
+                          <button 
+                            type="button" 
+                            className="btn-row-action"
+                            onClick={(e) => handleEdit(contract, e)}
+                            title="Edit contract"
+                          >
+                            <Edit2 size={14} />
+                          </button>
+                          {!isArchived && (
+                            <button 
+                              type="button" 
+                              className="btn-row-action action-archive"
+                              onClick={(e) => handleOpenArchiveModal(contract, e)}
+                              title="Archive contract"
+                            >
+                              <Archive size={14} />
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   );
@@ -669,18 +549,18 @@ export default function ContractsPage() {
           </table>
         </div>
 
-        {/* ── Table Footer Summary ── */}
+        {/* ── Table Footer ── */}
         <div className="table-footer-bar">
           <div className="table-footer-left">
-            <span>Showing <strong>{sortedContracts.length}</strong> commercial {sortedContracts.length === 1 ? 'agreement' : 'agreements'}</span>
+            <span>Showing <strong>{sortedContracts.length}</strong> {sortedContracts.length === 1 ? 'contract' : 'contracts'}</span>
           </div>
           <div className="table-footer-right">
-            <span>Click any row to open contract intelligence drawer</span>
+            <span>Click any row to open the contract details drawer</span>
           </div>
         </div>
       </div>
 
-      {/* ── Detail Drawer ── */}
+      {/* ── Simplified 3-Tab Contract Detail Drawer ── */}
       {isDrawerOpen && (
         <ContractDrawer 
           contract={selectedContract} 
@@ -699,32 +579,18 @@ export default function ContractsPage() {
         />
       )}
 
-      {/* ── Contract Creation Choice Modal ── */}
-      {isChoiceModalOpen && (
-        <ContractCreationChoiceModal
-          onClose={() => setIsChoiceModalOpen(false)}
-          onSelectManual={handleSelectManual}
-          onSelectImport={handleSelectImport}
-        />
-      )}
+      {/* ── Archive Confirmation Modal ── */}
+      <ConfirmModal
+        isOpen={!!contractToArchive}
+        title="Archive Contract"
+        message={`Are you sure you want to archive contract "${contractToArchive?.contract_reference || contractToArchive?.contract_name}"? Archived contracts will be hidden from default views, but all linked rates and audit records remain preserved.`}
+        confirmText="Archive Contract"
+        confirmStyle="danger"
+        isLoading={isArchiving}
+        onConfirm={handleConfirmArchive}
+        onCancel={() => setContractToArchive(null)}
+      />
 
-      {/* ── AI Contract Document Import Modal ── */}
-      {isImportModalOpen && (
-        <ContractImportModal
-          onClose={() => setIsImportModalOpen(false)}
-          onExtractionComplete={handleExtractionComplete}
-        />
-      )}
-
-      {/* ── AI Contract Review & Confirmation Modal ── */}
-      {isReviewModalOpen && (
-        <ContractImportReviewModal
-          importData={importData}
-          onClose={() => setIsReviewModalOpen(false)}
-          onReupload={handleReupload}
-          onSuccess={handleImportSuccess}
-        />
-      )}
     </div>
   );
 }

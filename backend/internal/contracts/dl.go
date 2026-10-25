@@ -182,9 +182,9 @@ func (d *dataLayer) ListContracts(ctx context.Context, orgID int64, req *ListCon
 		args = append(args, req.PartyID)
 	}
 	if req.Search != "" {
-		where = append(where, "(contract_name LIKE ? OR contract_reference LIKE ?)")
+		where = append(where, "(contract_name LIKE ? OR contract_reference LIKE ? OR party_name LIKE ?)")
 		searchPattern := "%" + req.Search + "%"
-		args = append(args, searchPattern, searchPattern)
+		args = append(args, searchPattern, searchPattern, searchPattern)
 	}
 
 	whereClause := strings.Join(where, " AND ")

@@ -89,10 +89,26 @@ const PORT_INFO_MAP = {
 
 const parsePort = (code) => {
   if (!code) return { code: '—', name: '', city: '', country: '', lat: 0, lng: 0 };
+  if (typeof code === 'object') {
+    const pCode = code.code || code.name || '—';
+    const cleanPCode = String(pCode).toUpperCase().trim();
+    const extracted = cleanPCode.match(/\(([A-Z0-9]+)\)/)?.[1] || cleanPCode;
+    const info = PORT_INFO_MAP[extracted] || PORT_INFO_MAP[cleanPCode];
+    if (info) return { code: extracted, name: info.name, city: info.city, country: info.country, lat: info.lat, lng: info.lng };
+    return {
+      code: extracted.length <= 6 ? extracted : '—',
+      name: code.name || '',
+      city: code.city || '',
+      country: code.country || '',
+      lat: Number(code.lat ?? code.latitude ?? 0),
+      lng: Number(code.lng ?? code.longitude ?? 0),
+    };
+  }
   const clean = String(code).toUpperCase().trim();
-  const info = PORT_INFO_MAP[clean];
-  if (info) return { code: clean, name: info.name, city: info.city, country: info.country, lat: info.lat, lng: info.lng };
-  return { code: clean, name: '', city: '', country: '', lat: 0, lng: 0 };
+  const extracted = clean.match(/\(([A-Z0-9]+)\)/)?.[1] || clean;
+  const info = PORT_INFO_MAP[extracted] || PORT_INFO_MAP[clean];
+  if (info) return { code: extracted, name: info.name, city: info.city, country: info.country, lat: info.lat, lng: info.lng };
+  return { code: extracted.length <= 6 ? extracted : clean, name: String(code), city: '', country: '', lat: 0, lng: 0 };
 };
 
 const formatDateOnly = (dateStr) => {
@@ -355,7 +371,8 @@ export default function TrackingDetailPage() {
 
       // Real-time backend tracking data bindings
       if (posRes.status === 'fulfilled' && posRes.value?.data && !latestPosition) {
-        setLatestPosition(posRes.value.data);
+        const pData = posRes.value.data;
+        setLatestPosition(Array.isArray(pData) ? pData[0] : pData);
       }
       if (histRes.status === 'fulfilled' && Array.isArray(histRes.value?.data)) {
         setPositionHistory(histRes.value.data);
@@ -515,8 +532,8 @@ export default function TrackingDetailPage() {
   };
 
   // Port details
-  const origin = parsePort(shipment?.origin_port || 'INNSA');
-  const dest = parsePort(shipment?.destination_port || 'NLRTM');
+  const origin = parsePort(shipment?.origin_port || shipment?.origin || 'INNSA');
+  const dest = parsePort(shipment?.destination_port || shipment?.destination || 'NLRTM');
 
   // Tracking calculations
   const progressPct =

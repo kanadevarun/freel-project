@@ -14,6 +14,10 @@ export function getApiBaseUrl() {
   }
   if (typeof window !== 'undefined' && window.location.hostname) {
     const host = window.location.hostname;
+    // On Vercel, Surge, or Cloudflare, do not route to non-existent :8080
+    if (host.includes('vercel.app') || host.includes('surge.sh') || host.includes('trycloudflare.com')) {
+      return '';
+    }
     const protocol = window.location.protocol || 'http:';
     if (host !== 'localhost' && host !== '127.0.0.1') {
       return `${protocol}//${host}:8080`;

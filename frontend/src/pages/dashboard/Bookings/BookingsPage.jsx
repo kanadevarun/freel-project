@@ -107,11 +107,25 @@ export default function BookingsPage() {
         if (Array.isArray(res)) {
           bookingsList = res;
         } else {
-          const root = res.data && !Array.isArray(res.data) ? res.data : res;
-          bookingsList = Array.isArray(root.items) ? root.items : (Array.isArray(root.data) ? root.data : []);
-          if (root.kpis) kpisData = root.kpis;
-          if (root.pagination) paginationData = root.pagination;
-          if (root.carriers) carriersList = root.carriers;
+          const root = (res.data && !Array.isArray(res.data)) ? res.data : res;
+          bookingsList = Array.isArray(root.items)
+            ? root.items
+            : Array.isArray(root.bookings)
+            ? root.bookings
+            : Array.isArray(root.data)
+            ? root.data
+            : Array.isArray(res.bookings)
+            ? res.bookings
+            : Array.isArray(res.items)
+            ? res.items
+            : Array.isArray(res.data)
+            ? res.data
+            : Array.isArray(root)
+            ? root
+            : [];
+          if (root.kpis || res.kpis) kpisData = root.kpis || res.kpis;
+          if (root.pagination || res.pagination) paginationData = root.pagination || res.pagination;
+          if (root.carriers || res.carriers) carriersList = root.carriers || res.carriers;
         }
       }
 

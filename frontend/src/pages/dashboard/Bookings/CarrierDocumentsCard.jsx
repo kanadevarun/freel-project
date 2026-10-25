@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
   FileText, ExternalLink, Download, RefreshCw, 
-  AlertCircle, Info, ShieldAlert, CheckCircle2 
+  AlertCircle, Info, ShieldAlert, CheckCircle2, Printer, Edit3
 } from 'lucide-react';
 import bookingService from '../../../services/bookingService';
+import { generateLogisticsDocumentPdf } from '../Documents/utils/logisticsDocumentPdfGenerator';
+import ShippingInstructionsModal from '../Documents/components/ShippingInstructionsModal';
 
 export default function CarrierDocumentsCard({ bookingId, carrierName, carrierBookingRef }) {
   const [documents, setDocuments] = useState([]);
@@ -11,6 +13,8 @@ export default function CarrierDocumentsCard({ bookingId, carrierName, carrierBo
   const [error, setError] = useState(null);
   const [errorCode, setErrorCode] = useState(null);
   const [isUnsupported, setIsUnsupported] = useState(false);
+  const [isSiModalOpen, setIsSiModalOpen] = useState(false);
+  const [selectedSiData, setSelectedSiData] = useState(null);
 
   const fetchDocuments = useCallback(async () => {
     if (!bookingId) return;
@@ -55,25 +59,55 @@ export default function CarrierDocumentsCard({ bookingId, carrierName, carrierBo
           <FileText size={18} className="text-blue-500" />
           <span>Carrier Transport Documents</span>
         </h3>
-        <button
-          type="button"
-          className="btn-refresh"
-          data-testid="refresh-documents-btn"
-          style={{ 
-            fontSize: '0.78rem', 
-            padding: '4px 10px', 
-            display: 'inline-flex', 
-            alignItems: 'center', 
-            gap: '5px',
-            cursor: loading ? 'not-allowed' : 'pointer'
-          }}
-          onClick={fetchDocuments}
-          disabled={loading}
-          title="Refresh documents from carrier"
-        >
-          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
-          <span>{loading ? 'Fetching...' : 'Refresh'}</span>
-        </button>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <button
+            type="button"
+            className="btn-refresh"
+            style={{
+              fontSize: '0.78rem',
+              padding: '4px 10px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              background: '#EFF6FF',
+              color: '#1D4ED8',
+              borderColor: '#BFDBFE',
+              fontWeight: 650,
+              cursor: 'pointer'
+            }}
+            onClick={() => {
+              setSelectedSiData({
+                booking_reference: carrierBookingRef || `BKG-${bookingId}`,
+                carrier_name: carrierName || 'Carrier',
+              });
+              setIsSiModalOpen(true);
+            }}
+            title="Prepare and transmit Shipping Instructions"
+          >
+            <FileText size={13} />
+            <span>Prepare SI</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn-refresh"
+            data-testid="refresh-documents-btn"
+            style={{ 
+              fontSize: '0.78rem', 
+              padding: '4px 10px', 
+              display: 'inline-flex', 
+              alignItems: 'center', 
+              gap: '5px',
+              cursor: loading ? 'not-allowed' : 'pointer'
+            }}
+            onClick={fetchDocuments}
+            disabled={loading}
+            title="Refresh documents from carrier"
+          >
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+            <span>{loading ? 'Fetching...' : 'Refresh'}</span>
+          </button>
+        </div>
       </div>
 
       <div style={{ padding: '16px' }}>
@@ -243,7 +277,68 @@ export default function CarrierDocumentsCard({ bookingId, carrierName, carrierBo
                     </div>
                   </div>
 
-                  <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    {(docType.includes('SI') || docType.includes('Shipping Instructions')) && (
+                      <button
+                        type="button"
+                        className="btn-detail-action"
+                        style={{
+                          background: '#eff6ff',
+                          color: '#1d4ed8',
+                          border: '1px solid #bfdbfe',
+                          fontSize: '0.78rem',
+                          padding: '6px 10px',
+                          borderRadius: '6px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                        title="Edit Shipping Instructions"
+                        onClick={() => {
+                          setSelectedSiData({
+                            ...doc,
+                            booking_reference: carrierBookingRef || `BKG-${bookingId}`,
+                            carrier_name: carrierName || 'Carrier',
+                            document_number: docNum !== '—' ? docNum : undefined,
+                          });
+                          setIsSiModalOpen(true);
+                        }}
+                      >
+                        <Edit3 size={13} />
+                        <span>Edit</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="btn-detail-action"
+                      style={{
+                        background: '#f1f5f9',
+                        color: '#0f172a',
+                        border: '1px solid #cbd5e1',
+                        fontSize: '0.78rem',
+                        padding: '6px 10px',
+                        borderRadius: '6px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        fontWeight: 600,
+                        cursor: 'pointer'
+                      }}
+                      title="View PDF"
+                      onClick={() => generateLogisticsDocumentPdf({
+                        doc_type: (docType.includes('SI') || docType.includes('Shipping Instructions')) ? 'SHIPPING_INSTRUCTIONS' : (docType.includes('Bill') || docType.includes('BOL') || docType.includes('Waybill')) ? 'HBL' : 'BOOKING_CONFIRMATION',
+                        booking_reference: carrierBookingRef || `BKG-${bookingId}`,
+                        carrier_name: carrierName || 'Carrier',
+                        document_number: docNum !== '—' ? docNum : `DOC-${bookingId}`,
+                      }, 'view')}
+                    >
+                      <Printer size={13} />
+                      <span>View</span>
+                    </button>
+
                     {docUrl ? (
                       <a
                         href={docUrl}
@@ -254,23 +349,51 @@ export default function CarrierDocumentsCard({ bookingId, carrierName, carrierBo
                         style={{
                           background: '#2563eb',
                           color: '#ffffff',
+                          border: 'none',
                           fontSize: '0.78rem',
                           padding: '6px 12px',
                           borderRadius: '6px',
-                          textDecoration: 'none',
                           display: 'inline-flex',
                           alignItems: 'center',
                           gap: '6px',
-                          fontWeight: 600
+                          fontWeight: 600,
+                          textDecoration: 'none',
+                          cursor: 'pointer'
                         }}
+                        title="Download Document"
                       >
                         <Download size={13} />
-                        <span>Download / View</span>
+                        <span>Download</span>
                       </a>
                     ) : (
-                      <span style={{ fontSize: '0.78rem', color: '#94a3b8', fontStyle: 'italic' }}>
-                        Pending Generation
-                      </span>
+                      <button
+                        type="button"
+                        data-testid="document-download-link"
+                        className="btn-detail-action"
+                        style={{
+                          background: '#2563eb',
+                          color: '#ffffff',
+                          border: 'none',
+                          fontSize: '0.78rem',
+                          padding: '6px 12px',
+                          borderRadius: '6px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          fontWeight: 600,
+                          cursor: 'pointer'
+                        }}
+                        title="Download PDF"
+                        onClick={() => generateLogisticsDocumentPdf({
+                          doc_type: (docType.includes('SI') || docType.includes('Shipping Instructions')) ? 'SHIPPING_INSTRUCTIONS' : (docType.includes('Bill') || docType.includes('BOL') || docType.includes('Waybill')) ? 'HBL' : 'BOOKING_CONFIRMATION',
+                          booking_reference: carrierBookingRef || `BKG-${bookingId}`,
+                          carrier_name: carrierName || 'Carrier',
+                          document_number: docNum !== '—' ? docNum : `DOC-${bookingId}`,
+                        }, 'download')}
+                      >
+                        <Download size={13} />
+                        <span>Download</span>
+                      </button>
                     )}
                   </div>
                 </div>
@@ -279,6 +402,13 @@ export default function CarrierDocumentsCard({ bookingId, carrierName, carrierBo
           </div>
         )}
       </div>
+
+      <ShippingInstructionsModal
+        isOpen={isSiModalOpen}
+        onClose={() => setIsSiModalOpen(false)}
+        initialData={selectedSiData || { booking_reference: carrierBookingRef || `BKG-${bookingId}`, carrier_name: carrierName }}
+        onSaved={fetchDocuments}
+      />
     </div>
   );
 }

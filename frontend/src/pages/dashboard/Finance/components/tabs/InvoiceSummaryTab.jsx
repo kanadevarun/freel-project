@@ -18,18 +18,27 @@ import {
 import './InvoiceSubTabs.css';
 
 export default function InvoiceSummaryTab({ invoice, onActionClick }) {
-  const lineItems = invoice?.lineItems || [];
+  const lineItems = invoice?.lineItems && invoice?.lineItems.length > 0
+    ? invoice.lineItems
+    : (invoice?.line_items || []);
   const documents = invoice?.documents || [];
 
+  const currency = invoice?.currency || 'USD';
   const formatCurrency = (val) =>
-    `$${(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    `${currency} ${Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-  const isPaid = (invoice?.balance === 0 || invoice?.status === 'Paid') && ((invoice?.amountPaid || 0) > 0 || (invoice?.amount || 0) > 0);
-  const isOverdue = invoice?.status === 'Overdue' || ((invoice?.balance || 0) > 0 && String(invoice?.daysLeft || '').toLowerCase().includes('overdue'));
+  const totalBilled = Number(invoice?.total_amount !== undefined ? invoice.total_amount : (invoice?.amount || 0));
+  const paidAmount = Number(invoice?.paid_amount !== undefined ? invoice.paid_amount : (invoice?.amountPaid || 0));
+  const balanceDue = Number(invoice?.balance_due !== undefined ? invoice.balance_due : (invoice?.balance !== undefined ? invoice.balance : Math.max(0, totalBilled - paidAmount)));
+  const subtotal = Number(invoice?.subtotal !== undefined ? invoice.subtotal : totalBilled);
+  const tax = Number(invoice?.tax_amount !== undefined ? invoice.tax_amount : (invoice?.tax || 0));
 
-  const shipmentRef = invoice?.shipmentNumber || invoice?.shipmentId;
-  const bookingRef = invoice?.bookingNumber || invoice?.bookingId;
-  const quoteRef = invoice?.quoteNumber || invoice?.quoteId;
+  const isPaid = (balanceDue === 0 || invoice?.status === 'Paid') && (paidAmount > 0 || totalBilled > 0);
+  const isOverdue = invoice?.status === 'Overdue' || (balanceDue > 0 && String(invoice?.daysLeft || '').toLowerCase().includes('overdue'));
+
+  const shipmentRef = invoice?.shipmentNumber || invoice?.shipment_number || invoice?.shipmentId;
+  const bookingRef = invoice?.bookingNumber || invoice?.booking_number || invoice?.bookingId;
+  const quoteRef = invoice?.quoteNumber || invoice?.quote_number || invoice?.quoteId;
 
   return (
     <div className="invoice-subtab-container summary-tab">
@@ -210,8 +219,8 @@ export default function InvoiceSummaryTab({ invoice, onActionClick }) {
                         <span className="inv-item-bullet" />
                         <div>
                           <span className="inv-item-name">{item.description}</span>
-                          {item.rate ? (
-                            <span className="inv-item-sub">Unit Rate: {formatCurrency(item.rate)}</span>
+                          {(item.rate !== undefined || item.unit_price !== undefined) ? (
+                            <span className="inv-item-sub">Unit Rate: {formatCurrency(item.rate !== undefined ? item.rate : item.unit_price)}</span>
                           ) : null}
                         </div>
                       </div>
@@ -220,7 +229,7 @@ export default function InvoiceSummaryTab({ invoice, onActionClick }) {
                       <span className="inv-qty-badge">{item.quantity || 1}</span>
                     </td>
                     <td className="td-right">
-                      <span className="inv-amount-bold">{formatCurrency(item.amount)}</span>
+                      <span className="inv-amount-bold">{formatCurrency(item.amount !== undefined ? item.amount : item.total_amount)}</span>
                     </td>
                   </tr>
                 ))}
@@ -243,12 +252,12 @@ export default function InvoiceSummaryTab({ invoice, onActionClick }) {
         <div className="inv-ledger-rows">
           <div className="inv-ledger-row">
             <span className="ledger-label">Subtotal</span>
-            <span className="ledger-val">{formatCurrency(invoice?.subtotal)}</span>
+            <span className="ledger-val">{formatCurrency(subtotal)}</span>
           </div>
 
           <div className="inv-ledger-row">
-            <span className="ledger-label">Tax / GST ({invoice?.tax > 0 ? '8%' : '0%'})</span>
-            <span className="ledger-val">{formatCurrency(invoice?.tax)}</span>
+            <span className="ledger-label">Tax / GST ({tax > 0 ? '8%' : '0%'})</span>
+            <span className="ledger-val">{formatCurrency(tax)}</span>
           </div>
 
           {invoice?.discount != null && invoice?.discount !== 0 && (
@@ -262,22 +271,22 @@ export default function InvoiceSummaryTab({ invoice, onActionClick }) {
 
           <div className="inv-ledger-row total">
             <span className="ledger-label total-label">Total Billed</span>
-            <span className="ledger-val total-val">{formatCurrency(invoice?.amount)}</span>
+            <span className="ledger-val total-val">{formatCurrency(totalBilled)}</span>
           </div>
 
           <div className="inv-ledger-row paid">
             <span className="ledger-label">Amount Paid to Date</span>
-            <span className="ledger-val paid-val">{formatCurrency(invoice?.amountPaid)}</span>
+            <span className="ledger-val paid-val">{formatCurrency(paidAmount)}</span>
           </div>
 
           <div className={`inv-balance-box ${isPaid ? 'paid-zero' : 'has-due'}`}>
             <div className="inv-balance-left">
               <span className="balance-label">Balance Due</span>
               <span className="balance-status-text">
-                {isPaid ? 'Settlement verified • Closed file' : `Payment due ${invoice?.dueDate || 'on receipt'}`}
+                {isPaid ? 'Settlement verified • Closed file' : `Payment due ${invoice?.dueDate || invoice?.due_date || 'on receipt'}`}
               </span>
             </div>
-            <span className="balance-amount">{formatCurrency(invoice?.balance)}</span>
+            <span className="balance-amount">{formatCurrency(balanceDue)}</span>
           </div>
         </div>
       </div>

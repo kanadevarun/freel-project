@@ -90,34 +90,36 @@ export default function InvoiceTable({
                 onClick={() => onSelectInvoice(inv)}
               >
                 <td className="td-invoice-number">
-                  <span className="inv-num-link">{inv.invoiceNumber}</span>
-                  {inv.creator && <span className="inv-subtext">{inv.creator}</span>}
+                  <span className="inv-num-link">{inv.invoiceNumber || inv.invoice_number}</span>
+                  {(inv.creator || inv.creator_name) && <span className="inv-subtext">{inv.creator || inv.creator_name}</span>}
                 </td>
 
                 <td className="td-customer">
-                  <span className="inv-customer-name">{inv.customer}</span>
-                  <span className="inv-subtext">{inv.customerCountry}</span>
+                  <span className="inv-customer-name">{inv.customer || inv.customer_name}</span>
+                  <span className="inv-subtext">{inv.customerCountry || inv.customer_country}</span>
                 </td>
 
                 <td className="td-shipment">
-                  <span className="inv-shipment-id">{inv.shipmentId}</span>
-                  <span className="inv-subtext route-text">{inv.route}</span>
+                  <span className="inv-shipment-id">{inv.shipmentId || inv.shipment_number || inv.shipmentNumber || '—'}</span>
+                  <span className="inv-subtext route-text">{inv.route || '—'}</span>
                 </td>
 
-                <td className="td-date">{inv.invoiceDate}</td>
+                <td className="td-date">{inv.invoiceDate || inv.invoice_date || '—'}</td>
 
                 <td className="td-date">
-                  <span>{inv.dueDate}</span>
+                  <span>{inv.dueDate || inv.due_date || '—'}</span>
                   {inv.daysLeft && (
-                    <span className={`inv-subtext urgency-text ${inv.status === 'Overdue' ? 'overdue' : ''}`}>
+                    <span className={`inv-subtext urgency-text ${String(inv.status).toLowerCase() === 'overdue' ? 'overdue' : ''}`}>
                       {inv.daysLeft}
                     </span>
                   )}
                 </td>
 
                 <td className="td-amount">
-                  <span className="inv-amount-val">${inv.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}</span>
-                  <span className="inv-subtext">{inv.currency}</span>
+                  <span className="inv-amount-val">
+                    ${Number(inv.amount !== undefined ? inv.amount : (inv.total_amount || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  </span>
+                  <span className="inv-subtext">{inv.currency || 'USD'}</span>
                 </td>
 
                 <td className="td-status">
@@ -135,9 +137,14 @@ export default function InvoiceTable({
                 </td>
 
                 <td className="td-balance">
-                  <span className={`inv-balance-val ${inv.balance > 0 ? 'has-balance' : 'zero-balance'}`}>
-                    ${inv.balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}
-                  </span>
+                  {(() => {
+                    const bal = Number(inv.balance !== undefined ? inv.balance : (inv.balance_due !== undefined ? inv.balance_due : 0));
+                    return (
+                      <span className={`inv-balance-val ${bal > 0 ? 'has-balance' : 'zero-balance'}`}>
+                        ${bal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      </span>
+                    );
+                  })()}
                 </td>
 
                 <td className="td-actions" onClick={(e) => e.stopPropagation()} style={{ position: 'relative', zIndex: 5 }}>

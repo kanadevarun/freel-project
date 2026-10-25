@@ -13,6 +13,7 @@ export default function DashboardHome() {
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState(false);
   const [fetchError, setFetchError] = useState(null);
+  const [dashboardMode, setDashboardMode] = useState('mission_control');
 
   const presetParam = searchParams.get('preset') || 'LAST_7D';
   const startDateParam = searchParams.get('startDate') || '';
@@ -111,20 +112,50 @@ export default function DashboardHome() {
 
   // 4. Determine Progressive Dashboard State driven by real backend operational classification
   const stats = data?.stats || {};
-  const isNewUser =
-    stats.is_new_user ??
-    (stats.account_maturity === 'NEW' ||
-      stats.account_maturity === 'LOW_DATA' ||
-      ((!stats.total_customers || stats.total_customers <= 1) &&
-        (!stats.open_rfqs || stats.open_rfqs === 0) &&
-        (!stats.active_shipments || stats.active_shipments === 0) &&
-        (!stats.total_invoices || stats.total_invoices === 0) &&
-        (!stats.open_leads || stats.open_leads === 0)));
+  const completedCount = [
+    true, // company profile
+    (stats.total_customers || 0) > 0,
+    (stats.total_leads || stats.open_leads || 0) > 0,
+    (stats.total_rfqs || stats.open_rfqs || 0) > 0,
+    (stats.total_quotations || stats.active_quotations || 0) > 0,
+    (stats.total_shipments || stats.active_shipments || 0) > 0,
+  ].filter(Boolean).length;
 
-  if (!isNewUser) {
-    return <OperationalDashboard data={data} user={user} />;
-  }
+  return (
+    <div className="dashboard-home-container">
+      {/* Interactive Mode Switcher */}
+      <div className="dashboard-view-mode-bar">
+        <div className="view-mode-left">
+          <span className="live-status-pill">
+            <span className="pulse-dot" /> LIVE WORKSPACE
+          </span>
+          <span className="view-mode-title">
+            {dashboardMode === 'mission_control' ? 'Global Freight Mission Control' : 'Getting Started Checklist'}
+          </span>
+        </div>
+        <div className="view-mode-toggles">
+          <button
+            type="button"
+            className={`btn-view-toggle ${dashboardMode === 'mission_control' ? 'active' : ''}`}
+            onClick={() => setDashboardMode('mission_control')}
+          >
+            📊 Mission Control (Live Operations)
+          </button>
+          <button
+            type="button"
+            className={`btn-view-toggle ${dashboardMode === 'checklist' ? 'active' : ''}`}
+            onClick={() => setDashboardMode('checklist')}
+          >
+            📋 Onboarding Checklist ({completedCount}/6 Completed)
+          </button>
+        </div>
+      </div>
 
-  // Default: New Freight Forwarder Onboarding / Low-Data Dashboard
-  return <NewFFDashboard data={data} user={user} />;
+      {dashboardMode === 'mission_control' ? (
+        <OperationalDashboard data={data} user={user} />
+      ) : (
+        <NewFFDashboard data={data} user={user} />
+      )}
+    </div>
+  );
 }

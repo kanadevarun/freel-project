@@ -194,7 +194,7 @@ export default function NewFFDashboard({ data, user }) {
       <div className="nu-hero-card">
         <div className="nu-hero-left">
           <h2 className="nu-hero-title">
-            👋 Welcome to <span className="nu-brand-highlight">LogisticsHQ</span>, {user?.first_name || user?.company_name || 'John'}! 👋
+            👋 Welcome to <span className="nu-brand-highlight">LogisticsHQ</span>, {user?.full_name?.split(' ')[0] || user?.first_name || user?.company_name || 'Varun'}! 👋
           </h2>
           <p className="nu-hero-subtitle">Let's get your freight operations set up and running.</p>
           <p className="nu-hero-subtext">Complete the steps below to unlock the full power of LogisticsHQ.</p>
@@ -350,9 +350,9 @@ export default function NewFFDashboard({ data, user }) {
             </div>
           </div>
 
-          {/* At a Glance (No Data Yet) */}
+          {/* At a Glance */}
           <div className="nu-card nu-glance-card">
-            <h3 className="nu-card-title">At a Glance (No Data Yet)</h3>
+            <h3 className="nu-card-title">At a Glance {completedCount > 0 ? '(Live Workspace Activity)' : '(No Data Yet)'}</h3>
             <div className="nu-glance-grid">
               {atAGlanceMetrics.map((m, idx) => (
                 <div key={idx} className="nu-glance-item">

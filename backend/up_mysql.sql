@@ -1117,12 +1117,12 @@ CREATE TABLE IF NOT EXISTS quotation_public_links (
 
 -- 056_quotation_booking_conversion.sql
 ALTER TABLE quotations
-    ADD COLUMN IF NOT EXISTS converted_at DATETIME NULL AFTER cancelled_reason,
-    ADD COLUMN IF NOT EXISTS converted_by VARCHAR(255) NULL AFTER converted_at,
-    ADD COLUMN IF NOT EXISTS converted_booking_id BIGINT NULL AFTER converted_by,
-    ADD COLUMN IF NOT EXISTS converted_shipment_id BIGINT NULL AFTER converted_booking_id,
-    ADD COLUMN IF NOT EXISTS conversion_status VARCHAR(50) NOT NULL DEFAULT 'NOT_CONVERTED' AFTER converted_shipment_id,
-    ADD COLUMN IF NOT EXISTS conversion_notes TEXT NULL AFTER conversion_status;
+    ADD COLUMN converted_at DATETIME NULL AFTER cancelled_reason,
+    ADD COLUMN converted_by VARCHAR(255) NULL AFTER converted_at,
+    ADD COLUMN converted_booking_id BIGINT NULL AFTER converted_by,
+    ADD COLUMN converted_shipment_id BIGINT NULL AFTER converted_booking_id,
+    ADD COLUMN conversion_status VARCHAR(50) NOT NULL DEFAULT 'NOT_CONVERTED' AFTER converted_shipment_id,
+    ADD COLUMN conversion_notes TEXT NULL AFTER conversion_status;
 
 ALTER TABLE quotations
     ADD INDEX idx_quotation_org_booking (org_id, converted_booking_id),

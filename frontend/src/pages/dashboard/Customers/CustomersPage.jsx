@@ -28,11 +28,14 @@ import {
   AlertCircle,
   HelpCircle,
   MessageSquare,
+  RotateCcw,
+  X,
 } from 'lucide-react';
 import customerService from '../../../services/customerService';
 import CustomerModal from './CustomerModal';
 import CustomerFollowupDrawer from '../../../components/autonomy/CustomerFollowupDrawer';
 import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
+import CustomDropdown from '../Shipments/CustomDropdown';
 import './CustomersPage.css';
 
 const COUNTRY_FLAGS = {
@@ -338,56 +341,69 @@ export default function CustomersPage() {
         </div>
 
         <div className="cust-filters-group">
-          <div className="cust-filter-select">
-            <label>Status:</label>
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="ALL">All Statuses</option>
-              <option value="ACTIVE">Active</option>
-              <option value="INACTIVE">Inactive</option>
-              <option value="PROSPECT">Prospect</option>
-            </select>
-          </div>
+          <CustomDropdown
+            label="Status"
+            value={statusFilter}
+            onChange={(val) => {
+              setStatusFilter(val);
+              setPage(1);
+            }}
+            options={[
+              { value: 'ALL', label: 'All Statuses' },
+              { value: 'ACTIVE', label: 'Active', badge: 'Active', badgeColor: { bg: '#dcfce7', fg: '#15803d' } },
+              { value: 'INACTIVE', label: 'Inactive', badge: 'Inactive', badgeColor: { bg: '#f1f5f9', fg: '#64748b' } },
+              { value: 'PROSPECT', label: 'Prospect', badge: 'Prospect', badgeColor: { bg: '#eff6ff', fg: '#1d4ed8' } },
+            ]}
+          />
 
-          <div className="cust-filter-select">
-            <label>Type:</label>
-            <select
-              value={typeFilter}
-              onChange={(e) => {
-                setTypeFilter(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="ALL">All Types</option>
-              <option value="SHIPPER">Shipper / Exporter</option>
-              <option value="CONSIGNEE">Consignee / Importer</option>
-              <option value="FORWARDER">Freight Forwarder</option>
-              <option value="3PL">3PL Provider</option>
-            </select>
-          </div>
+          <CustomDropdown
+            label="Type"
+            value={typeFilter}
+            onChange={(val) => {
+              setTypeFilter(val);
+              setPage(1);
+            }}
+            options={[
+              { value: 'ALL', label: 'All Types' },
+              { value: 'SHIPPER', label: 'Shipper / Exporter' },
+              { value: 'CONSIGNEE', label: 'Consignee / Importer' },
+              { value: 'FORWARDER', label: 'Freight Forwarder' },
+              { value: '3PL', label: '3PL Provider' },
+            ]}
+          />
 
-          <div className="cust-filter-select">
-            <label>Country:</label>
-            <select
-              value={countryFilter}
-              onChange={(e) => {
-                setCountryFilter(e.target.value);
+          <CustomDropdown
+            label="Country"
+            value={countryFilter}
+            onChange={(val) => {
+              setCountryFilter(val);
+              setPage(1);
+            }}
+            options={[
+              { value: 'ALL', label: 'All Countries' },
+              ...availableCountries.map((c) => ({
+                value: c,
+                label: `${COUNTRY_FLAGS[c] ? COUNTRY_FLAGS[c] + ' ' : ''}${c}`,
+              })),
+            ]}
+          />
+
+          {(statusFilter !== 'ALL' || typeFilter !== 'ALL' || countryFilter !== 'ALL' || search) && (
+            <button
+              className="cust-reset-filter-btn"
+              onClick={() => {
+                setStatusFilter('ALL');
+                setTypeFilter('ALL');
+                setCountryFilter('ALL');
+                setSearch('');
                 setPage(1);
               }}
+              title="Reset all filters"
             >
-              <option value="ALL">All Countries</option>
-              {availableCountries.map((c) => (
-                <option key={c} value={c}>
-                  {c} {COUNTRY_FLAGS[c] || ''}
-                </option>
-              ))}
-            </select>
-          </div>
+              <RotateCcw size={13} />
+              <span>Reset</span>
+            </button>
+          )}
         </div>
       </div>
 

@@ -14,6 +14,7 @@ import {
   Sliders
 } from 'lucide-react';
 import quotationService from '../../../services/quotationService';
+import { generateQuotationPDF } from './utils/quotationPdfGenerator';
 import QuotationAnalyticsWorkspace from './QuotationAnalyticsWorkspace';
 import RateSelectionSection from './RateSelectionSection';
 
@@ -162,12 +163,82 @@ function timeAgo(dateStr) {
   return fmtDate(dateStr);
 }
 
-function StatusBadge({ status }) {
+const getCustomerInitials = (name) => {
+  if (!name) return 'CU';
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return name.slice(0, 2).toUpperCase();
+};
+
+const getCustomerGradient = (name = '') => {
+  const gradients = [
+    'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
+    'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)',
+    'linear-gradient(135deg, #4f46e5 0%, #3730a3 100%)',
+    'linear-gradient(135deg, #7c3aed 0%, #5b21b6 100%)',
+    'linear-gradient(135deg, #059669 0%, #047857 100%)',
+    'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)',
+    'linear-gradient(135deg, #d97706 0%, #b45309 100%)',
+  ];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  const index = Math.abs(hash) % gradients.length;
+  return gradients[index];
+};
+
+const getTransportModeMeta = (mode = '', service = '') => {
+  const m = `${mode} ${service}`.toUpperCase();
+  if (m.includes('AIR')) return { icon: Plane, label: 'Air Freight', color: '#6366f1', bg: '#eff2fe' };
+  if (m.includes('ROAD') || m.includes('TRUCK')) return { icon: Truck, label: 'Road Freight', color: '#d97706', bg: '#fef3c7' };
+  if (m.includes('RAIL')) return { icon: Layers, label: 'Rail Cargo', color: '#0891b2', bg: '#ecfeff' };
+  return { icon: Ship, label: mode.replace(/_/g, ' ') || 'Ocean FCL', color: '#0284c7', bg: '#f0f9ff' };
+};
+
+const formatServiceLabel = (service) => {
+  if (!service) return null;
+  const s = String(service).replace(/_/g, ' ').toLowerCase();
+  return s.replace(/\b\w/g, c => c.toUpperCase());
+};
+
+const cleanPortDisplay = (portName, portCode) => {
+  if (!portName && !portCode) return { city: '—', code: '' };
+  let name = portName || '';
+  let code = portCode || '';
+  const match = name.match(/^(.*?)(?:\s*\(([A-Z0-9]+)\))?$/);
+  if (match) {
+    name = match[1].trim() || name;
+    if (!code && match[2]) code = match[2];
+  }
+  return { city: name || code, code };
+};
+
+function StatusBadge({ status, size = 'md' }) {
   const cfg = STATUS_CONFIG[status] || STATUS_CONFIG.DRAFT;
+  const getStatusIcon = (st) => {
+    switch (st) {
+      case 'ACCEPTED': return CheckCircle2;
+      case 'SENT': return Send;
+      case 'VIEWED': return Eye;
+      case 'DRAFT': return Edit2;
+      case 'READY_FOR_REVIEW': return AlertCircle;
+      case 'APPROVED': return Check;
+      case 'CHANGES_REQUESTED': return RotateCcw;
+      case 'EXPIRED': return Clock;
+      case 'REJECTED':
+      case 'DECLINED': return XCircle;
+      case 'CANCELLED': return Ban;
+      default: return Sparkles;
+    }
+  };
+  const IconComp = getStatusIcon(status);
+
   return (
-    <span className="qt-status-badge" style={{ background: cfg.bg, color: cfg.color }}>
-      <span className="qt-status-dot" style={{ background: cfg.dotColor }} />
-      {cfg.label}
+    <span
+      className={`qt-status-badge qt-status-badge--${size} status-${(status || 'draft').toLowerCase()}`}
+      style={{ background: cfg.bg, color: cfg.color, borderColor: cfg.dotColor ? `${cfg.dotColor}35` : '#e2e8f0' }}
+    >
+      <IconComp size={size === 'sm' ? 10 : 12} className="qt-status-badge-icon" />
+      <span>{cfg.label}</span>
     </span>
   );
 }
@@ -2138,17 +2209,12 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
   const handleDownloadPDF = async () => {
     try {
       setDownloadingPDF(true);
-      const res = await quotationService.downloadQuotationPDF(quotationId);
-      const blob = res instanceof Blob ? res : new Blob([res?.data || res], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      const fileName = `Quotation_${q?.quotation_number || quotationId}.pdf`;
-      link.setAttribute('download', fileName);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.URL.revokeObjectURL(url);
+      let quoteData = q || detail?.quotation || detail;
+      if (!quoteData || !quoteData.quotation_number) {
+        const res = await quotationService.getQuotation(quotationId);
+        quoteData = res?.data?.quotation || res?.data || res;
+      }
+      generateQuotationPDF(quoteData, 'download');
     } catch (err) {
       console.error('PDF download error:', err);
       window.alert('Failed to download quotation PDF: ' + (err?.response?.data?.error?.message || err.message));
@@ -2160,10 +2226,12 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
   const handleViewPDF = async () => {
     try {
       setPreviewingPDF(true);
-      const res = await quotationService.downloadQuotationPDF(quotationId);
-      const blob = res instanceof Blob ? res : new Blob([res?.data || res], { type: 'application/pdf' });
-      const url = window.URL.createObjectURL(blob);
-      window.open(url, '_blank');
+      let quoteData = q || detail?.quotation || detail;
+      if (!quoteData || !quoteData.quotation_number) {
+        const res = await quotationService.getQuotation(quotationId);
+        quoteData = res?.data?.quotation || res?.data || res;
+      }
+      generateQuotationPDF(quoteData, 'view');
     } catch (err) {
       console.error('PDF view error:', err);
       window.alert('Failed to preview quotation PDF: ' + (err?.response?.data?.error?.message || err.message));
@@ -3152,13 +3220,41 @@ export default function QuotationsPage() {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [validityFilter, setValidityFilter] = useState('ALL');
   const [page, setPage] = useState(1);
-  const LIMIT = 25;
+  const [limit, setLimit] = useState(10);
 
   const [viewMode, setViewMode] = useState('workspace'); // 'workspace' | 'analytics'
   const [selectedId, setSelectedId] = useState(null);
   const [showNewModal, setShowNewModal] = useState(false);
   const [showTemplatesDrawer, setShowTemplatesDrawer] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [copiedQuoteId, setCopiedQuoteId] = useState(null);
+  const [downloadingQuoteId, setDownloadingQuoteId] = useState(null);
+
+  const handleCopyQuoteNumber = (e, qNum, qId) => {
+    e.stopPropagation();
+    if (navigator?.clipboard?.writeText) {
+      navigator.clipboard.writeText(qNum);
+      setCopiedQuoteId(qId);
+      setTimeout(() => setCopiedQuoteId(null), 2000);
+    }
+  };
+
+  const handleQuickDownloadPDF = async (e, quoteItem) => {
+    e.stopPropagation();
+    try {
+      setDownloadingQuoteId(quoteItem.id);
+      let fullQuote = quoteItem;
+      if (!fullQuote.items || fullQuote.items.length === 0) {
+        const res = await quotationService.getQuotation(quoteItem.id);
+        fullQuote = res?.data?.quotation || res?.data || res || quoteItem;
+      }
+      generateQuotationPDF(fullQuote, 'download');
+    } catch (err) {
+      console.error('Quick PDF download error:', err);
+    } finally {
+      setDownloadingQuoteId(null);
+    }
+  };
 
   const searchRef = useRef(null);
 
@@ -3181,7 +3277,7 @@ export default function QuotationsPage() {
   const fetchSummary = useCallback(async () => {
     try {
       const res = await quotationService.getSummary();
-      setSummary(res.data || res);
+      setSummary(res?.data || res);
     } catch (e) {
       console.warn('Failed to load quotation summary', e);
     }
@@ -3192,7 +3288,7 @@ export default function QuotationsPage() {
     setError(null);
     const status = statusFilter !== 'ALL' ? statusFilter : tabToStatus(activeTab);
     quotationService.listQuotations({
-      search, status, validity: validityFilter, page, limit: LIMIT,
+      search, status, validity: validityFilter, page, limit,
     }).then(res => {
       const d = res?.data || res;
       setQuotations(d?.quotations || []);
@@ -3201,7 +3297,7 @@ export default function QuotationsPage() {
       setError('Failed to load quotations. Please try again.');
       console.error(err);
     }).finally(() => setLoading(false));
-  }, [activeTab, statusFilter, search, validityFilter, page, tabToStatus]);
+  }, [activeTab, statusFilter, search, validityFilter, page, limit, tabToStatus]);
 
   useEffect(() => {
     fetchSummary();
@@ -3211,7 +3307,20 @@ export default function QuotationsPage() {
     fetchQuotations();
   }, [fetchQuotations, refreshKey]);
 
-  const totalPages = Math.ceil(total / LIMIT) || 1;
+  // Fallback summary metrics so KPI counters never show 0 when quotes are present
+  const activeSummary = useMemo(() => {
+    const totalCount = summary?.total_quotations ?? summary?.total ?? quotations.length;
+    return {
+      total_quotations: totalCount,
+      draft_count: summary?.draft_count ?? summary?.draft ?? quotations.filter(q => q.status === 'DRAFT').length,
+      sent_count: summary?.sent_count ?? summary?.sent ?? quotations.filter(q => q.status === 'SENT').length,
+      viewed_count: summary?.viewed_count ?? summary?.viewed ?? quotations.filter(q => q.status === 'VIEWED').length,
+      accepted_count: summary?.accepted_count ?? summary?.accepted ?? quotations.filter(q => q.status === 'ACCEPTED').length,
+      expired_count: summary?.expired_count ?? summary?.expired ?? quotations.filter(q => q.status === 'EXPIRED').length,
+    };
+  }, [summary, quotations]);
+
+  const totalPages = Math.ceil(total / limit) || 1;
 
   const handleCreated = (q) => {
     setShowNewModal(false);
@@ -3312,8 +3421,8 @@ export default function QuotationsPage() {
             <div className="qt-kpi-strip">
               {KPI_CONFIG.map(kpi => {
                 const IconComp = kpi.icon;
-                const val = summary ? (summary[kpi.key] ?? 0) : 0;
-                const totalQuotes = summary ? (summary.total_quotations ?? 0) : 0;
+                const val = activeSummary ? (activeSummary[kpi.key] ?? 0) : 0;
+                const totalQuotes = activeSummary ? (activeSummary.total_quotations ?? 0) : 0;
                 const pct = totalQuotes > 0 ? Math.round((val / totalQuotes) * 100) : 0;
 
                 return (
@@ -3327,7 +3436,7 @@ export default function QuotationsPage() {
                       </span>
                     </div>
                     <div className="qt-kpi-body">
-                      <div className="qt-kpi-value">{summary ? val : '—'}</div>
+                      <div className="qt-kpi-value">{val}</div>
                       <div className="qt-kpi-label">{kpi.label}</div>
                       <div className={`qt-kpi-trend ${kpi.negative && val > 0 ? 'negative' : ''}`}>
                         <span>{kpi.negative && val > 0 ? '↓' : '↑'} {totalQuotes > 0 ? `${pct}%` : '0'}</span>
@@ -3416,14 +3525,53 @@ export default function QuotationsPage() {
             <table className="qt-table">
               <thead>
                 <tr>
-                  <th>QUOTATION NO.</th><th>CUSTOMER</th><th>ROUTE / SERVICE</th>
-                  <th>AMOUNT</th><th>STATUS</th><th>VALID TILL</th><th>UPDATED</th><th>ACTIONS</th>
+                  <th style={{ width: '17%' }}>
+                    <div className="qt-th-inner">
+                      <FileText size={12} className="qt-th-icon" />
+                      <span>QUOTATION</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '18%' }}>
+                    <div className="qt-th-inner">
+                      <User size={12} className="qt-th-icon" />
+                      <span>CUSTOMER</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '25%' }}>
+                    <div className="qt-th-inner">
+                      <Compass size={12} className="qt-th-icon" />
+                      <span>ROUTE & SERVICE</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '14%' }}>
+                    <div className="qt-th-inner">
+                      <DollarSign size={12} className="qt-th-icon" />
+                      <span>AMOUNT & MARGIN</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '11%' }}>
+                    <div className="qt-th-inner">
+                      <Sparkles size={12} className="qt-th-icon" />
+                      <span>STATUS</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '10%' }}>
+                    <div className="qt-th-inner">
+                      <Calendar size={12} className="qt-th-icon" />
+                      <span>VALID TILL</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '5%', textAlign: 'right' }}>
+                    <div className="qt-th-inner" style={{ justifyContent: 'flex-end' }}>
+                      <span>ACTIONS</span>
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {[1,2,3,4,5,6].map(i => (
+                {[1, 2, 3, 4, 5, 6].map(i => (
                   <tr key={i} className="qt-skel-row">
-                    <td colSpan={8}><div className="qt-skel-bar" /></td>
+                    <td colSpan={7}><div className="qt-skel-bar" /></td>
                   </tr>
                 ))}
               </tbody>
@@ -3482,100 +3630,226 @@ export default function QuotationsPage() {
             <table className="qt-table">
               <thead>
                 <tr>
-                  <th>QUOTATION NO.</th>
-                  <th>CUSTOMER</th>
-                  <th>ROUTE / SERVICE</th>
-                  <th>AMOUNT</th>
-                  <th>STATUS</th>
-                  <th>VALID TILL</th>
-                  <th>UPDATED</th>
-                  <th>ACTIONS</th>
+                  <th style={{ width: '17%' }}>
+                    <div className="qt-th-inner">
+                      <FileText size={12} className="qt-th-icon" />
+                      <span>QUOTATION</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '18%' }}>
+                    <div className="qt-th-inner">
+                      <User size={12} className="qt-th-icon" />
+                      <span>CUSTOMER</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '25%' }}>
+                    <div className="qt-th-inner">
+                      <Compass size={12} className="qt-th-icon" />
+                      <span>ROUTE & SERVICE</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '14%' }}>
+                    <div className="qt-th-inner">
+                      <DollarSign size={12} className="qt-th-icon" />
+                      <span>AMOUNT & MARGIN</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '11%' }}>
+                    <div className="qt-th-inner">
+                      <Sparkles size={12} className="qt-th-icon" />
+                      <span>STATUS</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '10%' }}>
+                    <div className="qt-th-inner">
+                      <Calendar size={12} className="qt-th-icon" />
+                      <span>VALID TILL</span>
+                    </div>
+                  </th>
+                  <th style={{ width: '5%', textAlign: 'right' }}>
+                    <div className="qt-th-inner" style={{ justifyContent: 'flex-end' }}>
+                      <span>ACTIONS</span>
+                    </div>
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {quotations.map(q => {
                   const exp = expiryLabel(q.valid_until);
                   const isSelected = selectedId === q.id;
+                  const originInfo = cleanPortDisplay(q.origin, q.origin_code);
+                  const destInfo = cleanPortDisplay(q.destination, q.destination_code);
+                  const modeMeta = getTransportModeMeta(q.transport_mode, q.service_type);
+                  const ModeIcon = modeMeta.icon;
+
                   return (
                     <tr
                       key={q.id}
                       className={`qt-row ${isSelected ? 'qt-row--selected' : ''}`}
                       onClick={() => handleRowClick(q.id)}
                     >
+                      {/* 1. Quotation Identification */}
                       <td>
-                        <div className="qt-cell-main">{q.quotation_number}</div>
-                        <div className="qt-cell-sub">{q.payment_terms || 'PREPAID'}</div>
+                        <div className="qt-id-cell">
+                          <div className="qt-id-icon-wrap">
+                            <FileText size={15} />
+                          </div>
+                          <div className="qt-id-content">
+                            <div className="qt-id-number-row">
+                              <span className="qt-id-num">{q.quotation_number}</span>
+                              <button
+                                className={`qt-mini-copy-btn ${copiedQuoteId === q.id ? 'copied' : ''}`}
+                                onClick={(e) => handleCopyQuoteNumber(e, q.quotation_number, q.id)}
+                                title={copiedQuoteId === q.id ? 'Copied!' : 'Copy Quotation No.'}
+                              >
+                                {copiedQuoteId === q.id ? <Check size={11} /> : <Copy size={11} />}
+                              </button>
+                            </div>
+                            <div className="qt-id-meta-row">
+                              <span className="qt-term-badge">{q.payment_terms || 'PREPAID'}</span>
+                              {q.rfq_id && (
+                                <span className="qt-rfq-ref">RFQ #{q.rfq_id}</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
                       </td>
+
+                      {/* 2. Customer */}
                       <td>
-                        <div className="qt-cell-main">{q.customer_name || '—'}</div>
-                        {q.customer_id && (
-                          <div className="qt-cell-sub">CUST-{String(q.customer_id).padStart(4, '0')}</div>
-                        )}
+                        <div className="qt-customer-cell">
+                          <div
+                            className="qt-customer-avatar"
+                            style={{ background: getCustomerGradient(q.customer_name || 'Customer') }}
+                          >
+                            {getCustomerInitials(q.customer_name)}
+                          </div>
+                          <div className="qt-customer-info">
+                            <span className="qt-customer-name" title={q.customer_name}>
+                              {q.customer_name || '—'}
+                            </span>
+                            {q.customer_id && (
+                              <span className="qt-customer-code">CUST-{String(q.customer_id).padStart(4, '0')}</span>
+                            )}
+                          </div>
+                        </div>
                       </td>
+
+                      {/* 3. Route & Service Corridor */}
                       <td>
                         {q.origin || q.destination ? (
-                          <>
-                            <div className="qt-cell-route">
-                              <span>{q.origin || '—'}{q.origin_code ? ` (${q.origin_code})` : ''}</span>
-                              <ArrowRight size={11} />
-                              <span>{q.destination || '—'}{q.destination_code ? ` (${q.destination_code})` : ''}</span>
-                            </div>
-                            {q.service_type && (
-                              <div className="qt-cell-sub" style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', marginTop: '2px' }}>
-                                <span>{q.service_type} • {q.transport_mode}</span>
-                                <SHCBadge item={q} size="xs" variant="compact" />
+                          <div className="qt-route-corridor-cell">
+                            <div className="qt-route-ports-row">
+                              <div className="qt-route-point origin">
+                                <span className="qt-port-name">{originInfo.city}</span>
+                                {originInfo.code && <span className="qt-port-code">{originInfo.code}</span>}
                               </div>
-                            )}
-                          </>
+                              <div className="qt-route-track">
+                                <span className="qt-route-line" />
+                                <div
+                                  className="qt-route-mode-badge"
+                                  style={{ color: modeMeta.color, background: modeMeta.bg }}
+                                  title={modeMeta.label}
+                                >
+                                  <ModeIcon size={12} />
+                                </div>
+                                <span className="qt-route-line" />
+                              </div>
+                              <div className="qt-route-point dest">
+                                <span className="qt-port-name">{destInfo.city}</span>
+                                {destInfo.code && <span className="qt-port-code">{destInfo.code}</span>}
+                              </div>
+                            </div>
+                            <div className="qt-route-meta-row">
+                              {q.service_type && (
+                                <span className="qt-service-chip">
+                                  {formatServiceLabel(q.service_type)}
+                                </span>
+                              )}
+                              {q.transport_mode && (
+                                <span className="qt-mode-chip">
+                                  {formatServiceLabel(q.transport_mode)}
+                                </span>
+                              )}
+                              <SHCBadge item={q} size="xs" variant="compact" />
+                            </div>
+                          </div>
                         ) : <span className="qt-cell-empty">—</span>}
                       </td>
+
+                      {/* 4. Financials & Profit Margin */}
                       <td>
-                        <div className="qt-cell-amount">
-                          {fmtAmount(q.total_amount, q.currency)}
-                        </div>
-                        {q.gross_margin_pct !== undefined && q.gross_margin_pct > 0 && (
-                          <div className="qt-cell-sub" style={{ color: '#15803D' }}>
-                            Margin: {Number(q.gross_margin_pct).toFixed(1)}%
+                        <div className="qt-financial-cell">
+                          <div className="qt-amount-row">
+                            <span className="qt-currency-tag">{q.currency || 'USD'}</span>
+                            <span className="qt-amount-val">
+                              {Number(q.total_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </span>
                           </div>
-                        )}
+                          {q.gross_margin_pct !== undefined && q.gross_margin_pct !== null && (
+                            <div className={`qt-margin-chip ${
+                              q.gross_margin_pct >= 25 ? 'high' : q.gross_margin_pct >= 15 ? 'healthy' : q.gross_margin_pct >= 0 ? 'low' : 'negative'
+                            }`}>
+                              <TrendingUp size={10} />
+                              <span>{Number(q.gross_margin_pct).toFixed(1)}% margin</span>
+                            </div>
+                          )}
+                        </div>
                       </td>
+
+                      {/* 5. Status & Recency */}
                       <td>
-                        <StatusBadge status={q.status} />
-                        {q.updated_at && (
-                          <div className="qt-cell-sub">{timeAgo(q.updated_at)}</div>
-                        )}
+                        <div className="qt-status-cell">
+                          <StatusBadge status={q.status} />
+                          {q.updated_at && (
+                            <div className="qt-status-updated">
+                              <Clock size={10} />
+                              <span>{timeAgo(q.updated_at)}</span>
+                            </div>
+                          )}
+                        </div>
                       </td>
+
+                      {/* 6. Validity */}
                       <td>
                         {q.valid_until ? (
-                          <>
-                            <div className="qt-cell-main">{fmtDate(q.valid_until)}</div>
+                          <div className="qt-validity-cell">
+                            <div className="qt-validity-date-row">
+                              <Calendar size={12} className="qt-validity-calendar-icon" />
+                              <span className="qt-validity-date">{fmtDate(q.valid_until)}</span>
+                            </div>
                             {exp && (
-                              <div className="qt-cell-expiry" style={{ color: exp.color }}>
-                                {exp.text}
+                              <div className={`qt-validity-pill ${exp.status.toLowerCase()}`}>
+                                <Clock size={10} />
+                                <span>{exp.text}</span>
                               </div>
                             )}
-                          </>
+                          </div>
                         ) : <span className="qt-cell-empty">—</span>}
                       </td>
-                      <td>
-                        {q.updated_at ? (
-                          <>
-                            <div className="qt-cell-main">{fmtDate(q.updated_at)}</div>
-                            <div className="qt-cell-sub">
-                              {new Date(q.updated_at).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}
-                            </div>
-                          </>
-                        ) : <span className="qt-cell-empty">—</span>}
-                      </td>
+
+                      {/* 7. Action Hub */}
                       <td onClick={e => e.stopPropagation()}>
                         <div className="qt-row-actions-cell">
                           <button
-                            className="qt-btn qt-btn--ghost qt-btn--xs qt-view-details-btn"
+                            className="qt-view-details-btn"
                             onClick={() => handleRowClick(q.id)}
-                            title="View Details"
+                            title="Open Quotation Workspace Drawer"
                           >
                             <Eye size={13} />
                             <span>View Details</span>
+                          </button>
+                          <button
+                            className="qt-quick-pdf-btn"
+                            onClick={(e) => handleQuickDownloadPDF(e, q)}
+                            title="Quick Download PDF"
+                            disabled={downloadingQuoteId === q.id}
+                          >
+                            {downloadingQuoteId === q.id ? (
+                              <RefreshCw size={13} className="spin" />
+                            ) : (
+                              <Download size={13} />
+                            )}
                           </button>
                         </div>
                       </td>
@@ -3590,19 +3864,38 @@ export default function QuotationsPage() {
         {/* Pagination */}
         {!loading && quotations.length > 0 && (
           <div className="qt-pagination">
-            <span className="qt-pagination-info">
-              Showing {(page - 1) * LIMIT + 1} to {Math.min(page * LIMIT, total)} of {total} quotations
-            </span>
+            <div className="qt-pagination-left">
+              <span className="qt-pagination-info">
+                Showing {Math.min((page - 1) * limit + 1, total)} to {Math.min(page * limit, total)} of {total} quotations
+              </span>
+              <div className="qt-page-size-selector">
+                <span className="qt-page-size-label">Rows per page:</span>
+                <select
+                  value={limit}
+                  onChange={(e) => {
+                    setLimit(Number(e.target.value));
+                    setPage(1);
+                  }}
+                  className="qt-limit-select"
+                >
+                  <option value={10}>10</option>
+                  <option value={25}>25</option>
+                  <option value={50}>50</option>
+                </select>
+              </div>
+            </div>
             <div className="qt-pagination-controls">
               <button
                 className="qt-page-btn"
                 onClick={() => setPage(1)}
                 disabled={page === 1}
+                title="First Page"
               >«</button>
               <button
                 className="qt-page-btn"
                 onClick={() => setPage(p => Math.max(1, p - 1))}
                 disabled={page === 1}
+                title="Previous Page"
               >‹</button>
               {getPageNumbers().map((p, i) =>
                 p === '…' ? (
@@ -3619,11 +3912,13 @@ export default function QuotationsPage() {
                 className="qt-page-btn"
                 onClick={() => setPage(p => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
+                title="Next Page"
               >›</button>
               <button
                 className="qt-page-btn"
                 onClick={() => setPage(totalPages)}
                 disabled={page === totalPages}
+                title="Last Page"
               >»</button>
             </div>
           </div>

@@ -148,16 +148,12 @@
 
 .contracts-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
-  margin-bottom: 16px;
+  margin-bottom: 20px;
 }
 
-@media (max-width: 1200px) {
-  .contracts-kpi-grid { grid-template-columns: repeat(2, 1fr); }
-}
-
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   .contracts-kpi-grid { grid-template-columns: 1fr; }
 }
 
@@ -512,6 +508,29 @@
   color: #0F172A;
 }
 
+.contracts-filter-select {
+  height: 38px;
+  padding: 0 12px;
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #334155;
+  font-weight: 500;
+  outline: none;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.contracts-filter-select:hover {
+  border-color: #CBD5E1;
+}
+
+.contracts-filter-select:focus {
+  border-color: #2563EB;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
 .toolbar-count-badge {
   font-size: 12px;
   font-weight: 650;
@@ -521,6 +540,45 @@
   border-radius: 8px;
   border: 1px solid #E2E8F0;
   white-space: nowrap;
+}
+
+.row-archived {
+  opacity: 0.65;
+  background-color: #F8FAFC !important;
+}
+
+.action-buttons-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.btn-row-action {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #64748B;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  padding: 0;
+}
+
+.btn-row-action:hover {
+  background: #F1F5F9;
+  color: #0F172A;
+  border-color: #CBD5E1;
+}
+
+.btn-row-action.action-archive:hover {
+  background: #FEE2E2;
+  color: #DC2626;
+  border-color: #FCA5A5;
 }
 
 /* ── Data Table ──────────────────────────────────────────────────────────── */

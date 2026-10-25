@@ -276,82 +276,84 @@ export default function DebitNotesPage() {
             </div>
           ) : (
             <>
-              <table className="dn-table">
-                <thead>
-                  <tr>
-                    <th>DN Number</th>
-                    <th>Customer</th>
-                    <th>Linked Invoice</th>
-                    <th>Amount</th>
-                    <th>Status</th>
-                    <th>Issue Date</th>
-                    <th>Due Date</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {debitNotes.map((dn) => (
-                    <tr
-                      key={dn.id}
-                      className={`dn-table-row ${selectedDN?.id === dn.id ? 'selected' : ''}`}
-                      onClick={() => handleRowClick(dn)}
-                    >
-                      <td>
-                        <span className="dn-dn-number">{dn.debit_note_number}</span>
-                      </td>
-                      <td>
-                        <span className="dn-customer-name">{dn.customer_name}</span>
-                        {dn.customer_country && <span className="dn-customer-country">{dn.customer_country}</span>}
-                      </td>
-                      <td>
-                        {dn.invoice_number ? (
-                          <span className="dn-invoice-link">{dn.invoice_number}</span>
-                        ) : (
-                          <span className="dn-none">—</span>
-                        )}
-                      </td>
-                      <td>
-                        <span className="dn-amount">{formatAmount(dn.total_amount, dn.currency)}</span>
-                      </td>
-                      <td>
-                        <StatusPill status={dn.status} />
-                      </td>
-                      <td className="dn-date-cell">{formatDate(dn.issue_date)}</td>
-                      <td className="dn-date-cell">{formatDate(dn.due_date)}</td>
-                      <td onClick={(e) => e.stopPropagation()}>
-                        <div className="dn-row-actions">
-                          <button
-                            className="dn-row-btn dn-row-btn-pdf"
-                            title="Download PDF"
-                            onClick={() => generateDebitNotePDF(dn)}
-                          >
-                            <Download size={12} />
-                            PDF
-                          </button>
-                          {dn.status === 'DRAFT' && (
-                            <button
-                              className="dn-row-btn dn-row-btn-issue"
-                              title="Issue"
-                              onClick={() => handleIssue(dn)}
-                            >
-                              Issue
-                            </button>
-                          )}
-                          {dn.status !== 'VOID' && (
-                            <button
-                              className="dn-row-btn dn-row-btn-void"
-                              title="Void"
-                              onClick={() => handleVoid(dn)}
-                            >
-                              Void
-                            </button>
-                          )}
-                        </div>
-                      </td>
+              <div className="dn-table-scroll">
+                <table className="dn-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '15%' }}>DN Number</th>
+                      <th style={{ width: '20%' }}>Customer</th>
+                      <th style={{ width: '15%' }}>Linked Invoice</th>
+                      <th style={{ width: '13%' }}>Amount</th>
+                      <th style={{ width: '12%' }}>Status</th>
+                      <th style={{ width: '10%' }}>Issue Date</th>
+                      <th style={{ width: '10%' }}>Due Date</th>
+                      <th style={{ width: '12%', textAlign: 'center' }}>Actions</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {debitNotes.map((dn) => (
+                      <tr
+                        key={dn.id}
+                        className={`dn-table-row ${selectedDN?.id === dn.id ? 'selected' : ''}`}
+                        onClick={() => handleRowClick(dn)}
+                      >
+                        <td>
+                          <span className="dn-dn-number">{dn.debit_note_number}</span>
+                        </td>
+                        <td>
+                          <span className="dn-customer-name">{dn.customer_name}</span>
+                          {dn.customer_country && <span className="dn-customer-country">{dn.customer_country}</span>}
+                        </td>
+                        <td>
+                          {dn.invoice_number ? (
+                            <span className="dn-invoice-link">{dn.invoice_number}</span>
+                          ) : (
+                            <span className="dn-none">—</span>
+                          )}
+                        </td>
+                        <td>
+                          <span className="dn-amount">{formatAmount(dn.total_amount, dn.currency)}</span>
+                        </td>
+                        <td>
+                          <StatusPill status={dn.status} />
+                        </td>
+                        <td className="dn-date-cell">{formatDate(dn.issue_date)}</td>
+                        <td className="dn-date-cell">{formatDate(dn.due_date)}</td>
+                        <td onClick={(e) => e.stopPropagation()} style={{ textAlign: 'center' }}>
+                          <div className="dn-row-actions" style={{ justifyContent: 'center' }}>
+                            <button
+                              className="dn-row-btn dn-row-btn-pdf"
+                              title="Download PDF"
+                              onClick={() => generateDebitNotePDF(dn)}
+                            >
+                              <Download size={12} />
+                              PDF
+                            </button>
+                            {dn.status === 'DRAFT' && (
+                              <button
+                                className="dn-row-btn dn-row-btn-issue"
+                                title="Issue"
+                                onClick={() => handleIssue(dn)}
+                              >
+                                Issue
+                              </button>
+                            )}
+                            {dn.status !== 'VOID' && (
+                              <button
+                                className="dn-row-btn dn-row-btn-void"
+                                title="Void"
+                                onClick={() => handleVoid(dn)}
+                              >
+                                Void
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
               {/* Pagination */}
               <div className="dn-pagination">

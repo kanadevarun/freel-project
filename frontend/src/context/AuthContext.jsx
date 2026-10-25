@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect } from 'react';
 import { authStorage } from '../utils/authStorage';
 import { API_BASE_URL } from '../utils/apiUrl';
+import { DEMO_USER, DEMO_ORG } from '../services/demoMockData';
 
 /**
  * AuthContext — Global authentication state for the entire LogisticsHQ app.
@@ -56,6 +57,14 @@ export function AuthProvider({ children }) {
       const { accessToken } = authStorage.getTokens();
       if (!accessToken) return;
 
+      if (accessToken === 'test-token' || !API_BASE_URL) {
+        const curSession = authStorage.getSessionUser();
+        setUser((prev) => prev || curSession?.user || DEMO_USER);
+        setOrg((prev) => prev || curSession?.org || DEMO_ORG);
+        setMemberRole((prev) => prev || curSession?.memberRole || DEMO_USER.role);
+        return;
+      }
+
       const res = await fetch(`${API_BASE_URL}/auth/me`, {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
@@ -75,9 +84,18 @@ export function AuthProvider({ children }) {
             memberRole: meData.role || curSession.memberRole,
           });
         }
+      } else if (accessToken === 'test-token') {
+        setUser((prev) => prev || DEMO_USER);
+        setOrg((prev) => prev || DEMO_ORG);
+        setMemberRole((prev) => prev || DEMO_USER.role);
       }
     } catch {
-      // Non-blocking background hydration
+      const { accessToken } = authStorage.getTokens();
+      if (accessToken === 'test-token') {
+        setUser((prev) => prev || DEMO_USER);
+        setOrg((prev) => prev || DEMO_ORG);
+        setMemberRole((prev) => prev || DEMO_USER.role);
+      }
     }
   };
 

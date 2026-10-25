@@ -3,45 +3,59 @@ import { useNavigate } from 'react-router-dom';
 import {
   X, FileText, Download, Trash2, ExternalLink, Calendar, HardDrive,
   ShieldCheck, AlertTriangle, Building, Truck, FileCode, CheckCircle2,
-  Clock, PlusCircle
+  Clock, PlusCircle, Printer, Lock, Edit3
 } from 'lucide-react';
 import api from '../../../services/api';
 import { approvalsService } from '../../../services/approvalsService';
+import { generateLogisticsDocumentPdf } from './utils/logisticsDocumentPdfGenerator';
+import { useRBAC } from '../../../context/RBACContext';
 
-export default function DocumentDetailsModal({ isOpen, onClose, document: doc, onDeleteSuccess, onRequestApprovalSuccess }) {
+export default function DocumentDetailsModal({
+  isOpen,
+  onClose,
+  document: doc,
+  onDeleteSuccess,
+  onRequestApprovalSuccess,
+  onEditSpecializedDoc
+}) {
   const [isDeleting, setIsDeleting] = useState(false);
   const [showConfirmDelete, setShowConfirmDelete] = useState(false);
   const [requestingApproval, setRequestingApproval] = useState(false);
   const [approvalSuccessMsg, setApprovalSuccessMsg] = useState('');
   const [error, setError] = useState('');
+  const [isDownloading, setIsDownloading] = useState(false);
   const navigate = useNavigate();
+
+  const { roleName, hasAnyRole } = useRBAC();
+  const isForwarderStaff = !roleName || hasAnyRole(['SUPER_ADMIN', 'OPERATIONS_MANAGER', 'OPERATIONS', 'FORWARDER', 'PRICING_LEAD', 'ADMIN']);
+  const isCustomerRole = roleName === 'SHIPPER' || roleName === 'CONSIGNEE' || roleName === 'CUSTOMER';
 
   if (!isOpen || !doc) return null;
 
-  const [isDownloading, setIsDownloading] = useState(false);
+  const isMbl = doc.doc_type === 'MBL' || doc.file_name?.toLowerCase().includes('mbl') || doc.title?.toLowerCase().includes('master');
+  const isMblRestricted = isMbl && isCustomerRole;
 
   const handleDownload = async () => {
-    if (!doc?.id) return;
+    if (!doc || isMblRestricted) return;
     try {
       setIsDownloading(true);
       setError('');
-      const res = await api.get(`/api/v1/documents/${doc.id}/download`, {
-        responseType: 'blob',
-      });
-      const blob = new Blob([res.data]);
-      const url = window.URL.createObjectURL(blob);
-      const link = window.document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', doc.original_file_name || doc.file_name || `document_${doc.id}`);
-      window.document.body.appendChild(link);
-      link.click();
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      generateLogisticsDocumentPdf(doc, 'download');
     } catch (err) {
       console.error('Download failed:', err);
-      setError(err?.response?.data?.message || 'Failed to download document. Please try again.');
+      setError('Failed to download document. Please try again.');
     } finally {
       setIsDownloading(false);
+    }
+  };
+
+  const handleView = () => {
+    if (!doc || isMblRestricted) return;
+    try {
+      generateLogisticsDocumentPdf(doc, 'view');
+    } catch (err) {
+      console.error('View PDF failed:', err);
+      setError('Failed to preview document.');
     }
   };
 
@@ -147,6 +161,28 @@ export default function DocumentDetailsModal({ isOpen, onClose, document: doc, o
         )}
 
         <div className="doc-upload-modal-body" style={{ gap: 20 }}>
+          {/* CMA CGM & Carrier MBL Access Restriction Notice */}
+          {isMblRestricted && (
+            <div data-testid="mbl-access-restricted-banner" style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 10, padding: '12px 16px', display: 'flex', gap: 12, alignItems: 'flex-start', color: '#991B1B' }}>
+              <Lock size={20} style={{ flexShrink: 0, marginTop: 2, color: '#DC2626' }} />
+              <div>
+                <div style={{ fontWeight: 750, fontSize: '0.86rem', color: '#991B1B' }}>
+                  Access Restricted — CMA CGM & Ocean Carrier Confidentiality
+                </div>
+                <p style={{ margin: '4px 0 0 0', fontSize: '0.78rem', color: '#B91C1C', lineHeight: 1.45 }}>
+                  The Master Bill of Lading (MBL) is an internal carrier-to-forwarder service contract containing proprietary buy-rates, routing agreements, and carrier booking covenants. Shippers and consignees must utilize their authorized <strong>House Bill of Lading (HBL)</strong> for shipment tracking, cargo release, and customs clearance.
+                </p>
+              </div>
+            </div>
+          )}
+
+          {isMbl && isForwarderStaff && (
+            <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: 8, padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, fontSize: '0.8rem', color: '#1E40AF', fontWeight: 650 }}>
+              <ShieldCheck size={18} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <span>Carrier-Issued Master B/L Copy (Archived Reference). Forwarder Operations internal compliance view.</span>
+            </div>
+          )}
+
           {/* File Metadata Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12, background: '#F8FAFC', padding: 16, borderRadius: 12, border: '1px solid #F1F5F9' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -284,7 +320,7 @@ export default function DocumentDetailsModal({ isOpen, onClose, document: doc, o
           ) : null}
 
           {/* Action Buttons */}
-          <div className="doc-upload-modal-footer" style={{ borderTop: '1px solid #F1F5F9', paddingTop: 14 }}>
+          <div className="doc-upload-modal-footer" style={{ borderTop: '1px solid #F1F5F9', paddingTop: 14, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <button
               type="button"
               style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#DC2626', padding: '8px 14px', borderRadius: 8, fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6, marginRight: 'auto' }}
@@ -294,13 +330,58 @@ export default function DocumentDetailsModal({ isOpen, onClose, document: doc, o
               <Trash2 size={15} /> Delete Document
             </button>
 
+            {onEditSpecializedDoc && ['SHIPPING_INSTRUCTIONS', 'HBL', 'ARRIVAL_NOTICE', 'DELIVERY_ORDER'].includes(doc.doc_type) && (
+              <button
+                type="button"
+                onClick={() => { onClose(); onEditSpecializedDoc(doc); }}
+                style={{ background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', padding: '8px 14px', borderRadius: 8, fontSize: '0.82rem', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, marginRight: 8 }}
+              >
+                <Edit3 size={15} /> Edit / Review Draft
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleView}
+              disabled={isMblRestricted}
+              title={isMblRestricted ? 'Restricted under CMA CGM confidentiality' : 'View PDF'}
+              style={{
+                background: isMblRestricted ? '#F1F5F9' : '#FFFFFF',
+                color: isMblRestricted ? '#94A3B8' : '#1E293B',
+                border: '1px solid #CBD5E1',
+                padding: '8px 16px',
+                borderRadius: 8,
+                fontSize: '0.82rem',
+                fontWeight: 700,
+                cursor: isMblRestricted ? 'not-allowed' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6
+              }}
+            >
+              {isMblRestricted ? <Lock size={15} /> : <Printer size={15} />} View PDF
+            </button>
+
             <button
               type="button"
               onClick={handleDownload}
-              disabled={isDownloading}
-              style={{ background: '#2563EB', color: '#FFFFFF', border: 'none', padding: '8px 18px', borderRadius: 8, fontSize: '0.82rem', fontWeight: 750, cursor: isDownloading ? 'not-allowed' : 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              disabled={isDownloading || isMblRestricted}
+              title={isMblRestricted ? 'Restricted under CMA CGM confidentiality' : 'Download File'}
+              style={{
+                background: isMblRestricted ? '#94A3B8' : '#2563EB',
+                color: '#FFFFFF',
+                border: 'none',
+                padding: '8px 18px',
+                borderRadius: 8,
+                fontSize: '0.82rem',
+                fontWeight: 750,
+                cursor: (isDownloading || isMblRestricted) ? 'not-allowed' : 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6
+              }}
             >
-              <Download size={16} /> {isDownloading ? 'Downloading...' : 'Download File'}
+              {isMblRestricted ? <Lock size={16} /> : <Download size={16} />} {isDownloading ? 'Downloading...' : 'Download File'}
             </button>
           </div>
         </div>

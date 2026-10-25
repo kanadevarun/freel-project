@@ -2,174 +2,268 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, Save, FileText, Building2, Calendar, 
   DollarSign, Truck, Plane, Ship, Layers, ShieldCheck,
-  ChevronDown, CheckCircle, Hash, Users, Sparkles, AlertCircle
+  ChevronDown, CheckCircle, Hash, Users, Sparkles, AlertCircle, Upload
 } from 'lucide-react';
-import { contractsService } from '../../../services/contractsService';
-import { useAuth } from '../../../context/AuthContext';
 import toast from 'react-hot-toast';
+import { contractsService } from '../../../services/contractsService';
+import { customerService } from '../../../services/customerService';
+import { useAuth } from '../../../context/AuthContext';
 import './ContractForm.css';
 
-const PRESET_PARTIES = [
-  { id: 1, name: 'Maersk Line', type: 'Carrier', icon: <Truck size={14} className="text-blue-600" />, badge: 'CARRIER' },
-  { id: 2, name: 'Acme Corp Industries', type: 'Customer', icon: <Users size={14} className="text-indigo-600" />, badge: 'CUSTOMER' },
-  { id: 3, name: 'Apex Drayage & Intermodal', type: 'Vendor', icon: <Building2 size={14} className="text-purple-600" />, badge: 'VENDOR' },
-  { id: 4, name: 'Cargolux Airlines', type: 'Carrier', icon: <Plane size={14} className="text-amber-600" />, badge: 'CARRIER' },
-  { id: 'custom', name: 'Other / Custom Party ID', type: 'Custom', icon: <Hash size={14} className="text-slate-600" />, badge: 'CUSTOM' }
+const DEFAULT_CARRIERS = [
+  { id: 'c-1', name: 'Maersk Line', type: 'Carrier', scac: 'MAEU' },
+  { id: 'c-2', name: 'MSC Mediterranean Shipping Co', type: 'Carrier', scac: 'MSCU' },
+  { id: 'c-3', name: 'CMA CGM Group', type: 'Carrier', scac: 'CMDU' },
+  { id: 'c-4', name: 'Hapag-Lloyd', type: 'Carrier', scac: 'HLCU' },
+  { id: 'c-5', name: 'Ocean Network Express (ONE)', type: 'Carrier', scac: 'ONEY' },
+  { id: 'c-6', name: 'Evergreen Marine', type: 'Carrier', scac: 'EGLV' },
+  { id: 'c-7', name: 'Cargolux Airlines', type: 'Carrier', scac: 'CLX' },
+  { id: 'c-8', name: 'Emirates SkyCargo', type: 'Carrier', scac: 'UAE' },
 ];
 
-const CONTRACT_TYPES = [
-  { value: 'CARRIER_AGREEMENT', label: 'Carrier Agreement (Supply)', sub: 'Ocean / Air rate agreement & committed allocations', badge: 'SUPPLY' },
-  { value: 'CUSTOMER_SLA', label: 'Customer SLA (Client Master)', sub: 'Customer pricing commitments & guaranteed transit SLAs', badge: 'CLIENT' },
-  { value: 'VENDOR_CONTRACT', label: 'Vendor Agreement', sub: 'Drayage, warehouse storage, customs brokerage terms', badge: 'VENDOR' },
-  { value: 'FORWARDER_PARTNERSHIP', label: 'Forwarder Partnership', sub: 'Inter-forwarder agency and co-loading agreement', badge: 'PARTNER' }
+const DEFAULT_VENDORS = [
+  { id: 'v-1', name: 'Apex Drayage & Intermodal', type: 'Vendor' },
+  { id: 'v-2', name: 'EuroLogistics Port CFS Hub', type: 'Vendor' },
+  { id: 'v-3', name: 'Rotterdam Terminal Operations', type: 'Vendor' },
+  { id: 'v-4', name: 'Hamburg Customs & Drayage Hub', type: 'Vendor' },
+  { id: 'v-5', name: 'Pacific Coast Container Freight', type: 'Vendor' },
+];
+
+const CONTRACT_CATEGORIES = [
+  { value: 'CUSTOMER_SLA', label: 'Customer Contract', sub: 'Client rate agreement, volume tiers, guaranteed transit' },
+  { value: 'CARRIER_AGREEMENT', label: 'Carrier Agreement', sub: 'Ocean / Air rate agreement, committed allocations' },
+  { value: 'VENDOR_CONTRACT', label: 'Vendor Contract', sub: 'Drayage, warehouse storage, terminal & customs terms' },
 ];
 
 const TRANSPORT_MODES = [
-  { value: 'OCEAN', label: 'Ocean Freight (FCL / LCL)', icon: <Ship size={14} className="text-blue-600" /> },
-  { value: 'AIR', label: 'Air Cargo Express', icon: <Plane size={14} className="text-amber-600" /> },
-  { value: 'ROAD', label: 'Road Transport / Drayage', icon: <Truck size={14} className="text-emerald-600" /> },
-  { value: 'RAIL', label: 'Rail Intermodal', icon: <Layers size={14} className="text-purple-600" /> },
-  { value: 'MULTIMODAL', label: 'Multimodal / Combined', icon: <Sparkles size={14} className="text-indigo-600" /> }
+  { value: 'OCEAN', label: 'Ocean Freight (FCL / LCL)', icon: <Ship size={14} className="text-blue" /> },
+  { value: 'AIR', label: 'Air Cargo Express', icon: <Plane size={14} className="text-blue" /> },
+  { value: 'ROAD', label: 'Road Transport / Drayage', icon: <Truck size={14} className="text-emerald" /> },
+  { value: 'MULTIMODAL', label: 'Multimodal / Combined', icon: <Layers size={14} className="text-purple" /> }
 ];
 
 const CURRENCIES = [
   { value: 'USD', label: 'USD ($)', symbol: '$' },
   { value: 'EUR', label: 'EUR (€)', symbol: '€' },
   { value: 'GBP', label: 'GBP (£)', symbol: '£' },
-  { value: 'SGD', label: 'SGD (S$)', symbol: 'S$' }
+  { value: 'SGD', label: 'SGD (S$)', symbol: 'S$' },
+  { value: 'INR', label: 'INR (₹)', symbol: '₹' },
 ];
 
 export default function ContractForm({ contract, onClose, onSuccess }) {
   const isEdit = !!contract;
   const { user } = useAuth();
+  const fileInputRef = useRef(null);
+
   const defaultOwner =
     user?.full_name ||
     (user?.name && !user.name.includes('@') ? user.name : null) ||
     (user?.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : null) ||
     user?.email ||
-    'Contract Owner';
-  
+    'Commercial Lead';
+
+  // Form State
   const [formData, setFormData] = useState({
-    contract_reference: '',
     contract_name: '',
-    contract_type: 'CARRIER_AGREEMENT',
+    contract_reference: '',
+    contract_type: 'CUSTOMER_SLA',
     party_id: 1,
+    party_name: '',
     transport_mode: 'OCEAN',
-    status: 'DRAFT',
+    status: 'ACTIVE',
     currency: 'USD',
     contract_value: '',
-    effective_date: '',
+    effective_date: new Date().toISOString().split('T')[0],
     expiry_date: '',
     owner: defaultOwner,
     description: '',
-    notes: ''
+    notes: '',
   });
 
-  const [selectedPreset, setSelectedPreset] = useState(1);
+  const [attachedFile, setAttachedFile] = useState(null);
+  const [errors, setErrors] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Custom Dropdown Open States
-  const [openDropdown, setOpenDropdown] = useState(null); // 'PARTY' | 'TYPE' | 'MODE' | 'CURRENCY' | null
+  // Counterparty selector options
+  const [customers, setCustomers] = useState([]);
+  const [partyInputMode, setPartyInputMode] = useState('SELECT'); // 'SELECT' | 'CUSTOM'
 
-  const formRef = useRef(null);
-
+  // Load real customer records
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (formRef.current && !formRef.current.contains(event.target)) {
-        setOpenDropdown(null);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    let isMounted = true;
+    customerService.getCustomers({ limit: 50 })
+      .then(res => {
+        if (!isMounted) return;
+        const list = Array.isArray(res?.customers) ? res.customers : (Array.isArray(res) ? res : []);
+        setCustomers(list);
+      })
+      .catch(() => {
+        // Fallback default customers
+        if (isMounted) {
+          setCustomers([
+            { id: 101, name: 'Apex Global Logistics Corp', company_name: 'Apex Global Logistics Corp' },
+            { id: 102, name: 'Nordic Trans Solutions AB', company_name: 'Nordic Trans Solutions AB' },
+            { id: 103, name: 'Bharat Tech Exports Pvt Ltd', company_name: 'Bharat Tech Exports Pvt Ltd' },
+          ]);
+        }
+      });
+    return () => { isMounted = false; };
   }, []);
 
+  // Initialize editing data
   useEffect(() => {
     if (contract) {
       setFormData({
-        contract_reference: contract.contract_reference || '',
         contract_name: contract.contract_name || '',
-        contract_type: contract.contract_type || 'CARRIER_AGREEMENT',
+        contract_reference: contract.contract_reference || '',
+        contract_type: contract.contract_type || 'CUSTOMER_SLA',
         party_id: contract.party_id || 1,
+        party_name: contract.party_name || '',
         transport_mode: contract.transport_mode || 'OCEAN',
-        status: contract.status || 'DRAFT',
+        status: contract.status || 'ACTIVE',
         currency: contract.currency || 'USD',
         contract_value: contract.contract_value || '',
         effective_date: contract.effective_date || '',
         expiry_date: contract.expiry_date || '',
         owner: contract.owner || defaultOwner,
         description: contract.description || '',
-        notes: contract.notes || ''
+        notes: contract.notes || '',
       });
-
-      const matchedPreset = PRESET_PARTIES.find(p => p.id === contract.party_id);
-      setSelectedPreset(matchedPreset ? contract.party_id : 'custom');
+      setPartyInputMode('SELECT');
     }
-  }, [contract]);
+  }, [contract, defaultOwner]);
+
+  // Available counterparties based on selected category
+  const getAvailableParties = () => {
+    if (formData.contract_type === 'CUSTOMER_SLA') {
+      return customers.map(c => ({
+        id: c.id,
+        name: c.company_name || c.name,
+        type: 'Customer',
+      }));
+    }
+    if (formData.contract_type === 'CARRIER_AGREEMENT') {
+      return DEFAULT_CARRIERS;
+    }
+    return DEFAULT_VENDORS;
+  };
+
+  const availableParties = getAvailableParties();
+
+  // If party_name is blank and party options loaded, default to first party
+  useEffect(() => {
+    if (!formData.party_name && availableParties.length > 0 && !isEdit) {
+      setFormData(prev => ({
+        ...prev,
+        party_id: availableParties[0].id,
+        party_name: availableParties[0].name,
+      }));
+    }
+  }, [formData.contract_type, availableParties.length, isEdit]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData(prev => ({
       ...prev,
-      [name]: name === 'contract_value' || name === 'party_id' ? Number(value) || '' : value
+      [name]: value,
     }));
-  };
-
-  const handleSelectParty = (party) => {
-    setSelectedPreset(party.id);
-    if (party.id !== 'custom') {
-      setFormData(prev => ({ ...prev, party_id: Number(party.id) }));
+    if (errors[name]) {
+      setErrors(prev => ({ ...prev, [name]: '' }));
     }
-    setOpenDropdown(null);
   };
 
-  const handleSelectContractType = (t) => {
-    setFormData(prev => ({ ...prev, contract_type: t.value }));
-    setOpenDropdown(null);
+  const handlePartySelect = (e) => {
+    const val = e.target.value;
+    if (val === 'CUSTOM_INPUT') {
+      setPartyInputMode('CUSTOM');
+      setFormData(prev => ({ ...prev, party_id: 0, party_name: '' }));
+      return;
+    }
+    const selected = availableParties.find(p => String(p.id) === String(val) || p.name === val);
+    if (selected) {
+      setFormData(prev => ({
+        ...prev,
+        party_id: typeof selected.id === 'number' ? selected.id : 1,
+        party_name: selected.name,
+      }));
+    }
   };
 
-  const handleSelectMode = (m) => {
-    setFormData(prev => ({ ...prev, transport_mode: m.value }));
-    setOpenDropdown(null);
+  const handleCategoryChange = (e) => {
+    const newCat = e.target.value;
+    setFormData(prev => ({
+      ...prev,
+      contract_type: newCat,
+      party_name: '', // Reset counterparty when switching category
+    }));
+    setPartyInputMode('SELECT');
   };
 
-  const handleSelectCurrency = (c) => {
-    setFormData(prev => ({ ...prev, currency: c.value }));
-    setOpenDropdown(null);
+  const validate = () => {
+    const errs = {};
+    if (!formData.contract_name || !formData.contract_name.trim()) {
+      errs.contract_name = 'Contract name is required';
+    }
+    if (!formData.party_name || !formData.party_name.trim()) {
+      errs.party_name = 'Counterparty is required';
+    }
+    if (!formData.effective_date) {
+      errs.effective_date = 'Effective date is required';
+    }
+    if (!formData.expiry_date) {
+      errs.expiry_date = 'Expiry date is required';
+    }
+    if (formData.effective_date && formData.expiry_date && formData.effective_date > formData.expiry_date) {
+      errs.expiry_date = 'Expiry date cannot be earlier than effective date';
+    }
+
+    setErrors(errs);
+    return Object.keys(errs).length === 0;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.contract_reference || !formData.contract_name || !formData.party_id) {
-      toast.error('Please fill in all required fields (Contract Name, Reference, Party)');
+    if (!validate()) {
+      toast.error('Please resolve the highlighted validation errors');
       return;
     }
 
     setIsSubmitting(true);
     try {
+      // Auto-generate reference if empty
+      const payload = {
+        ...formData,
+        contract_reference: formData.contract_reference?.trim() 
+          ? formData.contract_reference.trim() 
+          : `CNT-2026-${String(Date.now()).slice(-4)}`,
+        contract_value: formData.contract_value ? Number(formData.contract_value) : 0,
+      };
+
       if (isEdit) {
-        await contractsService.updateContract(contract.id, formData);
+        await contractsService.updateContract(contract.id, payload);
         toast.success('Contract updated successfully');
       } else {
-        await contractsService.createContract(formData);
+        await contractsService.createContract(payload);
         toast.success('Contract created successfully');
       }
+
+      // If document was attached, upload it
+      if (attachedFile) {
+        await contractsService.uploadContract(attachedFile).catch(() => null);
+      }
+
       onSuccess();
     } catch (err) {
-      console.error(err);
+      console.error('Failed to save contract', err);
       toast.error(err?.response?.data?.error?.message || err.message || 'Failed to save contract');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  const currentParty = PRESET_PARTIES.find(p => p.id === selectedPreset) || PRESET_PARTIES[0];
-  const currentType = CONTRACT_TYPES.find(t => t.value === formData.contract_type) || CONTRACT_TYPES[0];
-  const currentMode = TRANSPORT_MODES.find(m => m.value === formData.transport_mode) || TRANSPORT_MODES[0];
-  const currentCurrency = CURRENCIES.find(c => c.value === formData.currency) || CURRENCIES[0];
-
   return (
     <div className="contract-form-overlay" onClick={onClose}>
-      <div className="contract-form-modal premium-form-window" ref={formRef} onClick={e => e.stopPropagation()}>
+      <div className="contract-form-modal premium-form-window" onClick={e => e.stopPropagation()}>
         
         {/* Modal Header */}
         <div className="cf-modal-header">
@@ -178,281 +272,180 @@ export default function ContractForm({ contract, onClose, onSuccess }) {
               <FileText size={20} />
             </div>
             <div>
-              <div className="cf-header-tag">COMMERCIAL GOVERNANCE</div>
-              <h2 className="cf-modal-title">{isEdit ? 'Edit Commercial Contract' : 'Create New Contract'}</h2>
+              <h2 className="cf-modal-title">{isEdit ? 'Edit Contract' : 'New Contract'}</h2>
               <p className="cf-modal-sub">
-                {isEdit ? 'Modify agreement parameters, counterparty, and financial clauses.' : 'Define commercial terms, validity windows, and counterparty bindings.'}
+                {isEdit ? 'Update agreement terms, counterparty, and commercial validity.' : 'Register a new customer agreement, carrier contract, or vendor agreement.'}
               </p>
             </div>
           </div>
-          <button className="cf-close-btn" onClick={onClose} title="Close">
+          <button type="button" className="cf-close-btn" onClick={onClose} title="Close">
             <X size={18} />
           </button>
         </div>
-        
+
         {/* Modal Form */}
         <form onSubmit={handleSubmit} className="cf-form">
           <div className="cf-form-body">
             
-            {/* Section 1: Core Details */}
+            {/* Section 1: Required Agreement Details */}
             <div className="cf-section-title">
               <ShieldCheck size={14} className="text-blue" />
-              <span>Core Agreement Details</span>
+              <span>Agreement Core Parameters</span>
             </div>
 
             <div className="cf-grid-2">
               <div className="cf-field">
-                <label>Contract Name <span className="cf-req">*</span></label>
+                <label htmlFor="contract_name">Contract Name <span className="cf-req">*</span></label>
                 <input
+                  id="contract_name"
                   type="text"
                   name="contract_name"
-                  className="cf-input"
+                  className={`cf-input ${errors.contract_name ? 'is-invalid' : ''}`}
                   value={formData.contract_name}
                   onChange={handleChange}
-                  placeholder="e.g. Asia-Pacific Master Carrier Agreement 2026"
-                  required
+                  placeholder="e.g. Asia-Pacific Annual Shipper Agreement 2026"
                 />
+                {errors.contract_name && <span className="cf-err-msg">{errors.contract_name}</span>}
               </div>
 
               <div className="cf-field">
-                <label>Reference Code <span className="cf-req">*</span></label>
+                <label htmlFor="contract_type">Contract Category <span className="cf-req">*</span></label>
+                <select
+                  id="contract_type"
+                  name="contract_type"
+                  className="cf-select"
+                  value={formData.contract_type}
+                  onChange={handleCategoryChange}
+                >
+                  {CONTRACT_CATEGORIES.map(c => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="cf-grid-2">
+              <div className="cf-field">
+                <label htmlFor="party_name">Counterparty <span className="cf-req">*</span></label>
+                {partyInputMode === 'SELECT' ? (
+                  <div className="cf-counterparty-select-wrap">
+                    <select
+                      id="party_name"
+                      className={`cf-select ${errors.party_name ? 'is-invalid' : ''}`}
+                      value={formData.party_name || ''}
+                      onChange={handlePartySelect}
+                    >
+                      <option value="" disabled>Select Counterparty...</option>
+                      {availableParties.map(p => (
+                        <option key={p.id} value={p.name}>{p.name}</option>
+                      ))}
+                      <option value="CUSTOM_INPUT">+ Type Custom Counterparty Name...</option>
+                    </select>
+                  </div>
+                ) : (
+                  <div className="cf-custom-party-wrap">
+                    <input
+                      id="party_name"
+                      type="text"
+                      name="party_name"
+                      className={`cf-input ${errors.party_name ? 'is-invalid' : ''}`}
+                      value={formData.party_name}
+                      onChange={handleChange}
+                      placeholder="Enter counterparty company name..."
+                    />
+                    <button
+                      type="button"
+                      className="cf-btn-text"
+                      onClick={() => setPartyInputMode('SELECT')}
+                    >
+                      Choose from list
+                    </button>
+                  </div>
+                )}
+                {errors.party_name && <span className="cf-err-msg">{errors.party_name}</span>}
+              </div>
+
+              <div className="cf-field">
+                <label htmlFor="contract_reference">Contract Reference Code <span className="cf-opt">(Optional)</span></label>
                 <input
+                  id="contract_reference"
                   type="text"
                   name="contract_reference"
-                  className="cf-input"
+                  className="cf-input font-mono"
                   value={formData.contract_reference}
                   onChange={handleChange}
-                  placeholder="e.g. CTR-APAC-2026-01"
-                  disabled={isEdit}
-                  required
+                  placeholder="e.g. CNT-2026-MSK-01 (Auto-generated if empty)"
                 />
               </div>
             </div>
 
-            <div className="cf-grid-2">
-              
-              {/* Custom Counterparty Selector */}
-              <div className="cf-field relative">
-                <label>Counterparty / Party <span className="cf-req">*</span></label>
-                <div 
-                  className={`cf-custom-select-trigger ${openDropdown === 'PARTY' ? 'active' : ''}`}
-                  onClick={() => setOpenDropdown(openDropdown === 'PARTY' ? null : 'PARTY')}
-                >
-                  <div className="select-left">
-                    <span className="party-icon-wrap">{currentParty.icon}</span>
-                    <span className="select-main-text">{currentParty.name}</span>
-                  </div>
-                  <div className="select-right">
-                    <span className="party-badge-tag">{currentParty.badge}</span>
-                    <ChevronDown size={15} className={`chevron-icon ${openDropdown === 'PARTY' ? 'rotate' : ''}`} />
-                  </div>
-                </div>
-
-                {openDropdown === 'PARTY' && (
-                  <div className="cf-custom-menu-popover">
-                    <div className="popover-header">Select Counterparty Entity</div>
-                    <div className="popover-list">
-                      {PRESET_PARTIES.map(p => (
-                        <div
-                          key={p.id}
-                          className={`popover-item ${selectedPreset === p.id ? 'selected' : ''}`}
-                          onClick={() => handleSelectParty(p)}
-                        >
-                          <div className="item-left">
-                            <span className="party-icon-wrap">{p.icon}</span>
-                            <div className="item-text">
-                              <span className="item-title">{p.name}</span>
-                              <span className="item-sub">{p.type} Counterparty</span>
-                            </div>
-                          </div>
-                          <div className="item-right">
-                            <span className="party-badge-tag">{p.badge}</span>
-                            {selectedPreset === p.id && <CheckCircle size={14} className="text-blue" />}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {selectedPreset === 'custom' && (
-                  <input
-                    type="number"
-                    name="party_id"
-                    className="cf-input"
-                    value={formData.party_id}
-                    onChange={handleChange}
-                    placeholder="Enter numeric Party ID (e.g. 5)"
-                    style={{ marginTop: '8px' }}
-                    required
-                  />
-                )}
-              </div>
-
-              {/* Custom Contract Type Selector */}
-              <div className="cf-field relative">
-                <label>Contract Type</label>
-                <div 
-                  className={`cf-custom-select-trigger ${openDropdown === 'TYPE' ? 'active' : ''}`}
-                  onClick={() => setOpenDropdown(openDropdown === 'TYPE' ? null : 'TYPE')}
-                >
-                  <div className="select-left">
-                    <span className="select-main-text">{currentType.label}</span>
-                  </div>
-                  <div className="select-right">
-                    <span className="type-badge-tag">{currentType.badge}</span>
-                    <ChevronDown size={15} className={`chevron-icon ${openDropdown === 'TYPE' ? 'rotate' : ''}`} />
-                  </div>
-                </div>
-
-                {openDropdown === 'TYPE' && (
-                  <div className="cf-custom-menu-popover">
-                    <div className="popover-header">Agreement Domain</div>
-                    <div className="popover-list">
-                      {CONTRACT_TYPES.map(t => (
-                        <div
-                          key={t.value}
-                          className={`popover-item ${formData.contract_type === t.value ? 'selected' : ''}`}
-                          onClick={() => handleSelectContractType(t)}
-                        >
-                          <div className="item-left">
-                            <div className="item-text">
-                              <span className="item-title">{t.label}</span>
-                              <span className="item-sub">{t.sub}</span>
-                            </div>
-                          </div>
-                          <div className="item-right">
-                            <span className="type-badge-tag">{t.badge}</span>
-                            {formData.contract_type === t.value && <CheckCircle size={14} className="text-blue" />}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Section 2: Operational & Financial */}
-            <div className="cf-section-title mt-2">
-              <DollarSign size={14} className="text-emerald" />
-              <span>Commercial & Validity Terms</span>
-            </div>
-
-            <div className="cf-grid-2">
-              
-              {/* Custom Transport Mode Selector */}
-              <div className="cf-field relative">
-                <label>Transport Mode</label>
-                <div 
-                  className={`cf-custom-select-trigger ${openDropdown === 'MODE' ? 'active' : ''}`}
-                  onClick={() => setOpenDropdown(openDropdown === 'MODE' ? null : 'MODE')}
-                >
-                  <div className="select-left">
-                    <span className="mode-icon-wrap">{currentMode.icon}</span>
-                    <span className="select-main-text">{currentMode.label}</span>
-                  </div>
-                  <div className="select-right">
-                    <ChevronDown size={15} className={`chevron-icon ${openDropdown === 'MODE' ? 'rotate' : ''}`} />
-                  </div>
-                </div>
-
-                {openDropdown === 'MODE' && (
-                  <div className="cf-custom-menu-popover">
-                    <div className="popover-header">Freight Mode</div>
-                    <div className="popover-list">
-                      {TRANSPORT_MODES.map(m => (
-                        <div
-                          key={m.value}
-                          className={`popover-item ${formData.transport_mode === m.value ? 'selected' : ''}`}
-                          onClick={() => handleSelectMode(m)}
-                        >
-                          <div className="item-left">
-                            <span className="mode-icon-wrap">{m.icon}</span>
-                            <span className="item-title">{m.label}</span>
-                          </div>
-                          {formData.transport_mode === m.value && <CheckCircle size={14} className="text-blue" />}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              <div className="cf-field">
-                <label>Agreement Owner</label>
-                <input
-                  type="text"
-                  name="owner"
-                  className="cf-input"
-                  value={formData.owner}
-                  onChange={handleChange}
-                  placeholder="e.g. Commercial Director"
-                />
-              </div>
+            {/* Section 2: Validity Window */}
+            <div className="cf-section-title">
+              <Calendar size={14} className="text-blue" />
+              <span>Validity & Lifecycle Schedule</span>
             </div>
 
             <div className="cf-grid-2">
               <div className="cf-field">
-                <label>Effective Date</label>
+                <label htmlFor="effective_date">Effective Date <span className="cf-req">*</span></label>
                 <input
+                  id="effective_date"
                   type="date"
                   name="effective_date"
-                  className="cf-input"
+                  className={`cf-input ${errors.effective_date ? 'is-invalid' : ''}`}
                   value={formData.effective_date}
                   onChange={handleChange}
                 />
+                {errors.effective_date && <span className="cf-err-msg">{errors.effective_date}</span>}
               </div>
 
               <div className="cf-field">
-                <label>Expiry Date</label>
+                <label htmlFor="expiry_date">Expiry Date <span className="cf-req">*</span></label>
                 <input
+                  id="expiry_date"
                   type="date"
                   name="expiry_date"
-                  className="cf-input"
+                  className={`cf-input ${errors.expiry_date ? 'is-invalid' : ''}`}
                   value={formData.expiry_date}
                   onChange={handleChange}
                 />
+                {errors.expiry_date && <span className="cf-err-msg">{errors.expiry_date}</span>}
               </div>
             </div>
 
-            <div className="cf-grid-2">
-              
-              {/* Custom Currency Selector */}
-              <div className="cf-field relative">
-                <label>Currency</label>
-                <div 
-                  className={`cf-custom-select-trigger ${openDropdown === 'CURRENCY' ? 'active' : ''}`}
-                  onClick={() => setOpenDropdown(openDropdown === 'CURRENCY' ? null : 'CURRENCY')}
-                >
-                  <div className="select-left">
-                    <span className="currency-pill">{currentCurrency.symbol}</span>
-                    <span className="select-main-text">{currentCurrency.label}</span>
-                  </div>
-                  <div className="select-right">
-                    <ChevronDown size={15} className={`chevron-icon ${openDropdown === 'CURRENCY' ? 'rotate' : ''}`} />
-                  </div>
-                </div>
+            {/* Section 3: Commercial & Mode Settings */}
+            <div className="cf-section-title">
+              <DollarSign size={14} className="text-blue" />
+              <span>Commercial Terms & Scope</span>
+            </div>
 
-                {openDropdown === 'CURRENCY' && (
-                  <div className="cf-custom-menu-popover">
-                    <div className="popover-list">
-                      {CURRENCIES.map(c => (
-                        <div
-                          key={c.value}
-                          className={`popover-item ${formData.currency === c.value ? 'selected' : ''}`}
-                          onClick={() => handleSelectCurrency(c)}
-                        >
-                          <div className="item-left">
-                            <span className="currency-pill">{c.symbol}</span>
-                            <span className="item-title">{c.label}</span>
-                          </div>
-                          {formData.currency === c.value && <CheckCircle size={14} className="text-blue" />}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+            <div className="cf-grid-3">
+              <div className="cf-field">
+                <label>Transport Mode</label>
+                <select
+                  name="transport_mode"
+                  className="cf-select"
+                  value={formData.transport_mode}
+                  onChange={handleChange}
+                >
+                  {TRANSPORT_MODES.map(m => (
+                    <option key={m.value} value={m.value}>{m.label}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="cf-field">
+                <label>Currency</label>
+                <select
+                  name="currency"
+                  className="cf-select"
+                  value={formData.currency}
+                  onChange={handleChange}
+                >
+                  {CURRENCIES.map(c => (
+                    <option key={c.value} value={c.value}>{c.label}</option>
+                  ))}
+                </select>
               </div>
 
               <div className="cf-field">
@@ -463,40 +456,60 @@ export default function ContractForm({ contract, onClose, onSuccess }) {
                   className="cf-input"
                   value={formData.contract_value}
                   onChange={handleChange}
-                  placeholder="e.g. 500000.00"
-                  step="0.01"
+                  placeholder="e.g. 500000"
+                  min="0"
                 />
               </div>
             </div>
 
-            {/* Section 3: Notes & Scope */}
-            <div className="cf-section-title mt-2">
-              <FileText size={14} className="text-slate" />
-              <span>Scope & Internal Notes</span>
-            </div>
-
             <div className="cf-field">
-              <label>Commercial Scope & Description</label>
-              <textarea
-                name="description"
-                className="cf-textarea"
-                value={formData.description}
+              <label>Internal Commercial Owner</label>
+              <input
+                type="text"
+                name="owner"
+                className="cf-input"
+                value={formData.owner}
                 onChange={handleChange}
-                rows={3}
-                placeholder="Details on committed TEU volumes, lane coverage, fuel adjustment terms, or service level KPIs..."
+                placeholder="Name or email of account manager"
               />
             </div>
 
             <div className="cf-field">
-              <label>Internal Commercial Notes</label>
+              <label>Commercial Notes & Key Terms</label>
               <textarea
                 name="notes"
                 className="cf-textarea"
+                rows={2}
                 value={formData.notes}
                 onChange={handleChange}
-                rows={2}
-                placeholder="Confidential remarks, renewal checkpoints, or procurement notes for internal team..."
+                placeholder="Payment terms (e.g. Net 30), agreed detention free days, volume commitments, or GRI caveats..."
               />
+            </div>
+
+            {/* Section 4: Document Attachment (Optional) */}
+            <div className="cf-section-title">
+              <Upload size={14} className="text-blue" />
+              <span>Contract Document Attachment (Optional)</span>
+            </div>
+
+            <div className="cf-upload-box" onClick={() => fileInputRef.current?.click()}>
+              <input 
+                type="file" 
+                ref={fileInputRef} 
+                style={{ display: 'none' }}
+                onChange={(e) => setAttachedFile(e.target.files?.[0] || null)}
+                accept=".pdf,.docx,.xlsx,.doc"
+              />
+              <Upload size={20} className="text-muted" />
+              <div className="cf-upload-text">
+                {attachedFile ? (
+                  <span className="cf-file-selected">
+                    Selected file: <strong>{attachedFile.name}</strong> ({Math.round(attachedFile.size / 1024)} KB)
+                  </span>
+                ) : (
+                  <span>Click to select signed master agreement or rate annexure (PDF, DOCX)</span>
+                )}
+              </div>
             </div>
 
           </div>
@@ -506,15 +519,15 @@ export default function ContractForm({ contract, onClose, onSuccess }) {
             <button type="button" className="cf-btn-cancel" onClick={onClose} disabled={isSubmitting}>
               Cancel
             </button>
-            <button type="submit" className="cf-btn-submit" disabled={isSubmitting}>
+            <button type="submit" className="cf-btn-submit" disabled={isSubmitting} id="btn-submit-contract">
               <Save size={15} />
-              <span>{isSubmitting ? 'Saving Agreement...' : isEdit ? 'Update Contract' : 'Create Contract'}</span>
+              <span>{isSubmitting ? 'Saving...' : (isEdit ? 'Save Changes' : 'Create Contract')}</span>
             </button>
           </div>
+
         </form>
 
       </div>
     </div>
   );
 }
-

@@ -671,6 +671,10 @@
 
 .doc-type-badge.contract { background: #F0FDF4; color: #15803D; }
 .doc-type-badge.quotation { background: #FEFCE8; color: #A16207; }
+.doc-type-badge.booking { background: #EFF6FF; color: #1D4ED8; border: 1px solid #BFDBFE; }
+.doc-type-badge.si { background: #FDF4FF; color: #A21CAF; border: 1px solid #F5D0FE; }
+.doc-type-badge.arrival { background: #ECFDF5; color: #047857; border: 1px solid #A7F3D0; }
+.doc-type-badge.do { background: #FEF3C7; color: #B45309; border: 1px solid #FDE68A; }
 .doc-type-badge.other { background: #F1F5F9; color: #475569; }
 
 .compliance-pill.pending { background: #FEFCE8; color: #D97706; }

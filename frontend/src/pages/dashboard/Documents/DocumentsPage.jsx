@@ -3,14 +3,19 @@ import { useNavigate } from 'react-router-dom';
 import {
   FileText, Upload, CheckCircle2, ShieldCheck, AlertCircle, ExternalLink,
   Search, Filter, Eye, Download, Trash2, Clock, AlertTriangle, Layers, Building, Truck,
-  FileCheck, Anchor, Home, Receipt, Package, DollarSign
+  FileCheck, Anchor, Home, Receipt, Package, DollarSign, Printer
 } from 'lucide-react';
 import api from '../../../services/api';
 import { approvalsService } from '../../../services/approvalsService';
 import PageHeader from '../../../components/dashboard/PageHeader';
 import DocumentUploadModal from './DocumentUploadModal';
 import DocumentDetailsModal from './DocumentDetailsModal';
+import ShippingInstructionsModal from './components/ShippingInstructionsModal';
+import HouseBillOfLadingModal from './components/HouseBillOfLadingModal';
+import ArrivalNoticeModal from './components/ArrivalNoticeModal';
+import DeliveryOrderModal from './components/DeliveryOrderModal';
 import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
+import { generateLogisticsDocumentPdf } from './utils/logisticsDocumentPdfGenerator';
 import './DocumentsPage.css';
 
 export default function DocumentsPage() {
@@ -30,6 +35,19 @@ export default function DocumentsPage() {
   // Modals state
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
   const [selectedDocForDetails, setSelectedDocForDetails] = useState(null);
+
+  // Ocean Freight Specialized Workflow Modals
+  const [isSiModalOpen, setIsSiModalOpen] = useState(false);
+  const [selectedSiData, setSelectedSiData] = useState(null);
+
+  const [isHblModalOpen, setIsHblModalOpen] = useState(false);
+  const [selectedHblData, setSelectedHblData] = useState(null);
+
+  const [isAnModalOpen, setIsAnModalOpen] = useState(false);
+  const [selectedAnData, setSelectedAnData] = useState(null);
+
+  const [isDoModalOpen, setIsDoModalOpen] = useState(false);
+  const [selectedDoData, setSelectedDoData] = useState(null);
 
   const navigate = useNavigate();
 
@@ -67,7 +85,10 @@ export default function DocumentsPage() {
     const customs = documents.filter(
       (d) => d.doc_type === 'COMMERCIAL_INVOICE' || d.doc_type === 'INVOICE' || d.doc_type === 'PACKING_LIST'
     ).length;
-    return { total, bol, customs };
+    const transport = documents.filter(
+      (d) => ['BOOKING_CONFIRMATION', 'SHIPPING_INSTRUCTIONS', 'ARRIVAL_NOTICE', 'DELIVERY_ORDER'].includes(d.doc_type)
+    ).length;
+    return { total, bol, customs, transport };
   }, [documents]);
 
   // Dynamic KPI Metrics derived directly from real backend document records
@@ -143,6 +164,8 @@ export default function DocumentsPage() {
         if (d.doc_type !== 'COMMERCIAL_INVOICE' && d.doc_type !== 'INVOICE' && d.doc_type !== 'PACKING_LIST') return false;
         if (customsSubFilter === 'COMMERCIAL_INVOICE' && d.doc_type !== 'COMMERCIAL_INVOICE' && d.doc_type !== 'INVOICE') return false;
         if (customsSubFilter === 'PACKING_LIST' && d.doc_type !== 'PACKING_LIST') return false;
+      } else if (tabFilter === 'TRANSPORT') {
+        if (!['BOOKING_CONFIRMATION', 'SHIPPING_INSTRUCTIONS', 'ARRIVAL_NOTICE', 'DELIVERY_ORDER'].includes(d.doc_type)) return false;
       } else {
         // ALL tab
         if (docTypeFilter !== 'ALL' && d.doc_type !== docTypeFilter) return false;
@@ -197,28 +220,31 @@ export default function DocumentsPage() {
       case 'COMMERCIAL_INVOICE':
       case 'INVOICE': return 'doc-type-badge invoice';
       case 'PACKING_LIST': return 'doc-type-badge packing';
+      case 'BOOKING_CONFIRMATION': return 'doc-type-badge booking';
+      case 'SHIPPING_INSTRUCTIONS': return 'doc-type-badge si';
+      case 'ARRIVAL_NOTICE': return 'doc-type-badge arrival';
+      case 'DELIVERY_ORDER': return 'doc-type-badge do';
       case 'CONTRACT': return 'doc-type-badge contract';
       case 'QUOTATION': return 'doc-type-badge quotation';
       default: return 'doc-type-badge other';
     }
   };
 
+  const handleViewPdfDoc = (e, doc) => {
+    e.stopPropagation();
+    if (!doc) return;
+    try {
+      generateLogisticsDocumentPdf(doc, 'view');
+    } catch (err) {
+      console.error('View PDF failed:', err);
+    }
+  };
+
   const handleDownloadDoc = async (e, doc) => {
     e.stopPropagation();
-    if (!doc?.id) return;
+    if (!doc) return;
     try {
-      const res = await api.get(`/api/v1/documents/${doc.id}/download`, {
-        responseType: 'blob',
-      });
-      const blob = new Blob([res.data]);
-      const url = window.URL.createObjectURL(blob);
-      const link = window.document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', doc.original_file_name || doc.file_name || `document_${doc.id}`);
-      window.document.body.appendChild(link);
-      link.click();
-      link.parentNode.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      generateLogisticsDocumentPdf(doc, 'download');
     } catch (err) {
       console.error('Download error:', err);
       alert('Failed to download document. Please try again.');
@@ -239,12 +265,46 @@ export default function DocumentsPage() {
           title="Document Compliance Center"
           subtitle="AI OCR verification, 3-way discrepancy checks, and automated compliance validation for HBL, MBL, Invoices, and Packing Lists"
         />
-        <button
-          className="btn-upload-trigger"
-          onClick={() => setIsUploadModalOpen(true)}
-        >
-          <Upload size={16} /> {tabFilter === 'BOL' ? 'Upload Bill of Lading' : tabFilter === 'CUSTOMS' ? 'Upload Invoice / Packing List' : 'Upload Document'}
-        </button>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <button
+            type="button"
+            className="btn-upload-trigger"
+            style={{ background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE' }}
+            onClick={() => { setSelectedSiData(null); setIsSiModalOpen(true); }}
+          >
+            <FileText size={15} /> Prepare SI
+          </button>
+          <button
+            type="button"
+            className="btn-upload-trigger"
+            style={{ background: '#F0FDF4', color: '#15803D', border: '1px solid #BBF7D0' }}
+            onClick={() => { setSelectedHblData(null); setIsHblModalOpen(true); }}
+          >
+            <ShieldCheck size={15} /> Issue HBL
+          </button>
+          <button
+            type="button"
+            className="btn-upload-trigger"
+            style={{ background: '#FAF5FF', color: '#7E22CE', border: '1px solid #E9D5FF' }}
+            onClick={() => { setSelectedAnData(null); setIsAnModalOpen(true); }}
+          >
+            <Anchor size={15} /> Arrival Notice
+          </button>
+          <button
+            type="button"
+            className="btn-upload-trigger"
+            style={{ background: '#ECFDF5', color: '#047857', border: '1px solid #A7F3D0' }}
+            onClick={() => { setSelectedDoData(null); setIsDoModalOpen(true); }}
+          >
+            <Truck size={15} /> Delivery Order
+          </button>
+          <button
+            className="btn-upload-trigger"
+            onClick={() => setIsUploadModalOpen(true)}
+          >
+            <Upload size={16} /> {tabFilter === 'BOL' ? 'Upload Bill of Lading' : tabFilter === 'CUSTOMS' ? 'Upload Invoice / Packing List' : 'Upload Document'}
+          </button>
+        </div>
       </div>
 
       {/* KPI / Summary Cards Area */}
@@ -381,7 +441,8 @@ export default function DocumentsPage() {
         {[
           { id: 'ALL', label: `All Documents (${loading ? '—' : tabCounts.total})` },
           { id: 'BOL', label: `Bills of Lading (${loading ? '—' : tabCounts.bol})` },
-          { id: 'CUSTOMS', label: `Invoices & Packing Lists (${loading ? '—' : tabCounts.customs})` }
+          { id: 'CUSTOMS', label: `Invoices & Packing Lists (${loading ? '—' : tabCounts.customs})` },
+          { id: 'TRANSPORT', label: `Operational & Release (${loading ? '—' : tabCounts.transport})` },
         ].map((t) => (
           <button
             key={t.id}
@@ -672,6 +733,15 @@ export default function DocumentsPage() {
                       </button>
 
                       <button
+                        type="button"
+                        className="doc-action-btn"
+                        title="View Printable PDF"
+                        onClick={(e) => handleViewPdfDoc(e, d)}
+                      >
+                        <Printer size={15} />
+                      </button>
+
+                      <button
                         className="doc-action-btn"
                         title="View Details"
                         onClick={() => setSelectedDocForDetails(d)}
@@ -682,7 +752,7 @@ export default function DocumentsPage() {
                       <button
                         type="button"
                         className="doc-action-btn"
-                        title="Download Document"
+                        title="Download Document PDF"
                         onClick={(e) => handleDownloadDoc(e, d)}
                       >
                         <Download size={15} />
@@ -710,6 +780,50 @@ export default function DocumentsPage() {
         onClose={() => setSelectedDocForDetails(null)}
         document={selectedDocForDetails}
         onDeleteSuccess={handleDeleteSuccess}
+        onEditSpecializedDoc={(doc) => {
+          if (doc.doc_type === 'SHIPPING_INSTRUCTIONS') {
+            setSelectedSiData(doc);
+            setIsSiModalOpen(true);
+          } else if (doc.doc_type === 'HBL') {
+            setSelectedHblData(doc);
+            setIsHblModalOpen(true);
+          } else if (doc.doc_type === 'ARRIVAL_NOTICE') {
+            setSelectedAnData(doc);
+            setIsAnModalOpen(true);
+          } else if (doc.doc_type === 'DELIVERY_ORDER') {
+            setSelectedDoData(doc);
+            setIsDoModalOpen(true);
+          }
+        }}
+      />
+
+      {/* Ocean Freight Specialized Workflow Modals */}
+      <ShippingInstructionsModal
+        isOpen={isSiModalOpen}
+        onClose={() => setIsSiModalOpen(false)}
+        initialData={selectedSiData || {}}
+        onSaved={fetchDocuments}
+      />
+
+      <HouseBillOfLadingModal
+        isOpen={isHblModalOpen}
+        onClose={() => setIsHblModalOpen(false)}
+        initialData={selectedHblData || {}}
+        onSaved={fetchDocuments}
+      />
+
+      <ArrivalNoticeModal
+        isOpen={isAnModalOpen}
+        onClose={() => setIsAnModalOpen(false)}
+        initialData={selectedAnData || {}}
+        onSaved={fetchDocuments}
+      />
+
+      <DeliveryOrderModal
+        isOpen={isDoModalOpen}
+        onClose={() => setIsDoModalOpen(false)}
+        initialData={selectedDoData || {}}
+        onSaved={fetchDocuments}
       />
     </div>
   );
