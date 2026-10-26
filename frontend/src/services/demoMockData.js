@@ -15,7 +15,7 @@
 
 export const DEMO_USER = {
   id: 1,
-  email: 'ceo@freel-demo.local',
+  email: 'ceo@logisticshq.in',
   full_name: 'Varun Kanade',
   first_name: 'Varun',
   last_name: 'Kanade',
@@ -25,6 +25,93 @@ export const DEMO_USER = {
     permissions: ['*'],
   },
 };
+
+export const DEMO_TEAM_MEMBERS = [
+  {
+    id: 1,
+    user_id: 1,
+    first_name: 'Varun',
+    last_name: 'Kanade',
+    full_name: 'Varun Kanade',
+    email: 'ceo@logisticshq.in',
+    status: 'ACTIVE',
+    role: 'SUPER_ADMIN',
+    role_name: 'SUPER_ADMIN',
+    role_id: 1,
+    joined_at: '2026-01-15T09:00:00Z',
+  },
+  {
+    id: 2,
+    user_id: 2,
+    first_name: 'Priya',
+    last_name: 'Sharma',
+    full_name: 'Priya Sharma',
+    email: 'priya.sharma@logisticshq.in',
+    status: 'ACTIVE',
+    role: 'OPERATIONS_MANAGER',
+    role_name: 'OPERATIONS_MANAGER',
+    role_id: 2,
+    joined_at: '2026-02-10T11:30:00Z',
+  },
+  {
+    id: 3,
+    user_id: 3,
+    first_name: 'Rahul',
+    last_name: 'Verma',
+    full_name: 'Rahul Verma',
+    email: 'rahul.verma@logisticshq.in',
+    status: 'ACTIVE',
+    role: 'PRICING_LEAD',
+    role_name: 'PRICING_LEAD',
+    role_id: 3,
+    joined_at: '2026-03-01T14:15:00Z',
+  },
+  {
+    id: 4,
+    user_id: 4,
+    first_name: 'Ananya',
+    last_name: 'Deshmukh',
+    full_name: 'Ananya Deshmukh',
+    email: 'ananya.d@logisticshq.in',
+    status: 'ACTIVE',
+    role: 'SALES',
+    role_name: 'SALES',
+    role_id: 4,
+    joined_at: '2026-04-12T10:00:00Z',
+  },
+  {
+    id: 5,
+    user_id: 5,
+    first_name: 'Amit',
+    last_name: 'Kulkarni',
+    full_name: 'Amit Kulkarni',
+    email: 'amit.k@logisticshq.in',
+    status: 'ACTIVE',
+    role: 'FINANCE',
+    role_name: 'FINANCE',
+    role_id: 5,
+    joined_at: '2026-05-18T16:20:00Z',
+  },
+];
+
+export const DEMO_INVITATIONS = [
+  {
+    id: 101,
+    email: 'alex.morgan@logisticshq.in',
+    role_id: 2,
+    role_name: 'OPERATIONS_MANAGER',
+    created_at: '2026-10-20T10:00:00Z',
+    expires_at: '2026-11-20T10:00:00Z',
+  },
+  {
+    id: 102,
+    email: 'sarah.connor@logisticshq.in',
+    role_id: 3,
+    role_name: 'PRICING_LEAD',
+    created_at: '2026-10-22T14:30:00Z',
+    expires_at: '2026-11-22T14:30:00Z',
+  },
+];
 
 export const DEMO_ORG = {
   id: 1,

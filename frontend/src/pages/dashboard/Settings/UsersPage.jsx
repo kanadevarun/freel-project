@@ -16,6 +16,11 @@ export default function UsersPage() {
   
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [activeMenuId, setActiveMenuId] = useState(null);
+
+  // Search & Filter state
+  const [searchQuery, setSearchQuery] = useState('');
+  const [roleFilter, setRoleFilter] = useState('All Roles');
+  const [statusFilter, setStatusFilter] = useState('All Status');
   
   // Confirmation Modal State
   const [confirmState, setConfirmState] = useState({
@@ -37,21 +42,75 @@ export default function UsersPage() {
     fetchData();
   }, []);
 
+  const normalizeList = (res, fallbackKey) => {
+    if (!res) return [];
+    if (Array.isArray(res)) return res;
+    if (Array.isArray(res.data)) return res.data;
+    if (fallbackKey && Array.isArray(res[fallbackKey])) return res[fallbackKey];
+    if (Array.isArray(res.items)) return res.items;
+    return [];
+  };
+
+  const defaultRoles = [
+    { id: 1, name: 'SUPER_ADMIN', display_name: 'Super Admin' },
+    { id: 2, name: 'OPERATIONS_MANAGER', display_name: 'Operations Manager' },
+    { id: 3, name: 'PRICING_LEAD', display_name: 'Pricing & RFQ Lead' },
+    { id: 4, name: 'SALES', display_name: 'Sales Executive' },
+    { id: 5, name: 'FINANCE', display_name: 'Finance & Billing' },
+  ];
+
   const fetchData = async () => {
     setIsLoading(true);
     try {
       const [membersRes, invitesRes, rolesRes] = await Promise.all([
         api.get('/api/v1/users'),
-        api.get('/api/v1/users/invites'),
-        api.get('/api/v1/roles')
+        api.get('/api/v1/users/invites').catch(() => []),
+        api.get('/api/v1/roles').catch(() => [])
       ]);
-      setMembers(membersRes || []);
-      setInvites(invitesRes || []);
-      setRoles(rolesRes || []);
+
+      const rawMembers = normalizeList(membersRes, 'users');
+      const normalizedMembers = rawMembers.map((m, idx) => {
+        const id = m.user_id || m.id || idx + 1;
+        const firstName = m.first_name || (m.full_name ? m.full_name.split(' ')[0] : (m.name ? m.name.split(' ')[0] : (m.email ? m.email.split('@')[0] : 'User')));
+        const lastName = m.last_name || (m.full_name ? m.full_name.split(' ').slice(1).join(' ') : (m.name ? m.name.split(' ').slice(1).join(' ') : ''));
+        const roleName = m.role_name || (typeof m.role === 'string' ? m.role : m.role?.name) || 'MEMBER';
+        return {
+          user_id: id,
+          id,
+          first_name: firstName,
+          last_name: lastName,
+          email: m.email || '',
+          role_id: Number(m.role_id) || (roleName === 'SUPER_ADMIN' ? 1 : 2),
+          role_name: roleName,
+          status: (m.status || 'ACTIVE').toUpperCase(),
+          joined_at: m.joined_at || m.created_at || '2026-01-15T09:00:00Z',
+        };
+      });
+
+      const rawInvites = normalizeList(invitesRes, 'invitations');
+      const normalizedInvites = rawInvites.map((inv, idx) => ({
+        id: inv.id || idx + 100,
+        email: inv.email || '',
+        role_id: Number(inv.role_id) || 2,
+        role_name: inv.role_name || inv.role || 'MEMBER',
+        expires_at: inv.expires_at || new Date(Date.now() + 7 * 86400000).toISOString(),
+        created_at: inv.created_at || new Date().toISOString(),
+      }));
+
+      const rawRoles = normalizeList(rolesRes, 'roles');
+      const finalRoles = rawRoles.length > 0 ? rawRoles : defaultRoles;
+
+      setMembers(normalizedMembers);
+      setInvites(normalizedInvites);
+      setRoles(finalRoles);
       setMemberPage(1);
       setInvitePage(1);
     } catch (err) {
+      console.error('Failed to load users and invitations:', err);
       toast.error('Failed to load users and invitations.');
+      setMembers(prev => Array.isArray(prev) ? prev : []);
+      setInvites(prev => Array.isArray(prev) ? prev : []);
+      setRoles(prev => Array.isArray(prev) && prev.length > 0 ? prev : defaultRoles);
     } finally {
       setIsLoading(false);
     }
@@ -66,7 +125,7 @@ export default function UsersPage() {
       actionText: 'Remove User',
       actionType: 'danger',
       isLoading: false,
-      onConfirm: () => handleRemoveMember(member.user_id),
+      onConfirm: () => handleRemoveMember(member.user_id || member.id),
     });
   };
 
@@ -74,7 +133,7 @@ export default function UsersPage() {
     setConfirmState(prev => ({ ...prev, isLoading: true }));
     try {
       await api.delete(`/api/v1/users/${userId}`);
-      setMembers((prev) => prev.filter((m) => m.user_id !== userId));
+      setMembers((prev) => (Array.isArray(prev) ? prev.filter((m) => m.user_id !== userId && m.id !== userId) : []));
       toast.success('User removed successfully.');
       setConfirmState(prev => ({ ...prev, isOpen: false }));
     } catch (err) {
@@ -87,17 +146,17 @@ export default function UsersPage() {
     const newRoleId = parseInt(newRoleIdStr, 10);
     try {
       await api.patch(`/api/v1/users/${userId}/role`, { role_id: newRoleId });
-      setMembers(prev => prev.map(m => {
-        if (m.user_id === userId) {
-          const newRole = roles.find(r => r.id === newRoleId);
+      setMembers(prev => (Array.isArray(prev) ? prev.map(m => {
+        if (m.user_id === userId || m.id === userId) {
+          const newRole = safeRoles.find(r => r.id === newRoleId);
           return { ...m, role_id: newRoleId, role_name: newRole ? newRole.name : m.role_name };
         }
         return m;
-      }));
+      }) : []));
       toast.success('Role updated successfully');
     } catch (err) {
       toast.error('Unable to change role\nThe last SUPER_ADMIN cannot be changed. Assign another user as SUPER_ADMIN first.');
-      setMembers(prev => [...prev]);
+      setMembers(prev => [...(Array.isArray(prev) ? prev : [])]);
     }
   };
 
@@ -118,7 +177,7 @@ export default function UsersPage() {
     setConfirmState(prev => ({ ...prev, isLoading: true }));
     try {
       await api.delete(`/api/v1/users/invites/${inviteId}`);
-      setInvites((prev) => prev.filter((i) => i.id !== inviteId));
+      setInvites((prev) => (Array.isArray(prev) ? prev.filter((i) => i.id !== inviteId) : []));
       toast.success('Invitation canceled.');
       setConfirmState(prev => ({ ...prev, isOpen: false }));
     } catch (err) {
@@ -135,18 +194,46 @@ export default function UsersPage() {
   const getInitials = (firstName, lastName, email) => {
     if (firstName && lastName) return `${firstName[0]}${lastName[0]}`.toUpperCase();
     if (firstName) return firstName.substring(0, 2).toUpperCase();
-    return email.substring(0, 2).toUpperCase();
+    if (email) return email.substring(0, 2).toUpperCase();
+    return 'U';
   };
 
-  const superAdminCount = members.filter(m => m.role_name === 'SUPER_ADMIN' && m.status === 'ACTIVE').length;
-  const regularUserCount = members.filter(m => m.role_name !== 'SUPER_ADMIN' && m.status === 'ACTIVE').length;
+  // Safe guarded arrays for rendering
+  const safeMembers = Array.isArray(members) ? members : [];
+  const safeInvites = Array.isArray(invites) ? invites : [];
+  const safeRoles = Array.isArray(roles) && roles.length > 0 ? roles : defaultRoles;
+
+  // Filtered lists
+  const filteredMembers = safeMembers.filter(m => {
+    const q = searchQuery.toLowerCase().trim();
+    const matchQuery = !q ||
+      (m.first_name && m.first_name.toLowerCase().includes(q)) ||
+      (m.last_name && m.last_name.toLowerCase().includes(q)) ||
+      (m.email && m.email.toLowerCase().includes(q)) ||
+      (m.role_name && m.role_name.toLowerCase().includes(q));
+    const matchRole = roleFilter === 'All Roles' || m.role_name === roleFilter;
+    const matchStatus = statusFilter === 'All Status' || m.status === statusFilter.toUpperCase();
+    return matchQuery && matchRole && matchStatus;
+  });
+
+  const filteredInvites = safeInvites.filter(i => {
+    const q = searchQuery.toLowerCase().trim();
+    const matchQuery = !q ||
+      (i.email && i.email.toLowerCase().includes(q)) ||
+      (i.role_name && i.role_name.toLowerCase().includes(q));
+    const matchRole = roleFilter === 'All Roles' || i.role_name === roleFilter;
+    return matchQuery && matchRole;
+  });
+
+  const superAdminCount = safeMembers.filter(m => (m.role_name === 'SUPER_ADMIN' || m.role === 'SUPER_ADMIN') && m.status === 'ACTIVE').length;
+  const regularUserCount = safeMembers.filter(m => m.role_name !== 'SUPER_ADMIN' && m.role !== 'SUPER_ADMIN' && m.status === 'ACTIVE').length;
 
   // Pagination logic
-  const totalMemberPages = Math.ceil(members.length / ITEMS_PER_PAGE);
-  const paginatedMembers = members.slice((memberPage - 1) * ITEMS_PER_PAGE, memberPage * ITEMS_PER_PAGE);
+  const totalMemberPages = Math.max(1, Math.ceil(filteredMembers.length / ITEMS_PER_PAGE));
+  const paginatedMembers = filteredMembers.slice((memberPage - 1) * ITEMS_PER_PAGE, memberPage * ITEMS_PER_PAGE);
 
-  const totalInvitePages = Math.ceil(invites.length / ITEMS_PER_PAGE);
-  const paginatedInvites = invites.slice((invitePage - 1) * ITEMS_PER_PAGE, invitePage * ITEMS_PER_PAGE);
+  const totalInvitePages = Math.max(1, Math.ceil(filteredInvites.length / ITEMS_PER_PAGE));
+  const paginatedInvites = filteredInvites.slice((invitePage - 1) * ITEMS_PER_PAGE, invitePage * ITEMS_PER_PAGE);
 
   return (
     <div className="users-page" onClick={() => setActiveMenuId(null)}>
@@ -174,15 +261,15 @@ export default function UsersPage() {
       <div className="users-tabs">
         <button 
           className={`users-tab ${activeTab === 'members' ? 'active' : ''}`}
-          onClick={() => setActiveTab('members')}
+          onClick={() => { setActiveTab('members'); setMemberPage(1); }}
         >
-          Active Members ({members.length})
+          Active Members ({safeMembers.length})
         </button>
         <button 
           className={`users-tab ${activeTab === 'invites' ? 'active' : ''}`}
-          onClick={() => setActiveTab('invites')}
+          onClick={() => { setActiveTab('invites'); setInvitePage(1); }}
         >
-          Pending Invitations ({invites.length})
+          Pending Invitations ({safeInvites.length})
         </button>
       </div>
 
@@ -193,22 +280,60 @@ export default function UsersPage() {
             <circle cx="11" cy="11" r="8"></circle>
             <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
           </svg>
-          <input type="text" className="users-search-input" placeholder="Search by name or email..." style={{ paddingLeft: '32px', width: '100%' }} />
+          <input 
+            type="text" 
+            className="users-search-input" 
+            placeholder="Search by name or email..." 
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setMemberPage(1);
+              setInvitePage(1);
+            }}
+            style={{ paddingLeft: '32px', width: '100%' }} 
+          />
         </div>
-        <select className="users-filter-select">
+        <select 
+          className="users-filter-select"
+          value={roleFilter}
+          onChange={(e) => {
+            setRoleFilter(e.target.value);
+            setMemberPage(1);
+            setInvitePage(1);
+          }}
+        >
           <option>All Roles</option>
-          {roles.map(r => <option key={r.id}>{r.name}</option>)}
+          {safeRoles.map(r => <option key={r.id} value={r.name}>{r.display_name || r.name}</option>)}
         </select>
-        <select className="users-filter-select">
-          <option>All Status</option>
-          <option>Active</option>
-        </select>
-        <button className="btn-secondary" style={{ width: '100px' }}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{marginRight: '6px'}}>
-            <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
-          </svg>
-          Filters
-        </button>
+        {activeTab === 'members' && (
+          <select 
+            className="users-filter-select"
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setMemberPage(1);
+            }}
+          >
+            <option>All Status</option>
+            <option value="ACTIVE">Active</option>
+            <option value="INACTIVE">Inactive</option>
+          </select>
+        )}
+        {(searchQuery || roleFilter !== 'All Roles' || statusFilter !== 'All Status') && (
+          <button 
+            className="btn-secondary" 
+            style={{ width: 'auto', padding: '0 12px' }}
+            onClick={() => {
+              setSearchQuery('');
+              setRoleFilter('All Roles');
+              setStatusFilter('All Status');
+              setMemberPage(1);
+              setInvitePage(1);
+            }}
+          >
+            Clear Filters
+          </button>
+        )}
       </div>
 
       <div className="table-card">
@@ -218,11 +343,15 @@ export default function UsersPage() {
           </div>
         ) : activeTab === 'members' ? (
           <>
-            {members.length === 0 ? (
+            {filteredMembers.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-state-icon">👥</div>
-                <h3>No Active Members</h3>
-                <p>You are the only member in this organization.</p>
+                <h3>{searchQuery || roleFilter !== 'All Roles' ? 'No Matching Members' : 'No Active Members'}</h3>
+                <p>
+                  {searchQuery || roleFilter !== 'All Roles' 
+                    ? 'No members match the current filter criteria.' 
+                    : 'You are the only member in this organization.'}
+                </p>
               </div>
             ) : (
               <table className="users-table members-table">
@@ -240,10 +369,10 @@ export default function UsersPage() {
                   {paginatedMembers.map((member) => {
                     const isCurrentUser = user && user.email === member.email;
                     const isProtectedSuperAdmin = member.role_name === 'SUPER_ADMIN' && superAdminCount <= 1;
-                    const fullName = member.first_name ? `${member.first_name} ${member.last_name || ''}` : 'No Name';
+                    const fullName = member.first_name ? `${member.first_name} ${member.last_name || ''}`.trim() : (member.email || 'User');
 
                     return (
-                      <tr key={member.user_id}>
+                      <tr key={member.user_id || member.id}>
                         <td>
                           <div className="user-info-cell">
                             <div className="user-avatar">
@@ -264,12 +393,12 @@ export default function UsersPage() {
                           <div className="role-dropdown-container">
                             <select 
                               value={member.role_id}
-                              onChange={(e) => handleRoleChange(member.user_id, e.target.value)}
+                              onChange={(e) => handleRoleChange(member.user_id || member.id, e.target.value)}
                               disabled={isProtectedSuperAdmin}
                             >
-                              {roles.map(r => (
+                              {safeRoles.map(r => (
                                 <option key={r.id} value={r.id}>
-                                  {r.name}
+                                  {r.display_name || r.name}
                                 </option>
                               ))}
                             </select>
@@ -362,7 +491,7 @@ export default function UsersPage() {
             )}
             <div className="table-footer">
               <span>
-                Showing {members.length === 0 ? 0 : (memberPage - 1) * ITEMS_PER_PAGE + 1} to {Math.min(memberPage * ITEMS_PER_PAGE, members.length)} of {members.length} results
+                Showing {filteredMembers.length === 0 ? 0 : (memberPage - 1) * ITEMS_PER_PAGE + 1} to {Math.min(memberPage * ITEMS_PER_PAGE, filteredMembers.length)} of {filteredMembers.length} results
               </span>
               {totalMemberPages > 1 && (
                 <div className="pagination-controls">
@@ -386,11 +515,15 @@ export default function UsersPage() {
           </>
         ) : (
           <>
-            {invites.length === 0 ? (
+            {filteredInvites.length === 0 ? (
               <div className="empty-state">
                 <div className="empty-state-icon">✉️</div>
-                <h3>No Pending Invites</h3>
-                <p>Any invitations you send will appear here until they are accepted.</p>
+                <h3>{searchQuery || roleFilter !== 'All Roles' ? 'No Matching Invites' : 'No Pending Invites'}</h3>
+                <p>
+                  {searchQuery || roleFilter !== 'All Roles'
+                    ? 'No invitations match the current filter criteria.'
+                    : 'Any invitations you send will appear here until they are accepted.'}
+                </p>
                 <button className="btn-secondary" onClick={() => setIsInviteModalOpen(true)} style={{ margin: '1rem auto 0' }}>
                   Invite Someone Now
                 </button>
@@ -497,7 +630,7 @@ export default function UsersPage() {
             )}
             <div className="table-footer">
               <span>
-                Showing {invites.length === 0 ? 0 : (invitePage - 1) * ITEMS_PER_PAGE + 1} to {Math.min(invitePage * ITEMS_PER_PAGE, invites.length)} of {invites.length} results
+                Showing {filteredInvites.length === 0 ? 0 : (invitePage - 1) * ITEMS_PER_PAGE + 1} to {Math.min(invitePage * ITEMS_PER_PAGE, filteredInvites.length)} of {filteredInvites.length} results
               </span>
               {totalInvitePages > 1 && (
                 <div className="pagination-controls">
@@ -535,7 +668,7 @@ export default function UsersPage() {
           </div>
           <div className="summary-content">
             <h4>Total Active Members</h4>
-            <div className="summary-value">{members.length}</div>
+            <div className="summary-value">{safeMembers.length}</div>
             <p>Users in your organization</p>
           </div>
         </div>
@@ -576,7 +709,7 @@ export default function UsersPage() {
           </div>
           <div className="summary-content">
             <h4>Pending Invitations</h4>
-            <div className="summary-value">{invites.length}</div>
+            <div className="summary-value">{safeInvites.length}</div>
             <p>Awaiting acceptance</p>
           </div>
         </div>

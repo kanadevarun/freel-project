@@ -112,7 +112,7 @@ export default function RolesPage() {
     setIsLoadingRoles(true);
     try {
       const data = await api.get('/api/v1/roles');
-      const list = data || [];
+      const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : (Array.isArray(data?.roles) ? data.roles : []));
       setRoles(list);
       
       // If we don't have a selection yet, select the first available role (prefer SUPER_ADMIN)
@@ -358,8 +358,9 @@ export default function RolesPage() {
     }
   };
 
-  const filteredRoles = roles.filter(r =>
-    r.name.toLowerCase().includes(searchQuery.toLowerCase())
+  const safeRoles = Array.isArray(roles) ? roles : (Array.isArray(roles?.data) ? roles.data : []);
+  const filteredRoles = safeRoles.filter(r =>
+    (r.name || '').toLowerCase().includes(searchQuery.toLowerCase())
   ).sort((a, b) => {
     if (a.name === 'SUPER_ADMIN') return -1;
     if (b.name === 'SUPER_ADMIN') return 1;

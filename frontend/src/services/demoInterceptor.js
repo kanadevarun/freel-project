@@ -28,6 +28,8 @@ import {
   DEMO_RECOMMENDATIONS,
   DEMO_APPROVALS,
   DEMO_NOTIFICATIONS,
+  DEMO_TEAM_MEMBERS,
+  DEMO_INVITATIONS,
 } from './demoMockData.js';
 import { buildQuotationPdfBlob } from '../pages/dashboard/Quotations/utils/quotationPdfGenerator.js';
 import { buildLogisticsDocumentPdfBlob } from '../pages/dashboard/Documents/utils/logisticsDocumentPdfGenerator.js';
@@ -69,11 +71,18 @@ let creditNotesStore = loadStore('credit_notes', DEMO_CREDIT_NOTES);
 let recommendationsStore = loadStore('recommendations', DEMO_RECOMMENDATIONS);
 let approvalsStore = loadStore('approvals', DEMO_APPROVALS);
 let notificationsStore = loadStore('notifications', DEMO_NOTIFICATIONS);
+let teamMembersStore = loadStore('team_members', DEMO_TEAM_MEMBERS);
+let invitationsStore = loadStore('invitations', DEMO_INVITATIONS);
 
 export function isDemoSession() {
   if (typeof window !== 'undefined') {
     const host = window.location.hostname;
-    if (host.includes('vercel.app') || host.includes('surge.sh') || host.includes('trycloudflare.com')) {
+    if (
+      host.includes('vercel.app') ||
+      host.includes('surge.sh') ||
+      host.includes('trycloudflare.com') ||
+      host.includes('logisticshq.in')
+    ) {
       return true;
     }
   }
@@ -1928,15 +1937,89 @@ export function handleMockRequest(path, opts = {}) {
     };
   }
 
-  // ── Active Users for Assignment Dropdowns ──────────────────────────────────
+  // ── Active Users and Team Members ──────────────────────────────────────────
   if (cleanPath === '/api/v1/users' || cleanPath === '/api/v1/users/') {
+    if (method === 'GET') {
+      return {
+        success: true,
+        data: teamMembersStore,
+      };
+    }
+  }
+
+  if (cleanPath.startsWith('/api/v1/users/invites/') && method === 'DELETE') {
+    const inviteId = parseInt(cleanPath.split('/api/v1/users/invites/')[1], 10);
+    invitationsStore = invitationsStore.filter(i => i.id !== inviteId);
+    saveStore('invitations', invitationsStore);
     return {
       success: true,
-      data: [
-        { id: 1, full_name: 'Varun Kanade', email: 'ceo@freel-demo.local', status: 'ACTIVE', role: 'SUPER_ADMIN' },
-        { id: 2, full_name: 'Priya Sharma', email: 'priya.sharma@freel-demo.local', status: 'ACTIVE', role: 'OPERATIONS_MANAGER' },
-        { id: 3, full_name: 'Rahul Verma', email: 'rahul.verma@freel-demo.local', status: 'ACTIVE', role: 'PRICING_LEAD' },
-      ],
+      message: 'Invitation canceled successfully',
+    };
+  }
+
+  if (cleanPath === '/api/v1/users/invites' || cleanPath === '/api/v1/users/invites/') {
+    if (method === 'GET') {
+      return {
+        success: true,
+        data: invitationsStore,
+      };
+    }
+  }
+
+  if ((cleanPath === '/api/v1/users/invite' || cleanPath === '/api/v1/users/invites') && method === 'POST') {
+    let body = {};
+    try {
+      body = typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {});
+    } catch {}
+    const roleNames = { 1: 'SUPER_ADMIN', 2: 'OPERATIONS_MANAGER', 3: 'PRICING_LEAD', 4: 'SALES', 5: 'FINANCE' };
+    const newInvite = {
+      id: Date.now(),
+      email: body.email || 'user@logisticshq.in',
+      role_id: Number(body.role_id) || 2,
+      role_name: roleNames[Number(body.role_id)] || 'MEMBER',
+      created_at: new Date().toISOString(),
+      expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+    };
+    invitationsStore = [newInvite, ...invitationsStore];
+    saveStore('invitations', invitationsStore);
+    return {
+      success: true,
+      message: 'Invitation sent successfully',
+      data: newInvite,
+    };
+  }
+
+  if (cleanPath.includes('/api/v1/users/') && cleanPath.endsWith('/role') && (method === 'PATCH' || method === 'PUT')) {
+    const parts = cleanPath.split('/');
+    const userId = parseInt(parts[parts.length - 2], 10);
+    let body = {};
+    try {
+      body = typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {});
+    } catch {}
+    const roleId = Number(body.role_id) || 2;
+    const roleNames = { 1: 'SUPER_ADMIN', 2: 'OPERATIONS_MANAGER', 3: 'PRICING_LEAD', 4: 'SALES', 5: 'FINANCE' };
+    const newRoleName = roleNames[roleId] || 'MEMBER';
+    teamMembersStore = teamMembersStore.map(u => {
+      if (u.id === userId || u.user_id === userId) {
+        return { ...u, role_id: roleId, role_name: newRoleName, role: newRoleName };
+      }
+      return u;
+    });
+    saveStore('team_members', teamMembersStore);
+    return {
+      success: true,
+      message: 'Role updated successfully',
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/users/') && method === 'DELETE' && !cleanPath.includes('/invites')) {
+    const idStr = cleanPath.split('/api/v1/users/')[1];
+    const userId = parseInt(idStr, 10);
+    teamMembersStore = teamMembersStore.filter(u => u.id !== userId && u.user_id !== userId);
+    saveStore('team_members', teamMembersStore);
+    return {
+      success: true,
+      message: 'User removed successfully',
     };
   }
 

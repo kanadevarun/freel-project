@@ -14,8 +14,13 @@ export function getApiBaseUrl() {
   }
   if (typeof window !== 'undefined' && window.location.hostname) {
     const host = window.location.hostname;
-    // On Vercel, Surge, or Cloudflare, do not route to non-existent :8080
-    if (host.includes('vercel.app') || host.includes('surge.sh') || host.includes('trycloudflare.com')) {
+    // On Vercel, Surge, Cloudflare, or production domain, do not route to non-existent :8080
+    if (
+      host.includes('vercel.app') ||
+      host.includes('surge.sh') ||
+      host.includes('trycloudflare.com') ||
+      host.includes('logisticshq.in')
+    ) {
       return '';
     }
     const protocol = window.location.protocol || 'http:';

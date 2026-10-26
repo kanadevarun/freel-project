@@ -188,7 +188,6 @@ async function request(path, opts = {}, isRetry = false) {
         };
       }
       if (
-        mockResult?.success !== undefined ||
         mockResult?.already_converted !== undefined ||
         mockResult?.document !== undefined ||
         mockResult?.invoice !== undefined ||
