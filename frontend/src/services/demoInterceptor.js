@@ -41,13 +41,23 @@ function loadStore(key, fallback) {
     const saved = localStorage.getItem(`freel_demo_${key}`);
     if (saved) {
       const parsed = JSON.parse(saved);
-      if (Array.isArray(parsed) && parsed.length >= fallback.length) {
-        return parsed;
+      if (Array.isArray(fallback)) {
+        if (Array.isArray(parsed) && parsed.length >= fallback.length) {
+          return parsed;
+        }
+      } else if (parsed && typeof parsed === 'object') {
+        return { ...fallback, ...parsed };
       }
     }
-    return [...fallback];
+    if (Array.isArray(fallback)) {
+      return [...fallback];
+    }
+    return fallback && typeof fallback === 'object' ? { ...fallback } : fallback;
   } catch {
-    return [...fallback];
+    if (Array.isArray(fallback)) {
+      return [...fallback];
+    }
+    return fallback && typeof fallback === 'object' ? { ...fallback } : fallback;
   }
 }
 
