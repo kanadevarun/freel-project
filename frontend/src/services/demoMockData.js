@@ -113,6 +113,61 @@ export const DEMO_INVITATIONS = [
   },
 ];
 
+export const DEMO_ROLES = [
+  { id: 1, name: 'SUPER_ADMIN', display_name: 'Super Admin', description: 'Full access to all system functions and settings.', permission_count: 40, is_system: true },
+  { id: 2, name: 'OPERATIONS_MANAGER', display_name: 'Operations Manager', description: 'Manage freight shipments, bookings, tracking, and carrier assignments.', permission_count: 24, is_system: false },
+  { id: 3, name: 'PRICING_LEAD', display_name: 'Pricing & RFQ Lead', description: 'Configure freight rates, respond to RFQs, and issue quotations.', permission_count: 18, is_system: false },
+  { id: 4, name: 'SALES', display_name: 'Sales Executive', description: 'Manage leads, customers, and outreach communications.', permission_count: 14, is_system: false },
+  { id: 5, name: 'FINANCE', display_name: 'Finance & Billing', description: 'Handle invoices, payments, credit notes, and billing reports.', permission_count: 16, is_system: false },
+];
+
+export const DEMO_CARRIER_INTEGRATIONS = [
+  {
+    id: 1,
+    carrier_name: 'Maersk Line',
+    scac: 'MAEU',
+    mode: 'OCEAN',
+    connection_status: 'CONNECTED',
+    health_state: 'HEALTHY',
+    is_active: true,
+    last_synced_at: '2026-10-26T14:00:00Z',
+    capabilities: { TRACKING: true, BOOKING: true, SCHEDULES: true, DOCUMENTS: true },
+  },
+  {
+    id: 2,
+    carrier_name: 'MSC Mediterranean Shipping',
+    scac: 'MSCU',
+    mode: 'OCEAN',
+    connection_status: 'CONNECTED',
+    health_state: 'HEALTHY',
+    is_active: true,
+    last_synced_at: '2026-10-26T13:30:00Z',
+    capabilities: { TRACKING: true, BOOKING: true, SCHEDULES: true },
+  },
+  {
+    id: 3,
+    carrier_name: 'CMA CGM Global',
+    scac: 'CMDU',
+    mode: 'OCEAN',
+    connection_status: 'CONNECTED',
+    health_state: 'HEALTHY',
+    is_active: true,
+    last_synced_at: '2026-10-26T12:00:00Z',
+    capabilities: { TRACKING: true, BOOKING: true, DOCUMENTS: true },
+  },
+  {
+    id: 4,
+    carrier_name: 'Hapag-Lloyd Express',
+    scac: 'HLCU',
+    mode: 'OCEAN',
+    connection_status: 'CONNECTED',
+    health_state: 'HEALTHY',
+    is_active: true,
+    last_synced_at: '2026-10-26T11:15:00Z',
+    capabilities: { TRACKING: true, BOOKING: true },
+  },
+];
+
 export const DEMO_ORG = {
   id: 1,
   name: 'LogisticsHQ Global Freight Solutions',

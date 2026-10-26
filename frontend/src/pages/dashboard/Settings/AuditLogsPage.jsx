@@ -308,7 +308,7 @@ export default function AuditLogsPage() {
       };
 
       const res = await auditService.getAuditLogs(params);
-      const items = res.items || res.data || [];
+      const items = Array.isArray(res) ? res : (Array.isArray(res?.items) ? res.items : (Array.isArray(res?.data) ? res.data : []));
       const total = res.total !== undefined ? res.total : (res.total_count || items.length);
       const pages = res.total_pages || Math.ceil(total / limit) || 1;
 

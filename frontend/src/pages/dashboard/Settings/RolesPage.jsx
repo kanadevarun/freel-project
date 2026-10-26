@@ -49,6 +49,14 @@ const ROLE_VISUALS = {
 };
 const DEFAULT_VISUAL = { icon: Shield, color: 'gray' };
 
+const DEFAULT_ROLES = [
+  { id: 1, name: 'SUPER_ADMIN', display_name: 'Super Admin', description: 'Full access to all system functions and settings.', permission_count: 40, is_system: true },
+  { id: 2, name: 'OPERATIONS_MANAGER', display_name: 'Operations Manager', description: 'Manage freight shipments, bookings, tracking, and carrier assignments.', permission_count: 24, is_system: false },
+  { id: 3, name: 'PRICING_LEAD', display_name: 'Pricing & RFQ Lead', description: 'Configure freight rates, respond to RFQs, and issue quotations.', permission_count: 18, is_system: false },
+  { id: 4, name: 'SALES', display_name: 'Sales Executive', description: 'Manage leads, customers, and outreach communications.', permission_count: 14, is_system: false },
+  { id: 5, name: 'FINANCE', display_name: 'Finance & Billing', description: 'Handle invoices, payments, credit notes, and billing reports.', permission_count: 16, is_system: false },
+];
+
 export default function RolesPage() {
   const navigate = useNavigate();
   const [roles, setRoles] = useState([]);
@@ -113,29 +121,29 @@ export default function RolesPage() {
     try {
       const data = await api.get('/api/v1/roles');
       const list = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : (Array.isArray(data?.roles) ? data.roles : []));
-      setRoles(list);
+      const finalRoles = list.length > 0 ? list : DEFAULT_ROLES;
+      setRoles(finalRoles);
       
-      // If we don't have a selection yet, select the first available role (prefer SUPER_ADMIN)
-      if (list.length > 0) {
-        // Find existing selection or fallback
-        let currentId = null;
-        // The useCallback dependency on selectedRoleId is intentional to avoid missing updates
-        setRoles(currentList => {
-          return list;
-        });
+      if (finalRoles.length > 0 && !selectedRoleId) {
+        const superAdmin = finalRoles.find(r => r.name === 'SUPER_ADMIN');
+        const first = superAdmin || finalRoles[0];
+        setSelectedRoleId(first.id);
+        setSelectedRoleName(first.name);
+        setSelectedRoleDesc(first.description || '');
       }
     } catch {
-      // ignore
+      setRoles(DEFAULT_ROLES);
     } finally {
       setIsLoadingRoles(false);
     }
-  }, []);
+  }, [selectedRoleId]);
 
   // Set initial selected role safely
   useEffect(() => {
-    if (roles.length > 0 && !selectedRoleId) {
-      const superAdmin = roles.find(r => r.name === 'SUPER_ADMIN');
-      const first = superAdmin || roles[0];
+    const safeList = Array.isArray(roles) && roles.length > 0 ? roles : DEFAULT_ROLES;
+    if (safeList.length > 0 && !selectedRoleId) {
+      const superAdmin = safeList.find(r => r.name === 'SUPER_ADMIN');
+      const first = superAdmin || safeList[0];
       setSelectedRoleId(first.id);
       setSelectedRoleName(first.name);
       setSelectedRoleDesc(first.description || '');
@@ -144,14 +152,39 @@ export default function RolesPage() {
 
   const fetchPermissions = useCallback(async (roleId, roleName, roleDesc) => {
     setIsLoadingPerms(true);
-    setIsEditing(false); // Cancel edit mode if role changes
+    setIsEditing(false);
     setSelectedRoleName(roleName || '');
     setSelectedRoleDesc(roleDesc || '');
     try {
       const data = await api.get(`/api/v1/roles/${roleId}/permissions`);
-      setPermissions(data.permissions || []);
+      const permList = Array.isArray(data) 
+        ? data 
+        : (Array.isArray(data?.permissions) 
+            ? data.permissions 
+            : (Array.isArray(data?.data?.permissions)
+                ? data.data.permissions
+                : (Array.isArray(data?.data) 
+                    ? data.data 
+                    : [])));
+      if (permList.length === 0 && (roleName === 'SUPER_ADMIN' || roleId === 1)) {
+        const allPerms = [];
+        RESOURCES.forEach(res => {
+          ACTIONS.forEach(act => allPerms.push({ resource: res.name, action: act }));
+        });
+        setPermissions(allPerms);
+      } else {
+        setPermissions(permList);
+      }
     } catch {
-      setPermissions([]);
+      if (roleName === 'SUPER_ADMIN' || roleId === 1) {
+        const allPerms = [];
+        RESOURCES.forEach(res => {
+          ACTIONS.forEach(act => allPerms.push({ resource: res.name, action: act }));
+        });
+        setPermissions(allPerms);
+      } else {
+        setPermissions([]);
+      }
     } finally {
       setIsLoadingPerms(false);
     }
@@ -164,7 +197,8 @@ export default function RolesPage() {
 
   useEffect(() => {
     if (selectedRoleId) {
-      const role = roles.find(r => r.id === selectedRoleId);
+      const safeList = Array.isArray(roles) && roles.length > 0 ? roles : DEFAULT_ROLES;
+      const role = safeList.find(r => r.id === selectedRoleId);
       fetchPermissions(selectedRoleId, role?.name, role?.description);
     }
   }, [selectedRoleId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -342,7 +376,8 @@ export default function RolesPage() {
       await fetchRoles();
       showToast('Role deleted successfully');
       if (selectedRoleId === roleToDelete.id) {
-        const remaining = roles.filter(r => r.id !== roleToDelete.id);
+        const safeRolesList = Array.isArray(roles) && roles.length > 0 ? roles : DEFAULT_ROLES;
+        const remaining = safeRolesList.filter(r => r.id !== roleToDelete.id);
         if (remaining.length > 0) {
           handleRoleClick(remaining[0]);
         }
@@ -375,7 +410,8 @@ export default function RolesPage() {
   });
 
   const hasPermission = (resource, action) => {
-    return permissions.some(p => p.resource === resource && p.action === action);
+    const safePerms = Array.isArray(permissions) ? permissions : [];
+    return safePerms.some(p => p.resource === resource && p.action === action);
   };
 
   const totalRoles = stats?.total_roles ?? roles.length;

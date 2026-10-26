@@ -56,7 +56,8 @@ export default function EmailSettingsPage() {
     setIsLoading(true);
     try {
       const mailboxesRes = await api.get('/api/v1/organizations/mailboxes');
-      setMailboxes(mailboxesRes || []);
+      const list = Array.isArray(mailboxesRes) ? mailboxesRes : (Array.isArray(mailboxesRes?.data) ? mailboxesRes.data : []);
+      setMailboxes(list);
     } catch (error) {
       console.error(error);
       toast.error('Failed to load email settings.');
@@ -329,7 +330,7 @@ export default function EmailSettingsPage() {
                     </td>
                   </tr>
                 ) : (
-                  mailboxes.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((mb, idx) => {
+                  (Array.isArray(mailboxes) ? mailboxes : []).slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage).map((mb, idx) => {
                     const isGmail = mb.provider === 'GMAIL';
                     let dotColor = '#0891B2'; // Teal/Cyan active
                     if (mb.status === 'SYNCING') dotColor = '#2563eb';

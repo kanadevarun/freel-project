@@ -30,6 +30,8 @@ import {
   DEMO_NOTIFICATIONS,
   DEMO_TEAM_MEMBERS,
   DEMO_INVITATIONS,
+  DEMO_ROLES,
+  DEMO_CARRIER_INTEGRATIONS,
 } from './demoMockData.js';
 import { buildQuotationPdfBlob } from '../pages/dashboard/Quotations/utils/quotationPdfGenerator.js';
 import { buildLogisticsDocumentPdfBlob } from '../pages/dashboard/Documents/utils/logisticsDocumentPdfGenerator.js';
@@ -73,6 +75,16 @@ let approvalsStore = loadStore('approvals', DEMO_APPROVALS);
 let notificationsStore = loadStore('notifications', DEMO_NOTIFICATIONS);
 let teamMembersStore = loadStore('team_members', DEMO_TEAM_MEMBERS);
 let invitationsStore = loadStore('invitations', DEMO_INVITATIONS);
+let rolesStore = loadStore('roles', DEMO_ROLES);
+let carrierIntegrationsStore = loadStore('carrier_integrations', DEMO_CARRIER_INTEGRATIONS);
+let orgProfileStore = loadStore('org_profile', DEMO_ORG);
+let notificationsConfigStore = loadStore('notifications_config', {
+  email_notifications: true,
+  sms_notifications: true,
+  rfq_alerts: true,
+  shipment_exceptions: true,
+  daily_digest: false,
+});
 
 export function isDemoSession() {
   if (typeof window !== 'undefined') {
@@ -3443,15 +3455,103 @@ export function handleMockRequest(path, opts = {}) {
     };
   }
 
-  // ── Roles & Audit Logs ──────────────────────────────────────────────────────
-  if (cleanPath.startsWith('/api/v1/roles')) {
+  // ── Roles, Stats & Permissions ─────────────────────────────────────────────
+  if (cleanPath === '/api/v1/roles/stats' || cleanPath === '/api/v1/roles/stats/') {
     return {
       success: true,
-      data: [
-        { id: 1, name: 'SUPER_ADMIN', display_name: 'Super Admin', permissions: ['*'] },
-        { id: 2, name: 'OPERATIONS_MANAGER', display_name: 'Operations Manager', permissions: ['shipments:*', 'bookings:*'] },
-        { id: 3, name: 'PRICING_LEAD', display_name: 'Pricing & RFQ Lead', permissions: ['rates:*', 'rfqs:*', 'quotations:*'] },
-      ],
+      data: {
+        total_roles: rolesStore.length,
+        custom_roles: rolesStore.filter(r => !['SUPER_ADMIN', 'ADMIN'].includes(r.name)).length,
+        active_members: 5,
+        system_coverage: 100,
+        total_permissions: 40,
+        role_counts: rolesStore.map(r => ({ role_id: r.id, count: 1 })),
+      },
+      total_roles: rolesStore.length,
+      total_permissions: 40,
+      active_members: 5,
+      system_coverage: 100,
+    };
+  }
+
+  if (cleanPath.includes('/api/v1/roles/') && cleanPath.endsWith('/permissions')) {
+    const roleId = parseInt(cleanPath.split('/api/v1/roles/')[1].split('/permissions')[0], 10);
+    const resources = ['COMPANIES', 'LEADS', 'OPPORTUNITIES', 'RFQS', 'OUTREACH', 'SHIPMENTS', 'DOCUMENTS', 'FINANCE', 'USERS', 'SETTINGS'];
+    const actions = ['CREATE', 'READ', 'UPDATE', 'DELETE'];
+    const allPerms = [];
+    resources.forEach(res => actions.forEach(act => allPerms.push({ resource: res, action: act })));
+
+    if (method === 'PUT') {
+      let body = {};
+      try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {}); } catch {}
+      return {
+        success: true,
+        message: 'Permissions updated successfully',
+        data: {
+          role_id: roleId,
+          permissions: body.permissions || [],
+        },
+        permissions: body.permissions || [],
+      };
+    }
+
+    const rolePerms = roleId === 1 ? allPerms : allPerms.filter((_, idx) => idx % (roleId === 2 ? 2 : (roleId === 3 ? 3 : 4)) === 0);
+    return {
+      success: true,
+      data: {
+        role_id: roleId,
+        permissions: rolePerms,
+      },
+      permissions: rolePerms,
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/roles/') && (method === 'PUT' || method === 'PATCH')) {
+    const roleId = parseInt(cleanPath.split('/api/v1/roles/')[1], 10);
+    let body = {};
+    try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {}); } catch {}
+    rolesStore = rolesStore.map(r => r.id === roleId ? { ...r, ...body } : r);
+    saveStore('roles', rolesStore);
+    return {
+      success: true,
+      message: 'Role updated successfully',
+      data: rolesStore.find(r => r.id === roleId),
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/roles/') && method === 'DELETE') {
+    const roleId = parseInt(cleanPath.split('/api/v1/roles/')[1], 10);
+    rolesStore = rolesStore.filter(r => r.id !== roleId);
+    saveStore('roles', rolesStore);
+    return {
+      success: true,
+      message: 'Role deleted successfully',
+    };
+  }
+
+  if (cleanPath === '/api/v1/roles' || cleanPath === '/api/v1/roles/') {
+    if (method === 'POST') {
+      let body = {};
+      try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {}); } catch {}
+      const newRole = {
+        id: Date.now(),
+        name: body.name || 'CUSTOM_ROLE',
+        display_name: body.name || 'Custom Role',
+        description: body.description || '',
+        permission_count: Array.isArray(body.permissions) ? body.permissions.length : 12,
+        is_system: false,
+      };
+      rolesStore = [...rolesStore, newRole];
+      saveStore('roles', rolesStore);
+      return {
+        success: true,
+        message: 'Role created successfully',
+        data: newRole,
+      };
+    }
+    return {
+      success: true,
+      data: rolesStore,
     };
   }
 
@@ -3465,11 +3565,146 @@ export function handleMockRequest(path, opts = {}) {
     };
   }
 
-  if (cleanPath.startsWith('/api/v1/company')) {
+  if (cleanPath.startsWith('/api/v1/company') || cleanPath.startsWith('/api/v1/organizations/profile')) {
+    if (method === 'PUT' || method === 'POST') {
+      let body = {};
+      try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {}); } catch {}
+      orgProfileStore = { ...orgProfileStore, ...body };
+      saveStore('org_profile', orgProfileStore);
+      return {
+        success: true,
+        message: 'Profile updated successfully',
+        data: orgProfileStore,
+        ...orgProfileStore,
+      };
+    }
     return {
       success: true,
-      data: DEMO_ORG,
-      ...DEMO_ORG,
+      data: orgProfileStore,
+      ...orgProfileStore,
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/organizations/notifications')) {
+    if (method === 'PUT' || method === 'POST') {
+      let body = {};
+      try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {}); } catch {}
+      notificationsConfigStore = { ...notificationsConfigStore, ...body };
+      saveStore('notifications_config', notificationsConfigStore);
+      return { success: true, data: notificationsConfigStore };
+    }
+    return { success: true, data: notificationsConfigStore };
+  }
+
+  // ── Carrier Integrations & Providers ───────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/carrier-providers')) {
+    return {
+      success: true,
+      data: [
+        { id: 1, name: 'Maersk Line', scac: 'MAEU', mode: 'OCEAN', capabilities: ['TRACKING', 'BOOKING', 'SCHEDULES', 'DOCUMENTS'] },
+        { id: 2, name: 'MSC Mediterranean', scac: 'MSCU', mode: 'OCEAN', capabilities: ['TRACKING', 'BOOKING', 'SCHEDULES'] },
+        { id: 3, name: 'CMA CGM', scac: 'CMDU', mode: 'OCEAN', capabilities: ['TRACKING', 'BOOKING', 'DOCUMENTS'] },
+        { id: 4, name: 'Hapag-Lloyd', scac: 'HLCU', mode: 'OCEAN', capabilities: ['TRACKING', 'BOOKING'] },
+        { id: 5, name: 'FedEx Trade Networks', scac: 'FDE', mode: 'AIR', capabilities: ['TRACKING', 'RATES'] },
+        { id: 6, name: 'DHL Global Forwarding', scac: 'DHL', mode: 'AIR', capabilities: ['TRACKING', 'RATES', 'BOOKING'] },
+      ],
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/carrier-integrations')) {
+    if (cleanPath.includes('/toggle') && (method === 'PATCH' || method === 'POST')) {
+      const parts = cleanPath.split('/');
+      const id = parseInt(parts[parts.length - 2], 10);
+      let body = {};
+      try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {}); } catch {}
+      carrierIntegrationsStore = carrierIntegrationsStore.map(c => c.id === id ? { ...c, is_active: body.is_active } : c);
+      saveStore('carrier_integrations', carrierIntegrationsStore);
+      return { success: true, message: 'Carrier updated' };
+    }
+    if (cleanPath.includes('/sync') && method === 'POST') {
+      return { success: true, message: 'Carrier synchronized successfully' };
+    }
+    if (cleanPath.includes('/test') && method === 'POST') {
+      return { success: true, message: 'Connection test passed: 200 OK' };
+    }
+    if (cleanPath.includes('/health')) {
+      return { success: true, data: { status: 'HEALTHY', latency_ms: 124, last_checked: new Date().toISOString() } };
+    }
+    if (method === 'DELETE') {
+      const parts = cleanPath.split('/');
+      const id = parseInt(parts[parts.length - 1], 10);
+      carrierIntegrationsStore = carrierIntegrationsStore.filter(c => c.id !== id);
+      saveStore('carrier_integrations', carrierIntegrationsStore);
+      return { success: true, message: 'Carrier removed' };
+    }
+    if (method === 'POST') {
+      let body = {};
+      try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {}); } catch {}
+      const newCarrier = {
+        id: Date.now(),
+        carrier_name: body.carrier_name || 'Carrier API',
+        scac: body.carrier_scac || 'CARRIER',
+        mode: body.mode || 'OCEAN',
+        connection_status: 'CONNECTED',
+        health_state: 'HEALTHY',
+        is_active: true,
+        last_synced_at: new Date().toISOString(),
+        capabilities: body.capabilities || { TRACKING: true, BOOKING: true },
+      };
+      carrierIntegrationsStore = [...carrierIntegrationsStore, newCarrier];
+      saveStore('carrier_integrations', carrierIntegrationsStore);
+      return { success: true, message: 'Carrier connected', data: newCarrier };
+    }
+    return {
+      success: true,
+      data: carrierIntegrationsStore,
+    };
+  }
+
+  // ── Subscriptions & Billing Plans ──────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/subscription/plans')) {
+    return {
+      success: true,
+      data: [
+        { id: 'starter', name: 'Starter', price_monthly: 99, price_yearly: 990, features: ['Up to 50 shipments/mo', '3 user seats', 'Standard email support'] },
+        { id: 'growth', name: 'Growth', price_monthly: 299, price_yearly: 2990, features: ['Up to 250 shipments/mo', '10 user seats', 'Carrier API integrations', 'Priority support'] },
+        { id: 'enterprise', name: 'Enterprise', price_monthly: 999, price_yearly: 9990, features: ['Unlimited shipments', 'Unlimited seats', 'Full Carrier mesh', 'Custom workflows & AI Copilot', '24/7 dedicated support'], is_current: true },
+      ],
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/subscription/addons/config')) {
+    return {
+      success: true,
+      data: [
+        { id: 1, name: 'Additional Storage (100GB)', price: 49, quantity: 1 },
+        { id: 2, name: 'Dedicated AI Agent Workforce', price: 199, quantity: 2 },
+      ],
+    };
+  }
+
+  if (cleanPath === '/api/v1/subscription' || cleanPath === '/api/v1/subscription/') {
+    return {
+      success: true,
+      data: {
+        id: 1,
+        name: 'LogisticsHQ Global',
+        subscription: {
+          id: 'sub_enterprise_01',
+          plan_id: 'enterprise',
+          plan_name: 'Enterprise Tier',
+          status: 'ACTIVE',
+          billing_cycle: 'yearly',
+          current_period_end: '2027-10-26T00:00:00Z',
+          amount: 999,
+          currency: 'USD',
+        },
+        usage: {
+          shipments_count: 142,
+          users_count: 5,
+          storage_gb: 18.5,
+        },
+      },
     };
   }
 

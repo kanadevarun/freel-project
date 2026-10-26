@@ -515,7 +515,8 @@ export default function CarrierIntegrationsPage() {
   };
 
   // Compute Summary KPI Counts
-  const activeCount = carriers.filter(c => (c.connection_status === 'CONNECTED' || c.connection_status === 'Connected') && c.is_active !== false).length;
+  const safeCarriers = Array.isArray(carriers) ? carriers : [];
+  const activeCount = safeCarriers.filter(c => (c.connection_status === 'CONNECTED' || c.connection_status === 'Connected') && c.is_active !== false).length;
   const needsAttentionCount = carriers.filter(c => 
     c.health_state === 'ATTENTION' || 
     c.health_state === 'ERROR' || 
@@ -542,7 +543,7 @@ export default function CarrierIntegrationsPage() {
   }
 
   // Filter & Search List
-  const filteredCarriers = carriers.filter(c => {
+  const filteredCarriers = safeCarriers.filter(c => {
     const q = searchQuery.toLowerCase();
     const matchQuery = !q || 
       (c.carrier_name || '').toLowerCase().includes(q) ||
