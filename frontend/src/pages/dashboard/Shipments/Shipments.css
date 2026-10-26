@@ -1234,7 +1234,7 @@
 .sl-breadcrumb {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   font-size: 0.78rem;
   font-weight: 600;
   color: #94a3b8;
@@ -1242,6 +1242,42 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+
+.sl-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  color: #334155;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  line-height: 1;
+  text-transform: none;
+}
+
+.sl-back-btn:hover {
+  background: #e2e8f0;
+  color: #0284c7;
+  border-color: #94a3b8;
+  transform: translateX(-1px);
+}
+
+.sl-breadcrumb-link {
+  color: #64748b;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.sl-breadcrumb-link:hover {
+  color: #0284c7;
+  text-decoration: underline;
+}
+
 .sl-breadcrumb-active { color: #475569; }
 
 .sl-title {

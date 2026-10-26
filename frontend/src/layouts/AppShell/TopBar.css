@@ -79,6 +79,50 @@
   border-color: #94A3B8;
 }
 
+/* ── Topbar Smart Back Button ── */
+.topbar-back-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  color: #334155;
+  border-radius: 8px;
+  padding: 4px 10px;
+  height: 30px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.topbar-back-btn:hover {
+  background: #E2E8F0;
+  color: #0284C7;
+  border-color: #94A3B8;
+  transform: translateX(-1px);
+}
+
+.topbar-back-btn.in-fullscreen {
+  background: #EFF6FF;
+  border-color: #BFDBFE;
+  color: #1D4ED8;
+  box-shadow: 0 1px 4px rgba(37, 99, 235, 0.15);
+}
+
+.topbar-back-btn.in-fullscreen:hover {
+  background: #DBEAFE;
+  border-color: #93C5FD;
+  color: #1E40AF;
+}
+
+.topbar-back-btn-text {
+  font-size: 0.76rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
 .topbar-live-badge {
   background: rgba(16, 185, 129, 0.12);
   color: #059669;

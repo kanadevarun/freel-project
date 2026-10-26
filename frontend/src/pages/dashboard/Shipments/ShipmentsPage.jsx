@@ -5,7 +5,7 @@ import {
   Search, RotateCw, AlertTriangle, Ship, Package,
   MapPin, ChevronLeft, ChevronRight, MoreVertical, ExternalLink,
   Activity, CheckCircle, Lock, X, Eye, Download,
-  SlidersHorizontal, Plus, TrendingUp
+  SlidersHorizontal, Plus, TrendingUp, ArrowLeft
 } from 'lucide-react';
 import CustomDropdown from './CustomDropdown';
 import SHCBadge, { detectSHCCode } from '../../../components/common/SHCBadge';
@@ -278,7 +278,32 @@ export default function ShipmentsPage() {
       <div className="sl-header">
         <div className="sl-header-left">
           <div className="sl-breadcrumb">
-            <span>Operations</span>
+            <button
+              type="button"
+              className="sl-back-btn"
+              onClick={() => {
+                if (window.history?.state && window.history.state.idx > 0) {
+                  navigate(-1);
+                } else {
+                  navigate("/dashboard");
+                }
+              }}
+              title="Go back to previous page"
+              aria-label="Back"
+            >
+              <ArrowLeft size={12} strokeWidth={2.4} />
+              <span>Back</span>
+            </button>
+            <span className="sl-breadcrumb-sep">/</span>
+            <span
+              className="sl-breadcrumb-link"
+              onClick={() => navigate("/dashboard")}
+              role="button"
+              tabIndex={0}
+              title="Go to Operations Dashboard"
+            >
+              Operations
+            </span>
             <span className="sl-breadcrumb-sep">/</span>
             <span className="sl-breadcrumb-active">Shipments</span>
           </div>

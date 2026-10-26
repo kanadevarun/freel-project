@@ -34,6 +34,7 @@ import {
   History,
   CornerDownLeft,
   PanelLeftOpen,
+  ArrowLeft,
 } from 'lucide-react';
 import './TopBar.css';
 
@@ -215,6 +216,9 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
         setActiveMenu((prev) => (prev === 'search' ? null : 'search'));
       } else if (e.key === 'Escape') {
         setActiveMenu(null);
+      } else if (e.altKey && e.key === 'ArrowLeft' && canGoBack) {
+        e.preventDefault();
+        handleGoBack();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -458,6 +462,38 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
     };
   };
 
+  // Intelligent Back / History Navigation
+  const canGoBack = Boolean(
+    (location.pathname && location.pathname !== '/dashboard' && location.pathname !== '/dashboard/') ||
+    (isFullscreen && window.history?.state?.idx > 0)
+  );
+
+  const handleGoBack = () => {
+    // 1. If user has in-app navigation history, use native SPA back
+    if (window.history?.state && window.history.state.idx > 0) {
+      navigate(-1);
+      return;
+    }
+
+    // 2. Otherwise intelligently redirect to the contextual parent route
+    const currentPath = (location.pathname || '').toLowerCase();
+    if (currentPath.startsWith('/dashboard/settings/')) {
+      navigate('/dashboard/settings');
+    } else if (currentPath.match(/\/dashboard\/shipments\/[^/]+/)) {
+      navigate('/dashboard/shipments');
+    } else if (currentPath.match(/\/dashboard\/bookings\/[^/]+/)) {
+      navigate('/dashboard/bookings');
+    } else if (currentPath.match(/\/dashboard\/customers\/[^/]+/)) {
+      navigate('/dashboard/customers');
+    } else if (currentPath.match(/\/dashboard\/leads\/[^/]+/)) {
+      navigate('/dashboard/leads');
+    } else if (currentPath.match(/\/dashboard\/invoices\/[^/]+/)) {
+      navigate('/dashboard/invoices');
+    } else {
+      navigate('/dashboard');
+    }
+  };
+
   const routeContext = getRouteContext();
 
   return (
@@ -475,6 +511,18 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
                 aria-label="Expand Sidebar"
               >
                 <PanelLeftOpen size={17} strokeWidth={2} />
+              </button>
+            )}
+            {canGoBack && (
+              <button
+                type="button"
+                className={`topbar-back-btn ${isFullscreen ? "in-fullscreen" : ""}`}
+                onClick={handleGoBack}
+                title="Go back to previous page (Alt+←)"
+                aria-label="Go back to previous page"
+              >
+                <ArrowLeft size={15} strokeWidth={2.4} />
+                <span className="topbar-back-btn-text">Back</span>
               </button>
             )}
             <h1 className="topbar-title">{routeContext.title}</h1>
