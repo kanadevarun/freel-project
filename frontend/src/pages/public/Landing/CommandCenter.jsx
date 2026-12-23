@@ -66,7 +66,7 @@ export default function CommandCenter() {
               
               {/* Base Map Image */}
               <img 
-                src="/images/World_map_illuminated_at_night_202606052226.jpeg" 
+                src="/images/World_map_illuminated_at_night_202606052226.webp" 
                 alt="Global Network Map" 
                 className="cc-map-base"
               />

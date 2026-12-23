@@ -90,6 +90,33 @@ export const bookingService = {
   getCarrierDocuments: async (bookingId) => {
     return api.get(`/api/v1/bookings/${bookingId}/carrier-documents`);
   },
+
+  /**
+   * Resolve an uncertain submission (SUBMISSION_UNKNOWN) via operator audit.
+   * @param {number|string} bookingId
+   * @param {Object} payload - { resolution, reference, notes }
+   */
+  resolveUnknownSubmission: async (bookingId, payload) => {
+    return api.post(`/api/v1/bookings/${bookingId}/resolve-submission`, payload);
+  },
+
+  /**
+   * Submit carrier booking amendment (PUT /api/v1/bookings/{bookingId}/carrier-amend).
+   * @param {number|string} bookingId
+   * @param {Object} payload - { quantity, cargo_ready_date, commodity, notes, is_equipment_substitution_allowed, ... }
+   */
+  amendCarrierBooking: async (bookingId, payload = {}) => {
+    return api.put(`/api/v1/bookings/${bookingId}/carrier-amend`, payload);
+  },
+
+  /**
+   * Submit carrier booking cancellation request (PATCH /api/v1/bookings/{bookingId}/carrier-cancel).
+   * @param {number|string} bookingId
+   * @param {Object} payload - { reason, carrier_scac }
+   */
+  cancelCarrierBooking: async (bookingId, payload = {}) => {
+    return api.patch(`/api/v1/bookings/${bookingId}/carrier-cancel`, payload);
+  },
 };
 
 export default bookingService;

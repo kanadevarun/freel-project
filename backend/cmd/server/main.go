@@ -28,6 +28,7 @@ import (
 	"github.com/freel/backend/internal/autonomy"
 	"github.com/freel/backend/internal/billing"
 	"github.com/freel/backend/internal/carrier"
+	carrierDomain "github.com/freel/backend/internal/carrier/domain"
 	carrierRepoPkg "github.com/freel/backend/internal/carrier/repository"
 	carrierSvcPkg "github.com/freel/backend/internal/carrier/service"
 	carrierTransportPkg "github.com/freel/backend/internal/carrier/transport"
@@ -446,6 +447,9 @@ func main() {
 	carrierIntegrationSvc.SetBookingSyncer(func(ctx context.Context, orgID int64, bookingID int64) error {
 		_, err := rfqBL.SyncCarrierBooking(ctx, int32(orgID), bookingID, "CARRIER_SYNC_ENGINE")
 		return err
+	})
+	carrierIntegrationSvc.SetBookingNotificationHandler(func(ctx context.Context, orgID int64, notif *carrierDomain.BookingNotification) (int64, error) {
+		return rfqBL.ProcessCarrierBookingNotification(ctx, int32(orgID), notif)
 	})
 
 	// Start Carrier Sync Worker (Task 6 Background Sync)

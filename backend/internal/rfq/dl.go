@@ -63,9 +63,18 @@ type Datalayer interface {
 	GetBookingByIDOnly(ctx context.Context, orgID int32, bookingID int64) (*spec.RFQBooking, error)
 	UpdateBookingStatusDirect(ctx context.Context, orgID int32, bookingID int64, status string) error
 	UpdateCarrierBookingResult(ctx context.Context, orgID int32, bookingID int64, carrierRef, carrierStatus string, confirmationRef, carrierError *string, bookedAt *time.Time, vesselName, voyageNum *string, etd, eta *time.Time, newStatus string) error
+	UpdateCarrierBookingDetails(ctx context.Context, orgID int32, bookingID int64, requestRef, carrierRef *string, carrierStatus string, amendmentStatus, cancellationStatus, confirmationRef, carrierError *string, bookedAt *time.Time, vesselName, voyageNum *string, etd, eta *time.Time, newStatus string) error
+	SetBookingSubmitting(ctx context.Context, orgID int32, bookingID int64) (bool, error)
+	SetBookingAmending(ctx context.Context, orgID int32, bookingID int64) (bool, error)
+	UpdateCarrierBookingAmendment(ctx context.Context, orgID int32, bookingID int64, amendmentStatus string, amendmentError *string, actor, activityDesc string, userID int64) error
+	SetBookingCancelling(ctx context.Context, orgID int32, bookingID int64) (bool, error)
+	UpdateCarrierBookingCancellation(ctx context.Context, orgID int32, bookingID int64, cancellationStatus string, cancellationError *string, actor, activityDesc string, userID int64) error
 	GetEligibleRFQsForBooking(ctx context.Context, orgID int32) ([]spec.EligibleBookingRFQ, error)
 	CreateShipmentFromBookingTx(ctx context.Context, orgID int32, bookingID int64, req spec.CreateShipmentFromBookingRequest, creator string) (*spec.RFQShipment, error)
 	GetUniqueCarriersForBookings(ctx context.Context, orgID int32) ([]spec.BookingCarrierInfo, error)
+	ResolveUnknownSubmissionTx(ctx context.Context, orgID int32, bookingID int64, requestRef, carrierRef *string, carrierStatus string, internalStatus string, carrierError *string, bookedAt *time.Time, actor, activityDesc string, userID int64) error
+	FindBookingsByCarrierReference(ctx context.Context, orgID int32, carrierBookingRef, carrierBookingRequestRef, bookingChannelRef string) ([]spec.RFQBooking, error)
+	ApplyCarrierWebhookBookingUpdate(ctx context.Context, orgID int32, bookingID int64, carrierRef *string, carrierStatus, amendmentStatus, cancellationStatus *string, internalStatus, activityAction, activityDetail, actor string) error
 }
 
 
@@ -898,7 +907,7 @@ func (d *dataLayer) GetRFQBookings(ctx context.Context, orgID, rfqID int32) ([]s
 	var bookings []spec.RFQBooking
 	query := `
 		SELECT id, org_id, rfq_id, quote_id, booking_number, carrier_id, carrier_name, carrier_scac,
-		       carrier_booking_reference, carrier_booking_status, carrier_confirmation_reference,
+		       carrier_booking_reference, carrier_booking_request_reference, carrier_booking_status, carrier_amendment_status, carrier_confirmation_reference,
 		       carrier_booking_error, carrier_booked_at,
 		       status, origin_port, destination_port, vessel_name, voyage_number, etd, eta,
 		       cargo_summary, special_instructions, created_by, created_at, updated_at
@@ -917,7 +926,7 @@ func (d *dataLayer) GetRFQBookingByID(ctx context.Context, orgID, rfqID int32, b
 	var booking spec.RFQBooking
 	query := `
 		SELECT id, org_id, rfq_id, quote_id, booking_number, carrier_id, carrier_name, carrier_scac,
-		       carrier_booking_reference, carrier_booking_status, carrier_confirmation_reference,
+		       carrier_booking_reference, carrier_booking_request_reference, carrier_booking_status, carrier_amendment_status, carrier_confirmation_reference,
 		       carrier_booking_error, carrier_booked_at,
 		       status, origin_port, destination_port, vessel_name, voyage_number, etd, eta,
 		       cargo_summary, special_instructions, created_by, created_at, updated_at
@@ -1223,7 +1232,7 @@ func (d *dataLayer) GetBookingsWorkspace(ctx context.Context, orgID int32, filte
 			b.quote_id, q.quote_reference, q.sell_price AS quote_sell_price,
 			COALESCE(q.currency, 'USD') AS currency,
 			b.booking_number, b.carrier_id, b.carrier_name, b.carrier_scac,
-			b.carrier_booking_reference, b.carrier_booking_status, b.carrier_confirmation_reference,
+			b.carrier_booking_reference, b.carrier_booking_request_reference, b.carrier_booking_status, b.carrier_amendment_status, b.carrier_confirmation_reference,
 			b.carrier_booking_error, b.carrier_booked_at,
 			b.status, b.origin_port, b.destination_port, b.vessel_name, b.voyage_number,
 			b.etd, b.eta, b.cargo_summary, b.special_instructions, b.created_by,
@@ -1267,7 +1276,7 @@ func (d *dataLayer) GetBookingByIDOnly(ctx context.Context, orgID int32, booking
 	var booking spec.RFQBooking
 	query := `
 		SELECT id, org_id, rfq_id, quote_id, booking_number, carrier_id, carrier_name, carrier_scac,
-		       carrier_booking_reference, carrier_booking_status, carrier_confirmation_reference,
+		       carrier_booking_reference, carrier_booking_request_reference, carrier_booking_status, carrier_amendment_status, carrier_confirmation_reference,
 		       carrier_booking_error, carrier_booked_at,
 		       status, origin_port, destination_port, vessel_name, voyage_number, etd, eta,
 		       cargo_summary, special_instructions, created_by, created_at, updated_at
@@ -1302,13 +1311,24 @@ func (d *dataLayer) UpdateBookingStatusDirect(ctx context.Context, orgID int32, 
 }
 
 func (d *dataLayer) UpdateCarrierBookingResult(ctx context.Context, orgID int32, bookingID int64, carrierRef, carrierStatus string, confirmationRef, carrierError *string, bookedAt *time.Time, vesselName, voyageNum *string, etd, eta *time.Time, newStatus string) error {
+	var cRef *string
+	if carrierRef != "" {
+		cRef = &carrierRef
+	}
+	return d.UpdateCarrierBookingDetails(ctx, orgID, bookingID, nil, cRef, carrierStatus, nil, nil, confirmationRef, carrierError, bookedAt, vesselName, voyageNum, etd, eta, newStatus)
+}
+
+func (d *dataLayer) UpdateCarrierBookingDetails(ctx context.Context, orgID int32, bookingID int64, requestRef, carrierRef *string, carrierStatus string, amendmentStatus, cancellationStatus, confirmationRef, carrierError *string, bookedAt *time.Time, vesselName, voyageNum *string, etd, eta *time.Time, newStatus string) error {
 	query := `
 		UPDATE bookings
-		SET carrier_booking_reference = ?,
+		SET carrier_booking_request_reference = COALESCE(?, carrier_booking_request_reference),
+		    carrier_booking_reference = COALESCE(?, carrier_booking_reference),
 		    carrier_booking_status = ?,
-		    carrier_confirmation_reference = ?,
+		    carrier_amendment_status = COALESCE(?, carrier_amendment_status),
+		    carrier_cancellation_status = COALESCE(?, carrier_cancellation_status),
+		    carrier_confirmation_reference = COALESCE(?, carrier_confirmation_reference),
 		    carrier_booking_error = ?,
-		    carrier_booked_at = ?,
+		    carrier_booked_at = COALESCE(?, carrier_booked_at),
 		    vessel_name = COALESCE(?, vessel_name),
 		    voyage_number = COALESCE(?, voyage_number),
 		    etd = COALESCE(?, etd),
@@ -1318,7 +1338,7 @@ func (d *dataLayer) UpdateCarrierBookingResult(ctx context.Context, orgID int32,
 		WHERE id = ? AND org_id = ?
 	`
 	res, err := d.db.ExecContext(ctx, query,
-		carrierRef, carrierStatus, confirmationRef, carrierError, bookedAt,
+		requestRef, carrierRef, carrierStatus, amendmentStatus, cancellationStatus, confirmationRef, carrierError, bookedAt,
 		vesselName, voyageNum, etd, eta,
 		newStatus, bookingID, orgID,
 	)
@@ -1328,6 +1348,297 @@ func (d *dataLayer) UpdateCarrierBookingResult(ctx context.Context, orgID int32,
 	rows, _ := res.RowsAffected()
 	if rows == 0 {
 		return fmt.Errorf("booking %d not found in org %d", bookingID, orgID)
+	}
+	return nil
+}
+
+func (d *dataLayer) ResolveUnknownSubmissionTx(
+	ctx context.Context,
+	orgID int32,
+	bookingID int64,
+	requestRef, carrierRef *string,
+	carrierStatus string,
+	internalStatus string,
+	carrierError *string,
+	bookedAt *time.Time,
+	actor, activityDesc string,
+	userID int64,
+) error {
+	tx, err := d.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	// 1. Conditional atomic update ensuring status is SUBMISSION_UNKNOWN
+	updateQuery := `
+		UPDATE bookings
+		SET carrier_booking_request_reference = ?,
+		    carrier_booking_reference = ?,
+		    carrier_booking_status = ?,
+		    carrier_booking_error = ?,
+		    carrier_confirmation_reference = ?,
+		    carrier_booked_at = ?,
+		    status = ?,
+		    updated_at = NOW()
+		WHERE id = ? AND org_id = ?
+		  AND (carrier_booking_status = 'SUBMISSION_UNKNOWN' OR status = 'SUBMISSION_UNKNOWN')
+	`
+	res, err := tx.ExecContext(ctx, updateQuery,
+		requestRef, carrierRef, carrierStatus, carrierError, carrierRef, bookedAt, internalStatus,
+		bookingID, orgID,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to update booking state: %w", err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check affected rows: %w", err)
+	}
+	if rows == 0 {
+		return fmt.Errorf("booking %d is not in SUBMISSION_UNKNOWN status or was already resolved concurrently", bookingID)
+	}
+
+	// 2. Insert audit activity inside the same transaction
+	activityQuery := `
+		INSERT INTO activities (
+			org_id, entity_type, entity_id, action, description, actor, user_id, created_at
+		) VALUES (
+			?, 'BOOKING', ?, 'CARRIER_SUBMISSION_RESOLVED', ?, ?, ?, NOW()
+		)
+	`
+	var uID *int64
+	if userID > 0 {
+		uID = &userID
+	}
+	_, err = tx.ExecContext(ctx, activityQuery, orgID, bookingID, activityDesc, actor, uID)
+	if err != nil {
+		return fmt.Errorf("failed to insert audit activity: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit resolution transaction: %w", err)
+	}
+	return nil
+}
+
+func (d *dataLayer) SetBookingSubmitting(ctx context.Context, orgID int32, bookingID int64) (bool, error) {
+	query := `
+		UPDATE bookings
+		SET carrier_booking_status = 'SUBMITTING', updated_at = NOW()
+		WHERE id = ? AND org_id = ?
+		  AND (carrier_booking_status IS NULL OR carrier_booking_status NOT IN ('SUBMITTING', 'CONFIRMED', 'AWAITING_CARRIER_INTAKE', 'PENDING_CONFIRMATION', 'RECEIVED', 'SUBMISSION_UNKNOWN'))
+	`
+	res, err := d.db.ExecContext(ctx, query, bookingID, orgID)
+	if err != nil {
+		return false, err
+	}
+	rows, _ := res.RowsAffected()
+	return rows > 0, nil
+}
+
+func (d *dataLayer) SetBookingAmending(ctx context.Context, orgID int32, bookingID int64) (bool, error) {
+	query := `
+		UPDATE bookings
+		SET carrier_amendment_status = 'AMENDING', updated_at = NOW()
+		WHERE id = ? AND org_id = ?
+		  AND status NOT IN ('CANCELLED', 'COMPLETED')
+		  AND (carrier_booking_status IN ('CONFIRMED', 'ALLOCATED', 'AWAITING_CARRIER_INTAKE', 'RECEIVED', 'PENDING_UPDATE', 'UPDATE_RECEIVED') OR status = 'CONFIRMED')
+		  AND (carrier_amendment_status IS NULL OR carrier_amendment_status NOT IN ('AMENDING', 'AMENDMENT_RECEIVED', 'AMENDMENT_UNKNOWN'))
+	`
+	res, err := d.db.ExecContext(ctx, query, bookingID, orgID)
+	if err != nil {
+		return false, err
+	}
+	rows, _ := res.RowsAffected()
+	return rows > 0, nil
+}
+
+func (d *dataLayer) UpdateCarrierBookingAmendment(ctx context.Context, orgID int32, bookingID int64, amendmentStatus string, amendmentError *string, actor, activityDesc string, userID int64) error {
+	tx, err := d.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin amendment update transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	query := `
+		UPDATE bookings
+		SET carrier_amendment_status = ?,
+		    carrier_booking_error = ?,
+		    updated_at = NOW()
+		WHERE id = ? AND org_id = ?
+	`
+	res, err := tx.ExecContext(ctx, query, amendmentStatus, amendmentError, bookingID, orgID)
+	if err != nil {
+		return fmt.Errorf("failed to update booking amendment status: %w", err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check affected rows: %w", err)
+	}
+	if rows == 0 {
+		return fmt.Errorf("booking %d not found in org %d", bookingID, orgID)
+	}
+
+	activityQuery := `
+		INSERT INTO activities (
+			org_id, entity_type, entity_id, action, description, actor, user_id, created_at
+		) VALUES (
+			?, 'BOOKING', ?, 'CARRIER_BOOKING_AMENDED', ?, ?, ?, NOW()
+		)
+	`
+	var uID *int64
+	if userID > 0 {
+		uID = &userID
+	}
+	_, err = tx.ExecContext(ctx, activityQuery, orgID, bookingID, activityDesc, actor, uID)
+	if err != nil {
+		return fmt.Errorf("failed to insert amendment audit activity: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit amendment update transaction: %w", err)
+	}
+	return nil
+}
+
+func (d *dataLayer) SetBookingCancelling(ctx context.Context, orgID int32, bookingID int64) (bool, error) {
+	query := `
+		UPDATE bookings
+		SET carrier_cancellation_status = 'CANCELLING', updated_at = NOW()
+		WHERE id = ? AND org_id = ?
+		  AND status NOT IN ('CANCELLED', 'COMPLETED')
+		  AND (carrier_booking_status IN ('CONFIRMED', 'ALLOCATED', 'AWAITING_CARRIER_INTAKE', 'RECEIVED', 'PENDING_UPDATE', 'UPDATE_RECEIVED') OR status = 'CONFIRMED')
+		  AND (carrier_cancellation_status IS NULL OR carrier_cancellation_status NOT IN ('CANCELLING', 'CANCELLATION_RECEIVED', 'CANCELLATION_UNKNOWN'))
+		  AND (carrier_amendment_status IS NULL OR carrier_amendment_status != 'AMENDING')
+	`
+	res, err := d.db.ExecContext(ctx, query, bookingID, orgID)
+	if err != nil {
+		return false, err
+	}
+	rows, _ := res.RowsAffected()
+	return rows > 0, nil
+}
+
+func (d *dataLayer) UpdateCarrierBookingCancellation(ctx context.Context, orgID int32, bookingID int64, cancellationStatus string, cancellationError *string, actor, activityDesc string, userID int64) error {
+	tx, err := d.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin cancellation update transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	query := `
+		UPDATE bookings
+		SET carrier_cancellation_status = ?,
+		    carrier_booking_error = ?,
+		    updated_at = NOW()
+		WHERE id = ? AND org_id = ?
+	`
+	res, err := tx.ExecContext(ctx, query, cancellationStatus, cancellationError, bookingID, orgID)
+	if err != nil {
+		return fmt.Errorf("failed to update booking cancellation status: %w", err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check affected rows: %w", err)
+	}
+	if rows == 0 {
+		return fmt.Errorf("booking %d not found in org %d", bookingID, orgID)
+	}
+
+	activityQuery := `
+		INSERT INTO activities (
+			org_id, entity_type, entity_id, action, description, actor, user_id, created_at
+		) VALUES (
+			?, 'BOOKING', ?, 'CARRIER_BOOKING_CANCELLED', ?, ?, ?, NOW()
+		)
+	`
+	var uID *int64
+	if userID > 0 {
+		uID = &userID
+	}
+	_, err = tx.ExecContext(ctx, activityQuery, orgID, bookingID, activityDesc, actor, uID)
+	if err != nil {
+		return fmt.Errorf("failed to insert cancellation audit activity: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit cancellation update transaction: %w", err)
+	}
+	return nil
+}
+
+func (d *dataLayer) FindBookingsByCarrierReference(ctx context.Context, orgID int32, carrierBookingRef, carrierBookingRequestRef, bookingChannelRef string) ([]spec.RFQBooking, error) {
+	// Priority 1: Confirmed carrier booking reference
+	if carrierBookingRef != "" {
+		var bookings []spec.RFQBooking
+		q := `SELECT * FROM bookings WHERE org_id = ? AND carrier_booking_reference = ?`
+		if err := d.db.SelectContext(ctx, &bookings, q, orgID, carrierBookingRef); err == nil && len(bookings) > 0 {
+			return bookings, nil
+		}
+	}
+	// Priority 2: Carrier booking request reference
+	if carrierBookingRequestRef != "" {
+		var bookings []spec.RFQBooking
+		q := `SELECT * FROM bookings WHERE org_id = ? AND carrier_booking_request_reference = ?`
+		if err := d.db.SelectContext(ctx, &bookings, q, orgID, carrierBookingRequestRef); err == nil && len(bookings) > 0 {
+			return bookings, nil
+		}
+	}
+	// Priority 3: Booking channel reference (maps to internal booking_number)
+	if bookingChannelRef != "" {
+		var bookings []spec.RFQBooking
+		q := `SELECT * FROM bookings WHERE org_id = ? AND booking_number = ?`
+		if err := d.db.SelectContext(ctx, &bookings, q, orgID, bookingChannelRef); err == nil && len(bookings) > 0 {
+			return bookings, nil
+		}
+	}
+	return nil, nil
+}
+
+func (d *dataLayer) ApplyCarrierWebhookBookingUpdate(ctx context.Context, orgID int32, bookingID int64, carrierRef *string, carrierStatus, amendmentStatus, cancellationStatus *string, internalStatus, activityAction, activityDetail, actor string) error {
+	tx, err := d.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin webhook booking update transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	query := `
+		UPDATE bookings
+		SET status = ?,
+		    carrier_booking_status = COALESCE(?, carrier_booking_status),
+		    carrier_amendment_status = COALESCE(?, carrier_amendment_status),
+		    carrier_cancellation_status = COALESCE(?, carrier_cancellation_status),
+		    carrier_booking_reference = COALESCE(?, carrier_booking_reference),
+		    updated_at = NOW()
+		WHERE id = ? AND org_id = ?
+	`
+	res, err := tx.ExecContext(ctx, query, internalStatus, carrierStatus, amendmentStatus, cancellationStatus, carrierRef, bookingID, orgID)
+	if err != nil {
+		return fmt.Errorf("failed to update booking via webhook: %w", err)
+	}
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("failed to check affected rows: %w", err)
+	}
+	if rows == 0 {
+		return fmt.Errorf("booking %d not found in org %d", bookingID, orgID)
+	}
+
+	activityQuery := `
+		INSERT INTO activities (
+			org_id, entity_type, entity_id, action, description, actor, created_at
+		) VALUES (
+			?, 'BOOKING', ?, ?, ?, ?, NOW()
+		)
+	`
+	_, err = tx.ExecContext(ctx, activityQuery, orgID, bookingID, activityAction, activityDetail, actor)
+	if err != nil {
+		return fmt.Errorf("failed to insert webhook audit activity: %w", err)
+	}
+
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("failed to commit webhook booking update transaction: %w", err)
 	}
 	return nil
 }

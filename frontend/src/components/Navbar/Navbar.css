@@ -930,3 +930,12 @@
 .btn-demo-mobile:hover {
   background: rgba(0, 191, 165, 0.15);
 }
+/* "Soon" marker for menu items whose page is not live yet (see trade-intelligence/catalog.js) */
+.kn-soon-pill.ti-pill-soon {
+  margin-left: 6px;
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  vertical-align: middle;
+}

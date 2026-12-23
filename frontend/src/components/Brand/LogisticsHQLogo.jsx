@@ -37,7 +37,7 @@ export default function LogisticsHQLogo({
     >
       <div className="lhq-brand-icon-wrapper">
         <img
-          src="/images/logo/logo.png"
+          src="/images/logo/logo.webp"
           alt="LogisticsHQ"
           className="lhq-brand-icon-img"
           style={iconSize ? { height: `${iconSize}px` } : undefined}

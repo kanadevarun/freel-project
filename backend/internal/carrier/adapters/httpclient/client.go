@@ -21,6 +21,7 @@ type HTTPClientConfig struct {
 	MaxRetries     int
 	InitialBackoff time.Duration
 	ProviderCode   string
+	DisableRetries bool
 }
 
 // CarrierHTTPClient handles resilient, redacted HTTP communication with shipping line APIs.
@@ -39,7 +40,9 @@ func NewCarrierHTTPClient(cfg HTTPClientConfig) *CarrierHTTPClient {
 		timeout = 20 * time.Second
 	}
 	retries := cfg.MaxRetries
-	if retries <= 0 {
+	if cfg.DisableRetries {
+		retries = 0
+	} else if retries <= 0 {
 		retries = 2
 	}
 	backoff := cfg.InitialBackoff
@@ -67,6 +70,12 @@ func GenerateCorrelationID() string {
 
 // Execute performs an HTTP request with exponential backoff for retryable errors.
 func (c *CarrierHTTPClient) Execute(ctx context.Context, method, path string, headers map[string]string, body []byte) ([]byte, int, error) {
+	respBody, statusCode, _, err := c.ExecuteWithHeaders(ctx, method, path, headers, body)
+	return respBody, statusCode, err
+}
+
+// ExecuteWithHeaders performs an HTTP request and returns response body, HTTP status code, response headers, and error.
+func (c *CarrierHTTPClient) ExecuteWithHeaders(ctx context.Context, method, path string, headers map[string]string, body []byte) ([]byte, int, http.Header, error) {
 	url := path
 	if !strings.HasPrefix(path, "http://") && !strings.HasPrefix(path, "https://") {
 		url = fmt.Sprintf("%s/%s", c.baseURL, strings.TrimLeft(path, "/"))
@@ -76,13 +85,14 @@ func (c *CarrierHTTPClient) Execute(ctx context.Context, method, path string, he
 	var lastErr error
 	var respStatusCode int
 	var respBody []byte
+	var respHeader http.Header
 
 	for attempt := 0; attempt <= c.maxRetries; attempt++ {
 		if attempt > 0 {
 			// Backoff before retry
 			select {
 			case <-ctx.Done():
-				return nil, 0, domain.NewIntegrationError(
+				return nil, 0, nil, domain.NewIntegrationError(
 					c.providerCode,
 					method,
 					domain.ErrCodeTimeout,
@@ -102,7 +112,7 @@ func (c *CarrierHTTPClient) Execute(ctx context.Context, method, path string, he
 
 		req, err := http.NewRequestWithContext(ctx, method, url, bodyReader)
 		if err != nil {
-			return nil, 0, domain.NewIntegrationError(
+			return nil, 0, nil, domain.NewIntegrationError(
 				c.providerCode,
 				method,
 				domain.ErrCodeInvalidRequest,
@@ -130,7 +140,7 @@ func (c *CarrierHTTPClient) Execute(ctx context.Context, method, path string, he
 			lastErr = err
 			// Check if context was cancelled or timed out
 			if ctx.Err() != nil {
-				return nil, 0, domain.NewIntegrationError(
+				return nil, 0, nil, domain.NewIntegrationError(
 					c.providerCode,
 					method,
 					domain.ErrCodeTimeout,
@@ -145,6 +155,7 @@ func (c *CarrierHTTPClient) Execute(ctx context.Context, method, path string, he
 		}
 
 		respStatusCode = resp.StatusCode
+		respHeader = resp.Header.Clone()
 		respBody, err = io.ReadAll(resp.Body)
 		resp.Body.Close()
 		if err != nil {
@@ -154,13 +165,13 @@ func (c *CarrierHTTPClient) Execute(ctx context.Context, method, path string, he
 
 		// Evaluate response status
 		if respStatusCode >= 200 && respStatusCode < 300 {
-			return respBody, respStatusCode, nil
+			return respBody, respStatusCode, respHeader, nil
 		}
 
 		// Handle specific carrier HTTP status codes
 		switch respStatusCode {
 		case http.StatusUnauthorized:
-			return nil, respStatusCode, domain.NewIntegrationError(
+			return respBody, respStatusCode, respHeader, domain.NewIntegrationError(
 				c.providerCode,
 				method,
 				domain.ErrCodeAuthFailed,
@@ -170,7 +181,7 @@ func (c *CarrierHTTPClient) Execute(ctx context.Context, method, path string, he
 				fmt.Errorf("unauthorized (401)"),
 			)
 		case http.StatusForbidden:
-			return nil, respStatusCode, domain.NewIntegrationError(
+			return respBody, respStatusCode, respHeader, domain.NewIntegrationError(
 				c.providerCode,
 				method,
 				domain.ErrCodeForbidden,
@@ -180,7 +191,7 @@ func (c *CarrierHTTPClient) Execute(ctx context.Context, method, path string, he
 				fmt.Errorf("forbidden (403)"),
 			)
 		case http.StatusNotFound:
-			return nil, respStatusCode, domain.NewIntegrationError(
+			return respBody, respStatusCode, respHeader, domain.NewIntegrationError(
 				c.providerCode,
 				method,
 				domain.ErrCodeNotFound,
@@ -217,7 +228,7 @@ func (c *CarrierHTTPClient) Execute(ctx context.Context, method, path string, he
 			// 4xx client errors (non-retryable) or unhandled 5xx
 			userMsg := fmt.Sprintf("Carrier returned error response (%d)", respStatusCode)
 			if respStatusCode >= 400 && respStatusCode < 500 {
-				return nil, respStatusCode, domain.NewIntegrationError(
+				return respBody, respStatusCode, respHeader, domain.NewIntegrationError(
 					c.providerCode,
 					method,
 					domain.ErrCodeInvalidRequest,
@@ -240,7 +251,8 @@ func (c *CarrierHTTPClient) Execute(ctx context.Context, method, path string, he
 	}
 
 	if lastErr != nil {
-		return nil, respStatusCode, lastErr
+		return respBody, respStatusCode, respHeader, lastErr
 	}
-	return nil, respStatusCode, fmt.Errorf("carrier request failed after %d attempts", c.maxRetries)
+	return respBody, respStatusCode, respHeader, fmt.Errorf("carrier request failed after %d attempts", c.maxRetries)
 }
+

@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import RouteFallback from '../../components/RouteFallback';
 import { Outlet, Link } from 'react-router-dom';
 import { CheckCircle } from 'lucide-react';
 import LogisticsHQLogo from '../../components/Brand/LogisticsHQLogo';
@@ -11,7 +13,7 @@ export default function AuthLayout() {
       <div className="auth-left">
         <div 
           className="auth-left-bg-image" 
-          style={{ backgroundImage: "url('/images/authentication/left-background.png')" }}
+          style={{ backgroundImage: "url('/images/authentication/left-background.webp')" }}
         />
         <div className="auth-left-bg-gradient" />
 
@@ -88,7 +90,9 @@ export default function AuthLayout() {
         </div>
 
         <div className="auth-right-inner">
-          <Outlet />
+          <Suspense fallback={<RouteFallback />}>
+            <Outlet />
+          </Suspense>
         </div>
       </div>
 

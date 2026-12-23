@@ -123,3 +123,10 @@ storage/
 inspect_*.py
 
 .vercel
+backups/
+
+# Playwright / test run output
+test-results/
+test-artifacts/
+frontend/test-results/
+frontend/playwright-report/

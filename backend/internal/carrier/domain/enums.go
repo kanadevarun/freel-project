@@ -11,6 +11,7 @@ type Environment string
 const (
 	EnvProduction Environment = "PRODUCTION"
 	EnvSandbox    Environment = "SANDBOX"
+	EnvUAT        Environment = "UAT"
 )
 
 func ParseEnvironment(s string) (Environment, error) {
@@ -20,8 +21,10 @@ func ParseEnvironment(s string) (Environment, error) {
 		return EnvProduction, nil
 	case "SANDBOX", "TEST", "DEV", "STAGING":
 		return EnvSandbox, nil
+	case "UAT":
+		return EnvUAT, nil
 	default:
-		return "", fmt.Errorf("invalid environment: '%s', allowed: PRODUCTION, SANDBOX", s)
+		return "", fmt.Errorf("invalid environment: '%s', allowed: PRODUCTION, SANDBOX, UAT", s)
 	}
 }
 
@@ -85,13 +88,18 @@ func ParseConnectionStatus(s string) ConnectionStatus {
 type Capability string
 
 const (
-	CapTracking      Capability = "TRACKING"
-	CapRates         Capability = "RATES"
-	CapContractRates Capability = "CONTRACT_RATES"
-	CapSpotRates     Capability = "SPOT_RATES"
-	CapBooking       Capability = "BOOKING"
-	CapDocuments     Capability = "DOCUMENTS"
-	CapWebhook       Capability = "WEBHOOK"
+	CapTracking                   Capability = "TRACKING"
+	CapRates                      Capability = "RATES"
+	CapContractRates              Capability = "CONTRACT_RATES"
+	CapSpotRates                  Capability = "SPOT_RATES"
+	CapBooking                    Capability = "BOOKING"
+	CapDocuments                  Capability = "DOCUMENTS"
+	CapWebhook                    Capability = "WEBHOOK"
+	CapCommercialSchedules        Capability = "COMMERCIAL_SCHEDULES"
+	CapOperationalVesselSchedules Capability = "OPERATIONAL_VESSEL_SCHEDULES"
+	CapJustInTime                 Capability = "JUST_IN_TIME"
+	CapReferential                Capability = "REFERENTIAL"
+	CapReporting                  Capability = "REPORTING"
 )
 
 func ParseCapability(s string) (Capability, bool) {
@@ -111,6 +119,16 @@ func ParseCapability(s string) (Capability, bool) {
 		return CapDocuments, true
 	case "WEBHOOK", "WEBHOOKS":
 		return CapWebhook, true
+	case "COMMERCIAL_SCHEDULES", "COMMERCIALSCHEDULES", "SCHEDULES":
+		return CapCommercialSchedules, true
+	case "OPERATIONAL_VESSEL_SCHEDULES", "OPERATIONAL_SCHEDULES", "OPERATIONALVESSELSCHEDULES", "OVS":
+		return CapOperationalVesselSchedules, true
+	case "JUST_IN_TIME", "JUSTINTIME", "JIT", "DCSA_JIT":
+		return CapJustInTime, true
+	case "REFERENTIAL", "MASTER_DATA", "REFERENCE_DATA":
+		return CapReferential, true
+	case "REPORTING", "CONSUMPTION", "API_CONSUMPTION", "METRICS":
+		return CapReporting, true
 	default:
 		return "", false
 	}
@@ -124,6 +142,7 @@ const (
 	SyncOpRates     SyncOperation = "RATES"
 	SyncOpBookings  SyncOperation = "BOOKINGS"
 	SyncOpDocuments SyncOperation = "DOCUMENTS"
+	SyncOpSchedules SyncOperation = "SCHEDULES"
 	SyncOpFullSync  SyncOperation = "FULL_SYNC"
 )
 
@@ -138,6 +157,8 @@ func ParseSyncOperation(s string) (SyncOperation, bool) {
 		return SyncOpBookings, true
 	case "DOCUMENTS", "DOCUMENT":
 		return SyncOpDocuments, true
+	case "SCHEDULES", "COMMERCIAL_SCHEDULES", "SCHEDULE":
+		return SyncOpSchedules, true
 	case "FULL_SYNC", "FULL", "ALL":
 		return SyncOpFullSync, true
 	default:
@@ -195,4 +216,5 @@ const (
 	WebhookStatusFailed    WebhookEventStatus = "FAILED"
 	WebhookStatusDuplicate WebhookEventStatus = "DUPLICATE"
 	WebhookStatusIgnored   WebhookEventStatus = "IGNORED"
+	WebhookStatusUnmatched WebhookEventStatus = "UNMATCHED"
 )

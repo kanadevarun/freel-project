@@ -7,6 +7,9 @@ import {
   ArrowRight, ShieldCheck, Download, Sparkles, Anchor, Compass
 } from 'lucide-react';
 import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
+import {
+  formatMainStatus, formatCarrierStatus, formatAmendmentStatus, formatCancellationStatus
+} from './BookingLifecycleCard';
 import './BookingsPage.css';
 
 export default function BookingsPage() {
@@ -465,11 +468,15 @@ export default function BookingsPage() {
               onChange={(e) => { setCarrierFilter(e.target.value); setPage(1); }}
             >
               <option value="">All Carriers</option>
-              {carriers.map((c) => (
-                <option key={c.carrier_name} value={c.carrier_name}>
-                  {c.carrier_name} {c.carrier_scac ? `(${c.carrier_scac})` : ''}
-                </option>
-              ))}
+              {carriers.map((c, idx) => {
+                const name = typeof c === 'string' ? c : (c?.carrier_name || '');
+                const scac = typeof c === 'object' && c?.carrier_scac ? ` (${c.carrier_scac})` : '';
+                return (
+                  <option key={name || idx} value={name}>
+                    {name}{scac}
+                  </option>
+                );
+              })}
             </select>
           </div>
 
@@ -609,22 +616,49 @@ export default function BookingsPage() {
                 <tbody>
                   {bookings.map((b) => (
                     <tr key={b.id}>
-                      {/* Booking Number */}
+                      {/* Booking Number & Carrier References */}
                       <td>
                         <Link to={`/dashboard/bookings/${b.id}`} className="booking-num-link">
                           {b.booking_number}
                         </Link>
+                        {b.carrier_booking_reference && (
+                          <div style={{ fontSize: '0.74rem', color: '#166534', fontWeight: 700, marginTop: '2px', display: 'flex', alignItems: 'center', gap: '3px' }} title="Confirmed Carrier Reference">
+                            <Ship size={11} /> MSC: {b.carrier_booking_reference}
+                          </div>
+                        )}
+                        {!b.carrier_booking_reference && b.carrier_booking_request_reference && (
+                          <div style={{ fontSize: '0.74rem', color: '#92400e', fontWeight: 600, marginTop: '2px', display: 'flex', alignItems: 'center', gap: '3px' }} title="Carrier Intake Request Reference">
+                            <Clock size={11} /> Intake: {b.carrier_booking_request_reference.length > 16 ? `${b.carrier_booking_request_reference.slice(0, 14)}...` : b.carrier_booking_request_reference}
+                          </div>
+                        )}
                         <div className="booking-created-sub">
                           Created {new Date(b.created_at).toLocaleDateString()}
                         </div>
                       </td>
 
-                      {/* Status */}
+                      {/* Status - 4 Independent Dimensions */}
                       <td>
-                        <span className={`status-pill ${b.status.toLowerCase()}`}>
-                          <span className="status-dot"></span>
-                          {b.status.replace(/_/g, ' ')}
-                        </span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
+                          <span className={`status-pill ${formatMainStatus(b.status).theme}`}>
+                            <span className="status-dot"></span>
+                            {formatMainStatus(b.status).label}
+                          </span>
+                          {b.carrier_booking_status && b.carrier_booking_status !== 'CONFIRMED' && (
+                            <span className={`status-pill ${formatCarrierStatus(b.carrier_booking_status).theme}`} style={{ fontSize: '0.7rem', padding: '2px 7px' }}>
+                              {formatCarrierStatus(b.carrier_booking_status).label}
+                            </span>
+                          )}
+                          {b.carrier_amendment_status && (
+                            <span className={`status-pill ${formatAmendmentStatus(b.carrier_amendment_status).theme}`} style={{ fontSize: '0.7rem', padding: '2px 7px' }}>
+                              {formatAmendmentStatus(b.carrier_amendment_status).label}
+                            </span>
+                          )}
+                          {b.carrier_cancellation_status && (
+                            <span className={`status-pill ${formatCancellationStatus(b.carrier_cancellation_status).theme}`} style={{ fontSize: '0.7rem', padding: '2px 7px' }}>
+                              {formatCancellationStatus(b.carrier_cancellation_status).label}
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       {/* RFQ & Customer */}
@@ -930,8 +964,13 @@ export default function BookingsPage() {
                 </div>
               ) : (
                 <form id="create-booking-form" onSubmit={handleCreateBookingSubmit}>
-                  <div style={{ background: '#f8fafc', padding: '12px 16px', borderRadius: '8px', marginBottom: '16px', border: '1px solid #e2e8f0', fontSize: '0.85rem' }}>
+                  <div style={{ background: '#f8fafc', padding: '12px 16px', borderRadius: '8px', marginBottom: '12px', border: '1px solid #e2e8f0', fontSize: '0.85rem' }}>
                     Selected: <strong>{selectedRFQ?.rfq_number}</strong> ({selectedRFQ?.customer_name}) | Carrier: <strong>{selectedRFQ?.carrier_name}</strong>
+                  </div>
+
+                  <div style={{ background: '#eff6ff', padding: '10px 14px', borderRadius: '8px', marginBottom: '14px', border: '1px solid #bfdbfe', fontSize: '0.8rem', color: '#1e40af', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <ShieldCheck size={16} style={{ flexShrink: 0 }} />
+                    <span><strong>DCSA ISO Equipment Normalization:</strong> 20GP ➔ <code>22G1</code> | 40GP ➔ <code>42G1</code> | 40HC ➔ <code>45G1</code> | 40RF ➔ <code>42R1</code>. Normalized automatically for MSC intake.</span>
                   </div>
 
                   <div className="form-grid">

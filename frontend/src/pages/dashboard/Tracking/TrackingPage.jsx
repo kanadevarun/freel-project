@@ -37,6 +37,8 @@ import api from '../../../services/api';
 import { shipmentService } from '../../../services/shipmentService';
 import CustomDropdown from '../Shipments/CustomDropdown';
 import TrackingAnalyticsWorkspace from './TrackingAnalyticsWorkspace';
+import SchedulesPage from '../Schedules/SchedulesPage';
+import JitEventsPage from '../Schedules/JitEventsPage';
 import './TrackingPage.css';
 
 // ─── Port Directory ─────────────────────────────────────────────────────────
@@ -186,7 +188,8 @@ export default function TrackingPage() {
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'milestones' | 'events' | 'exceptions' | 'documents'
   const [workspaceView, setWorkspaceView] = useState(() => {
     const tab = searchParams.get('view') || searchParams.get('tab');
-    return tab === 'analytics' ? 'analytics' : 'fleet';
+    if (tab === 'analytics' || tab === 'schedules' || tab === 'jit') return tab;
+    return 'fleet';
   });
   const [starredIds, setStarredIds] = useState(() => {
     try {
@@ -473,6 +476,18 @@ export default function TrackingPage() {
             >
               <TrendingUp size={13} /> Performance & Analytics
             </button>
+            <button
+              className={`trk-view-btn ${workspaceView === 'schedules' ? 'active' : ''}`}
+              onClick={() => setWorkspaceView('schedules')}
+            >
+              <Compass size={13} /> Carrier Schedules & Routes
+            </button>
+            <button
+              className={`trk-view-btn ${workspaceView === 'jit' ? 'active' : ''}`}
+              onClick={() => setWorkspaceView('jit')}
+            >
+              <Clock size={13} /> Port Calls & JIT Events
+            </button>
           </div>
 
           {workspaceView === 'fleet' && (
@@ -504,6 +519,14 @@ export default function TrackingPage() {
 
       {workspaceView === 'analytics' ? (
         <TrackingAnalyticsWorkspace onNavigateShipment={(id) => navigate(`/dashboard/tracking/${id}`)} />
+      ) : workspaceView === 'schedules' ? (
+        <div style={{ marginTop: '16px' }}>
+          <SchedulesPage />
+        </div>
+      ) : workspaceView === 'jit' ? (
+        <div style={{ marginTop: '16px' }}>
+          <JitEventsPage />
+        </div>
       ) : (
         <>
           {/* ── KPI Summary Cards (6 Cards) ─────────────────────────────────────── */}

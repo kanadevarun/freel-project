@@ -411,7 +411,7 @@ export default function SeaFreight() {
               <div className="sf-containers__glow"></div>
               <div className="sf-containers__image-wrapper">
                 <img 
-                  src="/images/sea-freight/Massive_container_terminal_viewed_from_202606052225.jpeg" 
+                  src="/images/sea-freight/Massive_container_terminal_viewed_from_202606052225.webp" 
                   alt="Massive Container Terminal" 
                   className="sf-containers__image" 
                 />
@@ -431,7 +431,7 @@ export default function SeaFreight() {
               <div className="sf-globalization__glow"></div>
               <div className="sf-globalization__image-wrapper">
                 <img 
-                  src="/images/sea-freight/Human_figures_in_automated_wareh…_202606071550.jpeg" 
+                  src="/images/sea-freight/Human_figures_in_automated_wareh…_202606071550.webp" 
                   alt="Digital Transformation" 
                   className="sf-globalization__image" 
                 />

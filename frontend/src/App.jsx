@@ -1,91 +1,111 @@
-import React, { useState } from 'react';
+import React, { useState, Suspense } from 'react';
+import lazyWithRetry from './utils/lazyWithRetry';
+import RouteFallback from './components/RouteFallback';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import SplashScreen from './components/Splash/SplashScreen';
 import PublicLayout from './layouts/PublicLayout/PublicLayout';
 import Landing from './pages/public/Landing/Landing';
-import Services from './pages/public/Services/Services';
-import AirFreight from './pages/public/Services/AirFreight';
-import SeaFreight from './pages/public/Services/SeaFreight';
-import RoadTransport from './pages/public/Services/RoadTransport';
-import CustomsBrokerage from './pages/public/Services/CustomsBrokerage';
-import Solutions from './pages/public/Solutions/Solutions';
-import RFQLanding from './pages/public/Solutions/RFQLanding';
-import RateComparison from './pages/public/Solutions/RateComparison';
-import ShipmentTracking from './pages/public/Solutions/ShipmentTracking';
-import Compliance from './pages/public/Solutions/Compliance';
+const Services = lazyWithRetry(() => import('./pages/public/Services/Services'));
+const AirFreight = lazyWithRetry(() => import('./pages/public/Services/AirFreight'));
+const SeaFreight = lazyWithRetry(() => import('./pages/public/Services/SeaFreight'));
+const RoadTransport = lazyWithRetry(() => import('./pages/public/Services/RoadTransport'));
+const CustomsBrokerage = lazyWithRetry(() => import('./pages/public/Services/CustomsBrokerage'));
+const Solutions = lazyWithRetry(() => import('./pages/public/Solutions/Solutions'));
+const RFQLanding = lazyWithRetry(() => import('./pages/public/Solutions/RFQLanding'));
+const RateComparison = lazyWithRetry(() => import('./pages/public/Solutions/RateComparison'));
+const ShipmentTracking = lazyWithRetry(() => import('./pages/public/Solutions/ShipmentTracking'));
+const Compliance = lazyWithRetry(() => import('./pages/public/Solutions/Compliance'));
 
 // Trade Intelligence - Guides
-import IncotermsPage from './pages/public/trade-intelligence/guides/incoterms/Page';
-import AirFreightPage from './pages/public/trade-intelligence/guides/air-freight/Page';
-import ImportExportBasicsPage from './pages/public/trade-intelligence/guides/import-export-basics/Page';
-import DocumentationGuidePage from './pages/public/trade-intelligence/guides/documentation-guide/Page';
+const IncotermsPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/guides/incoterms/Page'));
+const AirFreightPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/guides/air-freight/Page'));
+const ImportExportBasicsPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/guides/import-export-basics/Page'));
+const DocumentationGuidePage = lazyWithRetry(() => import('./pages/public/trade-intelligence/guides/documentation-guide/Page'));
 // Other Trade Intelligence routes map directly to ComingSoonPage with props.
 
 // Trade Intelligence - Coming Soon
-import ComingSoonPage from './pages/public/trade-intelligence/coming-soon/ComingSoonPage';
+const ComingSoonPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/coming-soon/ComingSoonPage'));
+const TradeIntelligenceHubPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/hub/Page'));
+import PageMeta from './seo/PageMeta.jsx';
+const CbmCalculatorPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/calculators/cbm-calculator/Page'));
+const VolumetricWeightPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/calculators/volumetric-weight/Page'));
+const ContainerLoadPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/calculators/container-load/Page'));
+const FreightCostPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/calculators/freight-cost/Page'));
+const TransitTimePage = lazyWithRetry(() => import('./pages/public/trade-intelligence/calculators/transit-time/Page'));
+const DutyCalculatorPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/calculators/duty-calculator/Page'));
 
-import BlogIndex from './pages/public/Blog/BlogIndex';
-import EngineeringBlog from './pages/public/Blog/EngineeringBlog';
-import DesignBlog from './pages/public/Blog/DesignBlog';
-import IndustryBlog from './pages/public/Blog/IndustryBlog';
-import About from './pages/public/About/About';
-import Contact from './pages/public/Contact/Contact';
-import Platform from './pages/public/Platform/Platform';
-import RequestDemoPage from './pages/public/Demo/RequestDemoPage';
+const BlogIndex = lazyWithRetry(() => import('./pages/public/Blog/BlogIndex'));
+const EngineeringBlog = lazyWithRetry(() => import('./pages/public/Blog/EngineeringBlog'));
+const DesignBlog = lazyWithRetry(() => import('./pages/public/Blog/DesignBlog'));
+const IndustryBlog = lazyWithRetry(() => import('./pages/public/Blog/IndustryBlog'));
+const About = lazyWithRetry(() => import('./pages/public/About/About'));
+const Contact = lazyWithRetry(() => import('./pages/public/Contact/Contact'));
+const Platform = lazyWithRetry(() => import('./pages/public/Platform/Platform'));
+const RequestDemoPage = lazyWithRetry(() => import('./pages/public/Demo/RequestDemoPage'));
 import ScrollToTop from './components/ScrollToTop';
 import { Link } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RBACProvider } from './context/RBACContext';
 import AuthLayout from './layouts/AuthLayout/AuthLayout';
-import SignupPage from './pages/auth/Signup/SignupPage';
-import VerifyEmailPage from './pages/auth/VerifyEmail/VerifyEmailPage';
-import LoginPage from './pages/auth/Login/LoginPage';
-import ForgotPasswordPage from './pages/auth/ForgotPassword/ForgotPasswordPage';
-import ResetPasswordPage from './pages/auth/ResetPassword/ResetPasswordPage';
-import CallbackPage from './pages/auth/Callback/CallbackPage';
-import AcceptInvitePage from './pages/auth/AcceptInvite/AcceptInvitePage';
+const SignupPage = lazyWithRetry(() => import('./pages/auth/Signup/SignupPage'));
+const VerifyEmailPage = lazyWithRetry(() => import('./pages/auth/VerifyEmail/VerifyEmailPage'));
+const LoginPage = lazyWithRetry(() => import('./pages/auth/Login/LoginPage'));
+const ForgotPasswordPage = lazyWithRetry(() => import('./pages/auth/ForgotPassword/ForgotPasswordPage'));
+const ResetPasswordPage = lazyWithRetry(() => import('./pages/auth/ResetPassword/ResetPasswordPage'));
+const CallbackPage = lazyWithRetry(() => import('./pages/auth/Callback/CallbackPage'));
+const AcceptInvitePage = lazyWithRetry(() => import('./pages/auth/AcceptInvite/AcceptInvitePage'));
 import PublicOnlyRoute from './routes/PublicOnlyRoute';
 import ProtectedRoute from './routes/ProtectedRoute';
 import AppShell from './layouts/AppShell/AppShell';
-import DashboardHome from './pages/dashboard/Home/DashboardHome';
-import ReportsPage from './pages/dashboard/Reports/ReportsPage';
-import UsersPage from './pages/dashboard/Settings/UsersPage';
-import CompanyProfilePage from './pages/dashboard/Settings/CompanyProfilePage';
-import WorkspaceSettingsPage from './pages/dashboard/Settings/WorkspaceSettingsPage';
-import EmailSettingsPage from './pages/dashboard/Settings/EmailSettingsPage';
-import RolesPage from './pages/dashboard/Settings/RolesPage';
-import CarrierIntegrationsPage from './pages/dashboard/Settings/CarrierIntegrationsPage';
-import ExternalIntegrationsPage from './pages/dashboard/Settings/ExternalIntegrationsPage';
-import AuditLogsPage from './pages/dashboard/Settings/AuditLogsPage';
-import LeadsPage from './pages/dashboard/Leads/LeadsPage';
-import OutreachPage from './pages/dashboard/Outreach/OutreachPage';
-import RFQPage from './pages/dashboard/RFQ/RFQPage';
-import RFQDetailPage from './pages/dashboard/RFQ/RFQDetailPage';
-import BookingsPage from './pages/dashboard/Bookings/BookingsPage';
-import BookingDetailPage from './pages/dashboard/Bookings/BookingDetailPage';
-import ShipmentsPage from './pages/dashboard/Shipments/ShipmentsPage';
-import ShipmentDetail from './pages/dashboard/Shipments/ShipmentDetail';
-import ContractsPage from './pages/dashboard/Contracts/ContractsPage';
-import ContractDocumentsPage from './pages/dashboard/Contracts/ContractDocumentsPage';
-import RateManagementPage from './pages/dashboard/RateManagement/RateManagementPage';
-import QuotationsPage from './pages/dashboard/Quotations/QuotationsPage';
-import TrackingPage from './pages/dashboard/Tracking/TrackingPage';
-import TrackingDetailPage from './pages/dashboard/Tracking/TrackingDetailPage';
-import ApprovalsPage from './pages/dashboard/Approvals/ApprovalsPage';
-import RecommendationCenterPage from './pages/dashboard/Recommendations/RecommendationCenterPage';
-import WorkflowAutomationsPage from './pages/dashboard/Automations/WorkflowAutomationsPage';
-import NotificationCenterPage from './pages/dashboard/Notifications/NotificationCenterPage';
-import AIMemorySettingsPage from './pages/dashboard/Settings/AIMemorySettingsPage';
-import AIMonitoringDashboardPage from './pages/dashboard/Monitoring/AIMonitoringDashboardPage';
-import AutonomousCommandCenterPage from './pages/dashboard/CommandCenter/AutonomousCommandCenterPage';
-import InvoicesPage from './pages/dashboard/Finance/InvoicesPage';
-import DebitNotesPage from './pages/dashboard/Finance/DebitNotesPage';
-import CreditNotesPage from './pages/dashboard/Finance/CreditNotesPage';
-import CustomersPage from './pages/dashboard/Customers/CustomersPage';
-import CustomerDetailsPage from './pages/dashboard/Customers/CustomerDetailsPage';
-import DocumentsPage from './pages/dashboard/Documents/DocumentsPage';
+const DashboardHome = lazyWithRetry(() => import('./pages/dashboard/Home/DashboardHome'));
+const ReportsPage = lazyWithRetry(() => import('./pages/dashboard/Reports/ReportsPage'));
+const UsersPage = lazyWithRetry(() => import('./pages/dashboard/Settings/UsersPage'));
+const CompanyProfilePage = lazyWithRetry(() => import('./pages/dashboard/Settings/CompanyProfilePage'));
+const WorkspaceSettingsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/WorkspaceSettingsPage'));
+const EmailSettingsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/EmailSettingsPage'));
+const RolesPage = lazyWithRetry(() => import('./pages/dashboard/Settings/RolesPage'));
+const CarrierIntegrationsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/CarrierIntegrationsPage'));
+const ExternalIntegrationsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/ExternalIntegrationsPage'));
+const AuditLogsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/AuditLogsPage'));
+const LeadsPage = lazyWithRetry(() => import('./pages/dashboard/Leads/LeadsPage'));
+const OutreachPage = lazyWithRetry(() => import('./pages/dashboard/Outreach/OutreachPage'));
+const RFQPage = lazyWithRetry(() => import('./pages/dashboard/RFQ/RFQPage'));
+const RFQDetailPage = lazyWithRetry(() => import('./pages/dashboard/RFQ/RFQDetailPage'));
+const BookingsPage = lazyWithRetry(() => import('./pages/dashboard/Bookings/BookingsPage'));
+const BookingDetailPage = lazyWithRetry(() => import('./pages/dashboard/Bookings/BookingDetailPage'));
+const ShipmentsPage = lazyWithRetry(() => import('./pages/dashboard/Shipments/ShipmentsPage'));
+const ShipmentDetail = lazyWithRetry(() => import('./pages/dashboard/Shipments/ShipmentDetail'));
+const ContractsPage = lazyWithRetry(() => import('./pages/dashboard/Contracts/ContractsPage'));
+const ContractDocumentsPage = lazyWithRetry(() => import('./pages/dashboard/Contracts/ContractDocumentsPage'));
+const RateManagementPage = lazyWithRetry(() => import('./pages/dashboard/RateManagement/RateManagementPage'));
+const QuotationsPage = lazyWithRetry(() => import('./pages/dashboard/Quotations/QuotationsPage'));
+const TrackingPage = lazyWithRetry(() => import('./pages/dashboard/Tracking/TrackingPage'));
+const TrackingDetailPage = lazyWithRetry(() => import('./pages/dashboard/Tracking/TrackingDetailPage'));
+const ApprovalsPage = lazyWithRetry(() => import('./pages/dashboard/Approvals/ApprovalsPage'));
+const RecommendationCenterPage = lazyWithRetry(() => import('./pages/dashboard/Recommendations/RecommendationCenterPage'));
+const WorkflowAutomationsPage = lazyWithRetry(() => import('./pages/dashboard/Automations/WorkflowAutomationsPage'));
+const NotificationCenterPage = lazyWithRetry(() => import('./pages/dashboard/Notifications/NotificationCenterPage'));
+const AIMemorySettingsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/AIMemorySettingsPage'));
+const AIMonitoringDashboardPage = lazyWithRetry(() => import('./pages/dashboard/Monitoring/AIMonitoringDashboardPage'));
+const AutonomousCommandCenterPage = lazyWithRetry(() => import('./pages/dashboard/CommandCenter/AutonomousCommandCenterPage'));
+const InvoicesPage = lazyWithRetry(() => import('./pages/dashboard/Finance/InvoicesPage'));
+const DebitNotesPage = lazyWithRetry(() => import('./pages/dashboard/Finance/DebitNotesPage'));
+const CreditNotesPage = lazyWithRetry(() => import('./pages/dashboard/Finance/CreditNotesPage'));
+const CustomersPage = lazyWithRetry(() => import('./pages/dashboard/Customers/CustomersPage'));
+const CustomerDetailsPage = lazyWithRetry(() => import('./pages/dashboard/Customers/CustomerDetailsPage'));
+const DocumentsPage = lazyWithRetry(() => import('./pages/dashboard/Documents/DocumentsPage'));
 import SettingsLayout from './layouts/SettingsLayout/SettingsLayout';
-import SubscriptionPage from './pages/dashboard/Settings/SubscriptionPage';
+const SubscriptionPage = lazyWithRetry(() => import('./pages/dashboard/Settings/SubscriptionPage'));
+const SchedulesPage = lazyWithRetry(() => import('./pages/dashboard/Schedules/SchedulesPage'));
+const OperationalVesselSchedulePage = lazyWithRetry(() => import('./pages/dashboard/Schedules/OperationalVesselSchedulePage'));
+const JitEventsPage = lazyWithRetry(() => import('./pages/dashboard/Schedules/JitEventsPage'));
+const MscContractRatesPage = lazyWithRetry(() => import('./pages/dashboard/ContractRates/MscContractRatesPage'));
+const MscReferentialPage = lazyWithRetry(() => import('./pages/dashboard/Referential/MscReferentialPage'));
+const ApiConsumptionPage = lazyWithRetry(() => import('./pages/dashboard/ApiConsumption/ApiConsumptionPage'));
+const EmailWorkspacePage = lazyWithRetry(() => import('./pages/dashboard/Communications/EmailWorkspacePage'));
+const ConnectedAccountsPage = lazyWithRetry(() => import('./pages/dashboard/Communications/ConnectedAccountsPage'));
+const OperationalAnalyticsDashboard = lazyWithRetry(() => import('./pages/dashboard/Communications/OperationalAnalyticsDashboard'));
+const CommunicationsQaResultsPage = lazyWithRetry(() => import('./pages/dashboard/Communications/CommunicationsQaResultsPage'));
 
 /** Branded workspace access restricted view for unauthorized attempts */
 function WorkspaceUnauthorized() {
@@ -274,6 +294,8 @@ export default function App() {
         <RBACProvider>
           <BrowserRouter>
             <ScrollToTop />
+            <PageMeta />
+            <Suspense fallback={<RouteFallback fullScreen />}>
             <Routes>
 
               {/* ── AUTH ROUTES (Split Panel Layout) ── */}
@@ -307,6 +329,18 @@ export default function App() {
                 <Route path="/dashboard/bookings/:bookingId" element={<BookingDetailPage />} />
                 <Route path="/dashboard/tracking" element={<TrackingPage />} />
                 <Route path="/dashboard/tracking/:shipmentId" element={<TrackingDetailPage />} />
+                <Route path="/dashboard/schedules" element={<SchedulesPage />} />
+                <Route path="/dashboard/operational-schedules" element={<SchedulesPage defaultModule="operational" />} />
+                <Route path="/dashboard/operational-vessel-schedules" element={<SchedulesPage defaultModule="operational" />} />
+                <Route path="/dashboard/jit-events" element={<SchedulesPage defaultModule="jit" />} />
+                <Route path="/dashboard/jit-port-calls" element={<SchedulesPage defaultModule="jit" />} />
+                <Route path="/dashboard/contract-rates" element={<SchedulesPage defaultModule="contract_rates" />} />
+                <Route path="/dashboard/msc-contract-rates" element={<SchedulesPage defaultModule="contract_rates" />} />
+                <Route path="/dashboard/one-contract-rates" element={<SchedulesPage defaultModule="contract_rates" defaultCarrier="one" />} />
+                <Route path="/dashboard/referential" element={<SchedulesPage defaultModule="referential" />} />
+                <Route path="/dashboard/msc-referential" element={<SchedulesPage defaultModule="referential" />} />
+                <Route path="/dashboard/api-consumption" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/dashboard/carrier-consumption" element={<Navigate to="/dashboard" replace />} />
 
                 {/* ── 2. COMMERCIAL ── */}
                 <Route path="/dashboard/quotations" element={<QuotationsPage />} />
@@ -325,6 +359,14 @@ export default function App() {
                 <Route path="/dashboard/notifications" element={<NotificationCenterPage />} />
                 <Route path="/dashboard/ai-monitoring" element={<Navigate to="/dashboard" replace />} />
 
+                {/* ── COMMUNICATIONS WORKSPACE (Task 3 & Task 17 & Task 20) ── */}
+                <Route path="/dashboard/communications/email" element={<EmailWorkspacePage />} />
+                <Route path="/dashboard/communications/accounts" element={<ConnectedAccountsPage />} />
+                <Route path="/dashboard/communications/analytics" element={<OperationalAnalyticsDashboard />} />
+                <Route path="/dashboard/communications/qa-results" element={<CommunicationsQaResultsPage />} />
+                <Route path="/dashboard/communications/operations" element={<Navigate to="/dashboard/communications/analytics" replace />} />
+                <Route path="/dashboard/communications" element={<Navigate to="/dashboard/communications/email" replace />} />
+
                 {/* ── 4. FINANCE ── */}
                 <Route path="/dashboard/invoices" element={<InvoicesPage />} />
                 <Route path="/dashboard/finance/invoices" element={<InvoicesPage />} />
@@ -337,7 +379,7 @@ export default function App() {
                 {/* ── 5. OUTREACH & TOOLS ── */}
                 <Route path="/dashboard/outreach" element={<OutreachPage />} />
                 <Route path="/dashboard/market-insights" element={<Navigate to="/dashboard/rate-management" replace />} />
-                <Route path="/dashboard/routes" element={<Navigate to="/dashboard/tracking" replace />} />
+                <Route path="/dashboard/routes" element={<Navigate to="/dashboard/schedules" replace />} />
                 <Route path="/dashboard/calculators" element={<Navigate to="/dashboard/rate-management" replace />} />
 
                 {/* ── 6. ADMIN & SETTINGS ── */}
@@ -362,6 +404,8 @@ export default function App() {
                   {/* INTEGRATIONS */}
                   <Route path="external-integrations" element={<ExternalIntegrationsPage />} />
                   <Route path="carrier-integrations" element={<CarrierIntegrationsPage />} />
+                  <Route path="carrier-consumption" element={<Navigate to="external-integrations" replace />} />
+                  <Route path="api-consumption" element={<Navigate to="external-integrations" replace />} />
                   <Route path="email-settings" element={<EmailSettingsPage />} />
                   {/* BILLING */}
                   <Route path="subscription" element={<SubscriptionPage />} />
@@ -392,6 +436,14 @@ export default function App() {
             <Route path="/documents" element={<Navigate to="/dashboard/documents" replace />} />
             <Route path="/approvals" element={<Navigate to="/dashboard/approvals" replace />} />
             <Route path="/tracking" element={<Navigate to="/dashboard/tracking" replace />} />
+            <Route path="/schedules" element={<Navigate to="/dashboard/schedules" replace />} />
+            <Route path="/jit" element={<Navigate to="/dashboard/jit-events" replace />} />
+            <Route path="/jit-events" element={<Navigate to="/dashboard/jit-events" replace />} />
+            <Route path="/contract-rates" element={<Navigate to="/dashboard/contract-rates" replace />} />
+            <Route path="/msc-contract-rates" element={<Navigate to="/dashboard/contract-rates" replace />} />
+            <Route path="/one-contract-rates" element={<Navigate to="/dashboard/contract-rates?carrier=one" replace />} />
+            <Route path="/api-consumption" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/carrier-consumption" element={<Navigate to="/dashboard" replace />} />
             <Route path="/settings" element={<Navigate to="/dashboard/settings/roles" replace />} />
 
             {/* All public pages wrapped in PublicLayout (Navbar + Footer) */}
@@ -447,45 +499,47 @@ export default function App() {
               <Route path="/track" element={<Navigate to="/solutions/tracking" replace />} />
 
               {/* Trade Intelligence - Guides */}
-              <Route path="/knowledge" element={<ComingSoonPage title="Trade Intelligence Hub" icon="🧠" category="Knowledge Base" />} />
+              <Route path="/trade-intelligence" element={<TradeIntelligenceHubPage />} />
+              <Route path="/knowledge" element={<Navigate to="/trade-intelligence" replace />} />
               <Route path="/knowledge/incoterms" element={<IncotermsPage />} />
               <Route path="/knowledge/air-freight" element={<AirFreightPage />} />
-              <Route path="/knowledge/sea-freight" element={<ComingSoonPage title="Sea Freight Guide" icon="🚢" category="Guides" />} />
-              <Route path="/knowledge/customs" element={<ComingSoonPage title="Customs Clearance Guide" icon="🛡️" category="Guides" />} />
+              <Route path="/knowledge/sea-freight" element={<ComingSoonPage />} />
+              <Route path="/knowledge/customs" element={<ComingSoonPage />} />
               <Route path="/knowledge/documentation" element={<DocumentationGuidePage />} />
               <Route path="/knowledge/import-export" element={<ImportExportBasicsPage />} />
 
               {/* Trade Intelligence - Calculators */}
-              <Route path="/tools/cbm-calculator" element={<ComingSoonPage title="CBM Calculator" icon="📦" category="Calculators" />} />
-              <Route path="/tools/volumetric-weight" element={<ComingSoonPage title="Volumetric Weight" icon="⚖️" category="Calculators" />} />
-              <Route path="/tools/duty-calculator" element={<ComingSoonPage title="Duty Calculator" icon="🧮" category="Calculators" />} />
-              <Route path="/tools/transit-time" element={<ComingSoonPage title="Transit Time Estimator" icon="⏱️" category="Calculators" />} />
-              <Route path="/tools/freight-cost" element={<ComingSoonPage title="Freight Cost Calculator" icon="💰" category="Calculators" />} />
-              <Route path="/tools/container-load" element={<ComingSoonPage title="Container Load Planner" icon="🏗️" category="Calculators" />} />
+              <Route path="/tools/cbm-calculator" element={<CbmCalculatorPage />} />
+              <Route path="/tools/volumetric-weight" element={<VolumetricWeightPage />} />
+              <Route path="/tools/duty-calculator" element={<DutyCalculatorPage />} />
+              <Route path="/tools/transit-time" element={<TransitTimePage />} />
+              <Route path="/tools/freight-cost" element={<FreightCostPage />} />
+              <Route path="/tools/container-load" element={<ContainerLoadPage />} />
 
               {/* Trade Intelligence - References */}
-              <Route path="/reference/container-sizes" element={<ComingSoonPage title="Container Sizes Guide" icon="📐" category="References" />} />
-              <Route path="/reference/ports" element={<ComingSoonPage title="Port Directory" icon="⚓" category="References" />} />
-              <Route path="/reference/airports" element={<ComingSoonPage title="Airport Directory" icon="🛫" category="References" />} />
-              <Route path="/reference/hsn-codes" element={<ComingSoonPage title="HSN / HS Codes" icon="🔢" category="References" />} />
-              <Route path="/reference/dangerous-goods" element={<ComingSoonPage title="Dangerous Goods Guide" icon="⚠️" category="References" />} />
-              <Route path="/reference/trade-profiles" element={<ComingSoonPage title="Country Trade Profiles" icon="🗺️" category="References" />} />
+              <Route path="/reference/container-sizes" element={<ComingSoonPage />} />
+              <Route path="/reference/ports" element={<ComingSoonPage />} />
+              <Route path="/reference/airports" element={<ComingSoonPage />} />
+              <Route path="/reference/hsn-codes" element={<ComingSoonPage />} />
+              <Route path="/reference/dangerous-goods" element={<ComingSoonPage />} />
+              <Route path="/reference/trade-profiles" element={<ComingSoonPage />} />
 
               {/* Trade Intelligence - Insights */}
-              <Route path="/insights/trends" element={<ComingSoonPage title="Logistics Trends" icon="📈" category="Insights" />} />
-              <Route path="/insights/market-updates" element={<ComingSoonPage title="Market Updates" icon="📰" category="Insights" />} />
-              <Route path="/insights/news" element={<ComingSoonPage title="Trade News" icon="🗞️" category="Insights" />} />
-              <Route path="/insights/reports" element={<ComingSoonPage title="Industry Reports" icon="📋" category="Insights" />} />
-              <Route path="/insights/benchmarks" element={<ComingSoonPage title="Logistics Benchmarks" icon="🏆" category="Insights" />} />
-              <Route path="/insights/cases" element={<ComingSoonPage title="Case Studies" icon="🤝" category="Insights" />} />
+              <Route path="/insights/trends" element={<ComingSoonPage />} />
+              <Route path="/insights/market-updates" element={<ComingSoonPage />} />
+              <Route path="/insights/news" element={<ComingSoonPage />} />
+              <Route path="/insights/reports" element={<ComingSoonPage />} />
+              <Route path="/insights/benchmarks" element={<ComingSoonPage />} />
+              <Route path="/insights/cases" element={<ComingSoonPage />} />
 
               {/* Trade Intelligence - Coming Soon Fallback */}
-              <Route path="/trade-intelligence/coming-soon" element={<ComingSoonPage />} />
+              <Route path="/trade-intelligence/coming-soon" element={<Navigate to="/trade-intelligence" replace />} />
 
               {/* 404 fallback */}
               <Route path="*" element={<NotFoundPage />} />
             </Route>
           </Routes>
+            </Suspense>
         </BrowserRouter>
       </RBACProvider>
     </AuthProvider>

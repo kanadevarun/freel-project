@@ -2,12 +2,28 @@ import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import LogisticsHQLogo from '../Brand/LogisticsHQLogo';
 import {
-  Plane, Ship, Truck, Train, Scroll, ShieldCheck, Warehouse, FileText,
-  Calculator, Timer, Anchor, Globe,
-  ClipboardList, Navigation, ShoppingCart, Route, BarChart3, Shield,
-  PieChart, FileCheck, Code, Blocks, Network, Puzzle, ArrowRight, Box
+  Plane, Ship, Truck, Scroll, ShieldCheck, BookOpen,
+  Globe, ClipboardList, Navigation, BarChart3, Shield,
+  Blocks, LayoutDashboard, ArrowRight, Box
 } from 'lucide-react';
+import {
+  TI_HUB_PATH, TI_SECTIONS, isLive, liveItems, popularItems, sectionById,
+} from '../../pages/public/trade-intelligence/catalog';
+import '../../pages/public/trade-intelligence/shared/knowledge.css';
 import './Navbar.css';
+
+// Live Trade Intelligence pages shown under Services › Tools & Resources:
+// tools and references first once they ship, then guides.
+function featuredResources(limit = 3) {
+  const order = ['calculators', 'references', 'guides', 'insights'];
+  return liveItems()
+    .sort((a, b) => order.indexOf(a.section.id) - order.indexOf(b.section.id))
+    .slice(0, limit);
+}
+
+function SoonPill() {
+  return <span className="kn-soon-pill ti-pill-soon">Soon</span>;
+}
 
 const servicesDropdown = [
   { icon: '✈️', title: 'Air Freight', desc: 'Global air cargo via IATA network', path: '/services/air-freight' },
@@ -136,18 +152,11 @@ export default function Navbar() {
                         <div className="mm-item-desc">FTL / LTL transportation</div>
                       </div>
                     </Link>
-                    <Link to="/services/rail-freight" className="mm-item">
-                      <div className="mm-item-icon-box"><Train size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Rail Freight</div>
-                        <div className="mm-item-desc">Cost-efficient inland freight</div>
-                      </div>
-                    </Link>
                   </div>
 
                   {/* Column 2 */}
                   <div className="mm-col">
-                    <div className="mm-col-header"><ShieldCheck size={16} className="mm-col-icon" style={{color:'#f59e0b'}}/> Value Added Services</div>
+                    <div className="mm-col-header"><ShieldCheck size={16} className="mm-col-icon" style={{color:'#f59e0b'}}/> Customs &amp; Compliance</div>
                     
                     <Link to="/services/customs" className="mm-item">
                       <div className="mm-item-icon-box orange"><Scroll size={20} /></div>
@@ -156,59 +165,33 @@ export default function Navbar() {
                         <div className="mm-item-desc">End-to-end customs clearance</div>
                       </div>
                     </Link>
-                    <Link to="/services/insurance" className="mm-item">
-                      <div className="mm-item-icon-box purple"><ShieldCheck size={20} /></div>
+                    <Link to="/solutions/compliance" className="mm-item">
+                      <div className="mm-item-icon-box purple"><Shield size={20} /></div>
                       <div className="mm-item-content">
-                        <div className="mm-item-title">Insurance</div>
-                        <div className="mm-item-desc">Cargo insurance solutions</div>
-                      </div>
-                    </Link>
-                    <Link to="/services/trade-finance" className="mm-item">
-                      <div className="mm-item-icon-box green"><Warehouse size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Trade Finance</div>
-                        <div className="mm-item-desc">Freight financing solutions</div>
-                      </div>
-                    </Link>
-                    <Link to="/services/documentation" className="mm-item">
-                      <div className="mm-item-icon-box"><FileText size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Documentation</div>
-                        <div className="mm-item-desc">Bills of Lading, AWB, Invoices</div>
+                        <div className="mm-item-title">Compliance</div>
+                        <div className="mm-item-desc">HSN &amp; document checks</div>
                       </div>
                     </Link>
                   </div>
 
                   {/* Column 3 */}
                   <div className="mm-col">
-                    <div className="mm-col-header"><BarChart3 size={16} className="mm-col-icon" style={{color:'#8b5cf6'}}/> Tools & Resources</div>
+                    <div className="mm-col-header"><BarChart3 size={16} className="mm-col-icon" style={{color:'#8b5cf6'}}/> Tools &amp; Resources</div>
                     
-                    <Link to="/tools/freight-cost" className="mm-item">
-                      <div className="mm-item-icon-box green"><Calculator size={20} /></div>
+                    {featuredResources().map((item) => (
+                      <Link key={item.id} to={item.path} className="mm-item">
+                        <div className="mm-item-icon-box green"><span aria-hidden="true">{item.icon}</span></div>
+                        <div className="mm-item-content">
+                          <div className="mm-item-title">{item.title}</div>
+                          <div className="mm-item-desc">{item.section.singular}</div>
+                        </div>
+                      </Link>
+                    ))}
+                    <Link to={TI_HUB_PATH} className="mm-item">
+                      <div className="mm-item-icon-box"><BookOpen size={20} /></div>
                       <div className="mm-item-content">
-                        <div className="mm-item-title">Freight Cost Calculator</div>
-                        <div className="mm-item-desc">Compare live freight rates</div>
-                      </div>
-                    </Link>
-                    <Link to="/tools/transit-time" className="mm-item">
-                      <div className="mm-item-icon-box purple"><Timer size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Transit Time Calculator</div>
-                        <div className="mm-item-desc">Accurate transit estimates</div>
-                      </div>
-                    </Link>
-                    <Link to="/reference/ports" className="mm-item">
-                      <div className="mm-item-icon-box"><Anchor size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Port Directory</div>
-                        <div className="mm-item-desc">Global port & terminal data</div>
-                      </div>
-                    </Link>
-                    <Link to="/coverage" className="mm-item">
-                      <div className="mm-item-icon-box green"><Globe size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Service Coverage Map</div>
-                        <div className="mm-item-desc">Explore our global network</div>
+                        <div className="mm-item-title">Trade Intelligence</div>
+                        <div className="mm-item-desc">All guides, tools &amp; references</div>
                       </div>
                     </Link>
                   </div>
@@ -222,7 +205,7 @@ export default function Navbar() {
                   <h4><Globe size={18} style={{color:'#2563eb'}}/> Reliable. Transparent. Efficient.</h4>
                   <p>Move your cargo safely and on time through a unified freight operating platform.</p>
                 </div>
-                <Link to="/quote" className="mm-bottom-btn">Get A Quote <ArrowRight size={16} style={{display:'inline', verticalAlign:'middle', marginLeft:'4px'}}/></Link>
+                <Link to="/solutions/rfq" className="mm-bottom-btn">Get A Quote <ArrowRight size={16} style={{display:'inline', verticalAlign:'middle', marginLeft:'4px'}}/></Link>
               </div>
             </div>
           </div>
@@ -278,20 +261,6 @@ export default function Navbar() {
                         <div className="mm-item-desc">Real-time visibility</div>
                       </div>
                     </Link>
-                    <Link to="/solutions/procurement" className="mm-item">
-                      <div className="mm-item-icon-box green"><ShoppingCart size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Procurement</div>
-                        <div className="mm-item-desc">Supplier management</div>
-                      </div>
-                    </Link>
-                    <Link to="/solutions/route" className="mm-item">
-                      <div className="mm-item-icon-box purple"><Route size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Route Optimization</div>
-                        <div className="mm-item-desc">Reduce transit cost</div>
-                      </div>
-                    </Link>
                   </div>
 
                   {/* Column 2 */}
@@ -312,52 +281,24 @@ export default function Navbar() {
                         <div className="mm-item-desc">HSN & document check</div>
                       </div>
                     </Link>
-                    <Link to="/solutions/analytics" className="mm-item">
-                      <div className="mm-item-icon-box"><PieChart size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Analytics</div>
-                        <div className="mm-item-desc">Data-driven decisions</div>
-                      </div>
-                    </Link>
-                    <Link to="/solutions/reporting" className="mm-item">
-                      <div className="mm-item-icon-box orange"><FileCheck size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Reporting</div>
-                        <div className="mm-item-desc">Custom reports & exports</div>
-                      </div>
-                    </Link>
                   </div>
 
                   {/* Column 3 */}
                   <div className="mm-col">
-                    <div className="mm-col-header"><Blocks size={16} className="mm-col-icon" style={{color:'#8b5cf6'}}/> Integrations</div>
+                    <div className="mm-col-header"><Blocks size={16} className="mm-col-icon" style={{color:'#8b5cf6'}}/> Platform</div>
                     
-                    <Link to="/solutions/api" className="mm-item">
-                      <div className="mm-item-icon-box purple"><Code size={20} /></div>
+                    <Link to="/platform" className="mm-item">
+                      <div className="mm-item-icon-box purple"><LayoutDashboard size={20} /></div>
                       <div className="mm-item-content">
-                        <div className="mm-item-title">API Access</div>
-                        <div className="mm-item-desc">Developer APIs</div>
+                        <div className="mm-item-title">Platform Overview</div>
+                        <div className="mm-item-desc">One workspace for every shipment</div>
                       </div>
                     </Link>
-                    <Link to="/solutions/erp" className="mm-item">
+                    <Link to="/contact" className="mm-item">
                       <div className="mm-item-icon-box green"><Blocks size={20} /></div>
                       <div className="mm-item-content">
-                        <div className="mm-item-title">ERP Integration</div>
-                        <div className="mm-item-desc">SAP, Oracle, Dynamics</div>
-                      </div>
-                    </Link>
-                    <Link to="/solutions/webhooks" className="mm-item">
-                      <div className="mm-item-icon-box"><Network size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Webhooks</div>
-                        <div className="mm-item-desc">Real-time data push</div>
-                      </div>
-                    </Link>
-                    <Link to="/solutions/edi" className="mm-item">
-                      <div className="mm-item-icon-box orange"><Puzzle size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">EDI Support</div>
-                        <div className="mm-item-desc">Legacy system support</div>
+                        <div className="mm-item-title">Integrations <SoonPill /></div>
+                        <div className="mm-item-desc">API, ERP &amp; EDI. Tell us what you need.</div>
                       </div>
                     </Link>
                   </div>
@@ -378,13 +319,13 @@ export default function Navbar() {
 
           <Link to="/platform" className="nav-link">Platform</Link>
 
-          {/* Trade Intelligence Mega Menu */}
+          {/* Trade Intelligence Mega Menu (built from trade-intelligence/catalog.js) */}
           <div 
             className="mega-dropdown-wrapper nav-dropdown-wrapper"
             onMouseEnter={() => setMegaMenuOpen(true)}
             onMouseLeave={() => setMegaMenuOpen(false)}
           >
-            <Link to="/trade-intelligence/coming-soon" className="nav-link">
+            <Link to={TI_HUB_PATH} className="nav-link">
               Trade Intelligence <span className="text-xs">▼</span>
             </Link>
             
@@ -402,176 +343,99 @@ export default function Navbar() {
                   <div className="ti-hero-content">
                     <h3>Trade Intelligence</h3>
                     <p>Learn logistics through visual guides, interactive tools, calculators, and industry knowledge.</p>
-                    <Link to="/trade-intelligence/coming-soon" className="ti-hero-btn">Explore Knowledge Hub &rarr;</Link>
+                    <Link to={TI_HUB_PATH} className="ti-hero-btn">Explore Knowledge Hub &rarr;</Link>
                   </div>
                   <div className="ti-hero-stats">
-                    <div className="ti-stat"><strong>100+</strong><span>Guides</span></div>
-                    <div className="ti-stat"><strong>25+</strong><span>Tools</span></div>
-                    <div className="ti-stat"><strong>150+</strong><span>Ports</span></div>
-                    <div className="ti-stat"><strong>50K+</strong><span>Monthly Readers</span></div>
+                    {TI_SECTIONS.map((section) => {
+                      const live = section.items.filter(isLive).length;
+                      return (
+                        <div key={section.id} className="ti-stat">
+                          <strong>{live > 0 ? live : 'Soon'}</strong>
+                          <span>{live > 0 ? `${section.title} live` : section.title}</span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
 
                 {/* Right Columns Grid */}
                 <div className="ti-grid-columns">
                   
-                  {/* Column 1 */}
+                  {/* Guides */}
                   <div className="ti-col">
                     <div className="ti-col-header">
-                      <span className="ti-icon-large">📚</span> Guides
+                      <span className="ti-icon-large">{sectionById('guides').icon}</span> Guides
                     </div>
                     
-                    <div className="ti-popular-label">Most Popular</div>
-                    <div className="ti-popular-group">
-                      <Link to="/knowledge/incoterms" className="ti-popular-item">⭐ Incoterms Guide</Link>
-                      <Link to="/knowledge/air-freight" className="ti-popular-item">⭐ Air Freight Guide</Link>
-                      <Link to="/knowledge/customs" className="ti-popular-item">⭐ Customs Clearance</Link>
-                    </div>
-
-                    <Link to="/knowledge/sea-freight" className="ti-item">
-                      <span className="ti-item-icon">🚢</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Sea Freight</div>
-                        <div className="ti-item-desc">FCL and LCL shipping explained.</div>
-                      </div>
-                    </Link>
-                    <Link to="/knowledge/documentation" className="ti-item">
-                      <span className="ti-item-icon">📄</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Documentation</div>
-                        <div className="ti-item-desc">Bill of Lading, AWB, Invoices.</div>
-                      </div>
-                    </Link>
-                    <Link to="/knowledge/import-export" className="ti-item">
-                      <span className="ti-item-icon">📦</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Import Export Basics</div>
-                        <div className="ti-item-desc">Getting started with global trade.</div>
-                      </div>
-                    </Link>
+                    {popularItems().length > 0 && (
+                      <>
+                        <div className="ti-popular-label">Most Popular</div>
+                        <div className="ti-popular-group">
+                          {popularItems().map((item) => (
+                            <Link key={item.id} to={item.path} className="ti-popular-item">⭐ {item.title}</Link>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    {sectionById('guides').items.filter((item) => !item.popular).map((item) => (
+                      <Link key={item.id} to={item.path} className="ti-item">
+                        <span className="ti-item-icon">{item.icon}</span>
+                        <div className="ti-item-content">
+                          <div className="ti-item-title">{item.title} {!isLive(item) && <SoonPill />}</div>
+                          <div className="ti-item-desc">{item.desc}</div>
+                        </div>
+                      </Link>
+                    ))}
                   </div>
 
-                  {/* Column 2 */}
+                  {/* Calculators */}
                   <div className="ti-col">
                     <div className="ti-col-header">
-                      <span className="ti-icon-large">🧮</span> Calculators
+                      <span className="ti-icon-large">{sectionById('calculators').icon}</span> Calculators
                     </div>
-                    <Link to="/tools/cbm-calculator" className="ti-item">
-                      <span className="ti-item-icon">📐</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">CBM Calculator <span className="ti-pill-live"><span className="ti-pulse"></span>Live Tool</span></div>
-                      </div>
-                    </Link>
-                    <Link to="/tools/volumetric-weight" className="ti-item">
-                      <span className="ti-item-icon">⚖️</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Volumetric Weight <span className="ti-pill-live"><span className="ti-pulse"></span>Live Tool</span></div>
-                      </div>
-                    </Link>
-                    <Link to="/tools/duty-calculator" className="ti-item">
-                      <span className="ti-item-icon">💰</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Duty Calculator <span className="ti-pill-live"><span className="ti-pulse"></span>Live Tool</span></div>
-                      </div>
-                    </Link>
-                    <Link to="/tools/transit-time" className="ti-item">
-                      <span className="ti-item-icon">⏱️</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Transit Time</div>
-                      </div>
-                    </Link>
-                    <Link to="/tools/freight-cost" className="ti-item">
-                      <span className="ti-item-icon">💲</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Freight Cost</div>
-                      </div>
-                    </Link>
-                    <Link to="/tools/container-load" className="ti-item">
-                      <span className="ti-item-icon">🏗️</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Container Load</div>
-                      </div>
-                    </Link>
+                    {sectionById('calculators').items.map((item) => (
+                      <Link key={item.id} to={item.path} className="ti-item">
+                        <span className="ti-item-icon">{item.icon}</span>
+                        <div className="ti-item-content">
+                          <div className="ti-item-title">
+                            {item.title}{' '}
+                            {isLive(item)
+                              ? <span className="ti-pill-live"><span className="ti-pulse"></span>Live Tool</span>
+                              : <SoonPill />}
+                          </div>
+                        </div>
+                      </Link>
+                    ))}
                   </div>
 
-                  {/* Column 3 */}
+                  {/* References */}
                   <div className="ti-col">
                     <div className="ti-col-header">
-                      <span className="ti-icon-large">🌍</span> References
+                      <span className="ti-icon-large">{sectionById('references').icon}</span> References
                     </div>
                     <div className="ti-ref-grid">
-                      <Link to="/reference/container-sizes" className="ti-ref-card">
-                        <div className="ti-ref-title">Container Sizes</div>
-                        <div className="ti-ref-desc">20ft • 40ft</div>
-                      </Link>
-                      <Link to="/reference/ports" className="ti-ref-card">
-                        <div className="ti-ref-title">Port Directory</div>
-                        <div className="ti-ref-desc">150+ Ports</div>
-                      </Link>
-                      <Link to="/reference/airports" className="ti-ref-card">
-                        <div className="ti-ref-title">Airports</div>
-                        <div className="ti-ref-desc">IATA Codes</div>
-                      </Link>
-                      <Link to="/reference/hsn-codes" className="ti-ref-card">
-                        <div className="ti-ref-title">HSN Codes</div>
-                        <div className="ti-ref-desc">HS Database</div>
-                      </Link>
-                      <Link to="/reference/dangerous-goods" className="ti-ref-card">
-                        <div className="ti-ref-title">Dangerous Goods</div>
-                        <div className="ti-ref-desc">IMDG Rules</div>
-                      </Link>
-                      <Link to="/reference/trade-profiles" className="ti-ref-card">
-                        <div className="ti-ref-title">Trade Profiles</div>
-                        <div className="ti-ref-desc">By Country</div>
-                      </Link>
+                      {sectionById('references').items.map((item) => (
+                        <Link key={item.id} to={item.path} className="ti-ref-card">
+                          <div className="ti-ref-title">{item.shortTitle || item.title}</div>
+                          <div className="ti-ref-desc">{isLive(item) ? item.tag : `${item.tag} · Soon`}</div>
+                        </Link>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Column 4 */}
+                  {/* Insights */}
                   <div className="ti-col">
                     <div className="ti-col-header">
-                      <span className="ti-icon-large">📈</span> 
-                      <div>
-                        Insights
-                        <div className="ti-col-subtitle">Updated Daily</div>
-                      </div>
+                      <span className="ti-icon-large">{sectionById('insights').icon}</span> Insights
                     </div>
-                    <Link to="/insights/trends" className="ti-item">
-                      <span className="ti-item-icon">📊</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Logistics Trends</div>
-                      </div>
-                    </Link>
-                    <Link to="/insights/reports" className="ti-item">
-                      <span className="ti-item-icon">📑</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Supply Chain Reports</div>
-                      </div>
-                    </Link>
-                    <Link to="/insights/market-updates" className="ti-item">
-                      <span className="ti-item-icon">⚡</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Market Updates <span className="ti-badge-red">NEW</span></div>
-                      </div>
-                    </Link>
-                    <Link to="/insights/benchmarks" className="ti-item">
-                      <span className="ti-item-icon">🎯</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Industry Benchmarks</div>
-                      </div>
-                    </Link>
-                    <Link to="/insights/news" className="ti-item">
-                      <span className="ti-item-icon">📰</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Trade News <span className="ti-badge-red">NEW</span></div>
-                      </div>
-                    </Link>
-                    <Link to="/insights/cases" className="ti-item">
-                      <span className="ti-item-icon">💼</span>
-                      <div className="ti-item-content">
-                        <div className="ti-item-title">Case Studies</div>
-                      </div>
-                    </Link>
+                    {sectionById('insights').items.map((item) => (
+                      <Link key={item.id} to={item.path} className="ti-item">
+                        <span className="ti-item-icon">{item.icon}</span>
+                        <div className="ti-item-content">
+                          <div className="ti-item-title">{item.title} {!isLive(item) && <SoonPill />}</div>
+                        </div>
+                      </Link>
+                    ))}
                   </div>
                   
                 </div>
@@ -583,7 +447,7 @@ export default function Navbar() {
                   <h3>Master Logistics Like A Pro</h3>
                   <p>Access visual guides, calculators, trade references, and logistics insights used by modern supply chain teams.</p>
                 </div>
-                <Link to="/trade-intelligence/coming-soon" className="ti-bottom-btn">Start Learning &rarr;</Link>
+                <Link to={TI_HUB_PATH} className="ti-bottom-btn">Start Learning &rarr;</Link>
               </div>
 
             </div>
@@ -646,6 +510,24 @@ export default function Navbar() {
               <div className="mobile-dropdown-content">
                 {solutionsDropdown.map((item, i) => (
                   <Link key={i} to={item.path} className="mobile-dropdown-item" onClick={() => setMobileOpen(false)}>
+                    <span>{item.icon}</span> {item.title}
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="mobile-nav-section">
+            <button onClick={() => toggleMobileDropdown('trade-intel')} className="mobile-nav-trigger">
+              Trade Intelligence <span className="text-xs">{mobileDropdown === 'trade-intel' ? '▲' : '▼'}</span>
+            </button>
+            {mobileDropdown === 'trade-intel' && (
+              <div className="mobile-dropdown-content">
+                <Link to={TI_HUB_PATH} className="mobile-dropdown-item" onClick={() => setMobileOpen(false)}>
+                  <span>🧠</span> All guides &amp; tools
+                </Link>
+                {liveItems().map((item) => (
+                  <Link key={item.id} to={item.path} className="mobile-dropdown-item" onClick={() => setMobileOpen(false)}>
                     <span>{item.icon}</span> {item.title}
                   </Link>
                 ))}

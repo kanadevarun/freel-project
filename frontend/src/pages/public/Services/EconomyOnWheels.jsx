@@ -62,13 +62,13 @@ export default function EconomyOnWheels() {
       eyebrow: "Retail & E-Commerce",
       headline: "Every Click Starts A Journey.",
       subtext: "Millions of online orders begin with freight movement.",
-      image: "/images/Modern_fulfillment_warehouse_where_human_202606052226.jpeg"
+      image: "/images/Modern_fulfillment_warehouse_where_human_202606052226.webp"
     },
     {
       eyebrow: "Manufacturing",
       headline: "Factories Never Stop Moving.",
       subtext: "Raw materials and finished goods travel nationwide.",
-      image: "/images/Regional_manufacturing_hubs_emerging_across_202606052226.jpeg"
+      image: "/images/Regional_manufacturing_hubs_emerging_across_202606052226.webp"
     },
     {
       eyebrow: "Construction & Infrastructure",

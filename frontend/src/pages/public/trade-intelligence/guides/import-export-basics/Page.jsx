@@ -2309,7 +2309,7 @@ const PAY_ECOSYSTEM = [
 const PAY_MISTAKES = [
   { text: 'Sending goods before payment', img: '/images/import-export/transport/ship.png' },
   { text: 'Ignoring currency fluctuation', img: '/images/import-export/documents_new/doc_insurance.png' },
-  { text: 'Wrong beneficiary details', img: '/images/import-export/documents_new/doc_commercial-invoice.png' },
+  { text: 'Wrong beneficiary details', img: '/images/import-export/documents_new/doc_invoice.png' },
   { text: 'Incorrect LC documents', img: '/images/import-export/incoterms_new/doc_3.png' },
   { text: 'Missing SWIFT codes', img: '/images/import-export/incoterms_new/doc_0.png' }
 ];

@@ -31,14 +31,18 @@ type TrackingSyncHandler func(ctx context.Context, orgID int64, shipmentID int64
 // BookingSyncHandler defines the signature for syncing a booking's status and space allocation.
 type BookingSyncHandler func(ctx context.Context, orgID int64, bookingID int64) error
 
+// BookingNotificationHandler defines the signature for applying a booking notification webhook.
+type BookingNotificationHandler func(ctx context.Context, orgID int64, notif *domain.BookingNotification) (bookingID int64, err error)
+
 // CarrierSyncEngine orchestrates multi-tenant sync scheduling, manual triggers, idempotency,
 // webhook verification, and health telemetry.
 type CarrierSyncEngine struct {
-	db             *sqlx.DB
-	repo           repository.CarrierRepository
-	carrierSvc     CarrierService
-	trackingSyncer TrackingSyncHandler
-	bookingSyncer  BookingSyncHandler
+	db                         *sqlx.DB
+	repo                       repository.CarrierRepository
+	carrierSvc                 CarrierService
+	trackingSyncer             TrackingSyncHandler
+	bookingSyncer              BookingSyncHandler
+	bookingNotificationHandler BookingNotificationHandler
 }
 
 // NewCarrierSyncEngine initializes the central CarrierSyncEngine.
@@ -62,6 +66,11 @@ func (e *CarrierSyncEngine) SetTrackingSyncer(handler TrackingSyncHandler) {
 // SetBookingSyncer sets the booking synchronization handler.
 func (e *CarrierSyncEngine) SetBookingSyncer(handler BookingSyncHandler) {
 	e.bookingSyncer = handler
+}
+
+// SetBookingNotificationHandler sets the booking notification handler for inbound webhooks.
+func (e *CarrierSyncEngine) SetBookingNotificationHandler(handler BookingNotificationHandler) {
+	e.bookingNotificationHandler = handler
 }
 
 // SyncNow executes an on-demand, tenant-scoped synchronization for a carrier integration.
@@ -244,7 +253,38 @@ func (e *CarrierSyncEngine) executeSync(ctx context.Context, ci *domain.CarrierI
 		}
 	}
 
+	// 3. Commercial Schedules Sync (Task 4)
+	if (op == domain.SyncOpFullSync || op == domain.SyncOpSchedules) && hasCap(domain.CapCommercialSchedules) {
+		sProcessed, sCreated, sUpdated, sFailed, sErr := e.SyncSchedules(ctx, ci)
+		processed += sProcessed
+		created += sCreated
+		updated += sUpdated
+		failed += sFailed
+		if sErr != nil {
+			log.Printf("[CarrierSyncEngine] Schedule sync encountered error for org %d (%s): %v", ci.OrgID, ci.CarrierSCAC, sErr)
+			if err == nil {
+				err = sErr
+			}
+		}
+	}
+
 	return processed, created, updated, failed, err
+}
+
+// SyncSchedules synchronizes commercial schedules (routes, ports, vessels) for the integration.
+func (e *CarrierSyncEngine) SyncSchedules(ctx context.Context, ci *domain.CarrierIntegration) (processed, created, updated, failed int, err error) {
+	if e.carrierSvc == nil {
+		return 0, 0, 0, 0, nil
+	}
+
+	meta, syncErr := e.carrierSvc.SyncCommercialSchedules(ctx, ci.OrgID, ci.ID, "ALL", nil)
+	if syncErr != nil {
+		return 1, 0, 0, 1, syncErr
+	}
+	if meta != nil {
+		return meta.RecordCount, meta.RecordCount, 0, 0, nil
+	}
+	return 1, 1, 0, 0, nil
 }
 
 // SyncActiveShipments synchronizes active and recent shipments for the given organization and carrier.
@@ -479,13 +519,31 @@ func (e *CarrierSyncEngine) resolveTenantIntegration(ctx context.Context, scac s
 		var m map[string]interface{}
 		if err := json.Unmarshal(rawBody, &m); err == nil {
 			var ref string
-			for _, k := range []string{"container", "container_number", "containerNumber", "equipmentNo", "equipmentReference", "booking", "booking_number", "bookingNumber", "carrierBookingReference", "mbl", "mbl_number"} {
+			for _, k := range []string{"container", "container_number", "containerNumber", "equipmentNo", "equipmentReference", "booking", "booking_number", "bookingNumber", "carrierBookingReference", "carrierBookingRequestReference", "mbl", "mbl_number"} {
 				if v, ok := m[k].(string); ok && v != "" {
 					ref = v
 					break
 				}
 			}
-			if ref != "" {
+			// If not found at top level, check inside CloudEvents "data" object
+			if ref == "" {
+				if dataObj, ok := m["data"].(map[string]interface{}); ok {
+					for _, k := range []string{"carrierBookingReference", "carrierBookingRequestReference", "bookingNumber", "bookingChannelReference"} {
+						if v, ok := dataObj[k].(string); ok && v != "" {
+							ref = v
+							break
+						}
+					}
+					if ref == "" {
+						if innerBkg, ok := dataObj["booking"].(map[string]interface{}); ok {
+							if v, ok := innerBkg["bookingChannelReference"].(string); ok && v != "" {
+								ref = v
+							}
+						}
+					}
+				}
+			}
+			if ref != "" && e.db != nil {
 				var matchingOrgID int64
 				qShipment := `
 					SELECT s.org_id FROM shipments s
@@ -501,12 +559,32 @@ func (e *CarrierSyncEngine) resolveTenantIntegration(ctx context.Context, scac s
 						}
 					}
 				}
+
+				// If not found in shipments, check bookings
+				qBooking := `
+					SELECT b.org_id FROM bookings b
+					INNER JOIN carrier_integrations ci ON ci.org_id = b.org_id
+					WHERE ci.carrier_scac = ? AND ci.is_active = 1 AND ci.connection_status = 'CONNECTED'
+					  AND (b.carrier_booking_reference = ? OR b.carrier_booking_request_reference = ? OR b.booking_number = ?)
+					LIMIT 1
+				`
+				if err := e.db.GetContext(ctx, &matchingOrgID, qBooking, scac, ref, ref, ref); err == nil && matchingOrgID > 0 {
+					for _, c := range candidates {
+						if c.OrgID == matchingOrgID {
+							return &c, nil
+						}
+					}
+				}
 			}
 		}
 	}
 
 	// 5. Check signature match against candidate webhook secrets
-	if sig, ok := headers["X-Carrier-Signature"]; ok && sig != "" {
+	sig, hasSig := headers["X-Carrier-Signature"]
+	if !hasSig || sig == "" {
+		sig, hasSig = headers["X-MSC-Signature"]
+	}
+	if hasSig && sig != "" {
 		for _, c := range candidates {
 			if secret, ok := c.Config["webhook_secret"].(string); ok && secret != "" {
 				mac := hmac.New(sha256.New, []byte(secret))
@@ -525,10 +603,23 @@ func (e *CarrierSyncEngine) resolveTenantIntegration(ctx context.Context, scac s
 
 // ProcessWebhook receives and processes an inbound carrier webhook with HMAC validation and idempotency.
 func (e *CarrierSyncEngine) ProcessWebhook(ctx context.Context, providerCode string, rawBody []byte, headers map[string]string) (*domain.CarrierWebhookEvent, error) {
+	if len(rawBody) == 0 {
+		return nil, errors.New("empty webhook payload")
+	}
+	if len(rawBody) > domain.MaxWebhookPayloadBytes {
+		return nil, fmt.Errorf("payload size (%d bytes) exceeds maximum allowed size of %d bytes", len(rawBody), domain.MaxWebhookPayloadBytes)
+	}
+
 	normalizedCode := strings.ToUpper(strings.TrimSpace(providerCode))
 	provider, err := e.repo.GetProviderByCode(ctx, normalizedCode)
 	if err != nil || provider == nil {
 		return nil, fmt.Errorf("unknown carrier provider: %s", providerCode)
+	}
+
+	// Parse JSON event fields
+	var jsonMap map[string]interface{}
+	if err := json.Unmarshal(rawBody, &jsonMap); err != nil {
+		return nil, fmt.Errorf("malformed JSON body: %w", err)
 	}
 
 	// Generate deterministic event fingerprint for idempotency deduplication
@@ -555,6 +646,9 @@ func (e *CarrierSyncEngine) ProcessWebhook(ctx context.Context, providerCode str
 	if secret, ok := ci.Config["webhook_secret"].(string); ok && secret != "" {
 		sig, ok := headers["X-Carrier-Signature"]
 		if !ok || sig == "" {
+			sig, ok = headers["X-MSC-Signature"]
+		}
+		if !ok || sig == "" {
 			return nil, errors.New("missing required carrier webhook signature")
 		}
 		mac := hmac.New(sha256.New, []byte(secret))
@@ -569,20 +663,37 @@ func (e *CarrierSyncEngine) ProcessWebhook(ctx context.Context, providerCode str
 	var eventType string
 	var providerEvtID *string
 
-	// Parse generic JSON event fields
-	var jsonMap map[string]interface{}
-	if err := json.Unmarshal(rawBody, &jsonMap); err == nil {
-		if t, ok := jsonMap["eventType"].(string); ok {
-			eventType = t
-		} else if t, ok := jsonMap["event_type"].(string); ok {
-			eventType = t
-		}
-		if id, ok := jsonMap["eventId"].(string); ok {
-			providerEvtID = &id
-		} else if id, ok := jsonMap["id"].(string); ok {
-			providerEvtID = &id
+	if t, ok := jsonMap["eventType"].(string); ok {
+		eventType = t
+	} else if t, ok := jsonMap["event_type"].(string); ok {
+		eventType = t
+	} else if t, ok := jsonMap["type"].(string); ok {
+		eventType = t
+	}
+	if id, ok := jsonMap["eventId"].(string); ok {
+		providerEvtID = &id
+	} else if id, ok := jsonMap["id"].(string); ok {
+		providerEvtID = &id
+	}
+
+	var notif *domain.BookingNotification
+	var isBookingNotif bool
+
+	// Check if this payload represents a DCSA Booking CloudEvent
+	_, hasSpec := jsonMap["specversion"].(string)
+	if hasSpec || provider.SCAC == "MSCU" || eventType == domain.DCSABookingCloudEventTypeV2 || eventType == domain.DCSABookingCloudEventTypeLegacy {
+		if hasSpec || eventType != "" {
+			normEvent, decodedNotif, err := domain.DecodeBookingNotification(rawBody)
+			if err != nil {
+				return nil, fmt.Errorf("invalid DCSA booking notification: %w", err)
+			}
+			notif = decodedNotif
+			eventType = normEvent.EventType
+			providerEvtID = &normEvent.EventID
+			isBookingNotif = true
 		}
 	}
+
 	if eventType == "" {
 		eventType = "CARRIER_UPDATE"
 	}
@@ -603,7 +714,33 @@ func (e *CarrierSyncEngine) ProcessWebhook(ctx context.Context, providerCode str
 		return nil, fmt.Errorf("failed to record webhook event: %w", err)
 	}
 
-	// 3. Process tracking / booking payload asynchronously or in pipeline
+	// 3. Process DCSA booking notification synchronously if handler registered
+	if isBookingNotif && e.bookingNotificationHandler != nil {
+		bkgID, bkgErr := e.bookingNotificationHandler(ctx, ci.OrgID, notif)
+		if bkgErr != nil {
+			errStr := bkgErr.Error()
+			status := domain.WebhookStatusFailed
+			if strings.Contains(strings.ToLower(errStr), "no matching booking found") {
+				status = domain.WebhookStatusUnmatched
+			}
+			evt.Status = status
+			evt.ErrorMessage = &errStr
+			_ = e.repo.UpdateWebhookEventStatus(ctx, ci.OrgID, evt.ID, status, &errStr)
+			if status == domain.WebhookStatusUnmatched {
+				return evt, nil
+			}
+			return evt, bkgErr
+		}
+
+		evt.BookingID = &bkgID
+		evt.Status = domain.WebhookStatusProcessed
+		now := time.Now().UTC()
+		evt.ProcessedAt = &now
+		_ = e.repo.UpdateWebhookEventStatus(ctx, ci.OrgID, evt.ID, domain.WebhookStatusProcessed, nil)
+		return evt, nil
+	}
+
+	// 4. Default asynchronous tracking sync pipeline for container/milestone events
 	go func() {
 		bgCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -619,7 +756,7 @@ func (e *CarrierSyncEngine) ProcessWebhook(ctx context.Context, providerCode str
 						break
 					}
 				}
-				if ref != "" {
+				if ref != "" && e.db != nil {
 					var sid int64
 					qSid := `SELECT id FROM shipments WHERE org_id = ? AND (container_number = ? OR booking_number = ? OR mbl_number = ?) LIMIT 1`
 					if e.db.GetContext(bgCtx, &sid, qSid, ci.OrgID, ref, ref, ref) == nil && sid > 0 {

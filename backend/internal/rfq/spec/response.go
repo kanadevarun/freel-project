@@ -444,11 +444,14 @@ type RFQBooking struct {
 	CarrierID                    *string    `json:"carrier_id,omitempty" db:"carrier_id"`
 	CarrierName                  string     `json:"carrier_name" db:"carrier_name"`
 	CarrierSCAC                  *string    `json:"carrier_scac,omitempty" db:"carrier_scac"`
-	CarrierBookingReference      *string    `json:"carrier_booking_reference,omitempty" db:"carrier_booking_reference"`
-	CarrierBookingStatus         *string    `json:"carrier_booking_status,omitempty" db:"carrier_booking_status"`
-	CarrierConfirmationReference *string    `json:"carrier_confirmation_reference,omitempty" db:"carrier_confirmation_reference"`
-	CarrierBookingError          *string    `json:"carrier_booking_error,omitempty" db:"carrier_booking_error"`
-	CarrierBookedAt              *time.Time `json:"carrier_booked_at,omitempty" db:"carrier_booked_at"`
+	CarrierBookingReference        *string    `json:"carrier_booking_reference,omitempty" db:"carrier_booking_reference"`
+	CarrierBookingRequestReference *string    `json:"carrier_booking_request_reference,omitempty" db:"carrier_booking_request_reference"`
+	CarrierBookingStatus           *string    `json:"carrier_booking_status,omitempty" db:"carrier_booking_status"`
+	CarrierAmendmentStatus         *string    `json:"carrier_amendment_status,omitempty" db:"carrier_amendment_status"`
+	CarrierCancellationStatus      *string    `json:"carrier_cancellation_status,omitempty" db:"carrier_cancellation_status"`
+	CarrierConfirmationReference   *string    `json:"carrier_confirmation_reference,omitempty" db:"carrier_confirmation_reference"`
+	CarrierBookingError            *string    `json:"carrier_booking_error,omitempty" db:"carrier_booking_error"`
+	CarrierBookedAt                *time.Time `json:"carrier_booked_at,omitempty" db:"carrier_booked_at"`
 	Status                       string     `json:"status" db:"status"`
 	OriginPort                   string     `json:"origin_port" db:"origin_port"`
 	DestinationPort              string     `json:"destination_port" db:"destination_port"`
@@ -539,11 +542,14 @@ type BookingWorkspaceItem struct {
 	CarrierID                    *string    `json:"carrier_id,omitempty" db:"carrier_id"`
 	CarrierName                  string     `json:"carrier_name" db:"carrier_name"`
 	CarrierSCAC                  *string    `json:"carrier_scac,omitempty" db:"carrier_scac"`
-	CarrierBookingReference      *string    `json:"carrier_booking_reference,omitempty" db:"carrier_booking_reference"`
-	CarrierBookingStatus         *string    `json:"carrier_booking_status,omitempty" db:"carrier_booking_status"`
-	CarrierConfirmationReference *string    `json:"carrier_confirmation_reference,omitempty" db:"carrier_confirmation_reference"`
-	CarrierBookingError          *string    `json:"carrier_booking_error,omitempty" db:"carrier_booking_error"`
-	CarrierBookedAt              *time.Time `json:"carrier_booked_at,omitempty" db:"carrier_booked_at"`
+	CarrierBookingReference        *string    `json:"carrier_booking_reference,omitempty" db:"carrier_booking_reference"`
+	CarrierBookingRequestReference *string    `json:"carrier_booking_request_reference,omitempty" db:"carrier_booking_request_reference"`
+	CarrierBookingStatus           *string    `json:"carrier_booking_status,omitempty" db:"carrier_booking_status"`
+	CarrierAmendmentStatus         *string    `json:"carrier_amendment_status,omitempty" db:"carrier_amendment_status"`
+	CarrierCancellationStatus      *string    `json:"carrier_cancellation_status,omitempty" db:"carrier_cancellation_status"`
+	CarrierConfirmationReference   *string    `json:"carrier_confirmation_reference,omitempty" db:"carrier_confirmation_reference"`
+	CarrierBookingError            *string    `json:"carrier_booking_error,omitempty" db:"carrier_booking_error"`
+	CarrierBookedAt                *time.Time `json:"carrier_booked_at,omitempty" db:"carrier_booked_at"`
 	Status                       string     `json:"status" db:"status"`
 	OriginPort                   string     `json:"origin_port" db:"origin_port"`
 	DestinationPort              string     `json:"destination_port" db:"destination_port"`

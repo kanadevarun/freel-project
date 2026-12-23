@@ -334,6 +334,8 @@ const (
 	BookingStatusRequested           = "REQUESTED"
 	BookingStatusPendingConfirmation = "PENDING_CONFIRMATION"
 	BookingStatusConfirmed           = "CONFIRMED"
+	BookingStatusRejected            = "REJECTED"
+	BookingStatusDeclined            = "DECLINED"
 	BookingStatusCancelled           = "CANCELLED"
 	BookingStatusCompleted           = "COMPLETED"
 )

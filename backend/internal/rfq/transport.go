@@ -325,6 +325,30 @@ func AddBookingsWorkspaceHandlers(
 		encodeAPIResponse,
 		options...,
 	).ServeHTTP)
+
+	// POST /api/v1/bookings/{bookingId}/resolve-submission — Resolve Unknown Carrier Submission State
+	router.With(authMiddleware).Post("/{bookingId:[0-9]+}/resolve-submission", kitHttp.NewServer(
+		endpoints.ResolveUnknownSubmissionEP,
+		decodeResolveUnknownSubmissionRequest,
+		encodeAPIResponse,
+		options...,
+	).ServeHTTP)
+
+	// PUT /api/v1/bookings/{bookingId}/carrier-amend — Amend Carrier Booking (Stage 4.1)
+	router.With(authMiddleware).Put("/{bookingId:[0-9]+}/carrier-amend", kitHttp.NewServer(
+		endpoints.AmendCarrierBookingEP,
+		decodeAmendCarrierBookingRequest,
+		encodeAPIResponse,
+		options...,
+	).ServeHTTP)
+
+	// PATCH /api/v1/bookings/{bookingId}/carrier-cancel — Cancel Carrier Booking (Stage 4.2)
+	router.With(authMiddleware).Patch("/{bookingId:[0-9]+}/carrier-cancel", kitHttp.NewServer(
+		endpoints.CancelCarrierBookingEP,
+		decodeCancelCarrierBookingRequest,
+		encodeAPIResponse,
+		options...,
+	).ServeHTTP)
 }
 
 
@@ -890,6 +914,55 @@ func decodeGetCarrierDocumentsRequest(_ context.Context, r *http.Request) (inter
 	return &spec.GetCarrierDocumentsRequest{
 		BookingID: bookingID,
 	}, nil
+}
+
+func decodeResolveUnknownSubmissionRequest(_ context.Context, r *http.Request) (interface{}, error) {
+	bookingIDStr := chi.URLParam(r, "bookingId")
+	bookingID, err := strconv.ParseInt(bookingIDStr, 10, 64)
+	if err != nil || bookingID <= 0 {
+		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
+	}
+
+	var req spec.ResolveUnknownSubmissionRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		return nil, svcerror.WrapServiceError(svcerror.ErrInvalidArgument, err)
+	}
+	req.BookingID = bookingID
+	return &req, nil
+}
+
+func decodeAmendCarrierBookingRequest(_ context.Context, r *http.Request) (interface{}, error) {
+	bookingIDStr := chi.URLParam(r, "bookingId")
+	bookingID, err := strconv.ParseInt(bookingIDStr, 10, 64)
+	if err != nil || bookingID <= 0 {
+		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
+	}
+
+	var req spec.AmendCarrierBookingRequest
+	if r.ContentLength > 0 {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
+			return nil, svcerror.WrapServiceError(svcerror.ErrInvalidArgument, err)
+		}
+	}
+	req.BookingID = bookingID
+	return &req, nil
+}
+
+func decodeCancelCarrierBookingRequest(_ context.Context, r *http.Request) (interface{}, error) {
+	bookingIDStr := chi.URLParam(r, "bookingId")
+	bookingID, err := strconv.ParseInt(bookingIDStr, 10, 64)
+	if err != nil || bookingID <= 0 {
+		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
+	}
+
+	var req spec.CancelCarrierBookingRequest
+	if r.ContentLength > 0 {
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
+			return nil, svcerror.WrapServiceError(svcerror.ErrInvalidArgument, err)
+		}
+	}
+	req.BookingID = bookingID
+	return &req, nil
 }
 
 

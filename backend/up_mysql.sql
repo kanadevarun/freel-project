@@ -187,10 +187,14 @@ CREATE TABLE IF NOT EXISTS rfqs (
     destination VARCHAR(255),
     incoterms VARCHAR(50),
     target_date DATETIME,
+    sales_assignee_id BIGINT NULL,
+    pricing_assignee_id BIGINT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     CONSTRAINT fk_rfq_org FOREIGN KEY (org_id) REFERENCES organizations(id) ON DELETE CASCADE,
-    CONSTRAINT fk_rfq_cust FOREIGN KEY (customer_id) REFERENCES customers(id)
+    CONSTRAINT fk_rfq_cust FOREIGN KEY (customer_id) REFERENCES customers(id),
+    CONSTRAINT fk_rfq_sales_assignee FOREIGN KEY (sales_assignee_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_rfq_pricing_assignee FOREIGN KEY (pricing_assignee_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS rfq_items (

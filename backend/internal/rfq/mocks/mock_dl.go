@@ -643,6 +643,128 @@ func (mr *MockDatalayerMockRecorder) UpdateCarrierBookingResult(ctx, orgID, book
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateCarrierBookingResult", reflect.TypeOf((*MockDatalayer)(nil).UpdateCarrierBookingResult), ctx, orgID, bookingID, carrierRef, carrierStatus, confirmationRef, carrierError, bookedAt, vesselName, voyageNum, etd, eta, newStatus)
 }
 
+// UpdateCarrierBookingDetails mocks base method.
+func (m *MockDatalayer) UpdateCarrierBookingDetails(ctx context.Context, orgID int32, bookingID int64, requestRef, carrierRef *string, carrierStatus string, amendmentStatus, cancellationStatus, confirmationRef, carrierError *string, bookedAt *time.Time, vesselName, voyageNum *string, etd, eta *time.Time, newStatus string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateCarrierBookingDetails", ctx, orgID, bookingID, requestRef, carrierRef, carrierStatus, amendmentStatus, cancellationStatus, confirmationRef, carrierError, bookedAt, vesselName, voyageNum, etd, eta, newStatus)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+func (mr *MockDatalayerMockRecorder) UpdateCarrierBookingDetails(ctx, orgID, bookingID, requestRef, carrierRef, carrierStatus, amendmentStatus, cancellationStatus, confirmationRef, carrierError, bookedAt, vesselName, voyageNum, etd, eta, newStatus any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateCarrierBookingDetails", reflect.TypeOf((*MockDatalayer)(nil).UpdateCarrierBookingDetails), ctx, orgID, bookingID, requestRef, carrierRef, carrierStatus, amendmentStatus, cancellationStatus, confirmationRef, carrierError, bookedAt, vesselName, voyageNum, etd, eta, newStatus)
+}
+
+// SetBookingSubmitting mocks base method.
+func (m *MockDatalayer) SetBookingSubmitting(ctx context.Context, orgID int32, bookingID int64) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetBookingSubmitting", ctx, orgID, bookingID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+func (mr *MockDatalayerMockRecorder) SetBookingSubmitting(ctx, orgID, bookingID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBookingSubmitting", reflect.TypeOf((*MockDatalayer)(nil).SetBookingSubmitting), ctx, orgID, bookingID)
+}
+
+// SetBookingAmending mocks base method.
+func (m *MockDatalayer) SetBookingAmending(ctx context.Context, orgID int32, bookingID int64) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetBookingAmending", ctx, orgID, bookingID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+func (mr *MockDatalayerMockRecorder) SetBookingAmending(ctx, orgID, bookingID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBookingAmending", reflect.TypeOf((*MockDatalayer)(nil).SetBookingAmending), ctx, orgID, bookingID)
+}
+
+// UpdateCarrierBookingAmendment mocks base method.
+func (m *MockDatalayer) UpdateCarrierBookingAmendment(ctx context.Context, orgID int32, bookingID int64, amendmentStatus string, amendmentError *string, actor, activityDesc string, userID int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateCarrierBookingAmendment", ctx, orgID, bookingID, amendmentStatus, amendmentError, actor, activityDesc, userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+func (mr *MockDatalayerMockRecorder) UpdateCarrierBookingAmendment(ctx, orgID, bookingID, amendmentStatus, amendmentError, actor, activityDesc, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateCarrierBookingAmendment", reflect.TypeOf((*MockDatalayer)(nil).UpdateCarrierBookingAmendment), ctx, orgID, bookingID, amendmentStatus, amendmentError, actor, activityDesc, userID)
+}
+
+// SetBookingCancelling mocks base method.
+func (m *MockDatalayer) SetBookingCancelling(ctx context.Context, orgID int32, bookingID int64) (bool, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SetBookingCancelling", ctx, orgID, bookingID)
+	ret0, _ := ret[0].(bool)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+func (mr *MockDatalayerMockRecorder) SetBookingCancelling(ctx, orgID, bookingID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetBookingCancelling", reflect.TypeOf((*MockDatalayer)(nil).SetBookingCancelling), ctx, orgID, bookingID)
+}
+
+// UpdateCarrierBookingCancellation mocks base method.
+func (m *MockDatalayer) UpdateCarrierBookingCancellation(ctx context.Context, orgID int32, bookingID int64, cancellationStatus string, cancellationError *string, actor, activityDesc string, userID int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UpdateCarrierBookingCancellation", ctx, orgID, bookingID, cancellationStatus, cancellationError, actor, activityDesc, userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+func (mr *MockDatalayerMockRecorder) UpdateCarrierBookingCancellation(ctx, orgID, bookingID, cancellationStatus, cancellationError, actor, activityDesc, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UpdateCarrierBookingCancellation", reflect.TypeOf((*MockDatalayer)(nil).UpdateCarrierBookingCancellation), ctx, orgID, bookingID, cancellationStatus, cancellationError, actor, activityDesc, userID)
+}
+
+// ResolveUnknownSubmissionTx mocks base method.
+func (m *MockDatalayer) ResolveUnknownSubmissionTx(ctx context.Context, orgID int32, bookingID int64, requestRef, carrierRef *string, carrierStatus string, internalStatus string, carrierError *string, bookedAt *time.Time, actor, activityDesc string, userID int64) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ResolveUnknownSubmissionTx", ctx, orgID, bookingID, requestRef, carrierRef, carrierStatus, internalStatus, carrierError, bookedAt, actor, activityDesc, userID)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+func (mr *MockDatalayerMockRecorder) ResolveUnknownSubmissionTx(ctx, orgID, bookingID, requestRef, carrierRef, carrierStatus, internalStatus, carrierError, bookedAt, actor, activityDesc, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ResolveUnknownSubmissionTx", reflect.TypeOf((*MockDatalayer)(nil).ResolveUnknownSubmissionTx), ctx, orgID, bookingID, requestRef, carrierRef, carrierStatus, internalStatus, carrierError, bookedAt, actor, activityDesc, userID)
+}
+
+// FindBookingsByCarrierReference mocks base method.
+func (m *MockDatalayer) FindBookingsByCarrierReference(ctx context.Context, orgID int32, carrierBookingRef, carrierBookingRequestRef, bookingChannelRef string) ([]spec.RFQBooking, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "FindBookingsByCarrierReference", ctx, orgID, carrierBookingRef, carrierBookingRequestRef, bookingChannelRef)
+	ret0, _ := ret[0].([]spec.RFQBooking)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+func (mr *MockDatalayerMockRecorder) FindBookingsByCarrierReference(ctx, orgID, carrierBookingRef, carrierBookingRequestRef, bookingChannelRef any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "FindBookingsByCarrierReference", reflect.TypeOf((*MockDatalayer)(nil).FindBookingsByCarrierReference), ctx, orgID, carrierBookingRef, carrierBookingRequestRef, bookingChannelRef)
+}
+
+// ApplyCarrierWebhookBookingUpdate mocks base method.
+func (m *MockDatalayer) ApplyCarrierWebhookBookingUpdate(ctx context.Context, orgID int32, bookingID int64, carrierRef *string, carrierStatus, amendmentStatus, cancellationStatus *string, internalStatus, activityAction, activityDetail, actor string) error {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ApplyCarrierWebhookBookingUpdate", ctx, orgID, bookingID, carrierRef, carrierStatus, amendmentStatus, cancellationStatus, internalStatus, activityAction, activityDetail, actor)
+	ret0, _ := ret[0].(error)
+	return ret0
+}
+
+func (mr *MockDatalayerMockRecorder) ApplyCarrierWebhookBookingUpdate(ctx, orgID, bookingID, carrierRef, carrierStatus, amendmentStatus, cancellationStatus, internalStatus, activityAction, activityDetail, actor any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApplyCarrierWebhookBookingUpdate", reflect.TypeOf((*MockDatalayer)(nil).ApplyCarrierWebhookBookingUpdate), ctx, orgID, bookingID, carrierRef, carrierStatus, amendmentStatus, cancellationStatus, internalStatus, activityAction, activityDetail, actor)
+}
+
+
 
 
 

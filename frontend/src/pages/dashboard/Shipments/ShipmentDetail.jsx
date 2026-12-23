@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import ManualUpdatePanel from './ManualUpdatePanel';
@@ -9,7 +9,7 @@ import CustomDropdown from './CustomDropdown';
 import ExceptionResolutionDrawer from '../../../components/autonomy/ExceptionResolutionDrawer';
 import api from '../../../services/api';
 import { shipmentService } from '../../../services/shipmentService';
-import SHCBadge, { detectSHCCode } from '../../../components/common/SHCBadge';
+import SHCBadge from '../../../components/common/SHCBadge';
 import {
   Ship,
   Package,
@@ -23,16 +23,13 @@ import {
   ExternalLink,
   RefreshCw,
   Zap,
-  MoreVertical,
   ChevronDown,
   Clock,
   FileText,
   DollarSign,
   ShieldAlert,
-  Info,
   Check,
   AlertCircle,
-  Radio,
   Activity
 } from 'lucide-react';
 import './Shipments.css';
@@ -60,8 +57,6 @@ export default function ShipmentDetail() {
   // Header Dropdown State
   const [headerMenuOpen, setHeaderMenuOpen] = useState(false);
   const menuRef = useRef(null);
-  const rightColRef = useRef(null);
-  const [canScrollRightMore, setCanScrollRightMore] = useState(false);
 
   // Exception Interaction States
   const [resolvingExcId, setResolvingExcId] = useState(null);
@@ -87,34 +82,6 @@ export default function ShipmentDetail() {
   const [submittingClosure, setSubmittingClosure] = useState(false);
   const [runningDiagnostics, setRunningDiagnostics] = useState(false);
 
-  // Check if right column has more to scroll
-  const checkRightColScroll = () => {
-    const el = rightColRef.current;
-    if (!el) return;
-    const isScrollable = el.scrollHeight > el.clientHeight + 10;
-    const isAtBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 25;
-    setCanScrollRightMore(isScrollable && !isAtBottom);
-  };
-
-  useEffect(() => {
-    // Initial and periodic check on render
-    const timer = setTimeout(checkRightColScroll, 100);
-    window.addEventListener('resize', checkRightColScroll);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener('resize', checkRightColScroll);
-    };
-  }, [shipment, trackingSummary, exceptions]);
-
-  const handleScrollRightColToBottom = () => {
-    if (rightColRef.current) {
-      rightColRef.current.scrollTo({
-        top: rightColRef.current.scrollHeight,
-        behavior: 'smooth'
-      });
-    }
-  };
-
   // Close dropdown on outside click
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -125,6 +92,44 @@ export default function ShipmentDetail() {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  const fetchShipmentDetails = async (isInitial = false) => {
+    try {
+      if (isInitial || !shipment) {
+        setLoading(true);
+      }
+      setError(null);
+      const resData = await api.get(`/api/v1/shipments/${id}`);
+      if (resData) {
+        const targetShipment = resData.shipment || (resData.id ? resData : (resData.data?.shipment || resData.data));
+        setShipment(targetShipment || null);
+        setMilestones(resData.milestones || targetShipment?.milestones || resData.data?.milestones || []);
+        setExceptions(resData.exceptions || targetShipment?.exceptions || resData.data?.exceptions || []);
+
+        try {
+          const trackSummary = await api.get(`/api/v1/shipments/${id}/tracking`);
+          setTrackingSummary(trackSummary?.data || trackSummary);
+        } catch (tErr) {
+          console.error("Failed to load tracking summary:", tErr);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to fetch shipment details:', err);
+      if (!shipment) {
+        setError(err.message || 'Access denied or resource not found.');
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const isDev = import.meta.env.DEV || window.location.hostname === 'localhost';
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    fetchShipmentDetails(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
   const handleOpenMilestoneForm = (m) => {
     setActiveMilestoneForm(m);
@@ -159,42 +164,6 @@ export default function ShipmentDetail() {
     }
   };
 
-  const isDev = import.meta.env.DEV || window.location.hostname === 'localhost';
-
-  useEffect(() => {
-    fetchShipmentDetails(true);
-  }, [id]);
-
-  const fetchShipmentDetails = async (isInitial = false) => {
-    try {
-      if (isInitial || !shipment) {
-        setLoading(true);
-      }
-      setError(null);
-      const resData = await api.get(`/api/v1/shipments/${id}`);
-      if (resData) {
-        const targetShipment = resData.shipment || (resData.id ? resData : (resData.data?.shipment || resData.data));
-        setShipment(targetShipment || null);
-        setMilestones(resData.milestones || targetShipment?.milestones || resData.data?.milestones || []);
-        setExceptions(resData.exceptions || targetShipment?.exceptions || resData.data?.exceptions || []);
-
-        try {
-          const trackSummary = await api.get(`/api/v1/shipments/${id}/tracking`);
-          setTrackingSummary(trackSummary?.data || trackSummary);
-        } catch (tErr) {
-          console.error("Failed to load tracking summary:", tErr);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to fetch shipment details:', err);
-      if (!shipment) {
-        setError(err.message || 'Access denied or resource not found.');
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleAcknowledgeException = async (excId) => {
     try {
       await api.post(`/api/v1/shipments/${id}/exceptions/${excId}/acknowledge`);
@@ -206,8 +175,8 @@ export default function ShipmentDetail() {
     }
   };
 
-  const handleResolveExceptionSubmit = async (e, excId) => {
-    e.preventDefault();
+  const handleResolveException = async (excId, e = null) => {
+    if (e?.preventDefault) e.preventDefault();
     if (!resolutionNotesInput.trim()) {
       toast.error('Please enter resolution notes to document actions taken.');
       return;
@@ -307,12 +276,12 @@ export default function ShipmentDetail() {
     try {
       setSyncingTracking(true);
       const res = await shipmentService.refreshShipmentTracking(id);
-      const resultData = res?.data?.data || res?.data;
-      if (resultData?.message) {
+      const syncResult = res?.data?.data || res?.data || res;
+      if (syncResult?.message) {
         setSyncFeedback({
-          message: resultData.message,
-          success: resultData.success,
-          usedFallback: resultData.used_fallback,
+          message: syncResult.message,
+          success: syncResult.success,
+          usedFallback: syncResult.used_fallback,
         });
         setTimeout(() => setSyncFeedback(null), 5000);
       }
@@ -444,14 +413,6 @@ export default function ShipmentDetail() {
     return { code: cleanCode, name: '', country: '', flag: '📍', fullName: cleanCode };
   };
 
-  const formatPort = (portCode) => {
-    if (!portCode) return '—';
-    const clean = portCode.toUpperCase();
-    const info = PORT_INFO_MAP[clean];
-    if (info) return `${clean} · ${info.name}`;
-    return clean;
-  };
-
   const formatDate = (dateStr) => {
     if (!dateStr) return '—';
     try {
@@ -528,7 +489,7 @@ export default function ShipmentDetail() {
   const containers = Array.isArray(shipment.container_numbers)
     ? shipment.container_numbers
     : typeof shipment.container_numbers === 'string'
-      ? (() => { try { return JSON.parse(shipment.container_numbers); } catch { return shipment.container_numbers ? [shipment.container_numbers] : []; } })()
+      ? (() => { try { return JSON.parse(shipment.container_numbers); } catch { return shipment.container_numbers ? shipment.container_numbers.split(',').map(s => s.trim()).filter(Boolean) : []; } })()
       : [];
 
   const containerCount = containers.length;
@@ -734,7 +695,7 @@ export default function ShipmentDetail() {
                 )}
                 {shipment.carrier_scac && (
                   <span className="sd-meta-chip sd-chip-carrier">
-                    <Ship size={12} /> Carrier: <strong>{shipment.carrier_scac}</strong>
+                    <Ship size={12} /> Carrier: <strong>{shipment.carrier_name ? `${shipment.carrier_name} (${shipment.carrier_scac})` : shipment.carrier_scac}</strong>
                   </span>
                 )}
                 <span className="sd-meta-chip sd-chip-date">
@@ -2063,7 +2024,7 @@ export default function ShipmentDetail() {
         isOpen={!!selectedExceptionForResolution}
         onClose={() => setSelectedExceptionForResolution(null)}
         onActionExecuted={() => {
-          fetchShipmentData();
+          fetchShipmentDetails(false);
         }}
       />
     </div>

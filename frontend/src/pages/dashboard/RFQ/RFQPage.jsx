@@ -19,6 +19,7 @@ export default function RFQPage() {
   const [activeTab, setActiveTab] = useState('ALL');
   const [showBuilder, setShowBuilder] = useState(false);
   const [selectedPricingRfq, setSelectedPricingRfq] = useState(null);
+  const [routePrefillData, setRoutePrefillData] = useState(null);
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -55,6 +56,29 @@ export default function RFQPage() {
     const paramPricingRfq = searchParams.get('pricingRfq') || searchParams.get('openPricing');
     if (paramPricingRfq) {
       setSelectedPricingRfq({ id: parseInt(paramPricingRfq, 10), rfq_number: `RFQ-${paramPricingRfq}` });
+    }
+    if (searchParams.get('prefillRoute') === 'true') {
+      const origin = searchParams.get('origin') || '';
+      const dest = searchParams.get('destination') || '';
+      const vessel = searchParams.get('vessel_name') || '';
+      const voyage = searchParams.get('voyage_number') || '';
+      const service = searchParams.get('service_code') || '';
+      const transitDays = searchParams.get('transit_time_days') || '';
+      const etd = searchParams.get('etd') || '';
+      const eta = searchParams.get('eta') || '';
+
+      setRoutePrefillData({
+        origin,
+        destination: dest,
+        vessel,
+        voyage,
+        service,
+        transitDays,
+        etd,
+        eta,
+        notes: `Prefilled from MSC Commercial Schedules:\nCarrier: MSC (MSCU)\nVessel: ${vessel} | Voyage: ${voyage} | Service: ${service}\nETD: ${etd} | ETA: ${eta} | Transit: ${transitDays} days\nNotice: Indicative schedule subject to space and booking confirmation.`,
+      });
+      setShowBuilder(true);
     }
   }, [navigate]);
 
@@ -420,9 +444,14 @@ export default function RFQPage() {
       {/* RFQ Builder Modal */}
       {showBuilder && (
         <RFQBuilder
-          onClose={() => setShowBuilder(false)}
+          initialData={routePrefillData}
+          onClose={() => {
+            setShowBuilder(false);
+            setRoutePrefillData(null);
+          }}
           onSuccess={() => {
             setShowBuilder(false);
+            setRoutePrefillData(null);
             fetchRFQs();
           }}
         />

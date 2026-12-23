@@ -1,13 +1,18 @@
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useContext } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   Ship, Zap, ShieldCheck, RefreshCw, ArrowRight, Anchor, MapPin, 
   Package, FileText, CheckCircle2, Clock, AlertCircle, Info, Lock, 
   Globe, ExternalLink, Sliders, ChevronRight, Check, Copy, Calendar,
-  Scale, Box, ArrowUpRight, CheckCheck, Truck, Navigation
+  Scale, Box, ArrowUpRight, CheckCheck, Truck, Navigation, FileEdit, Ban
 } from 'lucide-react';
 import bookingService from '../../../services/bookingService';
+import { RBACContext } from '../../../context/RBACContext';
 import CarrierDocumentsCard from './CarrierDocumentsCard';
+import BookingLifecycleCard from './BookingLifecycleCard';
+import CarrierReferencesCard from './CarrierReferencesCard';
+import AmendBookingModal from './AmendBookingModal';
+import CancelBookingModal from './CancelBookingModal';
 import ShippingInstructionsModal from '../Documents/components/ShippingInstructionsModal';
 import './BookingDetailPage.css';
 import './BookingsPage.css';
@@ -51,6 +56,23 @@ export default function BookingDetailPage() {
   const [autoProvisionTracking, setAutoProvisionTracking] = useState(true);
   const [submittingCarrierBook, setSubmittingCarrierBook] = useState(false);
   const [syncingCarrier, setSyncingCarrier] = useState(false);
+
+  // Operational Recovery for Uncertain Submission (SUBMISSION_UNKNOWN)
+  const [isResolveModalOpen, setIsResolveModalOpen] = useState(false);
+  const [resolutionType, setResolutionType] = useState('NOT_ACCEPTED_BY_CARRIER');
+  const [resolutionRef, setResolutionRef] = useState('');
+  const [resolutionNotes, setResolutionNotes] = useState('');
+  const [resolvingSubmission, setResolvingSubmission] = useState(false);
+
+  // Phase 4.4: Carrier Booking Amendment & Cancellation State
+  const [isAmendModalOpen, setIsAmendModalOpen] = useState(false);
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false);
+
+  // RBAC Permission Resolution
+  const rbac = useContext(RBACContext);
+  const isAuthorizedOperator = rbac?.hasAnyRole
+    ? rbac.hasAnyRole(['SUPER_ADMIN', 'ADMIN', 'OPERATIONS', 'LOGISTICS_OPERATOR', 'LOGISTICS_COORDINATOR', 'MANAGER'])
+    : true;
 
   // Timeline Scroll & Interaction State
   const [isTimelineScrolledEnd, setIsTimelineScrolledEnd] = useState(false);
@@ -124,6 +146,26 @@ export default function BookingDetailPage() {
       alert(err.response?.data?.error?.message || 'Failed to sync carrier booking status.');
     } finally {
       setSyncingCarrier(false);
+    }
+  };
+
+  const handleResolveSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      setResolvingSubmission(true);
+      await bookingService.resolveUnknownSubmission(bookingId, {
+        resolution: resolutionType,
+        reference: resolutionType === 'CONFIRMED_BY_CARRIER' ? resolutionRef.trim() : null,
+        notes: resolutionNotes.trim(),
+      });
+      setIsResolveModalOpen(false);
+      setResolutionRef('');
+      setResolutionNotes('');
+      await loadBookingDetail();
+    } catch (err) {
+      alert(err.response?.data?.error?.message || 'Failed to resolve submission state.');
+    } finally {
+      setResolvingSubmission(false);
     }
   };
 
@@ -379,30 +421,58 @@ export default function BookingDetailPage() {
             {booking.carrier_booking_reference ? (
               <div className="carrier-stream-badge">
                 <span className="live-indicator-dot"></span>
-                <span>Carrier EDI Allotment: <strong>{booking.carrier_booking_reference}</strong></span>
+                <span>Carrier Booking Ref: <strong>{booking.carrier_booking_reference}</strong></span>
+              </div>
+            ) : booking.carrier_booking_request_reference ? (
+              <div className="carrier-stream-badge" style={{ background: '#fef3c7', color: '#92400e', borderColor: '#fcd34d' }}>
+                <Clock size={13} />
+                <span>Awaiting Carrier Intake (Req Ref: <strong>{booking.carrier_booking_request_reference}</strong>)</span>
+              </div>
+            ) : booking.carrier_booking_status === 'SUBMISSION_UNKNOWN' ? (
+              <div className="carrier-stream-badge" style={{ background: '#fee2e2', color: '#991b1b', borderColor: '#fca5a5' }}>
+                <AlertCircle size={13} />
+                <span>Submission Outcome Unknown (Carrier Verification Required)</span>
+              </div>
+            ) : booking.carrier_booking_status === 'SUBMITTING' ? (
+              <div className="carrier-stream-badge" style={{ background: '#eff6ff', color: '#1d4ed8', borderColor: '#bfdbfe' }}>
+                <RefreshCw size={13} className="animate-spin" />
+                <span>Carrier Submission in Progress...</span>
               </div>
             ) : (
               <div className="carrier-stream-badge neutral">
                 <Zap size={13} />
-                <span>Carrier Direct DCSA API Ready</span>
+                <span>Carrier Direct DCSA API Ready (Not Submitted)</span>
               </div>
             )}
           </div>
 
           <div className="booking-header-actions">
             {/* Live Carrier Direct API Submission */}
-            {(!booking.carrier_booking_reference || booking.carrier_booking_status === 'REJECTED') && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED' && (
+            {(!booking.carrier_booking_reference && !booking.carrier_booking_request_reference && booking.carrier_booking_status !== 'SUBMISSION_UNKNOWN' && booking.carrier_booking_status !== 'SUBMITTING' && booking.carrier_booking_status !== 'AWAITING_CARRIER_INTAKE' && booking.carrier_booking_status !== 'PENDING_CONFIRMATION' && booking.status !== 'CONFIRMED' && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED') && (
               <button
                 className="btn-detail-action"
                 style={{ background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)', color: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 onClick={handleOpenCarrierBookModal}
+                disabled={submittingCarrierBook}
               >
                 <Zap size={14} /> Book with Carrier (Direct API)
               </button>
             )}
 
-            {/* Live Carrier Sync Button */}
-            {booking.carrier_booking_reference && (
+            {/* Allow retry if carrier rejected or declined */}
+            {(booking.carrier_booking_status === 'REJECTED' || booking.carrier_booking_status === 'DECLINED') && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED' && (
+              <button
+                className="btn-detail-action"
+                style={{ background: '#dc2626', color: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                onClick={handleOpenCarrierBookModal}
+                disabled={submittingCarrierBook}
+              >
+                <RefreshCw size={14} /> Retry Carrier Booking
+              </button>
+            )}
+
+            {/* Live Carrier Sync Button (only available when carrier reference or request reference exists) */}
+            {(booking.carrier_booking_reference || booking.carrier_booking_request_reference) && (
               <button
                 className="btn-refresh"
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: 600 }}
@@ -412,6 +482,44 @@ export default function BookingDetailPage() {
               >
                 <RefreshCw size={14} className={syncingCarrier ? 'animate-spin' : ''} />
                 <span>{syncingCarrier ? 'Syncing...' : 'Sync Carrier Booking'}</span>
+              </button>
+            )}
+
+            {/* Resolve Unknown Submission Action (RBAC Protected) */}
+            {isAuthorizedOperator && booking.carrier_booking_status === 'SUBMISSION_UNKNOWN' && (
+              <button
+                type="button"
+                className="btn-detail-action"
+                style={{ background: '#b45309', color: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                onClick={() => setIsResolveModalOpen(true)}
+              >
+                <ShieldCheck size={14} /> Resolve Submission
+              </button>
+            )}
+
+            {/* Amend Carrier Booking Action (RBAC Protected) */}
+            {isAuthorizedOperator && (booking.carrier_booking_reference || booking.carrier_booking_request_reference) && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED' && booking.carrier_amendment_status !== 'AMENDMENT_UNKNOWN' && (
+              <button
+                type="button"
+                className="btn-detail-action"
+                style={{ background: '#2563eb', color: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                onClick={() => setIsAmendModalOpen(true)}
+                title="Submit booking amendment to carrier (PUT)"
+              >
+                <FileEdit size={14} /> Amend Booking
+              </button>
+            )}
+
+            {/* Cancel Carrier Booking Action (RBAC Protected) */}
+            {isAuthorizedOperator && (booking.carrier_booking_reference || booking.carrier_booking_request_reference) && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED' && booking.carrier_cancellation_status !== 'CANCELLATION_CONFIRMED' && (
+              <button
+                type="button"
+                className="btn-detail-action"
+                style={{ background: '#dc2626', color: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                onClick={() => setIsCancelModalOpen(true)}
+                title="Submit cancellation request to carrier (PATCH)"
+              >
+                <Ban size={14} /> Cancel Booking
               </button>
             )}
 
@@ -454,13 +562,13 @@ export default function BookingDetailPage() {
               </Link>
             )}
 
-            {booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED' && (
+            {isAuthorizedOperator && booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED' && (
               <button
                 className="btn-refresh"
                 style={{ color: '#b91c1c', borderColor: '#fecaca', background: '#fff' }}
                 onClick={() => handleOpenStatusModal('CANCELLED')}
               >
-                Cancel Booking
+                Cancel (Internal)
               </button>
             )}
           </div>
@@ -533,6 +641,10 @@ export default function BookingDetailPage() {
         </div>
       </div>
 
+      {/* ── PHASE 4.4: DEDICATED CARRIER LIFECYCLE & REFERENCES ── */}
+      <BookingLifecycleCard booking={booking} />
+      <CarrierReferencesCard booking={booking} />
+
       {/* ── TWO-COLUMN INTERACTIVE DETAIL WORKSPACE ── */}
       <div className="booking-detail-grid">
         {/* LEFT COLUMN: Carrier & Voyage Particulars + Documents */}
@@ -554,51 +666,145 @@ export default function BookingDetailPage() {
               </div>
             </div>
 
-            {/* Live Carrier Integration Confirmation Block */}
-            {booking.carrier_booking_reference && (
+            {/* Live Carrier Integration Confirmation / Pending Block */}
+            {(booking.carrier_booking_reference || booking.carrier_booking_request_reference || booking.carrier_booking_status) && (
               <div className="carrier-edi-card">
                 <div className="edi-card-left">
                   <div className="edi-header-tag">
-                    <span className="live-indicator-dot"></span>
-                    <span>Carrier Direct API Confirmation</span>
+                    {booking.carrier_booking_status === 'CONFIRMED' ? (
+                      <>
+                        <span className="live-indicator-dot"></span>
+                        <span>Carrier Direct API Confirmed</span>
+                      </>
+                    ) : booking.carrier_booking_status === 'AWAITING_CARRIER_INTAKE' ? (
+                      <>
+                        <Clock size={14} style={{ color: '#d97706' }} />
+                        <span style={{ color: '#b45309' }}>Awaiting Carrier Intake (Asynchronous)</span>
+                      </>
+                    ) : booking.carrier_booking_status === 'PENDING_CONFIRMATION' ? (
+                      <>
+                        <Clock size={14} style={{ color: '#2563eb' }} />
+                        <span style={{ color: '#1d4ed8' }}>Carrier Pending Confirmation</span>
+                      </>
+                    ) : booking.carrier_booking_status === 'SUBMISSION_UNKNOWN' ? (
+                      <>
+                        <AlertCircle size={14} style={{ color: '#dc2626' }} />
+                        <span style={{ color: '#dc2626' }}>Carrier Submission Outcome Unknown</span>
+                      </>
+                    ) : booking.carrier_booking_status === 'REJECTED' || booking.carrier_booking_status === 'DECLINED' ? (
+                      <>
+                        <AlertCircle size={14} style={{ color: '#dc2626' }} />
+                        <span style={{ color: '#dc2626' }}>Carrier Booking Rejected</span>
+                      </>
+                    ) : booking.carrier_booking_status === 'SUBMITTING' ? (
+                      <>
+                        <RefreshCw size={14} className="animate-spin" style={{ color: '#2563eb' }} />
+                        <span style={{ color: '#1d4ed8' }}>Carrier Submission In Progress</span>
+                      </>
+                    ) : (
+                      <>
+                        <Zap size={14} style={{ color: '#64748b' }} />
+                        <span>Carrier Direct API Status</span>
+                      </>
+                    )}
                   </div>
-                  <div className="edi-ref-row">
-                    <span className="edi-ref-code">{booking.carrier_booking_reference}</span>
-                    <button
-                      type="button"
-                      className="btn-copy-inline"
-                      onClick={() => handleCopy(booking.carrier_booking_reference, 'carrier_ref')}
-                      title="Copy carrier reference"
-                    >
-                      {copiedKey === 'carrier_ref' ? <Check size={12} color="#16a34a" /> : <Copy size={12} />}
-                      <span>{copiedKey === 'carrier_ref' ? 'Copied' : 'Copy'}</span>
-                    </button>
-                  </div>
+
+                  {booking.carrier_booking_reference && (
+                    <div className="edi-ref-row">
+                      <div>
+                        <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 500 }}>Confirmed Booking Reference</span>
+                        <span className="edi-ref-code">{booking.carrier_booking_reference}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-copy-inline"
+                        onClick={() => handleCopy(booking.carrier_booking_reference, 'carrier_ref')}
+                        title="Copy confirmed carrier reference"
+                      >
+                        {copiedKey === 'carrier_ref' ? <Check size={12} color="#16a34a" /> : <Copy size={12} />}
+                        <span>{copiedKey === 'carrier_ref' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {booking.carrier_booking_request_reference && (
+                    <div className="edi-ref-row" style={{ marginTop: booking.carrier_booking_reference ? '6px' : '0' }}>
+                      <div>
+                        <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 500 }}>Carrier Request Reference (Intake)</span>
+                        <span className="edi-ref-code" style={{ background: '#f1f5f9', color: '#334155' }}>{booking.carrier_booking_request_reference}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-copy-inline"
+                        onClick={() => handleCopy(booking.carrier_booking_request_reference, 'request_ref')}
+                        title="Copy carrier request reference"
+                      >
+                        {copiedKey === 'request_ref' ? <Check size={12} color="#16a34a" /> : <Copy size={12} />}
+                        <span>{copiedKey === 'request_ref' ? 'Copied' : 'Copy'}</span>
+                      </button>
+                    </div>
+                  )}
+
                   <div className="edi-meta-row">
-                    <span>Carrier Status: <strong>{booking.carrier_booking_status || 'CONFIRMED'}</strong></span>
+                    <span>Internal Status: <strong>{booking.status || 'DRAFT'}</strong></span>
+                    <span>• Carrier Status: <strong>{booking.carrier_booking_status || 'NOT_SUBMITTED'}</strong></span>
+                    {booking.carrier_amendment_status && (
+                      <span>• Amendment Status: <strong>{booking.carrier_amendment_status}</strong></span>
+                    )}
                     {booking.carrier_confirmation_reference && (
                       <span>• Allotment: <strong>{booking.carrier_confirmation_reference}</strong></span>
                     )}
                     {booking.carrier_booked_at && (
-                      <span>• Confirmed: {new Date(booking.carrier_booked_at).toLocaleDateString()}</span>
+                      <span>• Booked: {new Date(booking.carrier_booked_at).toLocaleDateString()}</span>
                     )}
+                    {booking.updated_at && (
+                      <span>• Last Sync: {new Date(booking.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                    )}
+                  </div>
+                </div>
+                {(booking.carrier_booking_reference || booking.carrier_booking_request_reference) && (
+                  <button
+                    type="button"
+                    className="btn-refresh"
+                    style={{ background: '#ffffff', color: '#15803d', borderColor: '#86efac', fontWeight: 600, fontSize: '0.8rem', padding: '6px 12px' }}
+                    onClick={handleSyncCarrier}
+                    disabled={syncingCarrier}
+                  >
+                    <RefreshCw size={13} className={syncingCarrier ? 'animate-spin' : ''} />
+                    <span>{syncingCarrier ? 'Syncing...' : 'Sync Allocation'}</span>
+                  </button>
+                )}
+              </div>
+            )}
+
+            {/* SUBMISSION_UNKNOWN Recovery Banner */}
+            {booking.carrier_booking_status === 'SUBMISSION_UNKNOWN' && (
+              <div className="carrier-error-banner" style={{ background: '#fffbeb', borderColor: '#fde68a' }}>
+                <div>
+                  <div className="carrier-error-tag" style={{ color: '#b45309' }}>
+                    <AlertCircle size={14} />
+                    <span>Submission Outcome Unknown (Network Timeout)</span>
+                  </div>
+                  <div className="carrier-error-msg" style={{ color: '#78350f', fontWeight: 600 }}>
+                    Submission outcome unknown. MSC may have received this booking, but LogisticsHQ did not receive the response. Do not submit again until the original request has been verified.
+                  </div>
+                  <div style={{ fontSize: '0.8rem', color: '#92400e', marginTop: '6px' }}>
+                    The MSC DCSA API requires an official MSC request reference or booking reference for automated GET lookup. Because the dispatch timed out before receiving that reference, automated lookup cannot be performed. An authorized operator must check the MSC portal or contact support and submit an auditable resolution below.
                   </div>
                 </div>
                 <button
                   type="button"
-                  className="btn-refresh"
-                  style={{ background: '#ffffff', color: '#15803d', borderColor: '#86efac', fontWeight: 600, fontSize: '0.8rem', padding: '6px 12px' }}
-                  onClick={handleSyncCarrier}
-                  disabled={syncingCarrier}
+                  className="btn-detail-action"
+                  style={{ background: '#b45309', color: '#ffffff', fontSize: '0.8rem', padding: '8px 14px', whiteSpace: 'nowrap' }}
+                  onClick={() => setIsResolveModalOpen(true)}
                 >
-                  <RefreshCw size={13} className={syncingCarrier ? 'animate-spin' : ''} />
-                  <span>{syncingCarrier ? 'Syncing...' : 'Sync Allocation'}</span>
+                  <ShieldCheck size={13} /> Resolve Submission
                 </button>
               </div>
             )}
 
             {/* Carrier Rejection / Error Alert */}
-            {booking.carrier_booking_error && (
+            {booking.carrier_booking_error && booking.carrier_booking_status !== 'SUBMISSION_UNKNOWN' && (
               <div className="carrier-error-banner">
                 <div>
                   <div className="carrier-error-tag">
@@ -797,9 +1003,9 @@ export default function BookingDetailPage() {
                 <ExternalLink size={18} className="card-title-icon" />
                 <span>Commercial Upstream Quotation</span>
               </h3>
-              {commercial_quote && (
+              {commercial_quote?.margin_percent != null && (
                 <span className="margin-pill-vibrant">
-                  +{commercial_quote.margin_percent.toFixed(1)}% Margin
+                  +{Number(commercial_quote.margin_percent).toFixed(1)}% Margin
                 </span>
               )}
             </div>
@@ -834,20 +1040,20 @@ export default function BookingDetailPage() {
                   <div className="financial-trio-grid">
                     <div className="fin-metric-tile buy">
                       <span className="fin-label">Carrier Buy Rate</span>
-                      <strong className="fin-val">${commercial_quote.buy_price.toLocaleString()}</strong>
-                      <span className="fin-cur">{commercial_quote.currency} Direct Buy</span>
+                      <strong className="fin-val">${(commercial_quote.buy_price ?? 0).toLocaleString()}</strong>
+                      <span className="fin-cur">{commercial_quote.currency || 'USD'} Direct Buy</span>
                     </div>
 
                     <div className="fin-metric-tile sell">
                       <span className="fin-label">Customer Sell Price</span>
-                      <strong className="fin-val">${commercial_quote.sell_price.toLocaleString()}</strong>
-                      <span className="fin-cur">{commercial_quote.currency} Quoted Sell</span>
+                      <strong className="fin-val">${(commercial_quote.sell_price ?? 0).toLocaleString()}</strong>
+                      <span className="fin-cur">{commercial_quote.currency || 'USD'} Quoted Sell</span>
                     </div>
 
                     <div className="fin-metric-tile profit">
                       <span className="fin-label">Net Profit Margin</span>
-                      <strong className="fin-val">+${commercial_quote.margin_amount.toLocaleString()}</strong>
-                      <span className="fin-cur">{commercial_quote.margin_percent.toFixed(1)}% Yield</span>
+                      <strong className="fin-val">+${(commercial_quote.margin_amount ?? Math.max(0, (commercial_quote.sell_price || 0) - (commercial_quote.buy_price || 0))).toLocaleString()}</strong>
+                      <span className="fin-cur">{(commercial_quote.margin_percent ?? 0).toFixed(1)}% Yield</span>
                     </div>
                   </div>
 
@@ -856,13 +1062,13 @@ export default function BookingDetailPage() {
                     <div className="margin-bar-track">
                       <div
                         className="margin-bar-fill"
-                        style={{ width: `${Math.min(100, Math.max(10, commercial_quote.margin_percent))}%` }}
-                        title={`${commercial_quote.margin_percent.toFixed(1)}% Gross Margin`}
+                        style={{ width: `${Math.min(100, Math.max(10, commercial_quote.margin_percent ?? 15))}%` }}
+                        title={`${(commercial_quote.margin_percent ?? 0).toFixed(1)}% Gross Margin`}
                       ></div>
                     </div>
                     <div className="margin-bar-labels">
-                      <span>Buy Cost: ${commercial_quote.buy_price.toLocaleString()} ({(100 - commercial_quote.margin_percent).toFixed(1)}%)</span>
-                      <span className="profit-share">Profit: +${commercial_quote.margin_amount.toLocaleString()} ({commercial_quote.margin_percent.toFixed(1)}%)</span>
+                      <span>Buy Cost: ${(commercial_quote.buy_price ?? 0).toLocaleString()} ({(100 - (commercial_quote.margin_percent ?? 0)).toFixed(1)}%)</span>
+                      <span className="profit-share">Profit: +${(commercial_quote.margin_amount ?? Math.max(0, (commercial_quote.sell_price || 0) - (commercial_quote.buy_price || 0))).toLocaleString()} ({(commercial_quote.margin_percent ?? 0).toFixed(1)}%)</span>
                     </div>
                   </div>
                 </div>
@@ -1298,6 +1504,106 @@ export default function BookingDetailPage() {
           customer_name: detail?.source_rfq?.customer_name,
         }}
         onSaved={loadBookingDetail}
+      />
+
+      {/* ── RESOLVE SUBMISSION UNKNOWN MODAL ── */}
+      {isResolveModalOpen && (
+        <div className="modal-overlay" onClick={() => setIsResolveModalOpen(false)}>
+          <div className="carrier-book-modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="carrier-book-modal-header">
+              <div className="carrier-book-header-left">
+                <div className="carrier-book-icon-badge" style={{ background: '#fef3c7', color: '#b45309' }}>
+                  <ShieldCheck size={22} />
+                </div>
+                <div>
+                  <h3 className="carrier-book-title">Resolve Unknown Submission</h3>
+                  <p className="carrier-book-subtitle">
+                    Record an auditable resolution after manually verifying intake with the carrier.
+                  </p>
+                </div>
+              </div>
+              <button className="btn-close-modal" onClick={() => setIsResolveModalOpen(false)}>✕</button>
+            </div>
+
+            <form onSubmit={handleResolveSubmit}>
+              <div className="carrier-book-modal-body">
+                <div className="carrier-usecase-banner" style={{ background: '#fffbeb', borderColor: '#fde68a' }}>
+                  <p style={{ margin: 0, fontSize: '0.85rem', color: '#92400e' }}>
+                    <strong>Mandatory Operational Protocol:</strong> Due to a network timeout during dispatch, LogisticsHQ cannot determine if the carrier ingested this booking. MSC does not support API lookup by channel reference. An operator must check the MSC portal or contact MSC support before resolving.
+                  </p>
+                </div>
+
+                <div className="form-group" style={{ marginTop: '14px' }}>
+                  <label className="form-label" style={{ fontWeight: 600 }}>Verification Resolution</label>
+                  <select
+                    className="form-select"
+                    value={resolutionType}
+                    onChange={(e) => setResolutionType(e.target.value)}
+                  >
+                    <option value="NOT_ACCEPTED_BY_CARRIER">Carrier Did NOT Receive / Did Not Accept (Unlock Resubmission)</option>
+                    <option value="CONFIRMED_BY_CARRIER">Carrier Accepted (Link Carrier Booking/Request Reference)</option>
+                  </select>
+                </div>
+
+                {resolutionType === 'CONFIRMED_BY_CARRIER' && (
+                  <div className="form-group" style={{ marginTop: '12px' }}>
+                    <label className="form-label" style={{ fontWeight: 600 }}>Official Carrier Reference (from MSC Portal / Support) *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      placeholder="e.g. MSC-CONF-99210 or request UUID"
+                      value={resolutionRef}
+                      onChange={(e) => setResolutionRef(e.target.value)}
+                      required
+                    />
+                  </div>
+                )}
+
+                <div className="form-group" style={{ marginTop: '12px' }}>
+                  <label className="form-label" style={{ fontWeight: 600 }}>Audit Notes & Verification Justification *</label>
+                  <textarea
+                    className="form-textarea"
+                    rows="3"
+                    placeholder="e.g. Checked MSC direct portal: no allotment found for channel ref BKG-18133-7001; verified with support ticket #98721."
+                    value={resolutionNotes}
+                    onChange={(e) => setResolutionNotes(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="carrier-book-modal-footer">
+                <button type="button" className="btn-modal-cancel" onClick={() => setIsResolveModalOpen(false)}>
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-detail-action"
+                  style={{ background: '#b45309', color: '#ffffff' }}
+                  disabled={resolvingSubmission}
+                >
+                  {resolvingSubmission ? 'Recording Resolution...' : 'Confirm & Apply Resolution'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ── PHASE 4.4: CARRIER AMENDMENT & CANCELLATION MODALS ── */}
+      <AmendBookingModal
+        isOpen={isAmendModalOpen}
+        onClose={() => setIsAmendModalOpen(false)}
+        booking={booking}
+        cargoSummary={cargo_summary}
+        onSuccess={loadBookingDetail}
+      />
+
+      <CancelBookingModal
+        isOpen={isCancelModalOpen}
+        onClose={() => setIsCancelModalOpen(false)}
+        booking={booking}
+        onSuccess={loadBookingDetail}
       />
     </div>
   );

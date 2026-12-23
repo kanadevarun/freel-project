@@ -12,6 +12,7 @@ import RFQDocuments from './components/RFQDocuments';
 import RFQQuotes from './components/RFQQuotes';
 import RFQBookingHandoff from './components/RFQBookingHandoff';
 import RFQShipmentHandoff from './components/RFQShipmentHandoff';
+import CrmEmailTimeline from '../../../components/common/CrmEmailTimeline';
 import './RFQDetailPage.css';
 
 export default function RFQDetailPage() {
@@ -358,6 +359,15 @@ export default function RFQDetailPage() {
                 <span className="rfq-workspace-tab-count-badge">{shipmentCount}</span>
               )}
             </button>
+
+            {/* Emails & Correspondence Tab (Task 8) */}
+            <button
+              className={`rfq-workspace-tab-btn ${activeTab === 'emails' ? 'active' : ''}`}
+              onClick={() => handleTabChange('emails')}
+              data-testid="tab-emails-btn"
+            >
+              <span>Emails & Messages</span>
+            </button>
           </div>
         </div>
 
@@ -449,6 +459,17 @@ export default function RFQDetailPage() {
             documentsData={documentsData}
             onSwitchTab={handleTabChange}
           />
+        )}
+
+        {/* Emails & Correspondence Panel (Task 8) */}
+        {activeTab === 'emails' && (
+          <div className="rfq-tab-panel" style={{ padding: '1.25rem', background: '#ffffff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+            <CrmEmailTimeline
+              entityType="RFQ"
+              entityId={rfq.id}
+              entityTitle={`RFQ #${rfq.rfq_number || rfq.id}`}
+            />
+          </div>
         )}
 
       </div>

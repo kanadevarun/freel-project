@@ -1,0 +1,483 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { 
+  Mail, RefreshCw, AlertCircle, Plus, Send, X, 
+  Paperclip, Info, CheckCircle2 
+} from 'lucide-react';
+import { communicationsService } from '../../../services/communicationsService';
+import FolderNavColumn from './components/FolderNavColumn';
+import ConversationListColumn from './components/ConversationListColumn';
+import MessageReaderColumn from './components/MessageReaderColumn';
+import EmailComposerModal from './EmailComposerModal';
+import {
+  DEV_FIXTURE_ACCOUNT,
+  DEV_FIXTURE_FOLDERS,
+  DEV_FIXTURE_THREADS,
+  DEV_FIXTURE_THREAD_DETAIL,
+  DEV_FIXTURE_THREAD_DETAILS_MAP,
+} from './fixtures/mockEmailData';
+import './EmailWorkspacePage.css';
+
+export default function EmailWorkspacePage() {
+  const [searchParams] = useSearchParams();
+  const urlThreadId = searchParams.get('threadId');
+
+  const [accounts, setAccounts] = useState([]);
+  const [activeAccount, setActiveAccount] = useState(null);
+  const [folders, setFolders] = useState([]);
+  const [activeFolder, setActiveFolder] = useState(null);
+  const [threads, setThreads] = useState([]);
+  const [selectedThread, setSelectedThread] = useState(null);
+  const [threadDetail, setThreadDetail] = useState(null);
+
+  const [isLoadingAccounts, setIsLoadingAccounts] = useState(true);
+  const [isLoadingThreads, setIsLoadingThreads] = useState(false);
+  const [isLoadingDetail, setIsLoadingDetail] = useState(false);
+  const [isUsingDevFixtures, setIsUsingDevFixtures] = useState(false);
+
+  // Responsive column navigation on tablet & mobile ('folders' | 'conversations' | 'reader')
+  const [mobileView, setMobileView] = useState('conversations');
+
+  // Unified composer modal state
+  const [composerConfig, setComposerConfig] = useState({
+    isOpen: false,
+    mode: 'compose', // 'compose' | 'reply' | 'reply-all' | 'forward' | 'draft'
+    originalMessage: null,
+    initialDraft: null,
+  });
+
+  // Initial Load: Fetch Accounts
+  useEffect(() => {
+    loadAccounts();
+  }, []);
+
+  const loadAccounts = async () => {
+    setIsLoadingAccounts(true);
+    try {
+      const data = await communicationsService.getAccounts();
+      if (Array.isArray(data) && data.length > 0) {
+        setAccounts(data);
+        setActiveAccount(data[0]);
+        setIsUsingDevFixtures(false);
+      } else {
+        // Fallback to Development Fixtures if no mailboxes are connected yet
+        setAccounts([DEV_FIXTURE_ACCOUNT]);
+        setActiveAccount(DEV_FIXTURE_ACCOUNT);
+        setIsUsingDevFixtures(true);
+      }
+    } catch (err) {
+      console.warn('Backend communications accounts query failed, falling back to development fixture:', err);
+      setAccounts([DEV_FIXTURE_ACCOUNT]);
+      setActiveAccount(DEV_FIXTURE_ACCOUNT);
+      setIsUsingDevFixtures(true);
+    } finally {
+      setIsLoadingAccounts(false);
+    }
+  };
+
+  // When Active Account changes, load its folders
+  useEffect(() => {
+    if (!activeAccount) return;
+    loadFolders(activeAccount.id);
+  }, [activeAccount]);
+
+  const loadFolders = async (accountId) => {
+    try {
+      if (isUsingDevFixtures) {
+        setFolders(DEV_FIXTURE_FOLDERS);
+        setActiveFolder(DEV_FIXTURE_FOLDERS[0]);
+        return;
+      }
+      const data = await communicationsService.getFolders(accountId);
+      if (Array.isArray(data) && data.length > 0) {
+        setFolders(data);
+        setActiveFolder(data[0]);
+      } else {
+        setFolders(DEV_FIXTURE_FOLDERS);
+        setActiveFolder(DEV_FIXTURE_FOLDERS[0]);
+      }
+    } catch (err) {
+      setFolders(DEV_FIXTURE_FOLDERS);
+      setActiveFolder(DEV_FIXTURE_FOLDERS[0]);
+    }
+  };
+
+  // When Active Folder or Account changes, load threads (wait until activeFolder is set)
+  useEffect(() => {
+    if (!activeAccount || !activeFolder) return;
+    loadThreads(activeAccount.id, activeFolder.id);
+  }, [activeAccount, activeFolder]);
+
+  const loadThreads = async (accountId, folderId) => {
+    setIsLoadingThreads(true);
+    try {
+      if (isUsingDevFixtures) {
+        setThreads(DEV_FIXTURE_THREADS);
+        const target = urlThreadId ? (DEV_FIXTURE_THREADS.find(t => String(t.id) === String(urlThreadId)) || DEV_FIXTURE_THREADS[0]) : DEV_FIXTURE_THREADS[0];
+        setSelectedThread(target);
+        return;
+      }
+      const data = await communicationsService.getThreads(accountId, { folderId });
+      const devMatch = urlThreadId ? DEV_FIXTURE_THREADS.find(t => String(t.id) === String(urlThreadId)) : null;
+      if (Array.isArray(data) && data.length > 0) {
+        let combined = data;
+        if (devMatch && !data.some(t => String(t.id) === String(urlThreadId))) {
+          combined = [devMatch, ...data];
+        }
+        setThreads(combined);
+        const target = urlThreadId ? (combined.find(t => String(t.id) === String(urlThreadId)) || combined[0]) : combined[0];
+        setSelectedThread(target);
+      } else {
+        setThreads(DEV_FIXTURE_THREADS);
+        const target = urlThreadId ? (DEV_FIXTURE_THREADS.find(t => String(t.id) === String(urlThreadId)) || DEV_FIXTURE_THREADS[0]) : DEV_FIXTURE_THREADS[0];
+        setSelectedThread(target);
+      }
+    } catch (err) {
+      setThreads(DEV_FIXTURE_THREADS);
+      const target = urlThreadId ? (DEV_FIXTURE_THREADS.find(t => String(t.id) === String(urlThreadId)) || DEV_FIXTURE_THREADS[0]) : DEV_FIXTURE_THREADS[0];
+      setSelectedThread(target);
+    } finally {
+      setIsLoadingThreads(false);
+    }
+  };
+
+  const detailAbortRef = useRef(null);
+
+  // When Selected Thread changes, load thread detail (messages & attachments)
+  useEffect(() => {
+    if (!selectedThread || !activeAccount) {
+      setThreadDetail(null);
+      return;
+    }
+
+    // Cancel any previous in-flight thread detail request
+    if (detailAbortRef.current) {
+      detailAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    detailAbortRef.current = controller;
+
+    loadThreadDetail(activeAccount.id, selectedThread.id, controller.signal);
+
+    return () => {
+      controller.abort();
+    };
+  }, [selectedThread, activeAccount]);
+
+  const loadThreadDetail = async (accountId, threadId, signal) => {
+    setIsLoadingDetail(true);
+    try {
+      const numId = Number(threadId);
+      if (isUsingDevFixtures && DEV_FIXTURE_THREAD_DETAILS_MAP[numId]) {
+        setThreadDetail(DEV_FIXTURE_THREAD_DETAILS_MAP[numId]);
+        return;
+      }
+      const data = await communicationsService.getThreadDetail(accountId, threadId, signal);
+      if (data && data.thread) {
+        setThreadDetail(data);
+      } else if (DEV_FIXTURE_THREAD_DETAILS_MAP[numId]) {
+        setThreadDetail(DEV_FIXTURE_THREAD_DETAILS_MAP[numId]);
+      } else {
+        setThreadDetail({
+          thread: selectedThread || { id: numId, subject: '(No subject)' },
+          messages: [{
+            id: numId * 10,
+            thread_id: numId,
+            sender_name: selectedThread?.sender_name || 'Freight Contact',
+            sender_email: selectedThread?.sender_email || 'contact@carrier.com',
+            subject: selectedThread?.subject || '(No subject)',
+            body_text: selectedThread?.snippet || 'No message preview available.',
+            body_html: `<p>${selectedThread?.snippet || 'No message preview available.'}</p>`,
+            received_at: selectedThread?.last_message_at || new Date().toISOString(),
+            is_read: true,
+          }],
+          lead_associations: selectedThread?.lead_id ? [{ id: 1, thread_id: numId, lead_id: selectedThread.lead_id, lead_name: selectedThread.lead_name }] : [],
+          customer_associations: selectedThread?.customer_id ? [{ id: 1, thread_id: numId, customer_id: selectedThread.customer_id, customer_name: selectedThread.customer_name }] : [],
+          rfq_associations: [],
+        });
+      }
+    } catch (err) {
+      if (err.name !== 'CanceledError' && err.name !== 'AbortError') {
+        const numId = Number(threadId);
+        setThreadDetail(DEV_FIXTURE_THREAD_DETAILS_MAP[numId] || DEV_FIXTURE_THREAD_DETAIL);
+      }
+    } finally {
+      setIsLoadingDetail(false);
+    }
+  };
+
+  // Mobile selection helpers
+  const handleSelectFolder = (folder) => {
+    setActiveFolder(folder);
+    setMobileView('conversations');
+  };
+
+  const handleSelectThread = (thread) => {
+    setSelectedThread(thread);
+    setMobileView('reader');
+  };
+
+  // Handlers for CRM Linking
+  const handleAssociateLead = async (threadId, leadId) => {
+    if (!isUsingDevFixtures) {
+      await communicationsService.associateLead(threadId, leadId);
+    }
+    setThreadDetail((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        lead_associations: [
+          ...(prev.lead_associations || []),
+          {
+            id: Date.now(),
+            thread_id: threadId,
+            lead_id: Number(leadId),
+            association_type: 'MANUAL_LINK',
+            created_at: new Date().toISOString(),
+          },
+        ],
+      };
+    });
+  };
+
+  const handleAssociateCustomer = async (threadId, customerId) => {
+    if (!isUsingDevFixtures) {
+      await communicationsService.associateCustomer(threadId, customerId);
+    }
+    setThreadDetail((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        customer_associations: [
+          ...(prev.customer_associations || []),
+          {
+            id: Date.now(),
+            thread_id: threadId,
+            customer_id: Number(customerId),
+            association_type: 'MANUAL_LINK',
+            created_at: new Date().toISOString(),
+          },
+        ],
+      };
+    });
+  };
+
+  const handleAssociateRFQ = async (threadId, rfqId) => {
+    if (!isUsingDevFixtures) {
+      await communicationsService.associateRFQ(threadId, rfqId);
+    }
+    setThreadDetail((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        rfq_associations: [
+          ...(prev.rfq_associations || []),
+          {
+            id: Date.now(),
+            thread_id: threadId,
+            rfq_id: Number(rfqId),
+            association_type: 'MANUAL_LINK',
+            created_at: new Date().toISOString(),
+          },
+        ],
+      };
+    });
+  };
+
+  const handleRemoveAssociation = async (arg1, arg2, arg3) => {
+    let threadId = threadDetail?.thread?.id;
+    let assocType = arg1;
+    let entityId = arg2;
+    if (typeof arg1 === 'number' || (typeof arg1 === 'string' && !['LEAD', 'CUSTOMER', 'RFQ'].includes(arg1))) {
+      threadId = Number(arg1);
+      assocType = arg2;
+      entityId = arg3;
+    }
+    if (!threadId) return;
+    if (!isUsingDevFixtures) {
+      try {
+        if (assocType === 'LEAD') await communicationsService.removeLeadAssociation(threadId, entityId);
+        if (assocType === 'CUSTOMER') await communicationsService.removeCustomerAssociation(threadId, entityId);
+        if (assocType === 'RFQ') await communicationsService.removeRFQAssociation(threadId, entityId);
+      } catch (err) {
+        console.warn('Failed to remove CRM association:', err);
+      }
+    }
+    setThreadDetail((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        lead_associations: assocType === 'LEAD' ? (prev.lead_associations || []).filter(a => a.lead_id !== entityId && a.id !== entityId) : prev.lead_associations,
+        customer_associations: assocType === 'CUSTOMER' ? (prev.customer_associations || []).filter(a => a.customer_id !== entityId && a.id !== entityId) : prev.customer_associations,
+        rfq_associations: assocType === 'RFQ' ? (prev.rfq_associations || []).filter(a => a.rfq_id !== entityId && a.id !== entityId) : prev.rfq_associations,
+      };
+    });
+  };
+
+  const handleArchiveThread = (threadId, isArchived) => {
+    setThreads((prev) =>
+      prev.map((t) => (t.id === threadId ? { ...t, is_archived: isArchived } : t))
+    );
+    if (threadDetail && threadDetail.thread.id === threadId) {
+      setThreadDetail((prev) => ({
+        ...prev,
+        thread: { ...prev.thread, is_archived: isArchived },
+      }));
+    }
+  };
+
+  const handleStarThread = (threadId, isStarred) => {
+    setThreads((prev) =>
+      prev.map((t) => (t.id === threadId ? { ...t, is_starred: isStarred } : t))
+    );
+    if (threadDetail && threadDetail.thread.id === threadId) {
+      setThreadDetail((prev) => ({
+        ...prev,
+        thread: { ...prev.thread, is_starred: isStarred },
+      }));
+    }
+  };
+
+  // Composer Handlers
+  const handleOpenCompose = () => {
+    setComposerConfig({
+      isOpen: true,
+      mode: 'compose',
+      originalMessage: null,
+      initialDraft: null,
+    });
+  };
+
+  const handleReply = (message, options = {}) => {
+    setComposerConfig({
+      isOpen: true,
+      mode: 'reply',
+      originalMessage: message,
+      initialDraft: options?.prefilledBody ? { body_text: options.prefilledBody } : null,
+    });
+  };
+
+  const handleReplyAll = (message, options = {}) => {
+    setComposerConfig({
+      isOpen: true,
+      mode: 'reply-all',
+      originalMessage: message,
+      initialDraft: options?.prefilledBody ? { body_text: options.prefilledBody } : null,
+    });
+  };
+
+  const handleForward = (message) => {
+    setComposerConfig({
+      isOpen: true,
+      mode: 'forward',
+      originalMessage: message,
+      initialDraft: null,
+    });
+  };
+
+  const handleDownloadAttachment = async (attachment) => {
+    if (!attachment) return;
+    try {
+      if (attachment.download_url) {
+        window.open(attachment.download_url, '_blank');
+        return;
+      }
+      if (communicationsService && typeof communicationsService.downloadAttachment === 'function' && attachment.id) {
+        const blob = await communicationsService.downloadAttachment(attachment.id);
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = attachment.file_name || 'attachment';
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        a.remove();
+      }
+    } catch (err) {
+      console.error('Failed to download attachment:', err);
+    }
+  };
+
+  return (
+    <div className="email-workspace-container" data-testid="email-workspace-page">
+      {/* Dev Fixture Notice Banner */}
+      {isUsingDevFixtures && (
+        <div className="dev-fixtures-notice">
+          <Info size={14} />
+          <span>
+            <strong>Visual Development Preview:</strong> Displaying simulated logistics correspondence. 
+            Connect a live Outlook or Gmail mailbox in <a href="/dashboard/communications/accounts">Connected Accounts</a> to view synchronized enterprise emails.
+          </span>
+        </div>
+      )}
+
+      {/* 3-Column Workspace Layout with Responsive Column Wrappers */}
+      <div className={`email-workspace-columns view-mode-${mobileView}`}>
+        {/* Left Column: Accounts & Folders */}
+        <div className="column-wrapper col-folders">
+          <FolderNavColumn
+            accounts={accounts}
+            activeAccount={activeAccount}
+            onSelectAccount={setActiveAccount}
+            folders={folders}
+            activeFolder={activeFolder}
+            onSelectFolder={handleSelectFolder}
+            onOpenCompose={handleOpenCompose}
+          />
+        </div>
+
+        {/* Middle Column: Conversation List */}
+        <div className="column-wrapper col-conversations">
+          <ConversationListColumn
+            threads={threads}
+            selectedThread={selectedThread}
+            onSelectThread={handleSelectThread}
+            folderName={activeFolder?.display_name || 'Inbox'}
+            isLoading={isLoadingThreads}
+            onRefresh={() => loadThreads(activeAccount?.id, activeFolder?.id)}
+            onBackToFolders={() => setMobileView('folders')}
+          />
+        </div>
+
+        {/* Right Column: Message Reader & CRM Context */}
+        <div className="column-wrapper col-reader">
+          <MessageReaderColumn
+            threadDetail={threadDetail}
+            isLoading={isLoadingDetail}
+            onAssociateLead={handleAssociateLead}
+            onAssociateCustomer={handleAssociateCustomer}
+            onAssociateRFQ={handleAssociateRFQ}
+            onRemoveAssociation={handleRemoveAssociation}
+            onArchiveThread={handleArchiveThread}
+            onStarThread={handleStarThread}
+            onReply={handleReply}
+            onReplyAll={handleReplyAll}
+            onForward={handleForward}
+            onDownloadAttachment={handleDownloadAttachment}
+            onBackToList={() => setMobileView('conversations')}
+          />
+        </div>
+      </div>
+
+      {/* Full Outbound Email & Draft Composer Modal */}
+      {composerConfig.isOpen && (
+        <EmailComposerModal
+          isOpen={composerConfig.isOpen}
+          mode={composerConfig.mode}
+          originalMessage={composerConfig.originalMessage}
+          initialDraft={composerConfig.initialDraft}
+          onClose={() => setComposerConfig((prev) => ({ ...prev, isOpen: false }))}
+          accounts={accounts.length > 0 ? accounts : [DEV_FIXTURE_ACCOUNT]}
+          activeAccount={activeAccount || accounts[0] || DEV_FIXTURE_ACCOUNT}
+          defaultAccountId={activeAccount?.id || accounts[0]?.id}
+          onSent={() => {
+            setComposerConfig((prev) => ({ ...prev, isOpen: false }));
+            if (activeAccount && activeFolder) {
+              loadThreads(activeAccount.id, activeFolder.id);
+            }
+          }}
+        />
+      )}
+    </div>
+  );
+}

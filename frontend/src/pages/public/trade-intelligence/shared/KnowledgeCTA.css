@@ -1,1 +1,39 @@
-/* KnowledgeCTA CSS */
+.kn-cta { padding: 64px 24px 96px; }
+.kn-cta-card {
+  max-width: 1180px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 40px 44px;
+  border-radius: var(--radius-xl, 24px);
+  background: linear-gradient(135deg, var(--color-brand-navy, #1e293b) 0%, #0f3d4a 100%);
+  color: #fff;
+  box-shadow: var(--shadow-card-hover);
+}
+.kn-cta-copy { max-width: 620px; }
+.kn-cta-copy h2 { margin: 0; font-size: clamp(24px, 3vw, 32px); font-weight: 800; letter-spacing: -0.01em; }
+.kn-cta-copy p { margin: 10px 0 0; color: rgba(255, 255, 255, 0.75); font-size: 16px; line-height: 1.6; }
+.kn-cta-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.kn-cta-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 12px 22px;
+  border-radius: var(--radius-full, 9999px);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 150ms ease, background 150ms ease;
+}
+.kn-cta-btn:hover { transform: translateY(-1px); }
+.kn-cta-btn--primary { background: var(--color-brand-teal, #00bfa5); color: #fff; }
+.kn-cta-btn--primary:hover { background: var(--color-brand-teal-dark, #00a892); }
+.kn-cta-btn--secondary { background: rgba(255, 255, 255, 0.1); color: #fff; border: 1px solid rgba(255, 255, 255, 0.25); }
+.kn-cta-btn--secondary:hover { background: rgba(255, 255, 255, 0.18); }
+
+@media (max-width: 640px) {
+  .kn-cta { padding: 48px 16px 72px; }
+  .kn-cta-card { padding: 28px 24px; }
+}

@@ -1,21 +1,17 @@
+import { Suspense } from 'react';
+import RouteFallback from '../../components/RouteFallback';
 import { NavLink, Outlet } from 'react-router-dom';
 import { 
   Building2, 
   Settings, 
   Users, 
-  UserPlus, 
   ShieldCheck, 
-  Key, 
-  ShieldAlert, 
   FileText, 
   Truck, 
   Mail, 
   Blocks, 
   CreditCard, 
-  Receipt,
-  Cpu,
-  Brain,
-  Activity
+  BookOpen
 } from 'lucide-react';
 import './SettingsLayout.css';
 
@@ -77,38 +73,6 @@ export default function SettingsLayout() {
           </ul>
         </div>
 
-        {/* AUTOMATION */}
-        <div className="settings-nav-section">
-          <div className="settings-nav-title">AUTOMATION</div>
-          <ul className="settings-nav-list">
-            <li className="settings-nav-item">
-              <NavLink to="/dashboard/settings/automations" className="settings-nav-link">
-                <Cpu className="settings-nav-icon" />
-                Workflow Automations
-              </NavLink>
-            </li>
-          </ul>
-        </div>
-
-        {/* AI & PERSONALIZATION */}
-        <div className="settings-nav-section">
-          <div className="settings-nav-title">AI & PERSONALIZATION</div>
-          <ul className="settings-nav-list">
-            <li className="settings-nav-item">
-              <NavLink to="/dashboard/settings/memory" className="settings-nav-link">
-                <Brain className="settings-nav-icon" />
-                AI Memory & Preferences
-              </NavLink>
-            </li>
-            <li className="settings-nav-item">
-              <NavLink to="/dashboard/settings/monitoring" className="settings-nav-link">
-                <Activity className="settings-nav-icon" />
-                AI Monitoring & Quality
-              </NavLink>
-            </li>
-          </ul>
-        </div>
-
         {/* INTEGRATIONS */}
         <div className="settings-nav-section">
           <div className="settings-nav-title">INTEGRATIONS</div>
@@ -123,6 +87,12 @@ export default function SettingsLayout() {
               <NavLink to="/dashboard/settings/carrier-integrations" className="settings-nav-link">
                 <Truck className="settings-nav-icon" />
                 Carrier Integrations
+              </NavLink>
+            </li>
+            <li className="settings-nav-item">
+              <NavLink to="/dashboard/referential" className="settings-nav-link">
+                <BookOpen className="settings-nav-icon" />
+                Carrier Master Data & Referential
               </NavLink>
             </li>
             <li className="settings-nav-item">
@@ -150,7 +120,9 @@ export default function SettingsLayout() {
 
       {/* Main Content Area */}
       <div className="settings-content">
-        <Outlet />
+        <Suspense fallback={<RouteFallback />}>
+          <Outlet />
+        </Suspense>
       </div>
 
     </div>

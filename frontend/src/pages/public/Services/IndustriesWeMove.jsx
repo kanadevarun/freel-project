@@ -16,12 +16,12 @@ export default function IndustriesWeMove() {
     {
       title: "Retail",
       desc: "Keeping store shelves stocked and inventory flowing continuously.",
-      image: "/images/Modern_fulfillment_warehouse_where_human_202606052226.jpeg"
+      image: "/images/Modern_fulfillment_warehouse_where_human_202606052226.webp"
     },
     {
       title: "Manufacturing",
       desc: "Transporting raw materials and finished goods nationwide.",
-      image: "/images/Regional_manufacturing_hubs_emerging_across_202606052226.jpeg"
+      image: "/images/Regional_manufacturing_hubs_emerging_across_202606052226.webp"
     },
     {
       title: "Infrastructure",

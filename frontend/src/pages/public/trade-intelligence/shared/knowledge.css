@@ -1,0 +1,33 @@
+/* Shared styles for Trade Intelligence pages and the navbar menu. */
+
+/* Shared button styles for Trade Intelligence pages */
+.kn-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border-radius: var(--radius-full, 9999px);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+.kn-btn:hover { transform: translateY(-1px); }
+.kn-btn--primary { background: var(--color-brand-teal, #00bfa5); color: #fff; box-shadow: var(--shadow-glow); }
+.kn-btn--primary:hover { background: var(--color-brand-teal-dark, #00a892); }
+.kn-btn--secondary { background: #fff; color: var(--color-brand-navy, #1e293b); border: 1px solid var(--color-ui-border, #e2e8f0); }
+.kn-btn--secondary:hover { box-shadow: var(--shadow-card-hover); }
+
+/* Shared "not live yet" marker, used by the sidebar, hub cards and nav menu */
+.kn-soon-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-full, 9999px);
+  background: #f1f5f9;
+  color: var(--color-brand-gray, #64748b);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}

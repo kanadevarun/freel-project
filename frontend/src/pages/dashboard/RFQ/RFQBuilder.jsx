@@ -8,9 +8,9 @@ import './RFQPage.css';
 /**
  * RFQBuilder is a modal component for Smart AI Extraction.
  */
-export default function RFQBuilder({ onClose, onSuccess, lead }) {
+export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
   const navigate = useNavigate();
-  const [rawText, setRawText] = useState('');
+  const [rawText, setRawText] = useState(initialData?.notes || '');
   const [isExtracting, setIsExtracting] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -18,11 +18,11 @@ export default function RFQBuilder({ onClose, onSuccess, lead }) {
   // Extracted Data
   const [extractedData, setExtractedData] = useState(null);
   
-  // Form State (initially populated from AI)
+  // Form State (initially populated from AI or route prefill)
   const [formData, setFormData] = useState({
     customer_id: '',
-    origin: '',
-    destination: '',
+    origin: initialData?.origin || '',
+    destination: initialData?.destination || '',
     incoterms: '',
   });
 
@@ -91,6 +91,19 @@ export default function RFQBuilder({ onClose, onSuccess, lead }) {
     }
     fetchCustomersList();
   }, [lead]);
+
+  useEffect(() => {
+    if (initialData) {
+      setFormData(prev => ({
+        ...prev,
+        origin: initialData.origin || prev.origin,
+        destination: initialData.destination || prev.destination,
+      }));
+      if (initialData.notes) {
+        setRawText(initialData.notes);
+      }
+    }
+  }, [initialData]);
 
   const handleExtract = async () => {
     if (!rawText.trim()) {
@@ -274,8 +287,10 @@ export default function RFQBuilder({ onClose, onSuccess, lead }) {
             
             <div className="form-row">
               <div className="form-group">
-                <label>Origin</label>
+                <label htmlFor="originPort">Origin</label>
                 <input 
+                  id="originPort"
+                  name="originPort"
                   type="text" 
                   className="form-control"
                   value={formData.origin}
@@ -283,8 +298,10 @@ export default function RFQBuilder({ onClose, onSuccess, lead }) {
                 />
               </div>
               <div className="form-group">
-                <label>Destination</label>
+                <label htmlFor="destinationPort">Destination</label>
                 <input 
+                  id="destinationPort"
+                  name="destinationPort"
                   type="text" 
                   className="form-control"
                   value={formData.destination}

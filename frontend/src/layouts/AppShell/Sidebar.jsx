@@ -21,11 +21,18 @@ import {
   Lock,
   FileWarning,
   Compass,
+  Anchor,
+  Clock,
   Cpu,
   Bell,
   PanelLeftClose,
   PanelLeftOpen,
   FileCheck,
+  Receipt,
+  BookOpen,
+  Activity,
+  Mail,
+  AtSign,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useRBAC } from '../../context/RBACContext';
@@ -43,6 +50,7 @@ const NAV_GROUPS = [
       { path: '/dashboard/shipments', label: 'Shipments', Icon: Ship, badgeKey: 'active_shipments', module: 'SHIPMENTS', action: 'READ' },
       { path: '/dashboard/bookings', label: 'Bookings', Icon: Package, badgeKey: 'booked_shipments', module: 'SHIPMENTS', action: 'READ' },
       { path: '/dashboard/tracking', label: 'Tracking', Icon: MapPin, module: 'SHIPMENTS', action: 'READ' },
+      { path: '/dashboard/schedules', label: 'Schedules', Icon: Compass, module: 'SHIPMENTS', action: 'READ' },
     ],
   },
   {
@@ -53,6 +61,14 @@ const NAV_GROUPS = [
       { path: '/dashboard/contracts', label: 'Contracts', Icon: ScrollText, module: 'DOCUMENTS', action: 'READ' },
       { path: '/dashboard/customers', label: 'Customers', Icon: Users, module: 'COMPANIES', action: 'READ' },
       { path: '/dashboard/outreach', label: 'Outreach', Icon: Zap, module: 'OUTREACH', action: 'READ' },
+    ],
+  },
+  {
+    section: 'COMMUNICATIONS',
+    items: [
+      { path: '/dashboard/communications/email', label: 'Email Workspace', Icon: Mail, module: 'SETTINGS', action: 'READ' },
+      { path: '/dashboard/communications/accounts', label: 'Connected Accounts', Icon: AtSign, module: 'SETTINGS', action: 'READ' },
+      { path: '/dashboard/communications/analytics', label: 'Sync & Operations', Icon: Activity, module: 'SETTINGS', action: 'READ' },
     ],
   },
   {

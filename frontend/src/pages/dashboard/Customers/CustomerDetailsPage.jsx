@@ -49,6 +49,7 @@ import api from '../../../services/api';
 import CustomerModal from './CustomerModal';
 import DocumentUploadModal from '../Documents/DocumentUploadModal';
 import DocumentDetailsModal from '../Documents/DocumentDetailsModal';
+import CrmEmailTimeline from '../../../components/common/CrmEmailTimeline';
 import './CustomerDetailsPage.css';
 
 const safeArray = (value) => {
@@ -413,6 +414,7 @@ export default function CustomerDetailsPage() {
     { id: 'financial', label: 'Financial' },
     { id: 'documents', label: `Documents (${customerDocs.length})` },
     { id: 'timeline', label: 'Timeline' },
+    { id: 'communications', label: 'Email Correspondence' },
   ];
 
   const renderCreditStatus = () => {
@@ -2018,6 +2020,27 @@ export default function CustomerDetailsPage() {
                 ))}
               </div>
             )}
+          </div>
+        </section>
+      )}
+
+      {/* ========================================================= */}
+      {/* 9. COMMUNICATIONS TAB (Task 8) */}
+      {/* ========================================================= */}
+      {activeTab === 'communications' && (
+        <section className="customer-tab-panel">
+          <div className="customer-tab-header">
+            <div>
+              <h2>Email Correspondence</h2>
+              <p>Email conversations synchronized from Microsoft Outlook and linked to this customer account.</p>
+            </div>
+          </div>
+          <div style={{ padding: '0.75rem 0' }}>
+            <CrmEmailTimeline
+              entityType="CUSTOMER"
+              entityId={id}
+              entityTitle={customer?.name || `Customer #${id}`}
+            />
           </div>
         </section>
       )}

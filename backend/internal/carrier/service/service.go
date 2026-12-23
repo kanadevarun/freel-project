@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
+	"net/http"
 	"strings"
+	"time"
 
 	"github.com/freel/backend/internal/audit"
 	auditDomain "github.com/freel/backend/internal/audit/domain"
@@ -26,6 +29,8 @@ var (
 	ErrCapabilityDisabled     = errors.New("requested capability is not enabled for this carrier integration")
 	ErrCapabilityNotSupported = errors.New("requested capability is not supported by this carrier adapter")
 	ErrIntegrationDisabled    = errors.New("carrier integration is currently disabled")
+	ErrJitSubmissionNotFound  = errors.New("jit timestamp submission not found")
+	ErrContractRateOfferNotFound = errors.New("contract rate offer not found")
 )
 
 type CarrierService interface {
@@ -48,6 +53,7 @@ type CarrierService interface {
 	ProcessWebhook(ctx context.Context, providerCode string, rawBody []byte, headers map[string]string) (*domain.CarrierWebhookEvent, error)
 	SetTrackingSyncer(handler TrackingSyncHandler)
 	SetBookingSyncer(handler BookingSyncHandler)
+	SetBookingNotificationHandler(handler BookingNotificationHandler)
 	SetDB(db *sqlx.DB)
 
 	// Adapter Operations with Capability Enforcement & Normalization
@@ -57,25 +63,96 @@ type CarrierService interface {
 	GetSpotRates(ctx context.Context, orgID int64, integrationID int64, req domain.SpotRateRequest) ([]domain.NormalizedCarrierRate, error)
 	CreateBooking(ctx context.Context, orgID int64, integrationID int64, req domain.BookingRequest) (*domain.NormalizedBookingResult, error)
 	GetBooking(ctx context.Context, orgID int64, integrationID int64, bookingRef string) (*domain.NormalizedBookingResult, error)
+	AmendBooking(ctx context.Context, orgID int64, integrationID int64, req domain.AmendBookingRequest) (*domain.NormalizedAmendmentResult, error)
+	CancelBooking(ctx context.Context, orgID int64, integrationID int64, req domain.CancelBookingRequestContract) (*domain.NormalizedCancellationResult, error)
 	GetDocuments(ctx context.Context, orgID int64, integrationID int64, req domain.DocumentRequest) ([]domain.NormalizedDocumentResult, error)
+
+	// Commercial Schedules (Task 2 & 3)
+	GetPointToPointRoutes(ctx context.Context, orgID int64, integrationID int64, req domain.PointToPointRoutesRequest) (*domain.PointToPointRoutesResult, error)
+	GetVesselSchedules(ctx context.Context, orgID int64, integrationID int64, req domain.VesselSchedulesRequest) (*domain.VesselSchedulesResult, error)
+	GetPortSchedules(ctx context.Context, orgID int64, integrationID int64, req domain.PortSchedulesRequest) (*domain.PortSchedulesResult, error)
+	GetPointToPointRoutesByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.PointToPointRoutesRequest) (*domain.PointToPointRoutesResult, error)
+	GetVesselSchedulesByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.VesselSchedulesRequest) (*domain.VesselSchedulesResult, error)
+	GetPortSchedulesByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.PortSchedulesRequest) (*domain.PortSchedulesResult, error)
+
+	// Commercial Schedules Persistence & Synchronization (Task 4)
+	ListPersistedPointToPointRoutes(ctx context.Context, orgID int64, carrierCode string, limit, offset int) ([]domain.CarrierPointToPointRouteRecord, int, error)
+	ListPersistedPortSchedules(ctx context.Context, orgID int64, carrierCode string, limit, offset int) ([]domain.CarrierPortScheduleRecord, int, error)
+	ListPersistedVesselSchedules(ctx context.Context, orgID int64, carrierCode string, limit, offset int) ([]domain.CarrierVesselScheduleRecord, int, error)
+	GetScheduleSyncMetadata(ctx context.Context, orgID int64, carrierCode string, scheduleType string) (*domain.CarrierScheduleSyncMetadata, error)
+	ListScheduleSyncMetadata(ctx context.Context, orgID int64, carrierCode string) ([]domain.CarrierScheduleSyncMetadata, error)
+	SyncCommercialSchedules(ctx context.Context, orgID int64, integrationID int64, scheduleType string, options map[string]interface{}) (*domain.CarrierScheduleSyncMetadata, error)
+
+	// Operational Vessel Schedules (Task 2)
+	GetOperationalVesselSchedules(ctx context.Context, orgID int64, integrationID int64, req domain.OperationalVesselSchedulesRequest) (*domain.OperationalVesselSchedulesResult, error)
+	GetOperationalVesselSchedulesByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.OperationalVesselSchedulesRequest) (*domain.OperationalVesselSchedulesResult, error)
+
+	// Just-in-Time (JIT) Port Call Operations (Task 3)
+	GetJitEvents(ctx context.Context, orgID int64, integrationID int64, req domain.JitEventsRequest) (*domain.JitEventsResult, error)
+	GetJitEventsByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.JitEventsRequest) (*domain.JitEventsResult, error)
+	GetLatestJitEventsByPort(ctx context.Context, orgID int64, integrationID int64, req domain.LatestJitEventsRequest) (*domain.JitEventsResult, error)
+	GetLatestJitEventsByPortByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.LatestJitEventsRequest) (*domain.JitEventsResult, error)
+	SubmitJitTimestamp(ctx context.Context, orgID int64, userID int64, integrationID int64, req domain.SubmitJitTimestampRequest) (*domain.SubmitJitTimestampResult, error)
+	SubmitJitTimestampByCarrier(ctx context.Context, orgID int64, userID int64, carrierCodeOrSCAC string, req domain.SubmitJitTimestampRequest) (*domain.SubmitJitTimestampResult, error)
+	ListJitSubmissions(ctx context.Context, orgID int64, limit, offset int) ([]domain.JitTimestampSubmissionRecord, int, error)
+	GetJitSubmission(ctx context.Context, orgID int64, id int64) (*domain.JitTimestampSubmissionRecord, error)
+
+	// MSC Contract Rates (Task 3)
+	SearchMscContractRates(ctx context.Context, orgID int64, integrationID int64, query domain.MscContractRateQuery, persist bool, bypassCache bool) (*domain.MscCustomerOfferResult, *domain.MscContractRateRecord, error)
+	SearchMscContractRatesByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, query domain.MscContractRateQuery, persist bool, bypassCache bool) (*domain.MscCustomerOfferResult, *domain.MscContractRateRecord, error)
+	GetContractRateOfferByID(ctx context.Context, orgID int64, id int64) (*domain.ContractRateOfferDetails, error)
+	ListContractRateOffers(ctx context.Context, orgID int64, filter domain.ContractRateOfferFilter) ([]domain.MscContractRateRecord, int, error)
+	ListContractRateOfferVersions(ctx context.Context, orgID int64, offerReference string) ([]domain.MscContractRateRecord, error)
+
+	// ONE Contract Rates (Task 4)
+	SearchOneContractRates(ctx context.Context, orgID int64, integrationID int64, req domain.OneContractRateRequest, persist bool, bypassCache bool) (*domain.OneContractRateResponse, []domain.OneContractRateFullRecord, error)
+	SearchOneContractRatesByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.OneContractRateRequest, persist bool, bypassCache bool) (*domain.OneContractRateResponse, []domain.OneContractRateFullRecord, error)
+	GetOneContractRateByID(ctx context.Context, orgID int64, id int64) (*domain.OneContractRateFullRecord, error)
+	GetOneContractRatesByInquiry(ctx context.Context, orgID int64, inquiryID string) ([]domain.OneContractRateFullRecord, error)
+	ListOneContractRates(ctx context.Context, orgID int64, filter domain.OneContractRateFilter) ([]domain.OneContractRateFullRecord, int, error)
+	DeleteOneContractRatesByInquiry(ctx context.Context, orgID int64, inquiryID string) error
+
+	// MSC Referential Master Data (Task 3)
+	ListEquipmentActivities(ctx context.Context, orgID int64, carrier string, filter domain.ActivitySearchFilter) ([]domain.ReferentialActivityRecord, int, error)
+	SyncEquipmentActivities(ctx context.Context, orgID int64, carrier string) (*domain.ReferentialSyncResponse, error)
+	SearchVessels(ctx context.Context, orgID int64, carrier string, filter domain.VesselSearchFilter, liveLookup bool) ([]domain.ReferentialVesselRecord, int, error)
+	GetVessel(ctx context.Context, orgID int64, carrier string, identifier string) (*domain.ReferentialVesselRecord, error)
+	SearchUNLocationCodes(ctx context.Context, orgID int64, carrier string, filter domain.UNLocationFilter, liveLookup bool) ([]domain.ReferentialUNLocationRecord, int, error)
+	GetUNLocationCode(ctx context.Context, orgID int64, carrier string, unLocode string) (*domain.ReferentialUNLocationRecord, error)
+	SearchHarmonizedSystemCodes(ctx context.Context, orgID int64, carrier string, filter domain.HSCodeFilter, liveLookup bool) ([]domain.ReferentialHSCodeRecord, int, error)
+	GetHarmonizedSystemCode(ctx context.Context, orgID int64, carrier string, hsCode string) (*domain.ReferentialHSCodeRecord, error)
+	GetReferentialSyncStatus(ctx context.Context, orgID int64, carrier string) ([]domain.ReferentialSyncMetadataRecord, error)
+
+	// Carrier API Consumption Reporting (Task 2 & 3)
+	GetCarrierConsumption(ctx context.Context, orgID int64, carrierCode string, filter domain.ConsumptionFilter) (*domain.NormalizedConsumptionReport, error)
+	GetConsumptionOverview(ctx context.Context, orgID int64, filter domain.ConsumptionFilter) (*domain.ConsumptionOverview, error)
+	GetConsumptionAPIBreakdown(ctx context.Context, orgID int64, filter domain.ConsumptionFilter) (*domain.ConsumptionAPIBreakdownResponse, error)
+	GetConsumptionSyncStatus(ctx context.Context, orgID int64, carrierCode string) ([]domain.ConsumptionSyncMetadataRecord, error)
+	SyncCarrierConsumption(ctx context.Context, orgID int64, carrierCode string, filter domain.ConsumptionFilter) (*domain.ConsumptionSyncResponse, error)
 
 	// Adapter Execution
 	GetAdapterForIntegration(ctx context.Context, orgID int64, scac string, env domain.Environment) (adapters.CarrierAdapter, domain.DecryptedCredentials, error)
 }
 
 type carrierService struct {
-	repo          repository.CarrierRepository
-	registry      *adapters.AdapterRegistry
-	encryptionKey string
-	db            *sqlx.DB
-	syncEngine    *CarrierSyncEngine
+	repo             repository.CarrierRepository
+	registry         *adapters.AdapterRegistry
+	encryptionKey    string
+	db               *sqlx.DB
+	syncEngine       *CarrierSyncEngine
+	scheduleCache    *ScheduleCache
+	referentialCache *ReferentialCache
+	consumptionCache *ConsumptionCache
 }
 
 func NewCarrierService(repo repository.CarrierRepository, encryptionKey string) CarrierService {
 	s := &carrierService{
-		repo:          repo,
-		registry:      adapters.GetDefaultRegistry(),
-		encryptionKey: strings.TrimSpace(encryptionKey),
+		repo:             repo,
+		registry:         adapters.GetDefaultRegistry(),
+		encryptionKey:    strings.TrimSpace(encryptionKey),
+		scheduleCache:    NewScheduleCache(true),
+		referentialCache: NewReferentialCache(true),
+		consumptionCache: NewConsumptionCache(true, DefaultConsumptionCacheTTL),
 	}
 	s.syncEngine = NewCarrierSyncEngine(nil, repo, s)
 	return s
@@ -92,6 +169,10 @@ func (s *carrierService) SetTrackingSyncer(handler TrackingSyncHandler) {
 
 func (s *carrierService) SetBookingSyncer(handler BookingSyncHandler) {
 	s.syncEngine.SetBookingSyncer(handler)
+}
+
+func (s *carrierService) SetBookingNotificationHandler(handler BookingNotificationHandler) {
+	s.syncEngine.SetBookingNotificationHandler(handler)
 }
 
 func (s *carrierService) GetProviders(ctx context.Context) ([]domain.CarrierProvider, error) {
@@ -789,6 +870,92 @@ func (s *carrierService) GetBooking(ctx context.Context, orgID int64, integratio
 	return adapter.GetBooking(ctx, creds, ci.Environment, bookingRef)
 }
 
+func (s *carrierService) AmendBooking(ctx context.Context, orgID int64, integrationID int64, req domain.AmendBookingRequest) (*domain.NormalizedAmendmentResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapBooking)
+	if err != nil {
+		return nil, err
+	}
+
+	result, err := adapter.AmendBooking(ctx, creds, ci.Environment, req)
+	if err != nil {
+		_, _ = audit.Record(ctx, auditDomain.CreateAuditLogParams{
+			OrgID:        orgID,
+			Action:       auditDomain.ActionUpdate,
+			Module:       auditDomain.ModuleCarrierIntegrations,
+			ResourceType: "CARRIER_BOOKING_AMENDMENT",
+			ResourceID:   fmt.Sprintf("%d", integrationID),
+			ResourceName: ci.CarrierSCAC,
+			Description:  fmt.Sprintf("Failed carrier booking amendment on %s for ref %s: %s", ci.CarrierSCAC, req.BookingReference, err.Error()),
+			Result:       auditDomain.ResultFailed,
+			ErrorMessage: err.Error(),
+		})
+		return nil, err
+	}
+
+	if result != nil {
+		_, _ = audit.Record(ctx, auditDomain.CreateAuditLogParams{
+			OrgID:        orgID,
+			Action:       auditDomain.ActionUpdate,
+			Module:       auditDomain.ModuleCarrierIntegrations,
+			ResourceType: "CARRIER_BOOKING_AMENDMENT",
+			ResourceID:   result.BookingReference,
+			ResourceName: ci.CarrierSCAC,
+			Description:  fmt.Sprintf("Submitted carrier booking amendment for %s with %s (status: %s)", result.BookingReference, ci.CarrierSCAC, result.AmendmentStatus),
+			Result:       auditDomain.ResultSuccess,
+			Metadata: map[string]interface{}{
+				"booking_reference": result.BookingReference,
+				"carrier_scac":      ci.CarrierSCAC,
+				"amendment_status":  result.AmendmentStatus,
+			},
+		})
+	}
+
+	return result, nil
+}
+
+func (s *carrierService) CancelBooking(ctx context.Context, orgID int64, integrationID int64, req domain.CancelBookingRequestContract) (*domain.NormalizedCancellationResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapBooking)
+	if err != nil {
+		return nil, err
+	}
+
+	result, err := adapter.CancelBooking(ctx, creds, ci.Environment, req)
+	if err != nil {
+		_, _ = audit.Record(ctx, auditDomain.CreateAuditLogParams{
+			OrgID:        orgID,
+			Action:       auditDomain.ActionUpdate,
+			Module:       auditDomain.ModuleCarrierIntegrations,
+			ResourceType: "CARRIER_BOOKING_CANCELLATION",
+			ResourceID:   fmt.Sprintf("%d", integrationID),
+			ResourceName: ci.CarrierSCAC,
+			Description:  fmt.Sprintf("Failed carrier booking cancellation on %s for ref %s: %s", ci.CarrierSCAC, req.BookingReference, err.Error()),
+			Result:       auditDomain.ResultFailed,
+			ErrorMessage: err.Error(),
+		})
+		return nil, err
+	}
+
+	if result != nil {
+		_, _ = audit.Record(ctx, auditDomain.CreateAuditLogParams{
+			OrgID:        orgID,
+			Action:       auditDomain.ActionUpdate,
+			Module:       auditDomain.ModuleCarrierIntegrations,
+			ResourceType: "CARRIER_BOOKING_CANCELLATION",
+			ResourceID:   result.BookingReference,
+			ResourceName: ci.CarrierSCAC,
+			Description:  fmt.Sprintf("Submitted carrier booking cancellation for %s with %s (status: %s)", result.BookingReference, ci.CarrierSCAC, result.CancellationStatus),
+			Result:       auditDomain.ResultSuccess,
+			Metadata: map[string]interface{}{
+				"booking_reference":   result.BookingReference,
+				"carrier_scac":        ci.CarrierSCAC,
+				"cancellation_status": result.CancellationStatus,
+			},
+		})
+	}
+
+	return result, nil
+}
+
 func (s *carrierService) GetDocuments(ctx context.Context, orgID int64, integrationID int64, req domain.DocumentRequest) ([]domain.NormalizedDocumentResult, error) {
 	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapDocuments)
 	if err != nil {
@@ -796,6 +963,972 @@ func (s *carrierService) GetDocuments(ctx context.Context, orgID int64, integrat
 	}
 
 	return adapter.GetDocuments(ctx, creds, ci.Environment, req)
+}
+
+func (s *carrierService) resolveIntegrationByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, requiredCap domain.Capability) (*domain.CarrierIntegration, adapters.CarrierAdapter, domain.DecryptedCredentials, error) {
+	norm := strings.ToUpper(strings.TrimSpace(carrierCodeOrSCAC))
+	if norm == "" {
+		return nil, nil, domain.DecryptedCredentials{}, domain.NewIntegrationError("CARRIER", "RESOLVE", domain.ErrCodeInvalidRequest, "carrier code or SCAC is required", http.StatusBadRequest, false, nil)
+	}
+
+	scac := norm
+	switch norm {
+	case "MSC":
+		scac = "MSCU"
+	case "MAERSK":
+		scac = "MAEU"
+	case "HAPAG", "HAPAG_LLOYD":
+		scac = "HLCU"
+	case "CMA", "CMA_CGM":
+		scac = "CMDU"
+	case "COSCO":
+		scac = "COSU"
+	case "EVERGREEN":
+		scac = "EGLV"
+	case "ONE":
+		scac = "ONEY"
+	default:
+		if p, err := s.repo.GetProviderByCode(ctx, norm); err == nil && p != nil && p.SCAC != "" {
+			scac = p.SCAC
+		}
+	}
+
+	ci, err := s.repo.GetIntegrationBySCAC(ctx, orgID, scac, domain.EnvProduction)
+	if err != nil || ci == nil {
+		ci, err = s.repo.GetIntegrationBySCAC(ctx, orgID, scac, domain.EnvSandbox)
+	}
+	if err != nil || ci == nil {
+		return nil, nil, domain.DecryptedCredentials{}, domain.NewIntegrationError(
+			norm,
+			"RESOLVE_INTEGRATION",
+			domain.ErrCodeNotFound,
+			fmt.Sprintf("No active carrier integration found for '%s' (SCAC: %s) in your organization. Please connect this carrier in Settings.", norm, scac),
+			http.StatusNotFound,
+			false,
+			ErrIntegrationNotFound,
+		)
+	}
+
+	return s.resolveIntegrationAndAdapter(ctx, orgID, ci.ID, requiredCap)
+}
+
+func (s *carrierService) GetPointToPointRoutes(ctx context.Context, orgID int64, integrationID int64, req domain.PointToPointRoutesRequest) (*domain.PointToPointRoutesResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapCommercialSchedules)
+	if err != nil {
+		return nil, err
+	}
+	return s.fetchAndPersistP2PRoutes(ctx, orgID, ci, adapter, creds, req)
+}
+
+func (s *carrierService) GetPointToPointRoutesByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.PointToPointRoutesRequest) (*domain.PointToPointRoutesResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationByCarrier(ctx, orgID, carrierCodeOrSCAC, domain.CapCommercialSchedules)
+	if err != nil {
+		return nil, err
+	}
+	return s.fetchAndPersistP2PRoutes(ctx, orgID, ci, adapter, creds, req)
+}
+
+func (s *carrierService) fetchAndPersistP2PRoutes(
+	ctx context.Context,
+	orgID int64,
+	ci *domain.CarrierIntegration,
+	adapter adapters.CarrierAdapter,
+	creds domain.DecryptedCredentials,
+	req domain.PointToPointRoutesRequest,
+) (*domain.PointToPointRoutesResult, error) {
+	carrierCode := s.normalizeCarrier(ci.CarrierSCAC)
+
+	// 1. Check in-memory cache with tenant key
+	cacheKey := s.scheduleCache.BuildTenantP2PKey(orgID, carrierCode, req)
+	if cacheKey != "" {
+		if cached, hit := s.scheduleCache.GetPointToPoint(cacheKey); hit {
+			return cached, nil
+		}
+	}
+
+	// 2. Check persistent database cache
+	existingRec, dbErr := s.repo.GetPointToPointRoutes(ctx, orgID, carrierCode, req.PlaceOfReceipt, req.PlaceOfDelivery)
+	if dbErr == nil && existingRec != nil && len(existingRec.Solutions) > 0 {
+		isFresh := time.Since(existingRec.FetchedAt) < 12*time.Hour && existingRec.SyncStatus == domain.DataStatusFresh
+		if isFresh {
+			res := &domain.PointToPointRoutesResult{
+				CarrierCode:             carrierCode,
+				CarrierSCAC:             ci.CarrierSCAC,
+				Solutions:               existingRec.Solutions,
+				TotalSolutions:          len(existingRec.Solutions),
+				OriginalPlaceOfReceipt:  req.PlaceOfReceipt,
+				OriginalPlaceOfDelivery: req.PlaceOfDelivery,
+				QueriedAt:               existingRec.FetchedAt,
+			}
+			if cacheKey != "" {
+				s.scheduleCache.SetPointToPoint(cacheKey, res, DefaultP2PCacheTTL)
+			}
+			return res, nil
+		}
+	}
+
+	// 3. Call carrier adapter
+	res, err := adapter.GetPointToPointRoutes(ctx, creds, ci.Environment, req)
+	now := time.Now().UTC()
+	if err == nil && res != nil {
+		var recReceipt, recDelivery *string
+		if req.ReceiptTypeAtOrigin != "" {
+			r := req.ReceiptTypeAtOrigin
+			recReceipt = &r
+		}
+		if req.DeliveryTypeAtDestination != "" {
+			d := req.DeliveryTypeAtDestination
+			recDelivery = &d
+		}
+		solJSON, _ := json.Marshal(res.Solutions)
+		rec := &domain.CarrierPointToPointRouteRecord{
+			OrgID:                     orgID,
+			CarrierIntegrationID:      &ci.ID,
+			CarrierCode:               carrierCode,
+			CarrierSCAC:               ci.CarrierSCAC,
+			PlaceOfReceipt:            req.PlaceOfReceipt,
+			PlaceOfDelivery:           req.PlaceOfDelivery,
+			ReceiptTypeAtOrigin:       recReceipt,
+			DeliveryTypeAtDestination: recDelivery,
+			TotalSolutions:            len(res.Solutions),
+			Solutions:                 res.Solutions,
+			SolutionsPayload:          string(solJSON),
+			SyncStatus:                domain.DataStatusFresh,
+			FetchedAt:                 now,
+		}
+		_ = s.repo.SavePointToPointRoutes(ctx, rec)
+
+		meta := &domain.CarrierScheduleSyncMetadata{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			ScheduleType:         domain.ScheduleTypePointToPoint,
+			Status:               domain.DataStatusFresh,
+			RecordCount:          len(res.Solutions),
+			LastSyncedAt:         &now,
+		}
+		_ = s.repo.UpdateScheduleSyncMetadata(ctx, meta)
+
+		if cacheKey != "" {
+			s.scheduleCache.SetPointToPoint(cacheKey, res, DefaultP2PCacheTTL)
+		}
+		return res, nil
+	}
+
+	// 4. Handle provider error: preserve previously successful data if available
+	if existingRec != nil && len(existingRec.Solutions) > 0 {
+		errMsg := err.Error()
+		existingRec.SyncStatus = domain.DataStatusStale
+		existingRec.LastError = &errMsg
+		_ = s.repo.SavePointToPointRoutes(ctx, existingRec)
+
+		meta := &domain.CarrierScheduleSyncMetadata{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			ScheduleType:         domain.ScheduleTypePointToPoint,
+			Status:               domain.DataStatusFailed,
+			RecordCount:          existingRec.TotalSolutions,
+			LastError:            &errMsg,
+			LastSyncedAt:         &now,
+		}
+		_ = s.repo.UpdateScheduleSyncMetadata(ctx, meta)
+
+		return &domain.PointToPointRoutesResult{
+			CarrierCode:             carrierCode,
+			CarrierSCAC:             ci.CarrierSCAC,
+			Solutions:               existingRec.Solutions,
+			TotalSolutions:          len(existingRec.Solutions),
+			OriginalPlaceOfReceipt:  req.PlaceOfReceipt,
+			OriginalPlaceOfDelivery: req.PlaceOfDelivery,
+			QueriedAt:               existingRec.FetchedAt,
+		}, nil
+	} else if err != nil {
+		errMsg := err.Error()
+		meta := &domain.CarrierScheduleSyncMetadata{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			ScheduleType:         domain.ScheduleTypePointToPoint,
+			Status:               domain.DataStatusFailed,
+			RecordCount:          0,
+			LastError:            &errMsg,
+			LastSyncedAt:         &now,
+		}
+		_ = s.repo.UpdateScheduleSyncMetadata(ctx, meta)
+	}
+
+	return nil, err
+}
+
+func (s *carrierService) GetVesselSchedules(ctx context.Context, orgID int64, integrationID int64, req domain.VesselSchedulesRequest) (*domain.VesselSchedulesResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapCommercialSchedules)
+	if err != nil {
+		return nil, err
+	}
+	return s.fetchAndPersistVesselSchedules(ctx, orgID, ci, adapter, creds, req)
+}
+
+func (s *carrierService) GetVesselSchedulesByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.VesselSchedulesRequest) (*domain.VesselSchedulesResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationByCarrier(ctx, orgID, carrierCodeOrSCAC, domain.CapCommercialSchedules)
+	if err != nil {
+		return nil, err
+	}
+	return s.fetchAndPersistVesselSchedules(ctx, orgID, ci, adapter, creds, req)
+}
+
+func (s *carrierService) fetchAndPersistVesselSchedules(
+	ctx context.Context,
+	orgID int64,
+	ci *domain.CarrierIntegration,
+	adapter adapters.CarrierAdapter,
+	creds domain.DecryptedCredentials,
+	req domain.VesselSchedulesRequest,
+) (*domain.VesselSchedulesResult, error) {
+	carrierCode := s.normalizeCarrier(ci.CarrierSCAC)
+	queryKey := domain.ComputeVesselQueryKey(req)
+
+	cacheKey := s.scheduleCache.BuildTenantVesselKey(orgID, carrierCode, req)
+	if cacheKey != "" {
+		if cached, hit := s.scheduleCache.GetVesselSchedules(cacheKey); hit {
+			return cached, nil
+		}
+	}
+
+	existingRec, dbErr := s.repo.GetVesselSchedules(ctx, orgID, carrierCode, queryKey)
+	if dbErr == nil && existingRec != nil && len(existingRec.Schedules) > 0 {
+		isFresh := time.Since(existingRec.FetchedAt) < 24*time.Hour && existingRec.SyncStatus == domain.DataStatusFresh
+		if isFresh {
+			res := &domain.VesselSchedulesResult{
+				CarrierCode:    carrierCode,
+				CarrierSCAC:    ci.CarrierSCAC,
+				Schedules:      existingRec.Schedules,
+				TotalSchedules: len(existingRec.Schedules),
+				QueriedAt:      existingRec.FetchedAt,
+			}
+			if cacheKey != "" {
+				s.scheduleCache.SetVesselSchedules(cacheKey, res, DefaultVesselCacheTTL)
+			}
+			return res, nil
+		}
+	}
+
+	res, err := adapter.GetVesselSchedules(ctx, creds, ci.Environment, req)
+	now := time.Now().UTC()
+	if err == nil && res != nil {
+		schedJSON, _ := json.Marshal(res.Schedules)
+		var imoPtr, namePtr, svcPtr *string
+		if req.VesselIMONumber != "" {
+			imo := req.VesselIMONumber
+			imoPtr = &imo
+		}
+		if req.VesselName != "" {
+			name := req.VesselName
+			namePtr = &name
+		}
+		if req.CarrierServiceCode != "" {
+			svc := req.CarrierServiceCode
+			svcPtr = &svc
+		}
+		rec := &domain.CarrierVesselScheduleRecord{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			CarrierSCAC:          ci.CarrierSCAC,
+			SearchQueryKey:       queryKey,
+			VesselIMONumber:      imoPtr,
+			VesselName:           namePtr,
+			CarrierServiceCode:   svcPtr,
+			TotalSchedules:       len(res.Schedules),
+			Schedules:            res.Schedules,
+			SchedulesPayload:     string(schedJSON),
+			SyncStatus:           domain.DataStatusFresh,
+			FetchedAt:            now,
+		}
+		_ = s.repo.SaveVesselSchedules(ctx, rec)
+
+		meta := &domain.CarrierScheduleSyncMetadata{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			ScheduleType:         domain.ScheduleTypeVesselSched,
+			Status:               domain.DataStatusFresh,
+			RecordCount:          len(res.Schedules),
+			LastSyncedAt:         &now,
+		}
+		_ = s.repo.UpdateScheduleSyncMetadata(ctx, meta)
+
+		if cacheKey != "" {
+			s.scheduleCache.SetVesselSchedules(cacheKey, res, DefaultVesselCacheTTL)
+		}
+		return res, nil
+	}
+
+	if existingRec != nil && len(existingRec.Schedules) > 0 {
+		errMsg := err.Error()
+		existingRec.SyncStatus = domain.DataStatusStale
+		existingRec.LastError = &errMsg
+		_ = s.repo.SaveVesselSchedules(ctx, existingRec)
+
+		meta := &domain.CarrierScheduleSyncMetadata{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			ScheduleType:         domain.ScheduleTypeVesselSched,
+			Status:               domain.DataStatusFailed,
+			RecordCount:          existingRec.TotalSchedules,
+			LastError:            &errMsg,
+			LastSyncedAt:         &now,
+		}
+		_ = s.repo.UpdateScheduleSyncMetadata(ctx, meta)
+
+		return &domain.VesselSchedulesResult{
+			CarrierCode:    carrierCode,
+			CarrierSCAC:    ci.CarrierSCAC,
+			Schedules:      existingRec.Schedules,
+			TotalSchedules: len(existingRec.Schedules),
+			QueriedAt:      existingRec.FetchedAt,
+		}, nil
+	} else if err != nil {
+		errMsg := err.Error()
+		meta := &domain.CarrierScheduleSyncMetadata{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			ScheduleType:         domain.ScheduleTypeVesselSched,
+			Status:               domain.DataStatusFailed,
+			RecordCount:          0,
+			LastError:            &errMsg,
+			LastSyncedAt:         &now,
+		}
+		_ = s.repo.UpdateScheduleSyncMetadata(ctx, meta)
+	}
+
+	return nil, err
+}
+
+func (s *carrierService) GetPortSchedules(ctx context.Context, orgID int64, integrationID int64, req domain.PortSchedulesRequest) (*domain.PortSchedulesResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapCommercialSchedules)
+	if err != nil {
+		return nil, err
+	}
+	return s.fetchAndPersistPortSchedules(ctx, orgID, ci, adapter, creds, req)
+}
+
+func (s *carrierService) GetPortSchedulesByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.PortSchedulesRequest) (*domain.PortSchedulesResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationByCarrier(ctx, orgID, carrierCodeOrSCAC, domain.CapCommercialSchedules)
+	if err != nil {
+		return nil, err
+	}
+	return s.fetchAndPersistPortSchedules(ctx, orgID, ci, adapter, creds, req)
+}
+
+func (s *carrierService) fetchAndPersistPortSchedules(
+	ctx context.Context,
+	orgID int64,
+	ci *domain.CarrierIntegration,
+	adapter adapters.CarrierAdapter,
+	creds domain.DecryptedCredentials,
+	req domain.PortSchedulesRequest,
+) (*domain.PortSchedulesResult, error) {
+	carrierCode := s.normalizeCarrier(ci.CarrierSCAC)
+	scheduleDate := strings.TrimSpace(req.Date)
+	if scheduleDate == "" {
+		scheduleDate = time.Now().Format("2006-01-02")
+	}
+
+	cacheKey := s.scheduleCache.BuildTenantPortKey(orgID, carrierCode, req)
+	if cacheKey != "" {
+		if cached, hit := s.scheduleCache.GetPortSchedules(cacheKey); hit {
+			return cached, nil
+		}
+	}
+
+	existingRec, dbErr := s.repo.GetPortSchedules(ctx, orgID, carrierCode, req.UNLocationCode, scheduleDate)
+	if dbErr == nil && existingRec != nil && len(existingRec.Schedules) > 0 {
+		isFresh := time.Since(existingRec.FetchedAt) < 6*time.Hour && existingRec.SyncStatus == domain.DataStatusFresh
+		if isFresh {
+			res := &domain.PortSchedulesResult{
+				CarrierCode:        carrierCode,
+				CarrierSCAC:        ci.CarrierSCAC,
+				UNLocationCode:     req.UNLocationCode,
+				Date:               scheduleDate,
+				Schedules:          existingRec.Schedules,
+				TotalPortSchedules: len(existingRec.Schedules),
+				QueriedAt:          existingRec.FetchedAt,
+			}
+			if cacheKey != "" {
+				s.scheduleCache.SetPortSchedules(cacheKey, res, DefaultPortCacheTTL)
+			}
+			return res, nil
+		}
+	}
+
+	res, err := adapter.GetPortSchedules(ctx, creds, ci.Environment, req)
+	now := time.Now().UTC()
+	if err == nil && res != nil {
+		schedJSON, _ := json.Marshal(res.Schedules)
+		rec := &domain.CarrierPortScheduleRecord{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			CarrierSCAC:          ci.CarrierSCAC,
+			UNLocationCode:       req.UNLocationCode,
+			ScheduleDate:         scheduleDate,
+			TotalPortSchedules:   len(res.Schedules),
+			Schedules:            res.Schedules,
+			SchedulesPayload:     string(schedJSON),
+			SyncStatus:           domain.DataStatusFresh,
+			FetchedAt:            now,
+		}
+		_ = s.repo.SavePortSchedules(ctx, rec)
+
+		meta := &domain.CarrierScheduleSyncMetadata{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			ScheduleType:         domain.ScheduleTypePortSchedules,
+			Status:               domain.DataStatusFresh,
+			RecordCount:          len(res.Schedules),
+			LastSyncedAt:         &now,
+		}
+		_ = s.repo.UpdateScheduleSyncMetadata(ctx, meta)
+
+		if cacheKey != "" {
+			s.scheduleCache.SetPortSchedules(cacheKey, res, DefaultPortCacheTTL)
+		}
+		return res, nil
+	}
+
+	if existingRec != nil && len(existingRec.Schedules) > 0 {
+		errMsg := err.Error()
+		existingRec.SyncStatus = domain.DataStatusStale
+		existingRec.LastError = &errMsg
+		_ = s.repo.SavePortSchedules(ctx, existingRec)
+
+		meta := &domain.CarrierScheduleSyncMetadata{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			ScheduleType:         domain.ScheduleTypePortSchedules,
+			Status:               domain.DataStatusFailed,
+			RecordCount:          existingRec.TotalPortSchedules,
+			LastError:            &errMsg,
+			LastSyncedAt:         &now,
+		}
+		_ = s.repo.UpdateScheduleSyncMetadata(ctx, meta)
+
+		return &domain.PortSchedulesResult{
+			CarrierCode:        carrierCode,
+			CarrierSCAC:        ci.CarrierSCAC,
+			UNLocationCode:     req.UNLocationCode,
+			Date:               scheduleDate,
+			Schedules:          existingRec.Schedules,
+			TotalPortSchedules: len(existingRec.Schedules),
+			QueriedAt:          existingRec.FetchedAt,
+		}, nil
+	} else if err != nil {
+		errMsg := err.Error()
+		meta := &domain.CarrierScheduleSyncMetadata{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			ScheduleType:         domain.ScheduleTypePortSchedules,
+			Status:               domain.DataStatusFailed,
+			RecordCount:          0,
+			LastError:            &errMsg,
+			LastSyncedAt:         &now,
+		}
+		_ = s.repo.UpdateScheduleSyncMetadata(ctx, meta)
+	}
+
+	return nil, err
+}
+
+func (s *carrierService) ListPersistedPointToPointRoutes(ctx context.Context, orgID int64, carrierCode string, limit, offset int) ([]domain.CarrierPointToPointRouteRecord, int, error) {
+	carrierCode = s.normalizeCarrier(carrierCode)
+	return s.repo.ListPointToPointRoutes(ctx, orgID, carrierCode, limit, offset)
+}
+
+func (s *carrierService) ListPersistedPortSchedules(ctx context.Context, orgID int64, carrierCode string, limit, offset int) ([]domain.CarrierPortScheduleRecord, int, error) {
+	carrierCode = s.normalizeCarrier(carrierCode)
+	return s.repo.ListPortSchedules(ctx, orgID, carrierCode, limit, offset)
+}
+
+func (s *carrierService) ListPersistedVesselSchedules(ctx context.Context, orgID int64, carrierCode string, limit, offset int) ([]domain.CarrierVesselScheduleRecord, int, error) {
+	carrierCode = s.normalizeCarrier(carrierCode)
+	return s.repo.ListVesselSchedules(ctx, orgID, carrierCode, limit, offset)
+}
+
+func (s *carrierService) GetScheduleSyncMetadata(ctx context.Context, orgID int64, carrierCode string, scheduleType string) (*domain.CarrierScheduleSyncMetadata, error) {
+	carrierCode = s.normalizeCarrier(carrierCode)
+	return s.repo.GetScheduleSyncMetadata(ctx, orgID, carrierCode, scheduleType)
+}
+
+func (s *carrierService) ListScheduleSyncMetadata(ctx context.Context, orgID int64, carrierCode string) ([]domain.CarrierScheduleSyncMetadata, error) {
+	carrierCode = s.normalizeCarrier(carrierCode)
+	return s.repo.ListScheduleSyncMetadata(ctx, orgID, carrierCode)
+}
+
+func (s *carrierService) SyncCommercialSchedules(ctx context.Context, orgID int64, integrationID int64, scheduleType string, options map[string]interface{}) (*domain.CarrierScheduleSyncMetadata, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapCommercialSchedules)
+	if err != nil {
+		return nil, err
+	}
+	carrierCode := s.normalizeCarrier(ci.CarrierSCAC)
+	schedType := strings.ToUpper(strings.TrimSpace(scheduleType))
+	if schedType == "" || schedType == "ALL" {
+		schedType = "ALL"
+	}
+
+	// 1. Concurrency Check: Ensure no active sync is running for this scope
+	currentMeta, _ := s.repo.GetScheduleSyncMetadata(ctx, orgID, carrierCode, schedType)
+	if currentMeta != nil && currentMeta.Status == domain.DataStatusSyncing && currentMeta.LastSyncedAt != nil && time.Since(*currentMeta.LastSyncedAt) < 5*time.Minute {
+		return nil, ErrSyncInProgress
+	}
+
+	// 2. Mark SYNCING in metadata
+	now := time.Now().UTC()
+	startMeta := &domain.CarrierScheduleSyncMetadata{
+		OrgID:                orgID,
+		CarrierIntegrationID: &ci.ID,
+		CarrierCode:          carrierCode,
+		ScheduleType:         schedType,
+		Status:               domain.DataStatusSyncing,
+		LastSyncedAt:         &now,
+	}
+	_ = s.repo.UpdateScheduleSyncMetadata(ctx, startMeta)
+
+	totalRecords := 0
+	var syncErrors []string
+
+	// Sync Point to Point
+	if schedType == "ALL" || schedType == domain.ScheduleTypePointToPoint || schedType == "ROUTES" || schedType == "P2P" {
+		routes, _, _ := s.repo.ListPointToPointRoutes(ctx, orgID, carrierCode, 10, 0)
+		if len(routes) == 0 {
+			origin := "DEFBG"
+			dest := "BEANR"
+			if options != nil {
+				if o, ok := options["place_of_receipt"].(string); ok && o != "" {
+					origin = o
+				}
+				if d, ok := options["place_of_delivery"].(string); ok && d != "" {
+					dest = d
+				}
+			}
+			routes = append(routes, domain.CarrierPointToPointRouteRecord{PlaceOfReceipt: origin, PlaceOfDelivery: dest})
+		}
+		for _, r := range routes {
+			res, pErr := adapter.GetPointToPointRoutes(ctx, creds, ci.Environment, domain.PointToPointRoutesRequest{
+				PlaceOfReceipt:  r.PlaceOfReceipt,
+				PlaceOfDelivery: r.PlaceOfDelivery,
+			})
+			if pErr != nil {
+				syncErrors = append(syncErrors, fmt.Sprintf("P2P %s->%s: %v", r.PlaceOfReceipt, r.PlaceOfDelivery, pErr))
+			} else if res != nil {
+				totalRecords += len(res.Solutions)
+				solJSON, _ := json.Marshal(res.Solutions)
+				rec := &domain.CarrierPointToPointRouteRecord{
+					OrgID:                orgID,
+					CarrierIntegrationID: &ci.ID,
+					CarrierCode:          carrierCode,
+					CarrierSCAC:          ci.CarrierSCAC,
+					PlaceOfReceipt:       r.PlaceOfReceipt,
+					PlaceOfDelivery:      r.PlaceOfDelivery,
+					TotalSolutions:       len(res.Solutions),
+					Solutions:            res.Solutions,
+					SolutionsPayload:     string(solJSON),
+					SyncStatus:           domain.DataStatusFresh,
+					FetchedAt:            time.Now().UTC(),
+				}
+				_ = s.repo.SavePointToPointRoutes(ctx, rec)
+			}
+		}
+	}
+
+	// Sync Ports
+	if schedType == "ALL" || schedType == domain.ScheduleTypePortSchedules || schedType == "PORTS" || schedType == "PORT" {
+		ports, _, _ := s.repo.ListPortSchedules(ctx, orgID, carrierCode, 10, 0)
+		if len(ports) == 0 {
+			portCode := "NLRTM"
+			if options != nil {
+				if p, ok := options["un_location_code"].(string); ok && p != "" {
+					portCode = p
+				}
+			}
+			ports = append(ports, domain.CarrierPortScheduleRecord{
+				UNLocationCode: portCode,
+				ScheduleDate:   time.Now().Format("2006-01-02"),
+			})
+		}
+		for _, p := range ports {
+			res, pErr := adapter.GetPortSchedules(ctx, creds, ci.Environment, domain.PortSchedulesRequest{
+				UNLocationCode: p.UNLocationCode,
+				Date:           p.ScheduleDate,
+			})
+			if pErr != nil {
+				syncErrors = append(syncErrors, fmt.Sprintf("Port %s: %v", p.UNLocationCode, pErr))
+			} else if res != nil {
+				totalRecords += len(res.Schedules)
+				schedJSON, _ := json.Marshal(res.Schedules)
+				rec := &domain.CarrierPortScheduleRecord{
+					OrgID:                orgID,
+					CarrierIntegrationID: &ci.ID,
+					CarrierCode:          carrierCode,
+					CarrierSCAC:          ci.CarrierSCAC,
+					UNLocationCode:       p.UNLocationCode,
+					ScheduleDate:         p.ScheduleDate,
+					TotalPortSchedules:   len(res.Schedules),
+					Schedules:            res.Schedules,
+					SchedulesPayload:     string(schedJSON),
+					SyncStatus:           domain.DataStatusFresh,
+					FetchedAt:            time.Now().UTC(),
+				}
+				_ = s.repo.SavePortSchedules(ctx, rec)
+			}
+		}
+	}
+
+	// Sync Vessels
+	if schedType == "ALL" || schedType == domain.ScheduleTypeVesselSched || schedType == "VESSELS" || schedType == "VESSEL" {
+		vessels, _, _ := s.repo.ListVesselSchedules(ctx, orgID, carrierCode, 10, 0)
+		if len(vessels) == 0 {
+			imo := "9792682"
+			if options != nil {
+				if v, ok := options["vessel_imo_number"].(string); ok && v != "" {
+					imo = v
+				}
+			}
+			vessels = append(vessels, domain.CarrierVesselScheduleRecord{
+				VesselIMONumber: &imo,
+				SearchQueryKey:  "imo:" + imo,
+			})
+		}
+		for _, v := range vessels {
+			imo := ""
+			if v.VesselIMONumber != nil {
+				imo = *v.VesselIMONumber
+			}
+			name := ""
+			if v.VesselName != nil {
+				name = *v.VesselName
+			}
+			res, vErr := adapter.GetVesselSchedules(ctx, creds, ci.Environment, domain.VesselSchedulesRequest{
+				VesselIMONumber: imo,
+				VesselName:      name,
+			})
+			if vErr != nil {
+				syncErrors = append(syncErrors, fmt.Sprintf("Vessel %s: %v", imo, vErr))
+			} else if res != nil {
+				totalRecords += len(res.Schedules)
+				schedJSON, _ := json.Marshal(res.Schedules)
+				rec := &domain.CarrierVesselScheduleRecord{
+					OrgID:                orgID,
+					CarrierIntegrationID: &ci.ID,
+					CarrierCode:          carrierCode,
+					CarrierSCAC:          ci.CarrierSCAC,
+					SearchQueryKey:       v.SearchQueryKey,
+					VesselIMONumber:      v.VesselIMONumber,
+					VesselName:           v.VesselName,
+					TotalSchedules:       len(res.Schedules),
+					Schedules:            res.Schedules,
+					SchedulesPayload:     string(schedJSON),
+					SyncStatus:           domain.DataStatusFresh,
+					FetchedAt:            time.Now().UTC(),
+				}
+				_ = s.repo.SaveVesselSchedules(ctx, rec)
+			}
+		}
+	}
+
+	completedAt := time.Now().UTC()
+	if len(syncErrors) > 0 && totalRecords == 0 {
+		errMsg := strings.Join(syncErrors, "; ")
+		meta := &domain.CarrierScheduleSyncMetadata{
+			OrgID:                orgID,
+			CarrierIntegrationID: &ci.ID,
+			CarrierCode:          carrierCode,
+			ScheduleType:         schedType,
+			Status:               domain.DataStatusFailed,
+			RecordCount:          0,
+			LastError:            &errMsg,
+			LastSyncedAt:         &completedAt,
+		}
+		_ = s.repo.UpdateScheduleSyncMetadata(ctx, meta)
+		return meta, fmt.Errorf("commercial schedules sync failed: %s", errMsg)
+	}
+
+	meta := &domain.CarrierScheduleSyncMetadata{
+		OrgID:                orgID,
+		CarrierIntegrationID: &ci.ID,
+		CarrierCode:          carrierCode,
+		ScheduleType:         schedType,
+		Status:               domain.DataStatusFresh,
+		RecordCount:          totalRecords,
+		LastSyncedAt:         &completedAt,
+	}
+	_ = s.repo.UpdateScheduleSyncMetadata(ctx, meta)
+	return meta, nil
+}
+
+func (s *carrierService) GetOperationalVesselSchedules(ctx context.Context, orgID int64, integrationID int64, req domain.OperationalVesselSchedulesRequest) (*domain.OperationalVesselSchedulesResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapOperationalVesselSchedules)
+	if err != nil {
+		return nil, err
+	}
+
+	cacheKey := s.scheduleCache.BuildOperationalVesselKey(ci.CarrierSCAC, req)
+	if cacheKey != "" {
+		if cached, hit := s.scheduleCache.GetOperationalVesselSchedules(cacheKey); hit {
+			return cached, nil
+		}
+	}
+
+	res, err := adapter.GetOperationalVesselSchedules(ctx, creds, ci.Environment, req)
+	if err == nil && res != nil && len(res.Schedules) > 0 && cacheKey != "" {
+		s.scheduleCache.SetOperationalVesselSchedules(cacheKey, res, DefaultOperationalVesselCacheTTL)
+	}
+	return res, err
+}
+
+func (s *carrierService) GetOperationalVesselSchedulesByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.OperationalVesselSchedulesRequest) (*domain.OperationalVesselSchedulesResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationByCarrier(ctx, orgID, carrierCodeOrSCAC, domain.CapOperationalVesselSchedules)
+	if err != nil {
+		return nil, err
+	}
+
+	cacheKey := s.scheduleCache.BuildOperationalVesselKey(ci.CarrierSCAC, req)
+	if cacheKey != "" {
+		if cached, hit := s.scheduleCache.GetOperationalVesselSchedules(cacheKey); hit {
+			return cached, nil
+		}
+	}
+
+	res, err := adapter.GetOperationalVesselSchedules(ctx, creds, ci.Environment, req)
+	if err == nil && res != nil && len(res.Schedules) > 0 && cacheKey != "" {
+		s.scheduleCache.SetOperationalVesselSchedules(cacheKey, res, DefaultOperationalVesselCacheTTL)
+	}
+	return res, err
+}
+
+// ----------------------------------------------------------------------
+// Just-in-Time (JIT) Port Call Operations (Task 3)
+// ----------------------------------------------------------------------
+
+func (s *carrierService) GetJitEvents(ctx context.Context, orgID int64, integrationID int64, req domain.JitEventsRequest) (*domain.JitEventsResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapJustInTime)
+	if err != nil {
+		return nil, err
+	}
+
+	cacheKey := s.scheduleCache.BuildJitEventsKey(ci.CarrierSCAC, req)
+	if cacheKey != "" {
+		if cached, hit := s.scheduleCache.GetJitEvents(cacheKey); hit {
+			return cached, nil
+		}
+	}
+
+	res, err := adapter.GetJitEvents(ctx, creds, ci.Environment, req)
+	if err == nil && res != nil && len(res.BerthEvents) > 0 && cacheKey != "" {
+		s.scheduleCache.SetJitEvents(cacheKey, res, DefaultJitEventsCacheTTL)
+	}
+	return res, err
+}
+
+func (s *carrierService) GetJitEventsByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.JitEventsRequest) (*domain.JitEventsResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationByCarrier(ctx, orgID, carrierCodeOrSCAC, domain.CapJustInTime)
+	if err != nil {
+		return nil, err
+	}
+
+	cacheKey := s.scheduleCache.BuildJitEventsKey(ci.CarrierSCAC, req)
+	if cacheKey != "" {
+		if cached, hit := s.scheduleCache.GetJitEvents(cacheKey); hit {
+			return cached, nil
+		}
+	}
+
+	res, err := adapter.GetJitEvents(ctx, creds, ci.Environment, req)
+	if err == nil && res != nil && len(res.BerthEvents) > 0 && cacheKey != "" {
+		s.scheduleCache.SetJitEvents(cacheKey, res, DefaultJitEventsCacheTTL)
+	}
+	return res, err
+}
+
+func (s *carrierService) GetLatestJitEventsByPort(ctx context.Context, orgID int64, integrationID int64, req domain.LatestJitEventsRequest) (*domain.JitEventsResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapJustInTime)
+	if err != nil {
+		return nil, err
+	}
+
+	cacheKey := s.scheduleCache.BuildLatestJitEventsKey(ci.CarrierSCAC, req)
+	if cacheKey != "" {
+		if cached, hit := s.scheduleCache.GetJitEvents(cacheKey); hit {
+			return cached, nil
+		}
+	}
+
+	res, err := adapter.GetLatestJitEventsByPort(ctx, creds, ci.Environment, req)
+	if err == nil && res != nil && len(res.BerthEvents) > 0 && cacheKey != "" {
+		s.scheduleCache.SetJitEvents(cacheKey, res, DefaultJitEventsCacheTTL)
+	}
+	return res, err
+}
+
+func (s *carrierService) GetLatestJitEventsByPortByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, req domain.LatestJitEventsRequest) (*domain.JitEventsResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationByCarrier(ctx, orgID, carrierCodeOrSCAC, domain.CapJustInTime)
+	if err != nil {
+		return nil, err
+	}
+
+	cacheKey := s.scheduleCache.BuildLatestJitEventsKey(ci.CarrierSCAC, req)
+	if cacheKey != "" {
+		if cached, hit := s.scheduleCache.GetJitEvents(cacheKey); hit {
+			return cached, nil
+		}
+	}
+
+	res, err := adapter.GetLatestJitEventsByPort(ctx, creds, ci.Environment, req)
+	if err == nil && res != nil && len(res.BerthEvents) > 0 && cacheKey != "" {
+		s.scheduleCache.SetJitEvents(cacheKey, res, DefaultJitEventsCacheTTL)
+	}
+	return res, err
+}
+
+func (s *carrierService) SubmitJitTimestamp(ctx context.Context, orgID int64, userID int64, integrationID int64, req domain.SubmitJitTimestampRequest) (*domain.SubmitJitTimestampResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapJustInTime)
+	if err != nil {
+		return nil, err
+	}
+	return s.executeTimestampSubmission(ctx, orgID, userID, &ci.ID, adapter.ProviderCode(), ci.CarrierSCAC, ci.Environment, adapter, creds, req)
+}
+
+func (s *carrierService) SubmitJitTimestampByCarrier(ctx context.Context, orgID int64, userID int64, carrierCodeOrSCAC string, req domain.SubmitJitTimestampRequest) (*domain.SubmitJitTimestampResult, error) {
+	ci, adapter, creds, err := s.resolveIntegrationByCarrier(ctx, orgID, carrierCodeOrSCAC, domain.CapJustInTime)
+	if err != nil {
+		return nil, err
+	}
+	return s.executeTimestampSubmission(ctx, orgID, userID, &ci.ID, adapter.ProviderCode(), ci.CarrierSCAC, ci.Environment, adapter, creds, req)
+}
+
+func (s *carrierService) executeTimestampSubmission(ctx context.Context, orgID int64, userID int64, integrationID *int64, carrierCode, carrierSCAC string, env domain.Environment, adapter adapters.CarrierAdapter, creds domain.DecryptedCredentials, req domain.SubmitJitTimestampRequest) (*domain.SubmitJitTimestampResult, error) {
+	fingerprint := domain.CalculateJitFingerprint(orgID, carrierCode, req)
+
+	// Local Duplicate Protection: Check if identical submission occurred within 10-minute window
+	if s.repo != nil {
+		tenMinsAgo := time.Now().Add(-10 * time.Minute)
+		existing, err := s.repo.GetJitSubmissionByFingerprint(ctx, orgID, fingerprint, tenMinsAgo)
+		if err == nil && existing != nil {
+			if existing.Status == "SUBMITTED" || existing.Status == "AMBIGUOUS_TIMEOUT" || existing.Status == "SUBMITTING" {
+				return nil, domain.NewIntegrationError(
+					carrierCode,
+					"SUBMIT_JIT_TIMESTAMP",
+					"DUPLICATE_SUBMISSION",
+					fmt.Sprintf("A matching operational timestamp for vessel %s at %s was already submitted recently (within 10 minutes). Submission ID: %d, Status: %s.",
+						req.VesselIMONumber, req.UNLocationCode, existing.ID, existing.Status),
+					http.StatusConflict,
+					false,
+					fmt.Errorf("duplicate operational timestamp submission blocked"),
+				)
+			}
+		}
+	}
+
+	payloadBytes, _ := json.Marshal(req)
+	var vesselName *string
+	if req.Vessel != nil && req.Vessel.VesselName != nil {
+		vesselName = req.Vessel.VesselName
+	}
+	var voyage *string
+	if req.CarrierVoyageNumber != "" {
+		v := req.CarrierVoyageNumber
+		voyage = &v
+	} else if req.CarrierExportVoyageNumber != "" {
+		v := req.CarrierExportVoyageNumber
+		voyage = &v
+	}
+
+	submissionRec := &domain.JitTimestampSubmissionRecord{
+		OrgID:                   orgID,
+		UserID:                  userID,
+		CarrierIntegrationID:    integrationID,
+		CarrierCode:             carrierCode,
+		CarrierSCAC:             carrierSCAC,
+		VesselIMONumber:         req.VesselIMONumber,
+		VesselName:              vesselName,
+		UNLocationCode:          req.UNLocationCode,
+		FacilityTypeCode:        serviceStringPtr(req.FacilityTypeCode),
+		OperationsEventTypeCode: serviceStringPtr(req.OperationsEventTypeCode),
+		EventClassifierCode:     serviceStringPtr(req.EventClassifierCode),
+		EventDateTime:           req.EventDateTime,
+		CarrierVoyageNumber:     voyage,
+		IdempotencyFingerprint:  fingerprint,
+		Status:                  "SUBMITTING",
+		PayloadJSON:             string(payloadBytes),
+	}
+
+	if s.repo != nil {
+		_ = s.repo.CreateJitSubmission(ctx, submissionRec)
+	}
+
+	// Dispatch write operation via adapter (DisableRetries: true guaranteed)
+	res, err := adapter.SubmitJitTimestamp(ctx, creds, env, req)
+
+	if err != nil {
+		var intErr *domain.IntegrationError
+		statusCode := http.StatusBadGateway
+		errMsg := err.Error()
+		status := "FAILED"
+
+		if errors.As(err, &intErr) {
+			statusCode = intErr.HTTPStatus
+			if intErr.ErrorCode == domain.ErrCodeTimeout || intErr.ErrorCode == domain.ErrCodeUnavailable || intErr.ErrorCode == "AMBIGUOUS_TIMEOUT" || intErr.HTTPStatus == http.StatusGatewayTimeout {
+				status = "AMBIGUOUS_TIMEOUT"
+			}
+		}
+
+		if s.repo != nil && submissionRec.ID > 0 {
+			_ = s.repo.UpdateJitSubmissionStatus(ctx, orgID, submissionRec.ID, status, &statusCode, nil, &errMsg)
+		}
+		return nil, err
+	}
+
+	if res != nil {
+		res.SubmissionID = submissionRec.ID
+		if s.repo != nil && submissionRec.ID > 0 {
+			_ = s.repo.UpdateJitSubmissionStatus(ctx, orgID, submissionRec.ID, "SUBMITTED", &res.StatusCode, res.RawResponse, nil)
+		}
+	}
+
+	return res, nil
+}
+
+func (s *carrierService) ListJitSubmissions(ctx context.Context, orgID int64, limit, offset int) ([]domain.JitTimestampSubmissionRecord, int, error) {
+	if s.repo == nil {
+		return []domain.JitTimestampSubmissionRecord{}, 0, nil
+	}
+	return s.repo.ListJitSubmissions(ctx, orgID, limit, offset)
+}
+
+func (s *carrierService) GetJitSubmission(ctx context.Context, orgID int64, id int64) (*domain.JitTimestampSubmissionRecord, error) {
+	if s.repo == nil {
+		return nil, ErrJitSubmissionNotFound
+	}
+	rec, err := s.repo.GetJitSubmissionByID(ctx, orgID, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrJitSubmissionNotFound
+		}
+		return nil, err
+	}
+	return rec, nil
+}
+
+func serviceStringPtr(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 func (s *carrierService) toView(ci *domain.CarrierIntegration) domain.CarrierIntegrationView {
@@ -850,3 +1983,377 @@ func (s *carrierService) toView(ci *domain.CarrierIntegration) domain.CarrierInt
 	}
 }
 
+// ----------------------------------------------------------------------
+// MSC Contract Rates (Task 3)
+// ----------------------------------------------------------------------
+
+func (s *carrierService) SearchMscContractRates(ctx context.Context, orgID int64, integrationID int64, query domain.MscContractRateQuery, persist bool, bypassCache bool) (*domain.MscCustomerOfferResult, *domain.MscContractRateRecord, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapContractRates)
+	if err != nil {
+		return nil, nil, err
+	}
+	return s.executeContractRatesSearch(ctx, orgID, &ci.ID, adapter.ProviderCode(), ci.CarrierSCAC, ci.Environment, adapter, creds, query, persist, bypassCache)
+}
+
+func (s *carrierService) SearchMscContractRatesByCarrier(ctx context.Context, orgID int64, carrierCodeOrSCAC string, query domain.MscContractRateQuery, persist bool, bypassCache bool) (*domain.MscCustomerOfferResult, *domain.MscContractRateRecord, error) {
+	ci, adapter, creds, err := s.resolveIntegrationByCarrier(ctx, orgID, carrierCodeOrSCAC, domain.CapContractRates)
+	if err != nil {
+		return nil, nil, err
+	}
+	return s.executeContractRatesSearch(ctx, orgID, &ci.ID, adapter.ProviderCode(), ci.CarrierSCAC, ci.Environment, adapter, creds, query, persist, bypassCache)
+}
+
+func (s *carrierService) executeContractRatesSearch(
+	ctx context.Context,
+	orgID int64,
+	integrationID *int64,
+	carrierCode, carrierSCAC string,
+	env domain.Environment,
+	adapter adapters.CarrierAdapter,
+	creds domain.DecryptedCredentials,
+	query domain.MscContractRateQuery,
+	persist bool,
+	bypassCache bool,
+) (*domain.MscCustomerOfferResult, *domain.MscContractRateRecord, error) {
+	mscAdapter, ok := adapter.(*adapters.MscAdapter)
+	if !ok {
+		return nil, nil, fmt.Errorf("contract rates inquiry is currently supported for MSC adapter only")
+	}
+
+	trimmedQuery, err := domain.ValidateMscContractRateQuery(query)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	cacheKey := s.scheduleCache.BuildContractRatesKey(orgID, carrierSCAC, *trimmedQuery)
+	if !bypassCache && cacheKey != "" {
+		if cached, hit := s.scheduleCache.GetContractRates(cacheKey); hit {
+			return cached, nil, nil
+		}
+	}
+
+	result, err := mscAdapter.GetMscContractRates(ctx, creds, env, *trimmedQuery)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if cacheKey != "" && result != nil && len(result.Offers) > 0 {
+		s.scheduleCache.SetContractRates(cacheKey, result, DefaultContractRatesCacheTTL)
+	}
+
+	var savedRecord *domain.MscContractRateRecord
+	if persist && result != nil && len(result.Offers) > 0 {
+		for _, offer := range result.Offers {
+			rec, charges := mapMscOfferToRecord(orgID, integrationID, carrierCode, carrierSCAC, offer, result.RawJSON)
+			if saveErr := s.repo.SaveContractRateOffer(ctx, rec, charges); saveErr != nil {
+				log.Printf("[ContractRates] Warning: failed to persist contract rate offer %s: %v", offer.Reference, saveErr)
+			} else {
+				savedRecord = rec
+			}
+		}
+	}
+
+	return result, savedRecord, nil
+}
+
+func (s *carrierService) GetContractRateOfferByID(ctx context.Context, orgID int64, id int64) (*domain.ContractRateOfferDetails, error) {
+	record, charges, err := s.repo.GetContractRateOfferByID(ctx, orgID, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrContractRateOfferNotFound
+		}
+		return nil, err
+	}
+	return &domain.ContractRateOfferDetails{
+		Offer:   record,
+		Charges: charges,
+	}, nil
+}
+
+func (s *carrierService) ListContractRateOffers(ctx context.Context, orgID int64, filter domain.ContractRateOfferFilter) ([]domain.MscContractRateRecord, int, error) {
+	return s.repo.ListContractRateOffers(ctx, orgID, filter)
+}
+
+func (s *carrierService) ListContractRateOfferVersions(ctx context.Context, orgID int64, offerReference string) ([]domain.MscContractRateRecord, error) {
+	ref := strings.TrimSpace(offerReference)
+	if ref == "" {
+		return nil, fmt.Errorf("offerReference is required")
+	}
+	return s.repo.ListContractRateOfferVersions(ctx, orgID, ref)
+}
+
+// ----------------------------------------------------------------------
+// ONE Contract Rates Persistence & Inquiry Service (Task 4)
+// ----------------------------------------------------------------------
+
+func (s *carrierService) SearchOneContractRates(
+	ctx context.Context,
+	orgID int64,
+	integrationID int64,
+	req domain.OneContractRateRequest,
+	persist bool,
+	bypassCache bool,
+) (*domain.OneContractRateResponse, []domain.OneContractRateFullRecord, error) {
+	ci, adapter, creds, err := s.resolveIntegrationAndAdapter(ctx, orgID, integrationID, domain.CapContractRates)
+	if err != nil {
+		return nil, nil, err
+	}
+	return s.executeOneContractRatesSearch(ctx, orgID, &ci.ID, adapter.ProviderCode(), ci.CarrierSCAC, ci.Environment, adapter, creds, req, persist, bypassCache)
+}
+
+func (s *carrierService) SearchOneContractRatesByCarrier(
+	ctx context.Context,
+	orgID int64,
+	carrierCodeOrSCAC string,
+	req domain.OneContractRateRequest,
+	persist bool,
+	bypassCache bool,
+) (*domain.OneContractRateResponse, []domain.OneContractRateFullRecord, error) {
+	ci, adapter, creds, err := s.resolveIntegrationByCarrier(ctx, orgID, carrierCodeOrSCAC, domain.CapContractRates)
+	if err != nil {
+		return nil, nil, err
+	}
+	return s.executeOneContractRatesSearch(ctx, orgID, &ci.ID, adapter.ProviderCode(), ci.CarrierSCAC, ci.Environment, adapter, creds, req, persist, bypassCache)
+}
+
+func (s *carrierService) executeOneContractRatesSearch(
+	ctx context.Context,
+	orgID int64,
+	integrationID *int64,
+	carrierCode, carrierSCAC string,
+	env domain.Environment,
+	adapter adapters.CarrierAdapter,
+	creds domain.DecryptedCredentials,
+	req domain.OneContractRateRequest,
+	persist bool,
+	bypassCache bool,
+) (*domain.OneContractRateResponse, []domain.OneContractRateFullRecord, error) {
+	oneAdapter, ok := adapter.(*adapters.OneAdapter)
+	if !ok {
+		return nil, nil, fmt.Errorf("ONE contract rates inquiry requires ONE adapter, got %T", adapter)
+	}
+
+	validatedReq, err := domain.ValidateOneContractRateRequest(req)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	cacheKey := s.scheduleCache.BuildOneContractRatesKey(orgID, carrierSCAC, *validatedReq)
+	if !bypassCache && cacheKey != "" {
+		if cached, hit := s.scheduleCache.GetOneContractRates(cacheKey); hit {
+			return cached, nil, nil
+		}
+	}
+
+	inquiryTime := time.Now().UTC()
+	result, err := oneAdapter.GetOneContractRates(ctx, creds, env, *validatedReq)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if cacheKey != "" && result != nil && len(result.Contents) > 0 {
+		s.scheduleCache.SetOneContractRates(cacheKey, result, DefaultContractRatesCacheTTL)
+	}
+
+	var savedRecords []domain.OneContractRateFullRecord
+	if persist && result != nil && len(result.Contents) > 0 {
+		inquiryID := fmt.Sprintf("INQ-ONE-%s-%s-%d", validatedReq.PorCode, validatedReq.DelCode, inquiryTime.UnixNano())
+		records := domain.MapOneRateResponseToDbRecords(orgID, integrationID, carrierCode, carrierSCAC, inquiryID, *validatedReq, result, inquiryTime)
+		if saveErr := s.repo.SaveOneContractRates(ctx, records); saveErr != nil {
+			log.Printf("[ONE ContractRates] Warning: failed to persist rate inquiry %s: %v", inquiryID, saveErr)
+		} else {
+			savedRecords = records
+		}
+	}
+
+	return result, savedRecords, nil
+}
+
+func (s *carrierService) GetOneContractRateByID(ctx context.Context, orgID int64, id int64) (*domain.OneContractRateFullRecord, error) {
+	record, err := s.repo.GetOneContractRateByID(ctx, orgID, id)
+	if err != nil {
+		if errors.Is(err, repository.ErrNotFound) {
+			return nil, ErrContractRateOfferNotFound
+		}
+		return nil, err
+	}
+	return record, nil
+}
+
+func (s *carrierService) GetOneContractRatesByInquiry(ctx context.Context, orgID int64, inquiryID string) ([]domain.OneContractRateFullRecord, error) {
+	return s.repo.GetOneContractRatesByInquiry(ctx, orgID, inquiryID)
+}
+
+func (s *carrierService) ListOneContractRates(ctx context.Context, orgID int64, filter domain.OneContractRateFilter) ([]domain.OneContractRateFullRecord, int, error) {
+	return s.repo.ListOneContractRates(ctx, orgID, filter)
+}
+
+func (s *carrierService) DeleteOneContractRatesByInquiry(ctx context.Context, orgID int64, inquiryID string) error {
+	return s.repo.DeleteOneContractRatesByInquiry(ctx, orgID, inquiryID)
+}
+
+// ExportMapMscOfferToRecord exposes mapMscOfferToRecord for unit and integration testing.
+func ExportMapMscOfferToRecord(
+	orgID int64,
+	integrationID *int64,
+	carrierCode, carrierSCAC string,
+	offer domain.MscCustomerOffer,
+	rawJSON []byte,
+) (*domain.MscContractRateRecord, []domain.MscContractRateChargeRecord) {
+	return mapMscOfferToRecord(orgID, integrationID, carrierCode, carrierSCAC, offer, rawJSON)
+}
+
+func mapMscOfferToRecord(
+	orgID int64,
+	integrationID *int64,
+	carrierCode, carrierSCAC string,
+	offer domain.MscCustomerOffer,
+	rawJSON []byte,
+) (*domain.MscContractRateRecord, []domain.MscContractRateChargeRecord) {
+	rec := &domain.MscContractRateRecord{
+		OrgID:                orgID,
+		CarrierIntegrationID: integrationID,
+		CarrierCode:          carrierCode,
+		CarrierSCAC:          carrierSCAC,
+		OfferReference:       offer.Reference,
+		Version:              offer.Version,
+		FreightAmount:        offer.FrtAmount,
+		FreightCurrency:      offer.FrtCurrency,
+	}
+
+	if rec.Version <= 0 {
+		rec.Version = 1
+	}
+	if rec.FreightCurrency == "" {
+		rec.FreightCurrency = "USD"
+	}
+	if offer.ExternalReference != "" {
+		rec.ExternalReference = &offer.ExternalReference
+	}
+	if offer.RateCardType != "" {
+		rec.RateCardType = &offer.RateCardType
+	}
+	if offer.TariffTier != nil {
+		rec.TariffTier = offer.TariffTier
+	}
+	if offer.ShipmentTerms != "" {
+		rec.ShipmentTerms = &offer.ShipmentTerms
+	}
+	if offer.ContainerRentalFreeDays != nil {
+		rec.FreeDays = offer.ContainerRentalFreeDays
+	}
+
+	if len(offer.RateHolders) > 0 {
+		code := offer.RateHolders[0].MscCode
+		if code == "" {
+			code = offer.RateHolders[0].Code
+		}
+		rec.RateHolderCode = code
+		if offer.RateHolders[0].Name != "" {
+			rec.RateHolderName = &offer.RateHolders[0].Name
+		}
+	}
+
+	if len(offer.PortsOfLoading) > 0 && offer.PortsOfLoading[0].UnCode != "" {
+		rec.OriginPort = &offer.PortsOfLoading[0].UnCode
+	} else if len(offer.Origins) > 0 && offer.Origins[0].UnCode != "" {
+		rec.OriginPort = &offer.Origins[0].UnCode
+		if offer.Origins[0].LocationName != "" {
+			rec.OriginName = &offer.Origins[0].LocationName
+		}
+	}
+
+	if len(offer.PortsOfDischarge) > 0 && offer.PortsOfDischarge[0].UnCode != "" {
+		rec.DestinationPort = &offer.PortsOfDischarge[0].UnCode
+	} else if len(offer.Destinations) > 0 && offer.Destinations[0].UnCode != "" {
+		rec.DestinationPort = &offer.Destinations[0].UnCode
+		if offer.Destinations[0].LocationName != "" {
+			rec.DestinationName = &offer.Destinations[0].LocationName
+		}
+	}
+
+	if len(offer.ContainerSpecifications) > 0 && offer.ContainerSpecifications[0].SizeAndType != "" {
+		rec.EquipmentType = &offer.ContainerSpecifications[0].SizeAndType
+	}
+
+	if offer.ValidFrom != nil && *offer.ValidFrom != "" {
+		if t := domain.ParseDCSATime(*offer.ValidFrom); !t.IsZero() {
+			rec.ValidFrom = &t
+		}
+	}
+	if offer.ValidTo != nil && *offer.ValidTo != "" {
+		if t := domain.ParseDCSATime(*offer.ValidTo); !t.IsZero() {
+			rec.ValidTo = &t
+		}
+	}
+	if offer.QuoteExpirationDate != nil && *offer.QuoteExpirationDate != "" {
+		if t := domain.ParseDCSATime(*offer.QuoteExpirationDate); !t.IsZero() {
+			rec.QuoteExpirationDate = &t
+		}
+	}
+
+	if len(offer.AccessorialCharges) > 0 {
+		chargesJSON, _ := json.Marshal(offer.AccessorialCharges)
+		rec.AccessorialChargesJSON = chargesJSON
+	}
+	if len(offer.ContainerSpecifications) > 0 {
+		specsJSON, _ := json.Marshal(offer.ContainerSpecifications)
+		rec.ContainerSpecsJSON = specsJSON
+	}
+	if len(rawJSON) > 0 {
+		rec.RawResponseJSON = rawJSON
+	} else {
+		fallbackJSON, _ := json.Marshal(offer)
+		rec.RawResponseJSON = fallbackJSON
+	}
+
+	var charges []domain.MscContractRateChargeRecord
+	for _, ch := range offer.AccessorialCharges {
+		chargeRec := domain.MscContractRateChargeRecord{
+			OrgID:             orgID,
+			ChargeCode:        ch.Code,
+			IsInvoicedAsAllIn: ch.IsInvoicedAsAllIn,
+			IsLocal:           ch.IsLocal,
+			IsWaived:          ch.IsWaived,
+			Currency:          rec.FreightCurrency,
+		}
+
+		if ch.LongDisplayName != "" {
+			chargeRec.ChargeName = &ch.LongDisplayName
+		}
+		if ch.Group != "" {
+			chargeRec.ChargeGroup = &ch.Group
+		}
+		if ch.Applicability != "" {
+			chargeRec.Applicability = &ch.Applicability
+		}
+		if ch.ApplicabilityToFreightAmount != "" {
+			chargeRec.ApplicabilityToFreight = &ch.ApplicabilityToFreightAmount
+		}
+
+		if len(ch.Rates) > 0 {
+			firstRate := ch.Rates[0]
+			chargeRec.Amount = firstRate.Amount
+			if firstRate.CalculationMethod != nil {
+				if firstRate.CalculationMethod.Currency != "" {
+					chargeRec.Currency = firstRate.CalculationMethod.Currency
+				}
+				if firstRate.CalculationMethod.ChargeLevel != "" {
+					chargeRec.ChargeLevel = &firstRate.CalculationMethod.ChargeLevel
+				}
+				if firstRate.CalculationMethod.Type != "" {
+					chargeRec.CalculationType = &firstRate.CalculationMethod.Type
+				}
+				if chargeRec.Amount == 0 && firstRate.CalculationMethod.Amount > 0 {
+					chargeRec.Amount = firstRate.CalculationMethod.Amount
+				}
+			}
+			ratesJSON, _ := json.Marshal(ch.Rates)
+			chargeRec.RatesDetailJSON = ratesJSON
+		}
+
+		charges = append(charges, chargeRec)
+	}
+
+	return rec, charges
+}

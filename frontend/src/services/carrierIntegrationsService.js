@@ -37,12 +37,12 @@ export const carrierIntegrationsService = {
   },
   
   testConnection: async (id) => {
-    const response = await api.post(`/api/v1/carrier-integrations/${id}/test`);
+    const response = await api.post(`/api/v1/carrier-integrations/${id}/test`, null, { skipAuthRefresh: true });
     return response.data || response;
   },
 
   testDirectConnection: async (data) => {
-    const response = await api.post('/api/v1/carrier-integrations/test-direct', data);
+    const response = await api.post('/api/v1/carrier-integrations/test-direct', data, { skipAuthRefresh: true });
     return response.data || response;
   },
   

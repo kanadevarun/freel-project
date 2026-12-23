@@ -1,3 +1,5 @@
+import { Suspense } from 'react';
+import RouteFallback from '../../components/RouteFallback';
 import { Outlet } from 'react-router-dom';
 import Navbar from '../../components/Navbar/Navbar';
 import Footer from '../../components/Footer/Footer';
@@ -15,7 +17,9 @@ export default function PublicLayout() {
     <>
       <Navbar />
       <main className="app-main">
-        <Outlet />
+        <Suspense fallback={<RouteFallback />}>
+          <Outlet />
+        </Suspense>
       </main>
       <Footer />
     </>

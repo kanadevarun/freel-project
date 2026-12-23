@@ -88,8 +88,11 @@ func (cp *CarrierProvider) UnmarshalDBFields() {
 		}
 	case "ONE":
 		cp.CredentialFields = []CredentialField{
-			{Key: "api_key", Label: "ONE API Key", Type: "password", Required: true, Placeholder: "Enter ONE API Key", Description: "API Gateway token from Ocean Network Express"},
-			{Key: "account_id", Label: "Customer Code", Type: "text", Required: false, Placeholder: "e.g. ONE-CUST-4421"},
+			{Key: "api_key", Label: "ONE API Key (apikey)", Type: "password", Required: true, Placeholder: "Enter ONE API Key", Description: "Application API Key obtained from ONE Developer Portal"},
+			{Key: "client_id", Label: "OAuth Client ID", Type: "text", Required: true, Placeholder: "Enter ONE OAuth Client ID", Description: "OAuth2 Client ID for Basic Authentication"},
+			{Key: "client_secret", Label: "OAuth Client Secret", Type: "password", Required: true, Placeholder: "Enter ONE OAuth Client Secret", Description: "OAuth2 Client Secret for Basic Authentication"},
+			{Key: "account_id", Label: "Customer Code (Optional)", Type: "text", Required: false, Placeholder: "e.g. ONE-CUST-4421", Description: "Optional customer code or commercial contract identifier"},
+			{Key: "base_url", Label: "API Base URL (Optional)", Type: "text", Required: false, Placeholder: "https://apis.one-line.com", Description: "Optional API gateway host override for private gateway, UAT, or commercial schedules"},
 		}
 	case "EVERGREEN":
 		cp.CredentialFields = []CredentialField{

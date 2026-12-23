@@ -2,8 +2,10 @@
  * demoInterceptor.js — Seamless Client-Side Mock / Demo Service Layer
  *
  * Intercepts requests when:
- * 1. The active session is a demo/test session (e.g. 'test-token', 'ceo@freel-demo.local')
- * 2. OR the real backend API is unavailable / unreachable (fallback mode)
+ * 1. VITE_DEMO_MODE=true is set at build time, OR
+ * 2. The page runs on a preview host with no backend (*.vercel.app, *.surge.sh, *.trycloudflare.com), OR
+ * 3. The session came from the mock demo login (access token 'test-token').
+ * Set VITE_DEMO_MODE=false to disable demo mode everywhere. See isDemoSession().
  *
  * Supports in-memory mutations (creating an RFQ, adding quotes, updating stages)
  * so the friend can experience full interactive fidelity.
@@ -96,26 +98,45 @@ let notificationsConfigStore = loadStore('notifications_config', {
   daily_digest: false,
 });
 
+// Preview/static hosts that have no backend behind them and always run on mock data.
+const DEMO_PREVIEW_HOST_SUFFIXES = ['.vercel.app', '.surge.sh', '.trycloudflare.com'];
+
+// Access token issued by the mock /auth/login handler below.
+const DEMO_ACCESS_TOKEN = 'test-token';
+
+/**
+ * Explicit build-time override: VITE_DEMO_MODE=true forces demo mode on,
+ * VITE_DEMO_MODE=false forces it off. Anything else defers to runtime detection.
+ */
+function getDemoModeOverride() {
+  const raw = String(import.meta.env?.VITE_DEMO_MODE ?? '').trim().toLowerCase();
+  if (raw === 'true') return true;
+  if (raw === 'false') return false;
+  return null;
+}
+
+/**
+ * Decides whether API calls are served from the client-side mock store.
+ *
+ * Fails closed: real hosts (including production) talk to the real backend
+ * unless the build opts in with VITE_DEMO_MODE=true or the session was
+ * created by the mock login (access token === 'test-token').
+ */
 export function isDemoSession() {
+  const override = getDemoModeOverride();
+  if (override !== null) return override;
+
   if (typeof window !== 'undefined') {
-    const host = window.location.hostname;
-    if (
-      host.includes('vercel.app') ||
-      host.includes('surge.sh') ||
-      host.includes('trycloudflare.com') ||
-      host.includes('logisticshq.in')
-    ) {
+    const host = (window.location.hostname || '').toLowerCase();
+    if (DEMO_PREVIEW_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix))) {
       return true;
     }
   }
+
   try {
-    const raw = localStorage.getItem('freel_session_user');
-    if (!raw) return true; // Default to demo friendly if not logged in
-    const session = JSON.parse(raw);
-    const token = localStorage.getItem('freel_access_token');
-    return token === 'test-token' || session?.user?.email?.includes('demo') || session?.user?.email?.includes('review') || !token;
+    return localStorage.getItem('freel_access_token') === DEMO_ACCESS_TOKEN;
   } catch {
-    return true;
+    return false;
   }
 }
 
@@ -3714,6 +3735,1412 @@ export function handleMockRequest(path, opts = {}) {
           users_count: 5,
           storage_gb: 18.5,
         },
+      },
+    };
+  }
+
+  // MSC DCSA Commercial Schedules
+  if (cleanPath.startsWith('/api/v1/carriers/msc/commercial-schedules/routes')) {
+    const urlObj = new URL('http://dummy' + path);
+    const receipt = urlObj.searchParams.get('placeOfReceipt') || 'INNSA';
+    const delivery = urlObj.searchParams.get('placeOfDelivery') || 'NLRTM';
+    return {
+      success: true,
+      message: 'MSC routes retrieved successfully',
+      data: {
+        carrier_code: 'MSC',
+        carrier_scac: 'MSCU',
+        solutions: [
+          {
+            solution_id: 'MSC-SOL-001',
+            total_transit_time_days: 18,
+            number_of_legs: 1,
+            place_of_receipt: {
+              location: { un_location_code: receipt, location_name: 'Origin Terminal' },
+              service_type: 'CY',
+            },
+            place_of_delivery: {
+              location: { un_location_code: delivery, location_name: 'Destination Port' },
+              service_type: 'CY',
+            },
+            legs: [
+              {
+                transport_call: {
+                  vessel: { vessel_name: 'MSC GULSUN', vessel_imo_number: '9811000' },
+                  carrier_service_code: 'IP1',
+                  carrier_voyage_number: '2401W',
+                  un_location_code: receipt,
+                  facility_smdg_code: 'NSFT',
+                  facility_name: 'Nhava Sheva Freight Terminal',
+                  departure: { event_date_time: '2026-11-10T08:00:00Z', event_classifier_code: 'EST' },
+                  arrival: { event_date_time: '2026-11-28T14:00:00Z', event_classifier_code: 'EST' },
+                },
+                cut_off_times: [
+                  { cut_off_type: 'VGM', cut_off_date_time: '2026-11-08T18:00:00Z' },
+                  { cut_off_type: 'DOCUMENTATION', cut_off_date_time: '2026-11-07T12:00:00Z' },
+                ],
+              },
+            ],
+          },
+          {
+            solution_id: 'MSC-SOL-002',
+            total_transit_time_days: 23,
+            number_of_legs: 2,
+            place_of_receipt: {
+              location: { un_location_code: receipt, location_name: 'Origin Terminal' },
+              service_type: 'CY',
+            },
+            place_of_delivery: {
+              location: { un_location_code: delivery, location_name: 'Destination Port' },
+              service_type: 'CY',
+            },
+            legs: [
+              {
+                transport_call: {
+                  vessel: { vessel_name: 'MSC OSCAR', vessel_imo_number: '9703291' },
+                  carrier_service_code: 'LION',
+                  carrier_voyage_number: '2402W',
+                  un_location_code: receipt,
+                  departure: { event_date_time: '2026-11-05T06:00:00Z', event_classifier_code: 'EST' },
+                  arrival: { event_date_time: '2026-11-14T20:00:00Z', event_classifier_code: 'EST' },
+                },
+                cut_off_times: [
+                  { cut_off_type: 'VGM', cut_off_date_time: '2026-11-03T18:00:00Z' },
+                ],
+              },
+              {
+                transport_call: {
+                  vessel: { vessel_name: 'MSC MAYA', vessel_imo_number: '9708679' },
+                  carrier_service_code: 'AE1',
+                  carrier_voyage_number: '2403W',
+                  un_location_code: 'SGSIN',
+                  departure: { event_date_time: '2026-11-16T12:00:00Z', event_classifier_code: 'EST' },
+                  arrival: { event_date_time: '2026-11-28T18:00:00Z', event_classifier_code: 'EST' },
+                },
+              },
+            ],
+          },
+        ],
+        total_solutions: 2,
+        next_page_cursor: 'demo_next_cursor_token_123',
+        has_more: true,
+        queried_at: new Date().toISOString(),
+      },
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/carriers/msc/commercial-schedules/vessels')) {
+    return {
+      success: true,
+      message: 'MSC vessel schedules retrieved successfully',
+      data: {
+        carrier_code: 'MSC',
+        carrier_scac: 'MSCU',
+        vessel_schedules: [
+          {
+            vessel: { vessel_name: 'MSC GULSUN', vessel_imo_number: '9811000' },
+            carrier_service_code: 'IP1',
+            universal_service_reference: 'SR-IP1-2026',
+            carrier_voyage_number: '2401W',
+            universal_voyage_reference: 'VR-2401W-MSCU',
+            port_calls: [
+              {
+                transport_call_sequence_number: 1,
+                un_location_code: 'INNSA',
+                facility_name: 'Nhava Sheva Freight Terminal',
+                facility_smdg_code: 'NSFT',
+                departure: { event_date_time: '2026-11-10T08:00:00Z', event_classifier_code: 'ACT' },
+              },
+              {
+                transport_call_sequence_number: 2,
+                un_location_code: 'EGSUZ',
+                facility_name: 'Port Said East',
+                arrival: { event_date_time: '2026-11-18T14:00:00Z', event_classifier_code: 'EST' },
+                departure: { event_date_time: '2026-11-19T02:00:00Z', event_classifier_code: 'EST' },
+              },
+              {
+                transport_call_sequence_number: 3,
+                un_location_code: 'NLRTM',
+                facility_name: 'ECT Delta Terminal',
+                facility_smdg_code: 'ECT',
+                arrival: { event_date_time: '2026-11-28T14:00:00Z', event_classifier_code: 'EST' },
+              },
+            ],
+          },
+        ],
+        total_schedules: 1,
+        next_page_cursor: '',
+        has_more: false,
+        queried_at: new Date().toISOString(),
+      },
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/carriers/msc/commercial-schedules/ports')) {
+    const urlObj = new URL('http://dummy' + path);
+    const locode = urlObj.searchParams.get('unLocationCode') || 'NLRTM';
+    return {
+      success: true,
+      message: 'MSC port schedules retrieved successfully',
+      data: {
+        carrier_code: 'MSC',
+        carrier_scac: 'MSCU',
+        un_location_code: locode,
+        schedule_date: '2026-11-15',
+        terminal_calls: [
+          {
+            terminal_code: 'ECT',
+            terminal_name: 'ECT Delta Terminal',
+            vessel: { vessel_name: 'MSC MAYA', vessel_imo_number: '9708679', is_dummy_vessel: false },
+            carrier_service_code: 'LION',
+            carrier_voyage_number: '2410W',
+            event_type: 'ARRIVAL',
+            event_classifier_code: 'EST',
+            event_date_time: '2026-11-15T06:00:00Z',
+            is_actual: false,
+          },
+          {
+            terminal_code: 'APMT',
+            terminal_name: 'APM Terminals Maasvlakte II',
+            vessel: { vessel_name: 'MSC FLAMINIA', vessel_imo_number: '9225615', is_dummy_vessel: false },
+            carrier_service_code: 'IP1',
+            carrier_voyage_number: '2411E',
+            event_type: 'DEPARTURE',
+            event_classifier_code: 'ACT',
+            event_date_time: '2026-11-15T18:30:00Z',
+            is_actual: true,
+          },
+          {
+            terminal_code: 'RWG',
+            terminal_name: 'Rotterdam World Gateway',
+            vessel: { vessel_name: 'FEEDER DUMMY 01', vessel_imo_number: '0000000', is_dummy_vessel: true },
+            carrier_service_code: 'FEEDER',
+            carrier_voyage_number: 'FD001',
+            event_type: 'ARRIVAL',
+            event_classifier_code: 'EST',
+            event_date_time: '2026-11-15T21:00:00Z',
+            is_actual: false,
+          },
+        ],
+        total_events: 3,
+        next_page_cursor: '',
+        has_more: false,
+        queried_at: new Date().toISOString(),
+      },
+    };
+  }
+
+  // MSC DCSA Just-in-Time (JIT) APIs
+  if (cleanPath.startsWith('/api/v1/carriers/msc/jit/events') || cleanPath.startsWith('/api/carriers/msc/jit/events')) {
+    return {
+      success: true,
+      message: 'JIT events retrieved successfully',
+      data: {
+        header: {
+          apiVersion: '1.0',
+          currentPage: 0,
+          nextPage: 1,
+          prevPage: null,
+          lastPage: 2,
+          firstPage: 0,
+          eventsCount: 3,
+        },
+        berthEvents: [
+          {
+            eventId: 'evt-jit-001',
+            eventCreatedDateTime: '2026-11-03T07:15:00Z',
+            eventType: 'OPERATIONS',
+            eventClassifierCode: 'ACT',
+            eventDateTime: '2026-11-03T08:30:00+01:00',
+            operationsEventTypeCode: 'ARRI',
+            publisher: {
+              publisherName: 'Antwerp Euroterminal N.V.',
+              publisherRole: 'TERMINAL_OPERATOR',
+            },
+            publisherRole: 'TERMINAL_OPERATOR',
+            eventLocation: {
+              locationName: 'Antwerp PSA Noordzee Terminal',
+              locationType: 'PORT',
+              UNLocationCode: 'BEANR',
+              facilitySMDGCode: 'PSA913',
+              facilityTypeCode: 'BRTH',
+              berthLocation: 'Quay 913',
+            },
+            portCallPhaseTypeCode: 'ALNG',
+            facilityTypeCode: 'BRTH',
+            delayReasonCode: '',
+            remark: 'All fast alongside Quay 913 on schedule',
+            transportCall: {
+              transportCallID: 'tc-jit-991',
+              transportCallReference: 'TCR-ANR-2026-11',
+              portVisitReference: 'PVR-ANR-0081',
+              carrierServiceCode: 'LION',
+              carrierExportVoyageNumber: '2411W',
+              carrierImportVoyageNumber: '2411E',
+              transportCallSequenceNumber: 2,
+              modeOfTransport: 'VESSEL',
+              vessel: {
+                vesselIMONumber: '9839272',
+                vesselName: 'MSC ISABELLA',
+                vesselFlag: 'PA',
+                vesselCallSign: '3FDA2',
+              },
+            },
+            vesselPosition: {
+              latitude: '51.2721',
+              longitude: '4.3218',
+              timestamp: '2026-11-03T08:28:00Z',
+            },
+            milesToDestinationPort: 0,
+            vesselDraft: 14.8,
+            vesselDraftUnit: 'MTR',
+            extensionsMsc: {
+              ucId: 881203,
+              routing: {
+                previousPortCode: 'NLRTM',
+                previousPortEtd: '2026-11-02T22:00:00Z',
+                nextPortCode: 'FRLEH',
+                nextPortEta: '2026-11-05T06:00:00Z',
+              },
+              move: {
+                moveDischargeFull: 1420,
+                moveDischargeEmpty: 120,
+                moveLoadFull: 1850,
+                moveLoadEmpty: 90,
+                moveRestowFull: 12,
+                moveRestowEmpty: 0,
+              },
+              terminal: {
+                terminalName: 'Noordzee Terminal',
+                mscTerminalCode: 'NZT913',
+                berthLocation: 'Q913',
+              },
+              operatedBy: {
+                vesselOperator: 'MSC Mediterranean Shipping Company S.A.',
+              },
+              pilotOnBoardTimeStamp: {
+                piloteOnBoard: '2026-11-03T06:45:00+01:00',
+              },
+              service: {
+                name: 'Silk / Lion Loop Service',
+              },
+              callStatus: {
+                statusCode: 'CONFIRMED',
+                description: 'Berth confirmed by Antwerp Port Authority',
+              },
+              vesselDraft: {
+                draftOnArrivalForward: 14.2,
+                draftOnArrivalAfter: 14.8,
+                draftOnDepartureForward: 13.9,
+                draftOnDepartureAfter: 14.5,
+                airDraftAtArrivalInMeter: 48.2,
+                airDraftAtDepartureInMeter: 49.0,
+              },
+              optionnalFields: {
+                customsPortIdentifier: 'BE000001',
+              },
+              isFakeCall: false,
+            },
+          },
+          {
+            eventId: 'evt-jit-002',
+            eventCreatedDateTime: '2026-11-03T06:00:00Z',
+            eventType: 'OPERATIONS',
+            eventClassifierCode: 'EST',
+            eventDateTime: '2026-11-03T14:00:00+01:00',
+            operationsEventTypeCode: 'STRT',
+            publisher: {
+              publisherName: 'Antwerp PSA Stevedoring',
+              publisherRole: 'STEVEDORE',
+            },
+            publisherRole: 'STEVEDORE',
+            eventLocation: {
+              locationName: 'Antwerp PSA Noordzee Terminal',
+              locationType: 'PORT',
+              UNLocationCode: 'BEANR',
+              facilitySMDGCode: 'PSA913',
+              facilityTypeCode: 'BRTH',
+            },
+            portCallPhaseTypeCode: 'ALNG',
+            facilityTypeCode: 'BRTH',
+            delayReasonCode: 'CON',
+            remark: 'Crane deployment delayed by 45 mins due to terminal congestion',
+            transportCall: {
+              transportCallID: 'tc-jit-991',
+              transportCallReference: 'TCR-ANR-2026-11',
+              carrierServiceCode: 'LION',
+              carrierExportVoyageNumber: '2411W',
+              vessel: {
+                vesselIMONumber: '9839272',
+                vesselName: 'MSC ISABELLA',
+              },
+            },
+            extensionsMsc: {
+              ucId: 881203,
+              isFakeCall: false,
+            },
+          },
+          {
+            eventId: 'evt-jit-003',
+            eventCreatedDateTime: '2026-11-02T18:00:00Z',
+            eventType: 'OPERATIONS',
+            eventClassifierCode: 'PLN',
+            eventDateTime: '2026-11-04T18:00:00+01:00',
+            operationsEventTypeCode: 'DEPA',
+            publisherRole: 'CARRIER',
+            eventLocation: {
+              locationName: 'Antwerp Port',
+              UNLocationCode: 'BEANR',
+              facilityTypeCode: 'BRTH',
+            },
+            portCallPhaseTypeCode: 'OUBD',
+            facilityTypeCode: 'BRTH',
+            transportCall: {
+              transportCallID: 'tc-jit-991',
+              carrierServiceCode: 'LION',
+              vessel: {
+                vesselIMONumber: '9839272',
+                vesselName: 'MSC ISABELLA',
+              },
+            },
+            extensionsMsc: {
+              ucId: 881203,
+              isFakeCall: false,
+            },
+          },
+        ],
+      },
+    };
+  }
+
+  if (cleanPath.includes('/jit/ports/') || cleanPath.includes('/jit/last/')) {
+    const urlParts = cleanPath.split('/');
+    const portCode = urlParts[urlParts.length - 1] === 'latest' ? urlParts[urlParts.length - 2] : urlParts[urlParts.length - 1];
+    return {
+      success: true,
+      message: 'Latest JIT events retrieved successfully',
+      data: {
+        header: {
+          apiVersion: '1.0',
+          currentPage: 0,
+          eventsCount: 1,
+        },
+        berthEvents: [
+          {
+            eventId: 'evt-latest-001',
+            eventCreatedDateTime: '2026-11-03T09:00:00Z',
+            eventType: 'OPERATIONS',
+            eventClassifierCode: 'ACT',
+            eventDateTime: '2026-11-03T08:30:00+01:00',
+            operationsEventTypeCode: 'ARRI',
+            publisherRole: 'PORT_AUTHORITY',
+            eventLocation: {
+              locationName: `${portCode.toUpperCase()} Marine Terminal`,
+              UNLocationCode: portCode.toUpperCase(),
+              facilityTypeCode: 'BRTH',
+            },
+            transportCall: {
+              transportCallID: `tc-${portCode.toLowerCase()}-01`,
+              carrierServiceCode: 'TA1',
+              carrierExportVoyageNumber: '2412W',
+              vessel: {
+                vesselIMONumber: '9321483',
+                vesselName: 'MSC GULSUN',
+              },
+            },
+            extensionsMsc: {
+              ucId: 774102,
+              isFakeCall: false,
+            },
+          },
+        ],
+      },
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/carriers/msc/jit/timestamps') || cleanPath.startsWith('/api/carriers/msc/jit/timestamps')) {
+    return {
+      success: true,
+      message: 'JIT timestamp submitted successfully',
+      data: {
+        status: 'SUBMITTED',
+        status_code: 201,
+        submission_id: 101,
+        submitted_at: new Date().toISOString(),
+      },
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/carriers/msc/jit/submissions') || cleanPath.startsWith('/api/carriers/msc/jit/submissions')) {
+    if (cleanPath.includes('/submissions/')) {
+      return {
+        success: true,
+        data: {
+          id: 101,
+          org_id: 1,
+          user_id: 42,
+          carrier_code: 'MSC',
+          carrier_scac: 'MSCU',
+          vessel_imo_number: '9839272',
+          vessel_name: 'MSC ISABELLA',
+          un_location_code: 'BEANR',
+          facility_type_code: 'BRTH',
+          operations_event_type_code: 'ARRI',
+          event_classifier_code: 'ACT',
+          event_date_time: '2026-11-03T10:00:00Z',
+          carrier_voyage_number: '2411W',
+          status: 'SUBMITTED',
+          provider_status_code: 201,
+          created_at: '2026-11-03T09:15:00Z',
+        },
+      };
+    }
+    return {
+      success: true,
+      data: {
+        items: [
+          {
+            id: 101,
+            org_id: 1,
+            user_id: 42,
+            carrier_code: 'MSC',
+            carrier_scac: 'MSCU',
+            vessel_imo_number: '9839272',
+            vessel_name: 'MSC ISABELLA',
+            un_location_code: 'BEANR',
+            facility_type_code: 'BRTH',
+            operations_event_type_code: 'ARRI',
+            event_classifier_code: 'ACT',
+            event_date_time: '2026-11-03T10:00:00Z',
+            carrier_voyage_number: '2411W',
+            status: 'SUBMITTED',
+            provider_status_code: 201,
+            created_at: '2026-11-03T09:15:00Z',
+          },
+          {
+            id: 100,
+            org_id: 1,
+            user_id: 42,
+            carrier_code: 'MSC',
+            carrier_scac: 'MSCU',
+            vessel_imo_number: '9321483',
+            vessel_name: 'MSC GULSUN',
+            un_location_code: 'NLRTM',
+            facility_type_code: 'BRTH',
+            operations_event_type_code: 'DEPA',
+            event_classifier_code: 'EST',
+            event_date_time: '2026-11-04T12:00:00Z',
+            carrier_voyage_number: '2410E',
+            status: 'SUBMITTED',
+            provider_status_code: 201,
+            created_at: '2026-11-02T14:30:00Z',
+          },
+        ],
+        total: 2,
+        limit: 20,
+        offset: 0,
+      },
+    };
+  }
+
+  // ONE Contract Rate API (Task 5)
+  if (cleanPath.includes('/contract-rates/search')) {
+    let reqBody = {};
+    try {
+      reqBody = typeof options.body === 'string' ? JSON.parse(options.body) : (options.body || {});
+    } catch {}
+
+    if (cleanPath.includes('/carriers/one/') || cleanPath.includes('/one/') || reqBody.porCode) {
+      const por = reqBody.porCode || 'SGSIN';
+      const del = reqBody.delCode || 'USLAX';
+      const contractNum = reqBody.contractNumber || 'CON-ONE-2026-PAC';
+
+      const mockOneRate = {
+        contents: [
+          [
+            {
+              contract: {
+                contractNumber: contractNum,
+                contractCustomerName: 'Acme Shipping Ltd',
+                carrierName: 'Ocean Network Express',
+                carrierCode: 'ONEY',
+                amendment: 1,
+                contractEffectiveDate: reqBody.effectiveDate || '2026-11-01',
+                contractExpirationDate: reqBody.expirationDate || '2026-12-31',
+                namedAccountCustomer: reqBody.namedAccountCustomer || 'Apex Retail',
+              },
+              route: {
+                placeOfReceipt: por,
+                delivery: del,
+                receiveTerm: reqBody.receiveTerm || 'CY',
+                deliveryTerm: reqBody.deliveryTerm || 'CY',
+                transitTime: 14,
+                routeNote: 'Transpacific Express direct',
+              },
+              rate: [
+                {
+                  ratingUnit: 'D2',
+                  oceanFreight: 1850.0,
+                  oftCurrency: 'USD',
+                  freightTerm: 'P',
+                  rateEffectiveDate: reqBody.effectiveDate || '2026-11-01',
+                  rateExpirationDate: reqBody.expirationDate || '2026-12-31',
+                  surcharges: [
+                    { chargeCode: 'BAF', chargeName: 'Bunker Adjustment Factor', amount: 250.0, currency: 'USD', ratingUnit: 'BX', inclusiveFlag: 'Y', originDestinationFlag: 'F' },
+                    { chargeCode: 'THC', chargeName: 'Terminal Handling Origin', amount: 140.0, currency: 'SGD', ratingUnit: 'BX', inclusiveFlag: 'N', originDestinationFlag: 'O' },
+                    { chargeCode: 'DOC', chargeName: 'Documentation Fee', amount: 50.0, currency: 'USD', ratingUnit: 'BL', inclusiveFlag: 'N', originDestinationFlag: 'F' },
+                  ],
+                  arbitraries: [
+                    { arbitraryType: 'ORIGIN', locationCode: por, transportMode: 'TRUCK', amount: 80.0, currency: 'SGD' },
+                  ],
+                },
+                {
+                  ratingUnit: 'D4',
+                  oceanFreight: 2400.0,
+                  oftCurrency: 'USD',
+                  freightTerm: 'P',
+                  rateEffectiveDate: reqBody.effectiveDate || '2026-11-01',
+                  rateExpirationDate: reqBody.expirationDate || '2026-12-31',
+                  surcharges: [
+                    { chargeCode: 'BAF', chargeName: 'Bunker Adjustment Factor', amount: 350.0, currency: 'USD', ratingUnit: 'BX', inclusiveFlag: 'Y', originDestinationFlag: 'F' },
+                    { chargeCode: 'THC', chargeName: 'Terminal Handling Origin', amount: 200.0, currency: 'SGD', ratingUnit: 'BX', inclusiveFlag: 'N', originDestinationFlag: 'O' },
+                  ],
+                },
+                {
+                  ratingUnit: 'D5',
+                  oceanFreight: 2550.0,
+                  oftCurrency: 'USD',
+                  freightTerm: 'P',
+                  rateEffectiveDate: reqBody.effectiveDate || '2026-11-01',
+                  rateExpirationDate: reqBody.expirationDate || '2026-12-31',
+                  surcharges: [],
+                },
+              ],
+              demurrageDetention: [
+                { bound: 'Origin', freeTimeDays: 7, source: 'Contract', calculationType: 'Calendar Days', commodityName: 'General Cargo' },
+                { bound: 'Destination', freeTimeDays: 10, source: 'Tariff', calculationType: 'Calendar Days', commodityName: 'General Cargo' },
+              ],
+            },
+          ],
+        ],
+      };
+
+      return {
+        success: true,
+        message: 'ONE contract rates retrieved successfully',
+        data: {
+          result: mockOneRate,
+          savedRecords: [
+            {
+              rate: {
+                id: 88,
+                contract_number: contractNum,
+                place_of_receipt: por,
+                place_of_delivery: del,
+              },
+            },
+          ],
+        },
+      };
+    }
+
+    const offerRef = reqBody.offer_reference || 'FYKWYM47X.00004';
+    const holderCode = reqBody.rate_holder_code || 'MSC12345';
+    const reason = reqBody.reason || 'RateInquiry';
+
+    const mockOffer = {
+      Reference: offerRef,
+      Version: 2,
+      ExternalReference: 'Mock Data-Contract Rate Integration',
+      RateCardType: 'SVC',
+      TariffTier: null,
+      ShipmentTerms: 'CY/CY',
+      OriginShipmentMethod: 'FCL',
+      DestinationShipmentMethod: 'FCL',
+      OriginModeOfTransport: 'VESSEL',
+      DestinationModeOfTransport: 'VESSEL',
+      QuoteExpirationDate: '2026-12-31T23:59:59Z',
+      ValidFrom: '2026-01-01T00:00:00Z',
+      ValidTo: '2026-12-31T23:59:59Z',
+      FrtAmount: 1850.0,
+      FrtAmountWithInvoicedAllIn: 1850.0,
+      TotalAmountPerBillOfLading: 70.0,
+      TotalAmountPerEquipment: 1850.0,
+      FrtCurrency: 'USD',
+      RateHolders: [
+        { MscCode: holderCode, Code: holderCode, Name: 'Apex Global Logistics Corp' },
+      ],
+      NacCodes: [
+        {
+          RateHolders: [{ MscCode: holderCode, Name: 'Apex Global Logistics Corp' }],
+          Baskets: [{ NacCode: 'NAC-EUR-ASIA-01', NamedAccounts: [{ MscCode: holderCode, Name: 'Apex Global Logistics Corp' }] }],
+        },
+      ],
+      PortsOfLoading: [{ UnCode: 'GBFXT' }],
+      PortsOfDischarge: [{ UnCode: 'MYPKG' }],
+      Origins: [{ UnCode: 'GBFXT', LocationName: 'Felixstowe' }],
+      Destinations: [{ UnCode: 'MYPKG', LocationName: 'Port Klang' }],
+      OriginDryPorts: [],
+      DestinationDryports: [],
+      ContainerSpecifications: [
+        { ContainerSizeTypeId: 1, IsNonOperatingReefer: false, SizeAndType: '40DV' },
+        { ContainerSizeTypeId: 2, IsNonOperatingReefer: false, SizeAndType: '40HC' },
+      ],
+      ContainerIsEmpty: false,
+      ContainerIsShipperOwned: false,
+      CargoIsDangerous: false,
+      CommodityHarmonizedSystemCodes: [{ NomenclatureCode: '847130' }],
+      DangerousCargoSubstances: [],
+      DangerousCargoClass: [],
+      AccessorialCharges: [
+        {
+          Code: 'CSF',
+          LongDisplayName: 'Carrier Security Fee',
+          Group: 'SECURITY',
+          Applicability: 'AtOrigin',
+          ApplicabilityToFreightAmount: 'SubjectTo',
+          IsInvoicedAsAllIn: false,
+          IsLocal: false,
+          IsPaidWithFreight: true,
+          IsWaived: false,
+          IsVatos: false,
+          VisibleOnManifest: true,
+          HasRemainingConditions: false,
+          Rates: [
+            {
+              Amount: 13.0,
+              CalculationMethod: {
+                Amount: 13.0,
+                CalculationMethodDescription: 'Per Container Fixed Fee',
+                ChargeLevel: 'Equipment',
+                Currency: 'GBP',
+                Type: 'FixedAmount',
+              },
+              ValidFrom: '2026-01-01',
+              ValidTo: '2026-12-31',
+            },
+          ],
+        },
+        {
+          Code: 'DRT',
+          LongDisplayName: 'Destination Terminal Handling Charge',
+          Group: 'TERMINAL',
+          Applicability: 'AtDestination',
+          ApplicabilityToFreightAmount: 'SubjectTo',
+          IsInvoicedAsAllIn: false,
+          IsLocal: true,
+          IsPaidWithFreight: false,
+          IsWaived: false,
+          IsVatos: false,
+          VisibleOnManifest: true,
+          HasRemainingConditions: true,
+          RemainingConditions: {
+            WeightUnit: 'KGM',
+            MinWeight: 0,
+            MaxWeight: 30000,
+            ElectronicBillOfLading: true,
+          },
+          Rates: [
+            {
+              Amount: 165.0,
+              CalculationMethod: {
+                Amount: 165.0,
+                CalculationMethodDescription: 'Per Container Terminal Handling',
+                ChargeLevel: 'Equipment',
+                Currency: 'USD',
+                Type: 'FixedAmount',
+              },
+              ValidFrom: '2026-01-01',
+              ValidTo: '2026-06-30',
+            },
+            {
+              Amount: 175.0,
+              CalculationMethod: {
+                Amount: 175.0,
+                CalculationMethodDescription: 'Per Container Terminal Handling (H2 Tier)',
+                ChargeLevel: 'Equipment',
+                Currency: 'USD',
+                Type: 'FixedAmount',
+              },
+              ValidFrom: '2026-07-01',
+              ValidTo: '2026-12-31',
+            },
+          ],
+        },
+        {
+          Code: 'DOC',
+          LongDisplayName: 'Documentation Fee',
+          Group: 'DOCUMENTATION',
+          Applicability: 'AsFreight',
+          ApplicabilityToFreightAmount: 'SubjectTo',
+          IsInvoicedAsAllIn: false,
+          IsLocal: false,
+          IsPaidWithFreight: true,
+          IsWaived: false,
+          IsVatos: false,
+          VisibleOnManifest: false,
+          HasRemainingConditions: false,
+          Rates: [
+            {
+              Amount: 55.0,
+              CalculationMethod: {
+                Amount: 55.0,
+                CalculationMethodDescription: 'Per Bill of Lading',
+                ChargeLevel: 'BillOfLading',
+                Currency: 'GBP',
+                Type: 'FixedAmount',
+              },
+              ValidFrom: '2026-01-01',
+              ValidTo: '2026-12-31',
+            },
+          ],
+        },
+        {
+          Code: 'BRC',
+          LongDisplayName: 'Bunker Recovery Charge',
+          Group: 'BUNKER',
+          Applicability: 'AsFreight',
+          ApplicabilityToFreightAmount: 'InclusiveOf',
+          IsInvoicedAsAllIn: true,
+          IsLocal: false,
+          IsPaidWithFreight: true,
+          IsWaived: false,
+          IsVatos: true,
+          VisibleOnManifest: true,
+          HasRemainingConditions: false,
+          Rates: [
+            {
+              Amount: 220.0,
+              CalculationMethod: {
+                Amount: 220.0,
+                CalculationMethodDescription: 'Quarterly Bunker Adjustment Factor',
+                ChargeLevel: 'Equipment',
+                Currency: 'USD',
+                Type: 'FixedAmount',
+              },
+              ValidFrom: '2026-01-01',
+              ValidTo: '2026-12-31',
+            },
+          ],
+        },
+      ],
+    };
+
+    return {
+      success: true,
+      message: 'Contract rates retrieved successfully',
+      data: {
+        result: {
+          is_array: false,
+          offers_count: 1,
+          offer: mockOffer,
+          offers: [mockOffer],
+          retrieved_at: new Date().toISOString(),
+        },
+        savedRecord: {
+          id: 1,
+          org_id: 1,
+          carrier_code: 'msc',
+          carrier_scac: 'MSCU',
+          offer_reference: offerRef,
+          version: 2,
+          rate_holder_code: holderCode,
+          reason: reason,
+          origin_port: 'GBFXT',
+          destination_port: 'MYPKG',
+          origin_name: 'Felixstowe',
+          destination_name: 'Port Klang',
+          equipment_type: '40DV',
+          freight_amount: 1850.0,
+          freight_currency: 'USD',
+          valid_from: '2026-01-01T00:00:00Z',
+          valid_to: '2026-12-31T23:59:59Z',
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        },
+      },
+    };
+  }
+
+  if (cleanPath.includes('/contract-rates/offers/') && cleanPath.endsWith('/versions')) {
+    const parts = cleanPath.split('/offers/')[1].split('/versions')[0];
+    const offerRef = decodeURIComponent(parts);
+    return {
+      success: true,
+      data: [
+        {
+          id: 102,
+          org_id: 1,
+          offer_reference: offerRef,
+          version: 2,
+          rate_holder_code: 'MSC12345',
+          reason: 'RateInquiry',
+          freight_amount: 1850.0,
+          freight_currency: 'USD',
+          valid_from: '2026-01-01T00:00:00Z',
+          valid_to: '2026-12-31T23:59:59Z',
+          created_at: '2026-11-03T14:00:00Z',
+        },
+        {
+          id: 101,
+          org_id: 1,
+          offer_reference: offerRef,
+          version: 1,
+          rate_holder_code: 'MSC12345',
+          reason: 'RateInquiry',
+          freight_amount: 1750.0,
+          freight_currency: 'USD',
+          valid_from: '2025-06-01T00:00:00Z',
+          valid_to: '2025-12-31T23:59:59Z',
+          created_at: '2025-06-01T10:00:00Z',
+        },
+      ],
+    };
+  }
+
+  if (cleanPath.startsWith('/api/v1/carriers/msc/contract-rates/') || cleanPath.startsWith('/api/carriers/msc/contract-rates/')) {
+    const parts = cleanPath.split('/');
+    const lastPart = parts[parts.length - 1];
+    if (lastPart && !isNaN(Number(lastPart))) {
+      const offerId = Number(lastPart);
+      return {
+        success: true,
+        data: {
+          offer: {
+            id: offerId,
+            org_id: 1,
+            carrier_code: 'msc',
+            carrier_scac: 'MSCU',
+            offer_reference: 'FYKWYM47X.00004',
+            version: 2,
+            rate_holder_code: 'MSC12345',
+            reason: 'RateInquiry',
+            origin_port: 'GBFXT',
+            destination_port: 'MYPKG',
+            origin_name: 'Felixstowe',
+            destination_name: 'Port Klang',
+            equipment_type: '40DV',
+            freight_amount: 1850.0,
+            freight_currency: 'USD',
+            valid_from: '2026-01-01T00:00:00Z',
+            valid_to: '2026-12-31T23:59:59Z',
+            created_at: '2026-11-03T14:00:00Z',
+            updated_at: '2026-11-03T14:00:00Z',
+          },
+          charges: [
+            {
+              id: 501,
+              contract_rate_id: offerId,
+              charge_code: 'CSF',
+              charge_name: 'Carrier Security Fee',
+              amount: 13.0,
+              currency: 'GBP',
+              charge_level: 'Equipment',
+              calculation_type: 'FixedAmount',
+              is_prepaid: true,
+              included_in_freight: false,
+            },
+            {
+              id: 502,
+              contract_rate_id: offerId,
+              charge_code: 'DRT',
+              charge_name: 'Destination Terminal Handling Charge',
+              amount: 165.0,
+              currency: 'USD',
+              charge_level: 'Equipment',
+              calculation_type: 'FixedAmount',
+              is_prepaid: false,
+              included_in_freight: false,
+            },
+            {
+              id: 503,
+              contract_rate_id: offerId,
+              charge_code: 'DOC',
+              charge_name: 'Documentation Fee',
+              amount: 55.0,
+              currency: 'GBP',
+              charge_level: 'BillOfLading',
+              calculation_type: 'FixedAmount',
+              is_prepaid: true,
+              included_in_freight: false,
+            },
+            {
+              id: 504,
+              contract_rate_id: offerId,
+              charge_code: 'BRC',
+              charge_name: 'Bunker Recovery Charge',
+              amount: 220.0,
+              currency: 'USD',
+              charge_level: 'Equipment',
+              calculation_type: 'FixedAmount',
+              is_prepaid: true,
+              included_in_freight: true,
+            },
+          ],
+        },
+      };
+    }
+  }
+
+  if (cleanPath === '/api/v1/carriers/msc/contract-rates' || cleanPath === '/api/carriers/msc/contract-rates') {
+    return {
+      success: true,
+      data: {
+        items: [
+          {
+            id: 1,
+            org_id: 1,
+            carrier_code: 'msc',
+            carrier_scac: 'MSCU',
+            offer_reference: 'FYKWYM47X.00004',
+            version: 2,
+            rate_holder_code: 'MSC12345',
+            reason: 'RateInquiry',
+            origin_port: 'GBFXT',
+            destination_port: 'MYPKG',
+            origin_name: 'Felixstowe',
+            destination_name: 'Port Klang',
+            equipment_type: '40DV',
+            freight_amount: 1850.0,
+            freight_currency: 'USD',
+            valid_from: '2026-01-01T00:00:00Z',
+            valid_to: '2026-12-31T23:59:59Z',
+            created_at: '2026-11-03T14:00:00Z',
+          },
+          {
+            id: 2,
+            org_id: 1,
+            carrier_code: 'msc',
+            carrier_scac: 'MSCU',
+            offer_reference: 'MSC241103001',
+            version: 1,
+            rate_holder_code: 'MSCGBL',
+            reason: 'BOOKING',
+            origin_port: 'BEANR',
+            destination_port: 'USNYC',
+            origin_name: 'Antwerp',
+            destination_name: 'New York',
+            equipment_type: '40HC',
+            freight_amount: 2250.0,
+            freight_currency: 'USD',
+            valid_from: '2026-11-01T00:00:00Z',
+            valid_to: '2026-12-31T23:59:59Z',
+            created_at: '2026-11-03T12:30:00Z',
+          },
+        ],
+        total: 2,
+        limit: 20,
+        offset: 0,
+      },
+    };
+  }
+
+  // ONE Saved Contract Rates (Task 5)
+  if (cleanPath === '/api/v1/carriers/one/contract-rates' || cleanPath === '/api/carriers/one/contract-rates') {
+    return {
+      success: true,
+      data: {
+        items: [
+          {
+            rate: {
+              id: 101,
+              org_id: 1,
+              carrier_code: 'one',
+              carrier_scac: 'ONEY',
+              contract_number: 'CON-ONE-2026-PAC',
+              customer_name: 'Acme Shipping Ltd',
+              amendment: 1,
+              place_of_receipt: 'SGSIN',
+              place_of_delivery: 'USLAX',
+              receive_term: 'CY',
+              delivery_term: 'CY',
+              cargo_type: 'GC',
+              transit_time: 14,
+              effective_date: '2026-11-01',
+              expiration_date: '2026-12-31',
+              created_at: '2026-11-06T12:00:00Z',
+            },
+            details: [
+              {
+                detail: {
+                  id: 201,
+                  container_size: 'D2',
+                  ocean_freight: 1850.0,
+                  currency: 'USD',
+                  freight_term: 'P',
+                  effective_date: '2026-11-01',
+                  expiration_date: '2026-12-31',
+                },
+                charges: [
+                  { charge_code: 'BAF', charge_name: 'Bunker Adjustment Factor', amount: 250.0, currency: 'USD', rating_unit: 'BX', inclusive_flag: 'Y', origin_destination_flag: 'F' },
+                  { charge_code: 'THC', charge_name: 'Terminal Handling Origin', amount: 140.0, currency: 'SGD', rating_unit: 'BX', inclusive_flag: 'N', origin_destination_flag: 'O' },
+                ],
+              },
+              {
+                detail: {
+                  id: 202,
+                  container_size: 'D4',
+                  ocean_freight: 2400.0,
+                  currency: 'USD',
+                  freight_term: 'P',
+                  effective_date: '2026-11-01',
+                  expiration_date: '2026-12-31',
+                },
+                charges: [],
+              },
+            ],
+          },
+        ],
+        total: 1,
+        limit: 15,
+        offset: 0,
+      },
+    };
+  }
+
+  // ── MSC Referential Master Data APIs (Task 4) ─────────────────────────────
+  if (cleanPath.includes('/referential/equipment-activities/sync')) {
+    return {
+      success: true,
+      data: {
+        carrierCode: 'MSC',
+        datasetType: 'EQUIPMENT_ACTIVITIES',
+        status: 'SUCCESS',
+        recordCount: 22,
+        syncedAt: new Date().toISOString(),
+        message: 'Equipment activities synchronized successfully',
+      },
+    };
+  }
+
+  if (cleanPath.includes('/referential/equipment-activities')) {
+    const sampleActivities = [
+      {
+        id: 1,
+        carrier_code: 'MSC',
+        activity_code: 'LOAD',
+        description: 'Loaded on ocean vessel for international transit',
+        glossary: 'Physical placement and lashing of container on vessel cellular bay',
+        event_type: 'EQUIPMENT',
+        event_classifier: 'ACT',
+        transport_mode: 'VESSEL',
+        facility_type: 'POTE',
+        equipment_status: 'LADEN',
+        shipment_status: 'IN_TRANSIT',
+        edi_mappings: [
+          { carrierEquipmentActivityCode: 'AL', equipmentStatusCode: 'L', shipmentStatusCode: 'AE' },
+          { carrierEquipmentActivityCode: 'LOAD', equipmentStatusCode: 'LADEN', shipmentStatusCode: 'OA' },
+        ],
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+      {
+        id: 2,
+        carrier_code: 'MSC',
+        activity_code: 'DISC',
+        description: 'Discharged from ocean vessel to marine container terminal',
+        glossary: 'Unloading of container from vessel gantry crane to terminal quay',
+        event_type: 'EQUIPMENT',
+        event_classifier: 'ACT',
+        transport_mode: 'VESSEL',
+        facility_type: 'POTE',
+        equipment_status: 'LADEN',
+        shipment_status: 'ARRIVED',
+        edi_mappings: [
+          { carrierEquipmentActivityCode: 'UV', equipmentStatusCode: 'L', shipmentStatusCode: 'UV' },
+        ],
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+      {
+        id: 3,
+        carrier_code: 'MSC',
+        activity_code: 'GATE_IN',
+        description: 'Container gated in at origin depot / terminal gate',
+        glossary: 'Receipt of laden or empty equipment through terminal gate inspection',
+        event_type: 'EQUIPMENT',
+        event_classifier: 'ACT',
+        transport_mode: 'TRUCK',
+        facility_type: 'DEPO',
+        equipment_status: 'LADEN',
+        shipment_status: 'RECEIVED',
+        edi_mappings: [
+          { carrierEquipmentActivityCode: 'TI', equipmentStatusCode: 'L', shipmentStatusCode: 'TI' },
+        ],
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+      {
+        id: 4,
+        carrier_code: 'MSC',
+        activity_code: 'STOW',
+        description: 'Container stowed on board vessel per bay plan',
+        glossary: 'Final cellular bay positioning confirmed by vessel chief mate',
+        event_type: 'EQUIPMENT',
+        event_classifier: 'PLN',
+        transport_mode: 'VESSEL',
+        facility_type: 'POTE',
+        equipment_status: 'LADEN',
+        shipment_status: 'STOWED',
+        edi_mappings: [
+          { carrierEquipmentActivityCode: 'STW', equipmentStatusCode: 'L', shipmentStatusCode: 'ST' },
+        ],
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+    ];
+    return {
+      success: true,
+      data: {
+        items: sampleActivities,
+        total: sampleActivities.length,
+        limit: 50,
+        offset: 0,
+      },
+    };
+  }
+
+  if (cleanPath.includes('/referential/vessels/') && !cleanPath.endsWith('/vessels')) {
+    const vesselId = decodeURIComponent(cleanPath.split('/referential/vessels/')[1].split('?')[0]);
+    return {
+      success: true,
+      data: {
+        id: 101,
+        carrier_code: 'MSC',
+        vessel_imo_number: vesselId.match(/^\d+$/) ? vesselId : '9839438',
+        vessel_name: vesselId.match(/^\d+$/) ? 'MSC ARINA' : vesselId.toUpperCase(),
+        vessel_flag: 'PA',
+        vessel_call_sign: '3FGH2',
+        status: 'ACTIVE',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+    };
+  }
+
+  if (cleanPath.includes('/referential/vessels')) {
+    const sampleVessels = [
+      {
+        id: 101,
+        carrier_code: 'MSC',
+        vessel_imo_number: '9839438',
+        vessel_name: 'MSC ARINA',
+        vessel_flag: 'PA',
+        vessel_call_sign: '3FGH2',
+        status: 'ACTIVE',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+      {
+        id: 102,
+        carrier_code: 'MSC',
+        vessel_imo_number: '9839440',
+        vessel_name: 'MSC ISABELLA',
+        vessel_flag: 'LR',
+        vessel_call_sign: 'D5TL8',
+        status: 'ACTIVE',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+      {
+        id: 103,
+        carrier_code: 'MSC',
+        vessel_imo_number: '9857157',
+        vessel_name: 'MSC GULSUN',
+        vessel_flag: 'PA',
+        vessel_call_sign: '3FRO4',
+        status: 'ACTIVE',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+    ];
+    return {
+      success: true,
+      data: {
+        items: sampleVessels,
+        total: sampleVessels.length,
+        limit: 50,
+        offset: 0,
+      },
+    };
+  }
+
+  if (cleanPath.includes('/referential/unlocationcodes/') && !cleanPath.endsWith('/unlocationcodes')) {
+    const unLocode = decodeURIComponent(cleanPath.split('/referential/unlocationcodes/')[1].split('?')[0]);
+    return {
+      success: true,
+      data: {
+        id: 501,
+        carrier_code: 'MSC',
+        un_location_code: unLocode.toUpperCase(),
+        country_code: unLocode.substring(0, 2).toUpperCase(),
+        location_code: unLocode.substring(2).toUpperCase(),
+        location_name: unLocode.toUpperCase() === 'USNYC' ? 'New York' : 'Port of ' + unLocode.toUpperCase(),
+        status: 'AI',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+    };
+  }
+
+  if (cleanPath.includes('/referential/unlocationcodes')) {
+    const sampleLocations = [
+      {
+        id: 501,
+        carrier_code: 'MSC',
+        un_location_code: 'USNYC',
+        country_code: 'US',
+        location_code: 'NYC',
+        location_name: 'New York',
+        status: 'AI',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+      {
+        id: 502,
+        carrier_code: 'MSC',
+        un_location_code: 'NLRTM',
+        country_code: 'NL',
+        location_code: 'RTM',
+        location_name: 'Rotterdam',
+        status: 'AI',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+      {
+        id: 503,
+        carrier_code: 'MSC',
+        un_location_code: 'SGSIN',
+        country_code: 'SG',
+        location_code: 'SIN',
+        location_name: 'Singapore',
+        status: 'AI',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+      {
+        id: 504,
+        carrier_code: 'MSC',
+        un_location_code: 'GBFXT',
+        country_code: 'GB',
+        location_code: 'FXT',
+        location_name: 'Felixstowe',
+        status: 'AI',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+    ];
+    return {
+      success: true,
+      data: {
+        items: sampleLocations,
+        total: sampleLocations.length,
+        limit: 50,
+        offset: 0,
+      },
+    };
+  }
+
+  if (cleanPath.includes('/referential/hs-codes/') && !cleanPath.endsWith('/hs-codes')) {
+    const hsCode = decodeURIComponent(cleanPath.split('/referential/hs-codes/')[1].split('?')[0]);
+    return {
+      success: true,
+      data: {
+        id: 701,
+        carrier_code: 'MSC',
+        hs_code: hsCode,
+        code_description: hsCode === '090121' ? 'Coffee, roasted: Not decaffeinated' : 'Harmonized commodity tariff code ' + hsCode,
+        status: 'ACTIVE',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+    };
+  }
+
+  if (cleanPath.includes('/referential/hs-codes')) {
+    const sampleHSCodes = [
+      {
+        id: 701,
+        carrier_code: 'MSC',
+        hs_code: '090121',
+        code_description: 'Coffee, roasted: Not decaffeinated',
+        status: 'ACTIVE',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+      {
+        id: 702,
+        carrier_code: 'MSC',
+        hs_code: '850440',
+        code_description: 'Static converters (e.g. rectifiers, solar inverters)',
+        status: 'ACTIVE',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+      {
+        id: 703,
+        carrier_code: 'MSC',
+        hs_code: '870323',
+        code_description: 'Motor cars and vehicles, spark-ignition engine of cylinder capacity > 1500cc but <= 3000cc',
+        status: 'ACTIVE',
+        created_at: '2026-11-04T08:00:00Z',
+        updated_at: '2026-11-04T08:00:00Z',
+      },
+    ];
+    return {
+      success: true,
+      data: {
+        items: sampleHSCodes,
+        total: sampleHSCodes.length,
+        limit: 50,
+        offset: 0,
+      },
+    };
+  }
+
+  if (cleanPath.includes('/referential/sync-status')) {
+    return {
+      success: true,
+      data: {
+        carrier: 'MSC',
+        sync: [
+          {
+            id: 1,
+            carrier_code: 'MSC',
+            dataset_type: 'EQUIPMENT_ACTIVITIES',
+            status: 'SUCCESS',
+            record_count: 22,
+            last_synced_at: '2026-11-04T08:00:00Z',
+            last_error: null,
+          },
+          {
+            id: 2,
+            carrier_code: 'MSC',
+            dataset_type: 'VESSELS',
+            status: 'SUCCESS',
+            record_count: 145,
+            last_synced_at: '2026-11-04T07:30:00Z',
+            last_error: null,
+          },
+          {
+            id: 3,
+            carrier_code: 'MSC',
+            dataset_type: 'UNLOCATION_CODES',
+            status: 'SUCCESS',
+            record_count: 320,
+            last_synced_at: '2026-11-04T07:15:00Z',
+            last_error: null,
+          },
+          {
+            id: 4,
+            carrier_code: 'MSC',
+            dataset_type: 'HARMONIZED_SYSTEM_CODES',
+            status: 'SUCCESS',
+            record_count: 512,
+            last_synced_at: '2026-11-04T07:00:00Z',
+            last_error: null,
+          },
+        ],
       },
     };
   }

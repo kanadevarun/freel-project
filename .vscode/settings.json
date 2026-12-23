@@ -4,7 +4,6 @@
   // Reduces file-watcher load, search indexing, and gopls scope
   // by excluding dependency, generated, and scratch directories.
   // ============================================================
-
   // --- File Watcher Exclusions (reduces inotify / FS events) ---
   "files.watcherExclude": {
     "**/node_modules/**": true,
@@ -24,7 +23,6 @@
     "backend/uploads/**": true,
     "mariadb_run.log": true
   },
-
   // --- Search Exclusions (reduces ripgrep / search index load) ---
   "search.exclude": {
     "**/node_modules/**": true,
@@ -43,7 +41,6 @@
     "**/*.log": true,
     "**/*.sql": false
   },
-
   // --- Explorer Exclusions (reduces tree rendering load) ---
   "files.exclude": {
     "**/__pycache__": true,
@@ -53,7 +50,6 @@
     "backend/uploads": false,
     "mariadb_run.log": true
   },
-
   // --- Go / gopls Settings (reduces language server memory) ---
   "gopls": {
     "build.directoryFilters": [
@@ -79,7 +75,6 @@
   "go.toolsEnvVars": {
     "GOFLAGS": "-mod=vendor"
   },
-
   // --- Python Settings ---
   "python.defaultInterpreterPath": "C:\\Users\\Sai\\.venvs\\freel-ai\\Scripts\\python.exe",
   "python.analysis.exclude": [
@@ -93,13 +88,12 @@
     "**/.pytest_cache/**"
   ],
   "python.analysis.indexing": false,
-
   // --- Editor Performance ---
   "editor.minimap.enabled": false,
   "workbench.editor.limit.enabled": true,
   "workbench.editor.limit.value": 10,
   "extensions.autoUpdate": false,
-
   // --- Terminal ---
-  "terminal.integrated.env.windows": {}
+  "terminal.integrated.env.windows": {},
+  "makefile.configureOnOpen": true
 }

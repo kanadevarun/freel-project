@@ -16,7 +16,7 @@
 .af-hero-bg {
   position: absolute;
   top: 0; left: 0; right: 0; bottom: 0;
-  background-image: url('/images/air-freight/air-cargo.png');
+  background-image: url('/images/air-freight/air-cargo.webp');
   background-size: cover;
   background-position: right center;
   background-repeat: no-repeat;
@@ -2130,7 +2130,7 @@
 .af-ops-pro-tip-bg {
   position: absolute;
   top: 0; left: 0; right: 0; bottom: 0;
-  background-image: url('/images/air-freight/aircraft-loading.png');
+  background-image: url('/images/air-freight/aircraft-loading.webp');
   background-size: cover;
   background-position: center 30%;
   z-index: 0;
@@ -2283,7 +2283,7 @@
 /* Orb Map area */
 .af-hub-orb-area {
   flex: 1;
-  background-image: url('/images/World_map_illuminated_at_night_202606052226.jpeg'); /* Placeholder for map */
+  background-image: url('/images/World_map_illuminated_at_night_202606052226.webp'); /* Placeholder for map */
   background-size: cover;
   background-position: center;
   border-radius: 24px;
@@ -2479,7 +2479,7 @@
 /* Final Massive CTA */
 .af-hub-final-cta {
   position: relative;
-  background-image: url('/images/World_map_illuminated_at_night_202606052226.jpeg');
+  background-image: url('/images/World_map_illuminated_at_night_202606052226.webp');
   background-size: cover;
   background-position: center;
   border-radius: 24px;

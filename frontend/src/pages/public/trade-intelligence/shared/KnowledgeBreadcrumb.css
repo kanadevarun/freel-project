@@ -1,1 +1,24 @@
-/* KnowledgeBreadcrumb CSS */
+.kn-breadcrumb ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  font-weight: 500;
+}
+.kn-breadcrumb li { display: inline-flex; align-items: center; gap: 6px; }
+.kn-breadcrumb a { text-decoration: none; transition: color 150ms ease; }
+.kn-breadcrumb-sep { opacity: 0.5; }
+
+.kn-breadcrumb--light { color: var(--color-brand-gray, #64748b); }
+.kn-breadcrumb--light a { color: var(--color-info, #3b82f6); }
+.kn-breadcrumb--light a:hover { color: #1d4ed8; }
+.kn-breadcrumb--light [aria-current='page'] { color: var(--color-brand-navy, #1e293b); font-weight: 600; }
+
+.kn-breadcrumb--dark { color: rgba(255, 255, 255, 0.6); }
+.kn-breadcrumb--dark a { color: rgba(255, 255, 255, 0.85); }
+.kn-breadcrumb--dark a:hover { color: #fff; }
+.kn-breadcrumb--dark [aria-current='page'] { color: #fff; font-weight: 600; }

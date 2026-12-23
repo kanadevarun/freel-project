@@ -1,38 +1,70 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import KnowledgeBreadcrumb from '../shared/KnowledgeBreadcrumb';
+import { findItemByPath, liveItems, liveCounts, sectionAnchor, TI_HUB_PATH } from '../catalog';
+import { joinWaitlist, isValidEmail } from '../../../../services/waitlistService';
 import './ComingSoonPage.css';
 
 /**
- * ComingSoonPage — accepts props for context OR reads from URL params
+ * ComingSoonPage — placeholder for pages that are not built yet.
+ *
+ * For Trade Intelligence pages, title, icon and section come from catalog.js
+ * (matched on the URL). Props override them, which is how the Services and
+ * Solutions placeholders pass their own titles.
  *
  * Props:
  *  title    – e.g. "Sea Freight Guide"
  *  icon     – emoji e.g. "🚢"
- *  category – e.g. "Guides" | "Calculators" | "References" | "Insights"
- *  backTo   – link href e.g. "/knowledge"
+ *  category – e.g. "Guides" | "Calculators" | "Services"
+ *  backTo   – link href for the "Back to" button
  */
-export default function TradeIntelligenceComingSoon({
-  title    = 'Coming Soon',
-  icon     = '🚀',
-  category = 'Trade Intelligence',
-  backTo   = '/knowledge',
-}) {
-  const [notified, setNotified] = useState(false);
-  const [email, setEmail]       = useState('');
+export default function TradeIntelligenceComingSoon({ title, icon, category, backTo }) {
+  const { pathname } = useLocation();
+  const item = findItemByPath(pathname);
+  const pageTitle = title || item?.title || 'Coming Soon';
+  const pageIcon = icon || item?.icon || '🚀';
+  const pageCategory = category || item?.section.title || 'Trade Intelligence';
+  const isTradeIntel = Boolean(item) || !category;
+  const sectionHome = { Services: '/services', Solutions: '/solutions', Integrations: '/solutions' }[pageCategory];
+  const pageBackTo = backTo
+    || (item ? sectionAnchor(item.section.id) : null)
+    || (isTradeIntel ? TI_HUB_PATH : sectionHome || '/');
 
-  useEffect(() => { window.scrollTo(0, 0); }, []);
+  const [email, setEmail] = useState('');
+  const [status, setStatus] = useState('idle'); // idle | saving | done | error
+  const [error, setError] = useState('');
 
-  const handleNotify = (e) => {
+  useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
+
+  const handleNotify = async (e) => {
     e.preventDefault();
-    if (email.trim()) setNotified(true);
+    if (!isValidEmail(email)) {
+      setError('Please enter a valid email address.');
+      setStatus('error');
+      return;
+    }
+    setStatus('saving');
+    setError('');
+    try {
+      await joinWaitlist({ email, pageTitle, pagePath: pathname });
+      setStatus('done');
+    } catch (err) {
+      setError(err?.code === 'INVALID_EMAIL'
+        ? err.message
+        : "We couldn't save your email just now. Please try again in a moment.");
+      setStatus('error');
+    }
   };
+
+  const counts = liveCounts();
+  const liveGuide = liveItems().find((i) => i.popular) || liveItems()[0];
 
   const upcomingFeatures = [
     { emoji: '📘', label: 'Visual Guides',       desc: 'Interactive deep-dives' },
     { emoji: '🧮', label: 'Smart Calculators',   desc: 'CBM, duty, freight cost' },
-    { emoji: '🗺️', label: 'Port & Airport Index',desc: '150+ global locations' },
-    { emoji: '📊', label: 'Trade Insights',       desc: 'Daily market intelligence' },
+    { emoji: '🗺️', label: 'Port & Airport Index',desc: 'UN/LOCODE and IATA codes' },
+    { emoji: '📊', label: 'Trade Insights',       desc: 'Lane and market analysis' },
     { emoji: '🛡️', label: 'Compliance Hub',       desc: 'HS codes, dangerous goods' },
     { emoji: '🤝', label: 'Case Studies',         desc: 'Real-world logistics wins' },
   ];
@@ -61,11 +93,13 @@ export default function TradeIntelligenceComingSoon({
           animate={{ opacity: 1, y:  0  }}
           transition={{ duration: 0.5 }}
         >
-          <Link to="/knowledge" className="cs-bc-link">Trade Intelligence</Link>
-          <span className="cs-bc-sep">›</span>
-          <span className="cs-bc-category">{category}</span>
-          <span className="cs-bc-sep">›</span>
-          <span className="cs-bc-current">{title}</span>
+          <KnowledgeBreadcrumb
+            root={isTradeIntel ? undefined : { label: 'Home', to: '/' }}
+            items={[
+              { label: pageCategory, to: item ? sectionAnchor(item.section.id) : sectionHome },
+              { label: pageTitle },
+            ]}
+          />
         </motion.div>
 
         {/* ── Hero ── */}
@@ -78,7 +112,7 @@ export default function TradeIntelligenceComingSoon({
           {/* Icon bubble */}
           <div className="cs-icon-ring">
             <div className="cs-icon-inner">
-              <span className="cs-icon-emoji">{icon}</span>
+              <span className="cs-icon-emoji">{pageIcon}</span>
             </div>
           </div>
 
@@ -87,10 +121,10 @@ export default function TradeIntelligenceComingSoon({
             In Development
           </div>
 
-          <h1 className="cs-title">{title}</h1>
+          <h1 className="cs-title">{pageTitle}</h1>
           <p className="cs-subtitle">
-            We're building this page with the same care and depth as everything else in the
-            LogisticsHQ Trade Intelligence hub. It will be ready soon — check back shortly!
+            We're building this page now. Leave your email and we'll send one message
+            when it goes live.
           </p>
         </motion.div>
 
@@ -101,37 +135,42 @@ export default function TradeIntelligenceComingSoon({
           animate={{ opacity: 1, y:  0  }}
           transition={{ duration: 0.6, delay: 0.2 }}
         >
-          {notified ? (
-            <div className="cs-notify-success">
+          {status === 'done' ? (
+            <div className="cs-notify-success" role="status">
               <span>✅</span>
-              <span>You're on the list! We'll notify you when <strong>{title}</strong> goes live.</span>
+              <span>You're on the list. We'll email you when <strong>{pageTitle}</strong> goes live.</span>
             </div>
           ) : (
-            <form className="cs-notify-form" onSubmit={handleNotify}>
+            <form className="cs-notify-form" onSubmit={handleNotify} noValidate>
+              <label htmlFor="cs-notify-email" className="cs-sr-only">Email address</label>
               <input
+                id="cs-notify-email"
                 type="email"
                 className="cs-notify-input"
                 placeholder="your@email.com"
                 value={email}
-                onChange={e => setEmail(e.target.value)}
+                onChange={e => { setEmail(e.target.value); if (status === 'error') setStatus('idle'); }}
+                aria-invalid={status === 'error'}
+                aria-describedby={status === 'error' ? 'cs-notify-error' : undefined}
                 required
               />
-              <button type="submit" className="cs-notify-btn">
-                Notify Me →
+              <button type="submit" className="cs-notify-btn" disabled={status === 'saving'}>
+                {status === 'saving' ? 'Saving…' : 'Notify Me →'}
               </button>
             </form>
           )}
+          {status === 'error' && <p id="cs-notify-error" className="cs-notify-error" role="alert">{error}</p>}
           <p className="cs-notify-hint">No spam. Only a one-time launch email.</p>
         </motion.div>
 
-        {/* ── What's coming across the hub ── */}
+        {/* ── What's in the Trade Intelligence hub ── */}
         <motion.div
           className="cs-features"
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y:  0  }}
           transition={{ duration: 0.6, delay: 0.3 }}
         >
-          <p className="cs-features-label">What's coming across the hub</p>
+          <p className="cs-features-label">What's in the Trade Intelligence hub</p>
           <div className="cs-features-grid">
             {upcomingFeatures.map((f, i) => (
               <motion.div
@@ -159,10 +198,10 @@ export default function TradeIntelligenceComingSoon({
           transition={{ duration: 0.6, delay: 0.5 }}
         >
           {[
-            { value: '11', label: 'Guides Live' },
-            { value: '6+', label: 'Calculators' },
-            { value: '150+', label: 'Port Profiles' },
-            { value: 'Daily', label: 'Market Data' },
+            { value: String(counts.guides), label: 'Guides live' },
+            { value: String(counts.calculators || 'Soon'), label: 'Calculators' },
+            { value: String(counts.references || 'Soon'), label: 'References' },
+            { value: String(counts.insights || 'Soon'), label: 'Insights' },
           ].map(s => (
             <div key={s.label} className="cs-stat">
               <div className="cs-stat-val">{s.value}</div>
@@ -178,12 +217,14 @@ export default function TradeIntelligenceComingSoon({
           animate={{ opacity: 1, y:  0  }}
           transition={{ duration: 0.5, delay: 0.55 }}
         >
-          <Link to={backTo} className="cs-btn-secondary">
-            ← Back to {category}
+          <Link to={pageBackTo} className="cs-btn-secondary">
+            ← Back to {sectionHome || isTradeIntel ? pageCategory : 'home'}
           </Link>
-          <Link to="/knowledge/incoterms" className="cs-btn-primary">
-            ⭐ See Our Live Guide: Incoterms →
-          </Link>
+          {liveGuide && (
+            <Link to={liveGuide.path} className="cs-btn-primary">
+              ⭐ Read our live guide: {liveGuide.title} →
+            </Link>
+          )}
         </motion.div>
 
       </div>

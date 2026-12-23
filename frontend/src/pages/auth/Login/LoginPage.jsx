@@ -78,7 +78,7 @@ export default function LoginPage() {
       <div className="login-left-panel">
         <div 
           className="login-left-bg"
-          style={{ backgroundImage: "url('/images/authentication/left-background.png')" }}
+          style={{ backgroundImage: "url('/images/authentication/left-background.webp')" }}
         />
         <div className="login-left-overlay" />
 

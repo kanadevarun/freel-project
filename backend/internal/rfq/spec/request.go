@@ -334,6 +334,47 @@ type GetCarrierDocumentsRequest struct {
 	BookingID int64 `json:"booking_id"`
 }
 
+type ResolveUnknownSubmissionRequest struct {
+	OrgID                          int32   `json:"-"`
+	UserID                         int64   `json:"-"`
+	BookingID                      int64   `json:"booking_id"`
+	Resolution                     string  `json:"resolution"` // "CONFIRMED_BY_CARRIER" or "NOT_ACCEPTED_BY_CARRIER"
+	Reference                      *string `json:"reference,omitempty"`
+	CarrierBookingRequestReference *string `json:"carrier_booking_request_reference,omitempty"`
+	CarrierBookingReference        *string `json:"carrier_booking_reference,omitempty"`
+	Notes                          string  `json:"notes"`
+}
+
+type AmendCarrierBookingRequest struct {
+	OrgID                          int32      `json:"-"`
+	UserID                         int64      `json:"-"`
+	BookingID                      int64      `json:"booking_id"`
+	CarrierSCAC                    *string    `json:"carrier_scac,omitempty"`
+	EquipmentType                  *string    `json:"equipment_type,omitempty"`
+	Quantity                       *int       `json:"quantity,omitempty"`
+	ContractNumber                 *string    `json:"contract_number,omitempty"`
+	CargoReadyDate                 *time.Time `json:"cargo_ready_date,omitempty"`
+	Commodity                      *string    `json:"commodity,omitempty"`
+	ShipperName                    *string    `json:"shipper_name,omitempty"`
+	ConsigneeName                  *string    `json:"consignee_name,omitempty"`
+	OriginPort                     *string    `json:"origin_port,omitempty"`
+	DestinationPort                *string    `json:"destination_port,omitempty"`
+	DeclaredValue                  *float64   `json:"declared_value,omitempty"`
+	DeclaredValueCurrency          *string    `json:"declared_value_currency,omitempty"`
+	IncoTerms                      *string    `json:"incoterms,omitempty"`
+	IsEquipmentSubstitutionAllowed bool       `json:"is_equipment_substitution_allowed"`
+	Notes                          *string    `json:"notes,omitempty"`
+}
+
+type CancelCarrierBookingRequest struct {
+	OrgID       int32   `json:"-"`
+	UserID      int64   `json:"-"`
+	BookingID   int64   `json:"booking_id"`
+	Reason      string  `json:"reason"`
+	CarrierSCAC *string `json:"carrier_scac,omitempty"`
+}
+
+
 
 
 

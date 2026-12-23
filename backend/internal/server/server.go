@@ -1,6 +1,7 @@
 package server
 
 import (
+	"context"
 	"log"
 	"net/http"
 
@@ -13,6 +14,8 @@ import (
 	"github.com/freel/backend/internal/autonomy"
 	"github.com/freel/backend/internal/billing"
 	carrierTransport "github.com/freel/backend/internal/carrier/transport"
+	commSync "github.com/freel/backend/internal/communications/sync"
+	commTransport "github.com/freel/backend/internal/communications/transport"
 	"github.com/freel/backend/internal/config"
 	bcontext "github.com/freel/backend/internal/context"
 	"github.com/freel/backend/internal/contracts"
@@ -98,6 +101,8 @@ type Server struct {
 	memoryHandler                *memory.Handler
 	monitoringHandler           *monitoring.Handler
 	orchestrationHandler        *orchestration.Handler
+	communicationsHandler       *commTransport.CommunicationsHandler
+	syncService                 commSync.SyncService
 }
 
 func NewServer(cfg *config.Config, db *sqlx.DB, authService *auth.Service, rbacSvc rbac.Service, rbacHandler *rbac.Handler, usersHandler *users.Handler, orgHandler *organization.Handler, leadsEndpoints leads.Endpoints, leadsEmailHandler *leads.EmailHandler, outreachEndpoints outreach.Endpoints, rfqEndpoints rfq.Endpoints, dashboardEndpoints dashboard.Endpoints, notifHandler *notifications.Handler, reportsEndpoints reports.Endpoints, ratesEndpoints rates.Endpoints, contractsHandler *contracts.Handler, pricingHandler *pricing.Handler, shipmentsEndpoints shipments.Endpoints, shipmentsSvc shipments.Service, documentsHandler *documents.Handler, financeHandler *finance.Handler, billingHandler *billing.Handler, subscriptionHandler *subscription.Handler, quotationsEndpoints quotations.Endpoints, commercialContractsEndpoints contracts.Endpoints, customersEndpoints customers.Endpoints, approvalsHandler *approvals.Handler, invoicesHandler *invoices.Handler, carrierHandler *carrierTransport.CarrierHandler, searchHandler *search.Handler, auditHandler *auditTransport.Handler, actionsHandler *actions.Handler, aiTasksHandler *aitasks.Handler, contextHandler *bcontext.Handler, recommendationsHandler *recommendations.Handler, automationsHandler *automations.Handler, memoryHandler *memory.Handler, monitoringHandler *monitoring.Handler, orchestrationHandler *orchestration.Handler) *Server {
@@ -150,7 +155,23 @@ func NewServer(cfg *config.Config, db *sqlx.DB, authService *auth.Service, rbacS
 	return s
 }
 
+// SetCommunicationsHandler overrides or sets the communications handler.
+func (s *Server) SetCommunicationsHandler(h *commTransport.CommunicationsHandler) {
+	s.communicationsHandler = h
+}
+
+// SetSyncService sets the communications synchronization service.
+func (s *Server) SetSyncService(svc commSync.SyncService) {
+	s.syncService = svc
+}
+
 func (s *Server) Start() error {
+	if s.syncService != nil {
+		// Boot background workers and scheduled delta reconciliation loops
+		s.syncService.Start(context.Background())
+		defer s.syncService.Stop()
+	}
+
 	log.Printf("Server starting on port %s", s.cfg.Port)
 	return http.ListenAndServe(":"+s.cfg.Port, s.router)
 }

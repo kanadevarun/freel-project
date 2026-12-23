@@ -31,6 +31,8 @@ func NormalizeDCSATrackingEvents(carrierSCAC, requestedRef string, events []doma
 			continue
 		}
 
+		eventID := ev.GetEventID()
+
 		// Milestone resolution
 		milestoneRaw := ev.EquipmentEventTypeCode
 		if milestoneRaw == "" {
@@ -46,14 +48,23 @@ func NormalizeDCSATrackingEvents(carrierSCAC, requestedRef string, events []doma
 		if ev.EventLocation != nil {
 			locStr = ev.EventLocation.LocationName
 			if locStr == "" {
-				locStr = ev.EventLocation.UNLocationCode
+				locStr = ev.EventLocation.GetUNLocationCode()
+			}
+			if locStr == "" {
+				locStr = ev.EventLocation.FacilityCode
+			}
+			if locStr == "" {
+				locStr = ev.EventLocation.GetAddressString()
 			}
 		} else if ev.TransportCall != nil {
 			if ev.TransportCall.Location != nil {
 				locStr = ev.TransportCall.Location.LocationName
+				if locStr == "" {
+					locStr = ev.TransportCall.Location.GetUNLocationCode()
+				}
 			}
 			if locStr == "" {
-				locStr = ev.TransportCall.UNLocationCode
+				locStr = ev.TransportCall.GetUNLocationCode()
 			}
 			if locStr == "" {
 				locStr = ev.TransportCall.FacilityCode
@@ -62,11 +73,25 @@ func NormalizeDCSATrackingEvents(carrierSCAC, requestedRef string, events []doma
 
 		// Vessel details
 		vesselName := ""
+		vesselIMO := ""
+		if ev.TransportCall != nil && ev.TransportCall.Vessel != nil {
+			vesselName = ev.TransportCall.Vessel.VesselName
+			vesselIMO = ev.TransportCall.Vessel.VesselIMONumber
+		}
+
+		// Voyage details (supporting export, import, and carrier voyage numbers)
 		voyageNum := ""
+		exportVoyage := ""
+		importVoyage := ""
 		if ev.TransportCall != nil {
+			exportVoyage = ev.TransportCall.ExportVoyageNumber
+			importVoyage = ev.TransportCall.ImportVoyageNumber
 			voyageNum = ev.TransportCall.CarrierVoyageNumber
-			if ev.TransportCall.Vessel != nil {
-				vesselName = ev.TransportCall.Vessel.VesselName
+			if voyageNum == "" {
+				voyageNum = exportVoyage
+			}
+			if voyageNum == "" {
+				voyageNum = importVoyage
 			}
 		}
 
@@ -81,25 +106,48 @@ func NormalizeDCSATrackingEvents(carrierSCAC, requestedRef string, events []doma
 			result.BookingNumber = ev.CarrierBookingRef
 		}
 
-		desc := fmt.Sprintf("%s (%s)", canonicalMilestone, ev.EventType)
-		if locStr != "" {
-			desc += " at " + locStr
+		desc := ev.Description
+		if desc == "" {
+			desc = fmt.Sprintf("%s (%s)", canonicalMilestone, ev.EventType)
+			if locStr != "" {
+				desc += " at " + locStr
+			}
 		}
 
+		var createdTime *time.Time
+		if ev.EventCreatedDateTime != "" {
+			t := domain.ParseDCSATime(ev.EventCreatedDateTime)
+			if !t.IsZero() {
+				createdTime = &t
+			}
+		}
+
+		rawBytes, _ := json.Marshal(ev)
+
 		normEv := domain.NormalizedTrackingEvent{
-			EventID:         ev.EventID,
-			MilestoneCode:   canonicalMilestone,
-			EventTime:       eventTime,
-			Location:        locStr,
-			VesselName:      vesselName,
-			VoyageNumber:    voyageNum,
-			ContainerNumber: containerNum,
-			Description:     desc,
+			EventID:              eventID,
+			MilestoneCode:        canonicalMilestone,
+			EventTime:            eventTime,
+			Location:             locStr,
+			VesselName:           vesselName,
+			VoyageNumber:         voyageNum,
+			ContainerNumber:      containerNum,
+			Description:          desc,
+			RawPayload:           rawBytes,
+			EventType:            ev.EventType,
+			EventClassifierCode:  ev.EventClassifierCode,
+			EventCreatedDateTime: createdTime,
+			VesselIMONumber:      vesselIMO,
+			ExportVoyageNumber:   exportVoyage,
+			ImportVoyageNumber:   importVoyage,
+			DocumentReferences:   ev.DocumentReferences,
+			References:           ev.References,
+			Seals:                ev.Seals,
 		}
 		result.Events = append(result.Events, normEv)
 
-		// Track latest event status & milestones
-		if ev.EventClassifierCode == domain.DCSAClassifierActual {
+		// Track latest event status & milestones (ACT vs EST)
+		if ev.EventClassifierCode == domain.DCSAClassifierActual || ev.EventClassifierCode == "" {
 			if eventTime.After(latestEventTime) {
 				latestEventTime = eventTime
 				latestLocation = locStr

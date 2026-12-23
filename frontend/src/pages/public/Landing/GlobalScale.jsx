@@ -189,7 +189,7 @@ export default function GlobalScale() {
       <div className="gs-earth-wrapper">
         <img
           ref={imgRef}
-          src="/images/Earth_viewed_from_space_at_202606052226.jpeg"
+          src="/images/Earth_viewed_from_space_at_202606052226.webp"
           alt="Earth viewed from space — global trade network"
           className="gs-earth-img"
         />

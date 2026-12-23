@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Layers, ShieldCheck, Clock, AlertTriangle, Globe,
   Search, Plus, Filter, RotateCcw, ArrowUpDown, ChevronDown,
@@ -11,6 +12,7 @@ import RateContractsWorkspace from './RateContractsWorkspace';
 import SpotRateWorkspace from './SpotRateWorkspace';
 import RateLifecycleWorkspace from './RateLifecycleWorkspace';
 import LiveCarrierRatesWorkspace from './LiveCarrierRatesWorkspace';
+import MscContractRatesPage from '../ContractRates/MscContractRatesPage';
 import ConfirmModal from '../Settings/ConfirmModal';
 import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
 import toast from 'react-hot-toast';
@@ -185,8 +187,10 @@ export default function RateManagementPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
+  const [searchParams] = useSearchParams();
   // ── Task 19.3: Workspace Switcher State ──
-  const [activeWorkspace, setActiveWorkspace] = useState('rates'); // 'rates' | 'contracts'
+  const initialWorkspace = searchParams.get('workspace') || (searchParams.get('tab') === 'contract_rates' ? 'contract_rates' : 'rates');
+  const [activeWorkspace, setActiveWorkspace] = useState(initialWorkspace); // 'rates' | 'contracts' | 'spot_requests' | 'lifecycle' | 'live_carrier' | 'contract_rates'
 
   // ── Drawer & Tab State ──
   const [selectedRate, setSelectedRate] = useState(null);
@@ -814,6 +818,28 @@ export default function RateManagementPage() {
             >
               <Zap size={14} /> Live Carrier Rates & APIs
             </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveWorkspace('contract_rates')}
+              style={{
+                background: activeWorkspace === 'contract_rates' ? '#FFFFFF' : 'transparent',
+                color: activeWorkspace === 'contract_rates' ? '#2563EB' : '#64748B',
+                boxShadow: activeWorkspace === 'contract_rates' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+                fontWeight: activeWorkspace === 'contract_rates' ? 750 : 600,
+                border: 'none',
+                borderRadius: '7px',
+                padding: '6px 14px',
+                fontSize: '12.5px',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <Receipt size={14} /> Contract Rates (MSC / ONE)
+            </button>
           </div>
         </div>
 
@@ -862,6 +888,10 @@ export default function RateManagementPage() {
         />
       ) : activeWorkspace === 'live_carrier' ? (
         <LiveCarrierRatesWorkspace />
+      ) : activeWorkspace === 'contract_rates' ? (
+        <div style={{ marginTop: '16px' }}>
+          <MscContractRatesPage embedded={true} />
+        </div>
       ) : (
         <>
           {/* ── 5 Metric KPI Cards Strip ── */}

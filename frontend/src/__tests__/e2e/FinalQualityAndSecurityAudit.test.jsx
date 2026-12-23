@@ -18,6 +18,8 @@ describe('Final Quality, Security, and Document Workflow Audit', () => {
   beforeEach(() => {
     if (typeof localStorage !== 'undefined' && typeof localStorage.clear === 'function') {
       localStorage.clear();
+      // These audits run against the client-side mock store, so opt into demo mode explicitly.
+      localStorage.setItem('freel_access_token', 'test-token');
     }
   });
 

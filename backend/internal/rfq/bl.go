@@ -84,6 +84,10 @@ type BusinessLogic interface {
 	BookWithCarrier(ctx context.Context, orgID int32, bookingID int64, req spec.BookWithCarrierRequest, user string) (*spec.BookingDetailResponse, error)
 	SyncCarrierBooking(ctx context.Context, orgID int32, bookingID int64, user string) (*spec.BookingDetailResponse, error)
 	GetCarrierDocuments(ctx context.Context, orgID int32, bookingID int64) ([]carrierDomain.NormalizedDocumentResult, error)
+	ResolveUnknownSubmission(ctx context.Context, orgID int32, bookingID int64, req spec.ResolveUnknownSubmissionRequest, user string) (*spec.BookingDetailResponse, error)
+	AmendCarrierBooking(ctx context.Context, orgID int32, bookingID int64, req spec.AmendCarrierBookingRequest, user string) (*spec.BookingDetailResponse, error)
+	CancelCarrierBooking(ctx context.Context, orgID int32, bookingID int64, req spec.CancelCarrierBookingRequest, user string) (*spec.BookingDetailResponse, error)
+	ProcessCarrierBookingNotification(ctx context.Context, orgID int32, notif *carrierDomain.BookingNotification) (int64, error)
 	SetCarrierIntegrationService(carrierSvc carrierService.CarrierService)
 }
 
@@ -1582,6 +1586,48 @@ func (b *businessLogic) GetCarrierDocuments(ctx context.Context, orgID int32, bo
 	}
 	return b.carrierBookingEngine.GetCarrierDocuments(ctx, orgID, bookingID)
 }
+
+func (b *businessLogic) ResolveUnknownSubmission(ctx context.Context, orgID int32, bookingID int64, req spec.ResolveUnknownSubmissionRequest, user string) (*spec.BookingDetailResponse, error) {
+	if orgID <= 0 || bookingID <= 0 {
+		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
+	}
+	if b.carrierBookingEngine == nil {
+		return nil, svcerror.NewServiceError(svcerror.ErrInternal)
+	}
+	return b.carrierBookingEngine.ResolveUnknownSubmission(ctx, orgID, bookingID, req, user)
+}
+
+func (b *businessLogic) AmendCarrierBooking(ctx context.Context, orgID int32, bookingID int64, req spec.AmendCarrierBookingRequest, user string) (*spec.BookingDetailResponse, error) {
+	if orgID <= 0 || bookingID <= 0 {
+		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
+	}
+	if b.carrierBookingEngine == nil {
+		return nil, svcerror.NewServiceError(svcerror.ErrInternal)
+	}
+	return b.carrierBookingEngine.AmendCarrierBooking(ctx, orgID, bookingID, req, user)
+}
+
+func (b *businessLogic) CancelCarrierBooking(ctx context.Context, orgID int32, bookingID int64, req spec.CancelCarrierBookingRequest, user string) (*spec.BookingDetailResponse, error) {
+	if orgID <= 0 || bookingID <= 0 {
+		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
+	}
+	if b.carrierBookingEngine == nil {
+		return nil, svcerror.NewServiceError(svcerror.ErrInternal)
+	}
+	return b.carrierBookingEngine.CancelCarrierBooking(ctx, orgID, bookingID, req, user)
+}
+
+func (b *businessLogic) ProcessCarrierBookingNotification(ctx context.Context, orgID int32, notif *carrierDomain.BookingNotification) (int64, error) {
+	if orgID <= 0 || notif == nil {
+		return 0, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
+	}
+	if b.carrierBookingEngine == nil {
+		return 0, svcerror.NewServiceError(svcerror.ErrInternal)
+	}
+	return b.carrierBookingEngine.ProcessCarrierBookingNotification(ctx, orgID, notif)
+}
+
+
 
 
 

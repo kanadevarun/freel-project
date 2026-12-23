@@ -77,7 +77,7 @@ export default function RealTradeMistakes() {
           <div className="rtm-card rtm-scenario-card-left">
             <div className="rtm-scenario-img">
               <div className="rtm-img-overlay"></div>
-              <img src="/images/Massive_container_ship_crossing_the_202606052222.jpeg" alt="Container Ship" />
+              <img src="/images/Massive_container_ship_crossing_the_202606052222.webp" alt="Container Ship" />
             </div>
             <div className="rtm-scenario-content">
               <div className="rtm-sc-pill">
@@ -175,7 +175,7 @@ export default function RealTradeMistakes() {
               <span className="rtm-mc-c-val">$8,500</span>
             </div>
             <div className="rtm-mc-graphic">
-              <img src="/images/incoterms/wrongChoice.png" alt="EXW Mistake" />
+              <img src="/images/incoterms/wrongChoice.webp" alt="EXW Mistake" />
             </div>
           </div>
 

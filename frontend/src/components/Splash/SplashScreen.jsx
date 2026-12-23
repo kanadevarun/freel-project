@@ -55,7 +55,7 @@ export default function SplashScreen({ onComplete }) {
         {/* 3D Logo Container with Glowing Aura */}
         <div className={`lhq-splash-logo-box ${stage !== 'initial' ? 'visible' : ''}`}>
           <img
-            src="/images/logo/logo.png"
+            src="/images/logo/logo.webp"
             alt="LogisticsHQ"
             className="lhq-splash-logo-img"
           />

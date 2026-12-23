@@ -57,7 +57,7 @@ export function RBACProvider({ children }) {
   function can(module, action) {
     if (!module || !action) return false;
     const key = `${String(module).toUpperCase()}:${String(action).toUpperCase()}`;
-    return permissionsSet.has(key) || permissionsSet.has('*') || hasRole('SUPER_ADMIN');
+    return permissionsSet.has(key) || permissionsSet.has('*') || hasRole('SUPER_ADMIN') || hasRole('CEO') || hasRole('ADMIN');
   }
 
   /**

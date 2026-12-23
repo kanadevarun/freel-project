@@ -378,7 +378,7 @@ export default function AirFreightPage() {
               <div className="af-comp-badge blue">
                 <Zap size={14} fill="currentColor" /> FASTEST OPTION
               </div>
-              <img src="/images/air-freight/air-cargo.png" alt="Air Freight" className="af-comp-image" />
+              <img src="/images/air-freight/air-cargo.webp" alt="Air Freight" className="af-comp-image" />
               <div className="af-comp-card-body">
                 <div className="af-comp-card-title">Air Freight</div>
                 <div className="af-comp-metrics">
@@ -412,7 +412,7 @@ export default function AirFreightPage() {
               <div className="af-comp-badge green">
                 <Leaf size={14} fill="currentColor" /> MOST ECONOMICAL
               </div>
-              <img src="/images/sea-freight/Massive_container_terminal_viewed_from_202606052225.jpeg" alt="Ocean Freight" className="af-comp-image" />
+              <img src="/images/sea-freight/Massive_container_terminal_viewed_from_202606052225.webp" alt="Ocean Freight" className="af-comp-image" />
               <div className="af-comp-card-body">
                 <div className="af-comp-card-title">Ocean Freight</div>
                 <div className="af-comp-metrics">
@@ -785,7 +785,7 @@ export default function AirFreightPage() {
                 <li><Check size={14} /> Cargo weight</li>
                 <li><Check size={14} /> Flight details</li>
               </ul>
-              <img src="/images/air-freight/Highly_stylized_3D_render_of_202606071514.jpeg" alt="Airplane" className="af-doc-awb-card-img" style={{borderRadius: 12, objectFit: 'cover', marginTop: '20px', height: '140px'}} />
+              <img src="/images/air-freight/Highly_stylized_3D_render_of_202606071514.webp" alt="Airplane" className="af-doc-awb-card-img" style={{borderRadius: 12, objectFit: 'cover', marginTop: '20px', height: '140px'}} />
             </div>
 
             {/* Center Flow */}
@@ -794,30 +794,30 @@ export default function AirFreightPage() {
                 <div className="af-doc-paper-item top-left">
                   <span className="af-doc-paper-label">Commercial<br/>Invoice</span>
                   <div className="af-doc-paper-img-wrap">
-                    <img src="/images/air-freight/commercial-invoice.png" alt="Commercial Invoice" className="af-doc-paper-img" />
+                    <img src="/images/air-freight/commercial-invoice.webp" alt="Commercial Invoice" className="af-doc-paper-img" />
                   </div>
                 </div>
                 <div className="af-doc-paper-item top-right">
                   <span className="af-doc-paper-label">Packing<br/>List</span>
                   <div className="af-doc-paper-img-wrap">
-                    <img src="/images/air-freight/package-list.png" alt="Packing List" className="af-doc-paper-img" />
+                    <img src="/images/air-freight/package-list.webp" alt="Packing List" className="af-doc-paper-img" />
                   </div>
                 </div>
                 <div className="af-doc-paper-item main">
                   <div className="af-doc-paper-img-wrap">
-                    <img src="/images/air-freight/air-way-bill-middle.png" alt="Air Waybill" className="af-doc-paper-img" />
+                    <img src="/images/air-freight/air-way-bill-middle.webp" alt="Air Waybill" className="af-doc-paper-img" />
                   </div>
                 </div>
                 <div className="af-doc-paper-item bottom-left">
                   <span className="af-doc-paper-label">Certificate<br/>of Origin</span>
                   <div className="af-doc-paper-img-wrap">
-                    <img src="/images/air-freight/certificate-of-origin.png" alt="Certificate of Origin" className="af-doc-paper-img" />
+                    <img src="/images/air-freight/certificate-of-origin.webp" alt="Certificate of Origin" className="af-doc-paper-img" />
                   </div>
                 </div>
                 <div className="af-doc-paper-item bottom-right">
                   <span className="af-doc-paper-label">Customs<br/>Declaration</span>
                   <div className="af-doc-paper-img-wrap">
-                    <img src="/images/air-freight/customs-declaration.png" alt="Customs Declaration" className="af-doc-paper-img" />
+                    <img src="/images/air-freight/customs-declaration.webp" alt="Customs Declaration" className="af-doc-paper-img" />
                   </div>
                 </div>
               </div>
@@ -868,7 +868,7 @@ export default function AirFreightPage() {
               </div>
               <p>Used to determine cargo value and customs duties.</p>
               <div className="af-doc-card-img-wrap">
-                <img src="/images/air-freight/commercial-invoice.png" className="af-doc-card-img-snippet" alt="Invoice snippet" />
+                <img src="/images/air-freight/commercial-invoice.webp" className="af-doc-card-img-snippet" alt="Invoice snippet" />
               </div>
             </div>
             <div className="af-doc-card">
@@ -878,7 +878,7 @@ export default function AirFreightPage() {
               </div>
               <p>Lists package count, dimensions, and weights.</p>
               <div className="af-doc-card-img-wrap">
-                <img src="/images/air-freight/package-list.png" className="af-doc-card-img-snippet" alt="Packing list snippet" />
+                <img src="/images/air-freight/package-list.webp" className="af-doc-card-img-snippet" alt="Packing list snippet" />
               </div>
             </div>
             <div className="af-doc-card">
@@ -888,7 +888,7 @@ export default function AirFreightPage() {
               </div>
               <p>Confirms manufacturing country.</p>
               <div className="af-doc-card-img-wrap">
-                <img src="/images/air-freight/certificate-of-origin.png" className="af-doc-card-img-snippet" alt="Certificate snippet" />
+                <img src="/images/air-freight/certificate-of-origin.webp" className="af-doc-card-img-snippet" alt="Certificate snippet" />
               </div>
             </div>
             <div className="af-doc-card">
@@ -898,13 +898,13 @@ export default function AirFreightPage() {
               </div>
               <p>Required for import/export compliance.</p>
               <div className="af-doc-card-img-wrap">
-                <img src="/images/air-freight/customs-declaration.png" className="af-doc-card-img-snippet" alt="Customs snippet" />
+                <img src="/images/air-freight/customs-declaration.webp" className="af-doc-card-img-snippet" alt="Customs snippet" />
               </div>
             </div>
           </div>
 
           <div className="af-doc-real-card">
-            <img src="/images/air-freight/air-cargo.png" alt="Air Cargo" className="af-doc-real-img" />
+            <img src="/images/air-freight/air-cargo.webp" alt="Air Cargo" className="af-doc-real-img" />
             <div className="af-doc-real-content">
               <div className="af-doc-real-title">Real Shipment Documentation</div>
               <div className="af-doc-real-route">
@@ -1005,7 +1005,7 @@ export default function AirFreightPage() {
             {/* Step 1 */}
             <div className="af-ops-step-card">
               <div className="af-ops-step-img-wrap">
-                <img src="/images/air-freight/cargo-acceptance.png" alt="Cargo Acceptance" className="af-ops-step-img" />
+                <img src="/images/air-freight/cargo-acceptance.webp" alt="Cargo Acceptance" className="af-ops-step-img" />
                 <div className="af-ops-step-number">1</div>
               </div>
               <div className="af-ops-step-content">
@@ -1026,7 +1026,7 @@ export default function AirFreightPage() {
             {/* Step 2 */}
             <div className="af-ops-step-card">
               <div className="af-ops-step-img-wrap">
-                <img src="/images/air-freight/cargo-screening.png" alt="Security Screening" className="af-ops-step-img" />
+                <img src="/images/air-freight/cargo-screening.webp" alt="Security Screening" className="af-ops-step-img" />
                 <div className="af-ops-step-number">2</div>
               </div>
               <div className="af-ops-step-content">
@@ -1047,7 +1047,7 @@ export default function AirFreightPage() {
             {/* Step 3 */}
             <div className="af-ops-step-card">
               <div className="af-ops-step-img-wrap">
-                <img src="/images/air-freight/cargo-terminal-processing-automation.png" alt="Terminal Processing" className="af-ops-step-img" />
+                <img src="/images/air-freight/cargo-terminal-processing-automation.webp" alt="Terminal Processing" className="af-ops-step-img" />
                 <div className="af-ops-step-number">3</div>
               </div>
               <div className="af-ops-step-content">
@@ -1067,7 +1067,7 @@ export default function AirFreightPage() {
             {/* Step 4 */}
             <div className="af-ops-step-card">
               <div className="af-ops-step-img-wrap">
-                <img src="/images/air-freight/uld-loading.png" alt="ULD Build-Up" className="af-ops-step-img" />
+                <img src="/images/air-freight/uld-loading.webp" alt="ULD Build-Up" className="af-ops-step-img" />
                 <div className="af-ops-step-number">4</div>
               </div>
               <div className="af-ops-step-content">
@@ -1088,7 +1088,7 @@ export default function AirFreightPage() {
             {/* Step 5 */}
             <div className="af-ops-step-card">
               <div className="af-ops-step-img-wrap">
-                <img src="/images/air-freight/aircraft-loading.png" alt="Aircraft Loading" className="af-ops-step-img" />
+                <img src="/images/air-freight/aircraft-loading.webp" alt="Aircraft Loading" className="af-ops-step-img" />
                 <div className="af-ops-step-number">5</div>
               </div>
               <div className="af-ops-step-content">
@@ -1108,7 +1108,7 @@ export default function AirFreightPage() {
             {/* Step 6 */}
             <div className="af-ops-step-card">
               <div className="af-ops-step-img-wrap">
-                <img src="/images/air-freight/departure.png" alt="Departure" className="af-ops-step-img" />
+                <img src="/images/air-freight/departure.webp" alt="Departure" className="af-ops-step-img" />
                 <div className="af-ops-step-number">6</div>
               </div>
               <div className="af-ops-step-content">
@@ -1168,7 +1168,7 @@ export default function AirFreightPage() {
           <div className="af-ops-eq-eyebrow"><Settings size={18} /> CARGO HANDLING EQUIPMENT</div>
           <div className="af-ops-eq-grid">
             <div className="af-ops-eq-card">
-              <img src="/images/air-freight/highloader-vehicle.png" alt="High Loader" className="af-ops-eq-img" />
+              <img src="/images/air-freight/highloader-vehicle.webp" alt="High Loader" className="af-ops-eq-img" />
               <div className="af-ops-eq-content">
                 <div className="af-ops-eq-icon"><ArrowUpCircle size={24} /></div>
                 <div className="af-ops-eq-text">
@@ -1178,7 +1178,7 @@ export default function AirFreightPage() {
               </div>
             </div>
             <div className="af-ops-eq-card">
-              <img src="/images/air-freight/forklift.png" alt="Forklift" className="af-ops-eq-img" />
+              <img src="/images/air-freight/forklift.webp" alt="Forklift" className="af-ops-eq-img" />
               <div className="af-ops-eq-content">
                 <div className="af-ops-eq-icon"><Truck size={24} /></div>
                 <div className="af-ops-eq-text">
@@ -1188,7 +1188,7 @@ export default function AirFreightPage() {
               </div>
             </div>
             <div className="af-ops-eq-card">
-              <img src="/images/air-freight/pallet-dolly.png" alt="Pallet Dolly" className="af-ops-eq-img" />
+              <img src="/images/air-freight/pallet-dolly.webp" alt="Pallet Dolly" className="af-ops-eq-img" />
               <div className="af-ops-eq-content">
                 <div className="af-ops-eq-icon"><Truck size={24} /></div>
                 <div className="af-ops-eq-text">
@@ -1198,7 +1198,7 @@ export default function AirFreightPage() {
               </div>
             </div>
             <div className="af-ops-eq-card">
-              <img src="/images/air-freight/cargo-tug.png" alt="Cargo Tug" className="af-ops-eq-img" />
+              <img src="/images/air-freight/cargo-tug.webp" alt="Cargo Tug" className="af-ops-eq-img" />
               <div className="af-ops-eq-content">
                 <div className="af-ops-eq-icon"><Truck size={24} /></div>
                 <div className="af-ops-eq-text">
@@ -1277,7 +1277,7 @@ export default function AirFreightPage() {
                 <Link to="/knowledge/incoterms" className="af-hub-learn-btn inco">
                   <BookOpen size={20} /> Learn Incoterms <ArrowRight size={20} className="arrow" />
                 </Link>
-                <Link to="/tools/calculators" className="af-hub-learn-btn calc">
+                <Link to="/trade-intelligence#calculators" className="af-hub-learn-btn calc">
                   <Calculator size={20} /> Use Freight Calculators <ArrowRight size={20} className="arrow" />
                 </Link>
               </div>
@@ -1349,7 +1349,7 @@ export default function AirFreightPage() {
             
             <div className="af-hub-card">
               <div className="af-hub-card-img-wrap">
-                <img src="/images/incoterms/incoterm-hero.png" alt="Incoterms" className="af-hub-card-img" />
+                <img src="/images/incoterms/incoterm-hero.webp" alt="Incoterms" className="af-hub-card-img" />
                 <div className="af-hub-card-icon-badge"><BookOpen size={20} /></div>
               </div>
               <div className="af-hub-card-content">
@@ -1367,7 +1367,7 @@ export default function AirFreightPage() {
               <div className="af-hub-card-content">
                 <div className="af-hub-card-title">Logistics Calculators</div>
                 <div className="af-hub-card-desc">CBM, volumetric weight, freight cost and transit time calculators for your shipments.</div>
-                <Link to="/tools/calculators" className="af-hub-card-link">Open Tools <ArrowRight size={16} /></Link>
+                <Link to="/trade-intelligence#calculators" className="af-hub-card-link">Open Tools <ArrowRight size={16} /></Link>
               </div>
             </div>
 
@@ -1379,7 +1379,7 @@ export default function AirFreightPage() {
               <div className="af-hub-card-content">
                 <div className="af-hub-card-title">Trade Intelligence</div>
                 <div className="af-hub-card-desc">Access airport codes, container specs, trade data and industry insights & references.</div>
-                <Link to="/knowledge/intelligence" className="af-hub-card-link">Explore Resources <ArrowRight size={16} /></Link>
+                <Link to="/trade-intelligence#references" className="af-hub-card-link">Explore Resources <ArrowRight size={16} /></Link>
               </div>
             </div>
           </div>
@@ -1424,7 +1424,7 @@ export default function AirFreightPage() {
               <h2>Ready To Move Cargo Smarter?</h2>
               <p>Join thousands of businesses using modern logistics intelligence to reduce costs, avoid delays and make better shipping decisions.</p>
               <div className="af-hub-final-btns">
-                <Link to="/register" className="af-hub-final-btn primary"><Rocket size={20} /> Get Started</Link>
+                <Link to="/signup" className="af-hub-final-btn primary"><Rocket size={20} /> Get Started</Link>
                 <Link to="/contact" className="af-hub-final-btn secondary"><CalendarDays size={20} /> Request Demo</Link>
               </div>
             </div>

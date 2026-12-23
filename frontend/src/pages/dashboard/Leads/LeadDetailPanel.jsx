@@ -29,6 +29,7 @@ import LocationPickerMap from '../../../components/dashboard/LocationPickerMap';
 import { LEAD_STATUS } from './LeadsPage';
 import CustomerLeadPredictiveIntelligenceCard from '../../../components/predictions/CustomerLeadPredictiveIntelligenceCard';
 import SHCBadge, { detectSHCCode } from '../../../components/common/SHCBadge';
+import CrmEmailTimeline from '../../../components/common/CrmEmailTimeline';
 
 
 
@@ -1598,8 +1599,19 @@ export default function LeadDetailPanel({ lead, initialTab, onClose, onLeadUpdat
 
         {activeTab === 'emails' && (
           <div className="panel-section" id="rfq-emails-tab">
+            {/* Embedded Unified Communications Email Timeline (Task 13) */}
+            {lead?.id && (
+              <div style={{ marginBottom: '24px' }}>
+                <CrmEmailTimeline
+                  entityType="LEAD"
+                  entityId={lead.id}
+                  entityTitle={lead.company_name}
+                />
+              </div>
+            )}
+
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
-              <h3 className="panel-section-title" style={{ margin: 0 }}>Email Conversations</h3>
+              <h3 className="panel-section-title" style={{ margin: 0 }}>Direct Lead Interactions</h3>
               {lead?.email && replyingToId === null && (
                 <button
                   className="btn btn-primary btn-sm"

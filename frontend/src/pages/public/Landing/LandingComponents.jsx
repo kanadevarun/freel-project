@@ -40,7 +40,7 @@ export function PageLoader() {
         {/* 3D Logo on top of name */}
         <div className="loader-logo-box">
           <img
-            src="/images/logo/logo.png"
+            src="/images/logo/logo.webp"
             alt="LogisticsHQ"
             className="loader-logo-img"
           />

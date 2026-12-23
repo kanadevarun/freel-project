@@ -1,9 +1,46 @@
+import { Link } from 'react-router-dom';
+import PropTypes from 'prop-types';
 import './KnowledgeCTA.css';
 
-export default function KnowledgeCTA() {
+/**
+ * Closing call to action for Trade Intelligence pages. Defaults send readers
+ * into the product: an RFQ for a real quote, or a demo.
+ */
+export default function KnowledgeCTA({
+  title = 'Ready to move real cargo?',
+  text = 'Get live quotes from verified carriers and manage every shipment in one place with LogisticsHQ.',
+  primary = { label: 'Get a real quote', to: '/solutions/rfq' },
+  secondary = { label: 'Book a demo', to: '/demo' },
+}) {
   return (
-    <div className="ti-shared-comp">
-      {/* KnowledgeCTA Content */}
-    </div>
+    <section className="kn-cta">
+      <div className="kn-cta-card">
+        <div className="kn-cta-copy">
+          <h2>{title}</h2>
+          <p>{text}</p>
+        </div>
+        <div className="kn-cta-actions">
+          {primary && (
+            <Link to={primary.to} className="kn-cta-btn kn-cta-btn--primary">
+              {primary.label} →
+            </Link>
+          )}
+          {secondary && (
+            <Link to={secondary.to} className="kn-cta-btn kn-cta-btn--secondary">
+              {secondary.label}
+            </Link>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
+
+const linkShape = PropTypes.shape({ label: PropTypes.string.isRequired, to: PropTypes.string.isRequired });
+
+KnowledgeCTA.propTypes = {
+  title: PropTypes.string,
+  text: PropTypes.string,
+  primary: linkShape,
+  secondary: linkShape,
+};

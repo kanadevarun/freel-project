@@ -2,6 +2,8 @@ package rfq
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/freel/backend/internal/middleware"
 	"github.com/freel/backend/internal/rfq/spec"
@@ -56,9 +58,12 @@ type Endpoints struct {
 	CreateShipmentFromBookingEP  endpoint.Endpoint
 
 	// Task 5: Live Carrier Booking Integration
-	BookWithCarrierEP     endpoint.Endpoint
-	SyncCarrierBookingEP  endpoint.Endpoint
-	GetCarrierDocumentsEP endpoint.Endpoint
+	BookWithCarrierEP          endpoint.Endpoint
+	SyncCarrierBookingEP       endpoint.Endpoint
+	GetCarrierDocumentsEP      endpoint.Endpoint
+	ResolveUnknownSubmissionEP endpoint.Endpoint
+	AmendCarrierBookingEP      endpoint.Endpoint
+	CancelCarrierBookingEP     endpoint.Endpoint
 }
 
 func NewAllRFQEndpoints(bl BusinessLogic) Endpoints {
@@ -99,6 +104,9 @@ func NewAllRFQEndpoints(bl BusinessLogic) Endpoints {
 		BookWithCarrierEP:           makeBookWithCarrierEndpoint(bl),
 		SyncCarrierBookingEP:        makeSyncCarrierBookingEndpoint(bl),
 		GetCarrierDocumentsEP:       makeGetCarrierDocumentsEndpoint(bl),
+		ResolveUnknownSubmissionEP:  makeResolveUnknownSubmissionEndpoint(bl),
+		AmendCarrierBookingEP:       makeAmendCarrierBookingEndpoint(bl),
+		CancelCarrierBookingEP:      makeCancelCarrierBookingEndpoint(bl),
 	}
 }
 
@@ -841,6 +849,116 @@ func makeGetCarrierDocumentsEndpoint(bl BusinessLogic) endpoint.Endpoint {
 
 		return map[string]interface{}{
 			"message": "Carrier documents retrieved successfully",
+			"data":    resp,
+		}, nil
+	}
+}
+
+func isAuthorizedForCarrierResolution(role string) bool {
+	switch strings.ToUpper(strings.TrimSpace(role)) {
+	case "SUPER_ADMIN", "ADMIN", "OPERATIONS", "LOGISTICS_OPERATOR", "LOGISTICS_COORDINATOR", "MANAGER":
+		return true
+	default:
+		return false
+	}
+}
+
+func makeResolveUnknownSubmissionEndpoint(bl BusinessLogic) endpoint.Endpoint {
+	return func(ctx context.Context, request interface{}) (interface{}, error) {
+		req := request.(*spec.ResolveUnknownSubmissionRequest)
+		orgID, err := getOrgID(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		userCtx, ok := middleware.GetUserContext(ctx)
+		if !ok || userCtx.UserID <= 0 {
+			return nil, svcerror.NewServiceError(svcerror.ErrInsufficientResourceAccess)
+		}
+
+		role := strings.ToUpper(strings.TrimSpace(userCtx.Role))
+		if !isAuthorizedForCarrierResolution(role) {
+			return nil, svcerror.WrapServiceError(svcerror.ErrInsufficientResourceAccess, fmt.Errorf("role '%s' is not authorized to resolve unknown carrier submissions", role))
+		}
+
+		operatorIdentity := fmt.Sprintf("User #%d (%s)", userCtx.UserID, userCtx.Role)
+		req.UserID = userCtx.UserID
+
+		resp, err := bl.ResolveUnknownSubmission(ctx, orgID, req.BookingID, *req, operatorIdentity)
+		if err != nil {
+			return nil, err
+		}
+
+		return map[string]interface{}{
+			"message": "Submission outcome resolved successfully",
+			"data":    resp,
+		}, nil
+	}
+}
+
+func makeAmendCarrierBookingEndpoint(bl BusinessLogic) endpoint.Endpoint {
+	return func(ctx context.Context, request interface{}) (interface{}, error) {
+		req := request.(*spec.AmendCarrierBookingRequest)
+		orgID, err := getOrgID(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		userCtx, ok := middleware.GetUserContext(ctx)
+		if !ok || userCtx.UserID <= 0 {
+			return nil, svcerror.NewServiceError(svcerror.ErrInsufficientResourceAccess)
+		}
+
+		role := strings.ToUpper(strings.TrimSpace(userCtx.Role))
+		if !isAuthorizedForCarrierResolution(role) {
+			return nil, svcerror.WrapServiceError(svcerror.ErrInsufficientResourceAccess, fmt.Errorf("role '%s' is not authorized to submit carrier booking amendments", role))
+		}
+
+		req.OrgID = orgID
+		req.UserID = userCtx.UserID
+		operatorIdentity := fmt.Sprintf("User #%d (%s)", userCtx.UserID, userCtx.Role)
+
+		resp, err := bl.AmendCarrierBooking(ctx, orgID, req.BookingID, *req, operatorIdentity)
+		if err != nil {
+			return nil, err
+		}
+
+		return map[string]interface{}{
+			"message": "Carrier booking amendment submitted successfully (AMENDMENT_RECEIVED)",
+			"data":    resp,
+		}, nil
+	}
+}
+
+func makeCancelCarrierBookingEndpoint(bl BusinessLogic) endpoint.Endpoint {
+	return func(ctx context.Context, request interface{}) (interface{}, error) {
+		req := request.(*spec.CancelCarrierBookingRequest)
+		orgID, err := getOrgID(ctx)
+		if err != nil {
+			return nil, err
+		}
+
+		userCtx, ok := middleware.GetUserContext(ctx)
+		if !ok || userCtx.UserID <= 0 {
+			return nil, svcerror.NewServiceError(svcerror.ErrInsufficientResourceAccess)
+		}
+
+		role := strings.ToUpper(strings.TrimSpace(userCtx.Role))
+		if !isAuthorizedForCarrierResolution(role) {
+			return nil, svcerror.WrapServiceError(svcerror.ErrInsufficientResourceAccess, fmt.Errorf("role '%s' is not authorized to cancel carrier bookings", role))
+		}
+
+		req.OrgID = orgID
+		req.UserID = userCtx.UserID
+		operatorIdentity := fmt.Sprintf("User #%d (%s)", userCtx.UserID, userCtx.Role)
+
+		resp, err := bl.CancelCarrierBooking(ctx, orgID, req.BookingID, *req, operatorIdentity)
+		if err != nil {
+			return nil, err
+		}
+
+		return map[string]interface{}{
+			"message": "Carrier booking cancellation requested successfully (CANCELLATION_RECEIVED)",
 			"data":    resp,
 		}, nil
 	}

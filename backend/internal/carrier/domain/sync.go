@@ -50,6 +50,7 @@ type CarrierWebhookEvent struct {
 	ID                   int64              `json:"id" db:"id"`
 	OrgID                int64              `json:"org_id" db:"org_id"`
 	CarrierIntegrationID int64              `json:"carrier_integration_id" db:"carrier_integration_id"`
+	BookingID            *int64             `json:"booking_id,omitempty" db:"booking_id"`
 	CarrierSCAC          string             `json:"carrier_scac" db:"carrier_scac"`
 	ProviderEventID      *string            `json:"provider_event_id,omitempty" db:"provider_event_id"`
 	EventType            string             `json:"event_type" db:"event_type"`

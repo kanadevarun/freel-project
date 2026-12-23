@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
+	"time"
 
 	"github.com/freel/backend/internal/carrier/domain"
 	"github.com/jmoiron/sqlx"
@@ -47,6 +49,76 @@ type CarrierRepository interface {
 	GetWebhookEventByFingerprint(ctx context.Context, orgID int64, fingerprint string) (*domain.CarrierWebhookEvent, error)
 	UpdateWebhookEventStatus(ctx context.Context, orgID int64, eventID int64, status domain.WebhookEventStatus, errMsg *string) error
 	ListWebhookEvents(ctx context.Context, orgID int64, integrationID *int64, limit int) ([]domain.CarrierWebhookEvent, error)
+
+	// JIT Timestamp Submissions & Duplicate Protection (Task 3)
+	CreateJitSubmission(ctx context.Context, sub *domain.JitTimestampSubmissionRecord) error
+	GetJitSubmissionByFingerprint(ctx context.Context, orgID int64, fingerprint string, since time.Time) (*domain.JitTimestampSubmissionRecord, error)
+	GetJitSubmissionByID(ctx context.Context, orgID int64, id int64) (*domain.JitTimestampSubmissionRecord, error)
+	ListJitSubmissions(ctx context.Context, orgID int64, limit, offset int) ([]domain.JitTimestampSubmissionRecord, int, error)
+	UpdateJitSubmissionStatus(ctx context.Context, orgID int64, id int64, status string, providerStatusCode *int, responseJSON []byte, errMsg *string) error
+
+	// MSC Contract Rates (Task 3)
+	SaveContractRateOffer(ctx context.Context, record *domain.MscContractRateRecord, charges []domain.MscContractRateChargeRecord) error
+	GetContractRateOfferByID(ctx context.Context, orgID int64, id int64) (*domain.MscContractRateRecord, []domain.MscContractRateChargeRecord, error)
+	GetContractRateOfferByReference(ctx context.Context, orgID int64, offerReference string, version *int) (*domain.MscContractRateRecord, []domain.MscContractRateChargeRecord, error)
+	ListContractRateOffers(ctx context.Context, orgID int64, filter domain.ContractRateOfferFilter) ([]domain.MscContractRateRecord, int, error)
+	ListContractRateOfferVersions(ctx context.Context, orgID int64, offerReference string) ([]domain.MscContractRateRecord, error)
+
+	// Carrier Referential Master Data (Task 3)
+	UpsertEquipmentActivities(ctx context.Context, carrierCode string, activities []domain.EquipmentActivityCode) error
+	ListEquipmentActivities(ctx context.Context, carrierCode string, filter domain.ActivitySearchFilter) ([]domain.ReferentialActivityRecord, int, error)
+	GetEquipmentActivity(ctx context.Context, carrierCode string, activityCode string) (*domain.ReferentialActivityRecord, error)
+
+	UpsertVessels(ctx context.Context, carrierCode string, vessels []domain.Vessel) error
+	ListVessels(ctx context.Context, carrierCode string, filter domain.VesselSearchFilter) ([]domain.ReferentialVesselRecord, int, error)
+	GetVesselByIMO(ctx context.Context, carrierCode string, imoNumber string) (*domain.ReferentialVesselRecord, error)
+	GetVesselByName(ctx context.Context, carrierCode string, vesselName string) (*domain.ReferentialVesselRecord, error)
+	GetVesselByCallSign(ctx context.Context, carrierCode string, callSign string) (*domain.ReferentialVesselRecord, error)
+
+	UpsertUNLocationCodes(ctx context.Context, carrierCode string, unLocodes []domain.UNLocationCode) error
+	ListUNLocationCodes(ctx context.Context, carrierCode string, filter domain.UNLocationFilter) ([]domain.ReferentialUNLocationRecord, int, error)
+	GetUNLocationCode(ctx context.Context, carrierCode string, unLocode string) (*domain.ReferentialUNLocationRecord, error)
+
+	UpsertHarmonizedSystemCodes(ctx context.Context, carrierCode string, hsCodes []domain.HarmonizedSystemCode) error
+	ListHarmonizedSystemCodes(ctx context.Context, carrierCode string, filter domain.HSCodeFilter) ([]domain.ReferentialHSCodeRecord, int, error)
+	GetHarmonizedSystemCode(ctx context.Context, carrierCode string, hsCode string) (*domain.ReferentialHSCodeRecord, error)
+
+	GetReferentialSyncMetadata(ctx context.Context, carrierCode string, datasetType string) (*domain.ReferentialSyncMetadataRecord, error)
+	ListReferentialSyncMetadata(ctx context.Context, carrierCode string) ([]domain.ReferentialSyncMetadataRecord, error)
+	UpdateReferentialSyncMetadata(ctx context.Context, carrierCode string, datasetType string, status string, count int, err *string) error
+
+	// Carrier API Consumption (Task 3)
+	SaveConsumptionSnapshot(ctx context.Context, snapshot *domain.ConsumptionSnapshotRecord) error
+	GetConsumptionSnapshot(ctx context.Context, orgID int64, carrierCode string, source domain.ReportingSource, period domain.ConsumptionPeriod, startDate, endDate *string) (*domain.ConsumptionSnapshotRecord, error)
+	ListConsumptionSnapshots(ctx context.Context, orgID int64, filter domain.ConsumptionFilter) ([]domain.ConsumptionSnapshotRecord, error)
+	ListEndpointMetrics(ctx context.Context, orgID int64, filter domain.ConsumptionFilter) ([]domain.APIEndpointMetricRecord, error)
+	UpdateConsumptionSyncMetadata(ctx context.Context, meta *domain.ConsumptionSyncMetadataRecord) error
+	GetConsumptionSyncMetadata(ctx context.Context, orgID int64, carrierCode string, source domain.ReportingSource) (*domain.ConsumptionSyncMetadataRecord, error)
+	ListConsumptionSyncMetadata(ctx context.Context, orgID int64) ([]domain.ConsumptionSyncMetadataRecord, error)
+
+	// Commercial Schedules Persistence & Synchronization (Task 4)
+	SavePointToPointRoutes(ctx context.Context, record *domain.CarrierPointToPointRouteRecord) error
+	GetPointToPointRoutes(ctx context.Context, orgID int64, carrierCode, placeOfReceipt, placeOfDelivery string) (*domain.CarrierPointToPointRouteRecord, error)
+	ListPointToPointRoutes(ctx context.Context, orgID int64, carrierCode string, limit, offset int) ([]domain.CarrierPointToPointRouteRecord, int, error)
+
+	SavePortSchedules(ctx context.Context, record *domain.CarrierPortScheduleRecord) error
+	GetPortSchedules(ctx context.Context, orgID int64, carrierCode, unLocode, date string) (*domain.CarrierPortScheduleRecord, error)
+	ListPortSchedules(ctx context.Context, orgID int64, carrierCode string, limit, offset int) ([]domain.CarrierPortScheduleRecord, int, error)
+
+	SaveVesselSchedules(ctx context.Context, record *domain.CarrierVesselScheduleRecord) error
+	GetVesselSchedules(ctx context.Context, orgID int64, carrierCode, searchQueryKey string) (*domain.CarrierVesselScheduleRecord, error)
+	ListVesselSchedules(ctx context.Context, orgID int64, carrierCode string, limit, offset int) ([]domain.CarrierVesselScheduleRecord, int, error)
+
+	UpdateScheduleSyncMetadata(ctx context.Context, meta *domain.CarrierScheduleSyncMetadata) error
+	GetScheduleSyncMetadata(ctx context.Context, orgID int64, carrierCode, scheduleType string) (*domain.CarrierScheduleSyncMetadata, error)
+	ListScheduleSyncMetadata(ctx context.Context, orgID int64, carrierCode string) ([]domain.CarrierScheduleSyncMetadata, error)
+
+	// ONE Contract Rates Persistence (Task 4)
+	SaveOneContractRates(ctx context.Context, records []domain.OneContractRateFullRecord) error
+	GetOneContractRateByID(ctx context.Context, orgID int64, id int64) (*domain.OneContractRateFullRecord, error)
+	GetOneContractRatesByInquiry(ctx context.Context, orgID int64, inquiryID string) ([]domain.OneContractRateFullRecord, error)
+	ListOneContractRates(ctx context.Context, orgID int64, filter domain.OneContractRateFilter) ([]domain.OneContractRateFullRecord, int, error)
+	DeleteOneContractRatesByInquiry(ctx context.Context, orgID int64, inquiryID string) error
 }
 
 type mysqlRepository struct {
@@ -487,12 +559,12 @@ func (r *mysqlRepository) ListSyncJobs(ctx context.Context, orgID int64, filter 
 func (r *mysqlRepository) CreateWebhookEvent(ctx context.Context, evt *domain.CarrierWebhookEvent) error {
 	query := `
 		INSERT INTO carrier_webhook_events (
-			org_id, carrier_integration_id, carrier_scac, provider_event_id,
+			org_id, carrier_integration_id, booking_id, carrier_scac, provider_event_id,
 			event_type, event_fingerprint, received_at, status, correlation_id, created_at
-		) VALUES (?, ?, ?, ?, ?, ?, NOW(), ?, ?, NOW())
+		) VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?, ?, NOW())
 	`
 	res, err := r.db.ExecContext(ctx, query,
-		evt.OrgID, evt.CarrierIntegrationID, evt.CarrierSCAC, evt.ProviderEventID,
+		evt.OrgID, evt.CarrierIntegrationID, evt.BookingID, evt.CarrierSCAC, evt.ProviderEventID,
 		evt.EventType, evt.EventFingerprint, evt.Status, evt.CorrelationID,
 	)
 	if err != nil {
@@ -507,7 +579,7 @@ func (r *mysqlRepository) CreateWebhookEvent(ctx context.Context, evt *domain.Ca
 
 func (r *mysqlRepository) GetWebhookEventByFingerprint(ctx context.Context, orgID int64, fingerprint string) (*domain.CarrierWebhookEvent, error) {
 	query := `
-		SELECT id, org_id, carrier_integration_id, carrier_scac, provider_event_id,
+		SELECT id, org_id, carrier_integration_id, booking_id, carrier_scac, provider_event_id,
 		       event_type, event_fingerprint, received_at, processed_at, status,
 		       error_message, correlation_id, created_at
 		FROM carrier_webhook_events
@@ -541,7 +613,7 @@ func (r *mysqlRepository) UpdateWebhookEventStatus(ctx context.Context, orgID in
 
 func (r *mysqlRepository) ListWebhookEvents(ctx context.Context, orgID int64, integrationID *int64, limit int) ([]domain.CarrierWebhookEvent, error) {
 	query := `
-		SELECT id, org_id, carrier_integration_id, carrier_scac, provider_event_id,
+		SELECT id, org_id, carrier_integration_id, booking_id, carrier_scac, provider_event_id,
 		       event_type, event_fingerprint, received_at, processed_at, status,
 		       error_message, correlation_id, created_at
 		FROM carrier_webhook_events
@@ -563,4 +635,413 @@ func (r *mysqlRepository) ListWebhookEvents(ctx context.Context, orgID int64, in
 		return nil, fmt.Errorf("failed to list webhook events: %w", err)
 	}
 	return evts, nil
+}
+
+// ----------------------------------------------------------------------
+// JIT Timestamp Submissions Implementation
+// ----------------------------------------------------------------------
+
+func (r *mysqlRepository) CreateJitSubmission(ctx context.Context, sub *domain.JitTimestampSubmissionRecord) error {
+	query := `
+		INSERT INTO carrier_jit_timestamp_submissions (
+			org_id, user_id, carrier_integration_id, carrier_code, carrier_scac,
+			vessel_imo_number, vessel_name, un_location_code, facility_type_code,
+			operations_event_type_code, event_classifier_code, event_date_time,
+			carrier_voyage_number, idempotency_fingerprint, status, provider_status_code,
+			correlation_id, error_message, payload_json, response_json, created_at, updated_at
+		) VALUES (
+			?, ?, ?, ?, ?,
+			?, ?, ?, ?,
+			?, ?, ?,
+			?, ?, ?, ?,
+			?, ?, ?, ?, NOW(), NOW()
+		)
+	`
+	res, err := r.db.ExecContext(ctx, query,
+		sub.OrgID, sub.UserID, sub.CarrierIntegrationID, sub.CarrierCode, sub.CarrierSCAC,
+		sub.VesselIMONumber, sub.VesselName, sub.UNLocationCode, sub.FacilityTypeCode,
+		sub.OperationsEventTypeCode, sub.EventClassifierCode, sub.EventDateTime,
+		sub.CarrierVoyageNumber, sub.IdempotencyFingerprint, sub.Status, sub.ProviderStatusCode,
+		sub.CorrelationID, sub.ErrorMessage, sub.PayloadJSON, sub.ResponseJSON,
+	)
+	if err != nil {
+		return fmt.Errorf("failed to insert JIT timestamp submission: %w", err)
+	}
+	id, err := res.LastInsertId()
+	if err == nil {
+		sub.ID = id
+	}
+	return nil
+}
+
+func (r *mysqlRepository) GetJitSubmissionByFingerprint(ctx context.Context, orgID int64, fingerprint string, since time.Time) (*domain.JitTimestampSubmissionRecord, error) {
+	query := `
+		SELECT id, org_id, user_id, carrier_integration_id, carrier_code, carrier_scac,
+		       vessel_imo_number, vessel_name, un_location_code, facility_type_code,
+		       operations_event_type_code, event_classifier_code, event_date_time,
+		       carrier_voyage_number, idempotency_fingerprint, status, provider_status_code,
+		       correlation_id, error_message, payload_json, response_json, created_at, updated_at
+		FROM carrier_jit_timestamp_submissions
+		WHERE org_id = ? AND idempotency_fingerprint = ? AND created_at >= ?
+		ORDER BY created_at DESC LIMIT 1
+	`
+	var rec domain.JitTimestampSubmissionRecord
+	if err := r.db.GetContext(ctx, &rec, query, orgID, fingerprint, since); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("failed to get JIT submission by fingerprint: %w", err)
+	}
+	return &rec, nil
+}
+
+func (r *mysqlRepository) GetJitSubmissionByID(ctx context.Context, orgID int64, id int64) (*domain.JitTimestampSubmissionRecord, error) {
+	query := `
+		SELECT id, org_id, user_id, carrier_integration_id, carrier_code, carrier_scac,
+		       vessel_imo_number, vessel_name, un_location_code, facility_type_code,
+		       operations_event_type_code, event_classifier_code, event_date_time,
+		       carrier_voyage_number, idempotency_fingerprint, status, provider_status_code,
+		       correlation_id, error_message, payload_json, response_json, created_at, updated_at
+		FROM carrier_jit_timestamp_submissions
+		WHERE org_id = ? AND id = ?
+	`
+	var rec domain.JitTimestampSubmissionRecord
+	if err := r.db.GetContext(ctx, &rec, query, orgID, id); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
+		return nil, fmt.Errorf("failed to get JIT submission by id: %w", err)
+	}
+	return &rec, nil
+}
+
+func (r *mysqlRepository) ListJitSubmissions(ctx context.Context, orgID int64, limit, offset int) ([]domain.JitTimestampSubmissionRecord, int, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 20
+	}
+	if offset < 0 {
+		offset = 0
+	}
+
+	countQuery := `SELECT COUNT(*) FROM carrier_jit_timestamp_submissions WHERE org_id = ?`
+	var total int
+	if err := r.db.GetContext(ctx, &total, countQuery, orgID); err != nil {
+		return nil, 0, fmt.Errorf("failed to count JIT submissions: %w", err)
+	}
+
+	query := `
+		SELECT id, org_id, user_id, carrier_integration_id, carrier_code, carrier_scac,
+		       vessel_imo_number, vessel_name, un_location_code, facility_type_code,
+		       operations_event_type_code, event_classifier_code, event_date_time,
+		       carrier_voyage_number, idempotency_fingerprint, status, provider_status_code,
+		       correlation_id, error_message, payload_json, response_json, created_at, updated_at
+		FROM carrier_jit_timestamp_submissions
+		WHERE org_id = ?
+		ORDER BY created_at DESC LIMIT ? OFFSET ?
+	`
+	var records []domain.JitTimestampSubmissionRecord
+	if err := r.db.SelectContext(ctx, &records, query, orgID, limit, offset); err != nil {
+		return nil, 0, fmt.Errorf("failed to list JIT submissions: %w", err)
+	}
+	return records, total, nil
+}
+
+func (r *mysqlRepository) UpdateJitSubmissionStatus(ctx context.Context, orgID int64, id int64, status string, providerStatusCode *int, responseJSON []byte, errMsg *string) error {
+	var respStr *string
+	if len(responseJSON) > 0 {
+		s := string(responseJSON)
+		respStr = &s
+	}
+
+	query := `
+		UPDATE carrier_jit_timestamp_submissions
+		SET status = ?, provider_status_code = ?, response_json = ?, error_message = ?, updated_at = NOW()
+		WHERE org_id = ? AND id = ?
+	`
+	res, err := r.db.ExecContext(ctx, query, status, providerStatusCode, respStr, errMsg, orgID, id)
+	if err != nil {
+		return fmt.Errorf("failed to update JIT submission status %d: %w", id, err)
+	}
+	rows, _ := res.RowsAffected()
+	if rows == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
+// ----------------------------------------------------------------------
+// MSC Contract Rates (Task 3)
+// ----------------------------------------------------------------------
+
+func (r *mysqlRepository) SaveContractRateOffer(ctx context.Context, record *domain.MscContractRateRecord, charges []domain.MscContractRateChargeRecord) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return fmt.Errorf("failed to begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	insertRateQuery := `
+		INSERT INTO carrier_msc_contract_rates (
+			org_id, carrier_integration_id, carrier_code, carrier_scac,
+			offer_reference, version, external_reference, rate_card_type, tariff_tier,
+			rate_holder_code, rate_holder_name, origin_port, destination_port,
+			origin_name, destination_name, equipment_type, shipment_terms,
+			freight_amount, freight_currency, free_days, valid_from, valid_to,
+			quote_expiration_date, accessorial_charges, container_specifications,
+			raw_response, created_at, updated_at
+		) VALUES (
+			:org_id, :carrier_integration_id, :carrier_code, :carrier_scac,
+			:offer_reference, :version, :external_reference, :rate_card_type, :tariff_tier,
+			:rate_holder_code, :rate_holder_name, :origin_port, :destination_port,
+			:origin_name, :destination_name, :equipment_type, :shipment_terms,
+			:freight_amount, :freight_currency, :free_days, :valid_from, :valid_to,
+			:quote_expiration_date, :accessorial_charges, :container_specifications,
+			:raw_response, NOW(), NOW()
+		)
+		ON DUPLICATE KEY UPDATE
+			external_reference = VALUES(external_reference),
+			rate_card_type = VALUES(rate_card_type),
+			tariff_tier = VALUES(tariff_tier),
+			rate_holder_name = VALUES(rate_holder_name),
+			origin_port = VALUES(origin_port),
+			destination_port = VALUES(destination_port),
+			origin_name = VALUES(origin_name),
+			destination_name = VALUES(destination_name),
+			equipment_type = VALUES(equipment_type),
+			shipment_terms = VALUES(shipment_terms),
+			freight_amount = VALUES(freight_amount),
+			freight_currency = VALUES(freight_currency),
+			free_days = VALUES(free_days),
+			valid_from = VALUES(valid_from),
+			valid_to = VALUES(valid_to),
+			quote_expiration_date = VALUES(quote_expiration_date),
+			accessorial_charges = VALUES(accessorial_charges),
+			container_specifications = VALUES(container_specifications),
+			raw_response = VALUES(raw_response),
+			updated_at = NOW()
+	`
+
+	res, err := tx.NamedExecContext(ctx, insertRateQuery, record)
+	if err != nil {
+		return fmt.Errorf("failed to save contract rate offer: %w", err)
+	}
+
+	id, err := res.LastInsertId()
+	if err == nil && id > 0 {
+		record.ID = id
+	} else if record.ID == 0 {
+		var existingID int64
+		err := tx.GetContext(ctx, &existingID, "SELECT id FROM carrier_msc_contract_rates WHERE org_id = ? AND offer_reference = ? AND version = ?", record.OrgID, record.OfferReference, record.Version)
+		if err == nil {
+			record.ID = existingID
+		}
+	}
+
+	if record.ID > 0 {
+		_, _ = tx.ExecContext(ctx, "DELETE FROM carrier_msc_contract_rate_charges WHERE contract_rate_id = ? AND org_id = ?", record.ID, record.OrgID)
+
+		if len(charges) > 0 {
+			insertChargeQuery := `
+				INSERT INTO carrier_msc_contract_rate_charges (
+					contract_rate_id, org_id, charge_code, charge_name, charge_group,
+					applicability, applicability_to_freight, is_invoiced_as_all_in,
+					is_local, is_waived, currency, amount, charge_level, calculation_type,
+					rates_detail, created_at
+				) VALUES (
+					:contract_rate_id, :org_id, :charge_code, :charge_name, :charge_group,
+					:applicability, :applicability_to_freight, :is_invoiced_as_all_in,
+					:is_local, :is_waived, :currency, :amount, :charge_level, :calculation_type,
+					:rates_detail, NOW()
+				)
+			`
+			for i := range charges {
+				charges[i].ContractRateID = record.ID
+				charges[i].OrgID = record.OrgID
+			}
+			_, err = tx.NamedExecContext(ctx, insertChargeQuery, charges)
+			if err != nil {
+				return fmt.Errorf("failed to save contract rate charges: %w", err)
+			}
+		}
+	}
+
+	return tx.Commit()
+}
+
+func (r *mysqlRepository) GetContractRateOfferByID(ctx context.Context, orgID int64, id int64) (*domain.MscContractRateRecord, []domain.MscContractRateChargeRecord, error) {
+	var record domain.MscContractRateRecord
+	query := `
+		SELECT id, org_id, carrier_integration_id, carrier_code, carrier_scac,
+		       offer_reference, version, external_reference, rate_card_type, tariff_tier,
+		       rate_holder_code, rate_holder_name, origin_port, destination_port,
+		       origin_name, destination_name, equipment_type, shipment_terms,
+		       freight_amount, freight_currency, free_days, valid_from, valid_to,
+		       quote_expiration_date, accessorial_charges, container_specifications,
+		       raw_response, created_at, updated_at
+		FROM carrier_msc_contract_rates
+		WHERE id = ? AND org_id = ?
+	`
+	if err := r.db.GetContext(ctx, &record, query, id, orgID); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil, ErrNotFound
+		}
+		return nil, nil, fmt.Errorf("failed to get contract rate offer %d: %w", id, err)
+	}
+
+	chargesQuery := `
+		SELECT id, contract_rate_id, org_id, charge_code, charge_name, charge_group,
+		       applicability, applicability_to_freight, is_invoiced_as_all_in,
+		       is_local, is_waived, currency, amount, charge_level, calculation_type,
+		       rates_detail, created_at
+		FROM carrier_msc_contract_rate_charges
+		WHERE contract_rate_id = ? AND org_id = ?
+		ORDER BY id ASC
+	`
+	var charges []domain.MscContractRateChargeRecord
+	if err := r.db.SelectContext(ctx, &charges, chargesQuery, id, orgID); err != nil {
+		return nil, nil, fmt.Errorf("failed to get charges for contract rate %d: %w", id, err)
+	}
+
+	return &record, charges, nil
+}
+
+func (r *mysqlRepository) GetContractRateOfferByReference(ctx context.Context, orgID int64, offerReference string, version *int) (*domain.MscContractRateRecord, []domain.MscContractRateChargeRecord, error) {
+	var record domain.MscContractRateRecord
+	var query string
+	var args []interface{}
+
+	if version != nil {
+		query = `
+			SELECT id, org_id, carrier_integration_id, carrier_code, carrier_scac,
+			       offer_reference, version, external_reference, rate_card_type, tariff_tier,
+			       rate_holder_code, rate_holder_name, origin_port, destination_port,
+			       origin_name, destination_name, equipment_type, shipment_terms,
+			       freight_amount, freight_currency, free_days, valid_from, valid_to,
+			       quote_expiration_date, accessorial_charges, container_specifications,
+			       raw_response, created_at, updated_at
+			FROM carrier_msc_contract_rates
+			WHERE org_id = ? AND offer_reference = ? AND version = ?
+			LIMIT 1
+		`
+		args = []interface{}{orgID, offerReference, *version}
+	} else {
+		query = `
+			SELECT id, org_id, carrier_integration_id, carrier_code, carrier_scac,
+			       offer_reference, version, external_reference, rate_card_type, tariff_tier,
+			       rate_holder_code, rate_holder_name, origin_port, destination_port,
+			       origin_name, destination_name, equipment_type, shipment_terms,
+			       freight_amount, freight_currency, free_days, valid_from, valid_to,
+			       quote_expiration_date, accessorial_charges, container_specifications,
+			       raw_response, created_at, updated_at
+			FROM carrier_msc_contract_rates
+			WHERE org_id = ? AND offer_reference = ?
+			ORDER BY version DESC
+			LIMIT 1
+		`
+		args = []interface{}{orgID, offerReference}
+	}
+
+	if err := r.db.GetContext(ctx, &record, query, args...); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, nil, ErrNotFound
+		}
+		return nil, nil, fmt.Errorf("failed to get contract rate offer by reference %s: %w", offerReference, err)
+	}
+
+	chargesQuery := `
+		SELECT id, contract_rate_id, org_id, charge_code, charge_name, charge_group,
+		       applicability, applicability_to_freight, is_invoiced_as_all_in,
+		       is_local, is_waived, currency, amount, charge_level, calculation_type,
+		       rates_detail, created_at
+		FROM carrier_msc_contract_rate_charges
+		WHERE contract_rate_id = ? AND org_id = ?
+		ORDER BY id ASC
+	`
+	var charges []domain.MscContractRateChargeRecord
+	if err := r.db.SelectContext(ctx, &charges, chargesQuery, record.ID, orgID); err != nil {
+		return nil, nil, fmt.Errorf("failed to get charges for contract rate %d: %w", record.ID, err)
+	}
+
+	return &record, charges, nil
+}
+
+func (r *mysqlRepository) ListContractRateOffers(ctx context.Context, orgID int64, filter domain.ContractRateOfferFilter) ([]domain.MscContractRateRecord, int, error) {
+	limit := filter.Limit
+	if limit <= 0 {
+		limit = 20
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	offset := filter.Offset
+	if offset < 0 {
+		offset = 0
+	}
+
+	conditions := []string{"org_id = ?"}
+	args := []interface{}{orgID}
+
+	if filter.OfferReference != "" {
+		conditions = append(conditions, "offer_reference = ?")
+		args = append(args, filter.OfferReference)
+	}
+	if filter.RateHolderCode != "" {
+		conditions = append(conditions, "rate_holder_code = ?")
+		args = append(args, filter.RateHolderCode)
+	}
+	if filter.Search != "" {
+		conditions = append(conditions, "(offer_reference LIKE ? OR rate_holder_code LIKE ? OR rate_holder_name LIKE ? OR origin_port LIKE ? OR destination_port LIKE ?)")
+		pattern := "%" + filter.Search + "%"
+		args = append(args, pattern, pattern, pattern, pattern, pattern)
+	}
+
+	whereClause := strings.Join(conditions, " AND ")
+
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM carrier_msc_contract_rates WHERE %s", whereClause)
+	var total int
+	if err := r.db.GetContext(ctx, &total, countQuery, args...); err != nil {
+		return nil, 0, fmt.Errorf("failed to count contract rate offers: %w", err)
+	}
+
+	selectQuery := fmt.Sprintf(`
+		SELECT id, org_id, carrier_integration_id, carrier_code, carrier_scac,
+		       offer_reference, version, external_reference, rate_card_type, tariff_tier,
+		       rate_holder_code, rate_holder_name, origin_port, destination_port,
+		       origin_name, destination_name, equipment_type, shipment_terms,
+		       freight_amount, freight_currency, free_days, valid_from, valid_to,
+		       quote_expiration_date, accessorial_charges, container_specifications,
+		       raw_response, created_at, updated_at
+		FROM carrier_msc_contract_rates
+		WHERE %s
+		ORDER BY created_at DESC
+		LIMIT ? OFFSET ?
+	`, whereClause)
+
+	args = append(args, limit, offset)
+	var records []domain.MscContractRateRecord
+	if err := r.db.SelectContext(ctx, &records, selectQuery, args...); err != nil {
+		return nil, 0, fmt.Errorf("failed to list contract rate offers: %w", err)
+	}
+
+	return records, total, nil
+}
+
+func (r *mysqlRepository) ListContractRateOfferVersions(ctx context.Context, orgID int64, offerReference string) ([]domain.MscContractRateRecord, error) {
+	query := `
+		SELECT id, org_id, carrier_integration_id, carrier_code, carrier_scac,
+		       offer_reference, version, external_reference, rate_card_type, tariff_tier,
+		       rate_holder_code, rate_holder_name, origin_port, destination_port,
+		       origin_name, destination_name, equipment_type, shipment_terms,
+		       freight_amount, freight_currency, free_days, valid_from, valid_to,
+		       quote_expiration_date, accessorial_charges, container_specifications,
+		       raw_response, created_at, updated_at
+		FROM carrier_msc_contract_rates
+		WHERE org_id = ? AND offer_reference = ?
+		ORDER BY version DESC
+	`
+	var records []domain.MscContractRateRecord
+	if err := r.db.SelectContext(ctx, &records, query, orgID, offerReference); err != nil {
+		return nil, fmt.Errorf("failed to list offer versions for %s: %w", offerReference, err)
+	}
+	return records, nil
 }

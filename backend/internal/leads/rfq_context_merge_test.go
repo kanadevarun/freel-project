@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/freel/backend/internal/carrier"
+	carrierDomain "github.com/freel/backend/internal/carrier/domain"
 	carrierService "github.com/freel/backend/internal/carrier/service"
 	"github.com/freel/backend/internal/common/events"
 	"github.com/freel/backend/internal/database"
@@ -403,6 +404,26 @@ func (m *mockRFQBL) BookWithCarrier(ctx context.Context, orgID int32, bookingID 
 
 func (m *mockRFQBL) SyncCarrierBooking(ctx context.Context, orgID int32, bookingID int64, user string) (*rfqspec.BookingDetailResponse, error) {
 	return nil, nil
+}
+
+func (m *mockRFQBL) GetCarrierDocuments(ctx context.Context, orgID int32, bookingID int64) ([]carrierDomain.NormalizedDocumentResult, error) {
+	return nil, nil
+}
+
+func (m *mockRFQBL) ResolveUnknownSubmission(ctx context.Context, orgID int32, bookingID int64, req rfqspec.ResolveUnknownSubmissionRequest, user string) (*rfqspec.BookingDetailResponse, error) {
+	return nil, nil
+}
+
+func (m *mockRFQBL) AmendCarrierBooking(ctx context.Context, orgID int32, bookingID int64, req rfqspec.AmendCarrierBookingRequest, user string) (*rfqspec.BookingDetailResponse, error) {
+	return nil, nil
+}
+
+func (m *mockRFQBL) CancelCarrierBooking(ctx context.Context, orgID int32, bookingID int64, req rfqspec.CancelCarrierBookingRequest, user string) (*rfqspec.BookingDetailResponse, error) {
+	return nil, nil
+}
+
+func (m *mockRFQBL) ProcessCarrierBookingNotification(ctx context.Context, orgID int32, notif *carrierDomain.BookingNotification) (int64, error) {
+	return 0, nil
 }
 
 func (m *mockRFQBL) SetCarrierIntegrationService(carrierSvc carrierService.CarrierService) {

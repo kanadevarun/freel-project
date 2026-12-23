@@ -1,10 +1,11 @@
 import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { 
   Ship, Network, AlertTriangle, History, Search, MoreHorizontal, 
   Info, CheckCircle2, XCircle, RefreshCw, Radio, Lock, 
   Activity, Globe, Eye, EyeOff, Edit3, Trash2, Power, 
-  ExternalLink, Layers, ArrowRight, ShieldCheck
+  ExternalLink, Layers, ArrowRight, ShieldCheck, BookOpen
 } from 'lucide-react';
 import { carrierIntegrationsService } from '../../../services/carrierIntegrationsService';
 import CarrierSelectDropdown from './CarrierSelectDropdown';
@@ -600,17 +601,27 @@ export default function CarrierIntegrationsPage() {
             Connect and manage API & EDI integrations to ocean shipping lines, air carriers, and tracking providers.
           </p>
         </div>
-        <button 
-          className="ci-btn-primary" 
-          onClick={() => {
-            setFormData(initialFormData);
-            setSelectedProviderCode('');
-            setTestResult(null);
-            setShowConnectModal(true);
-          }}
-        >
-          + Connect Carrier
-        </button>
+        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <Link 
+            to="/dashboard/referential" 
+            className="ci-btn-secondary"
+            style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            <BookOpen size={15} />
+            Master Data & Referential
+          </Link>
+          <button 
+            className="ci-btn-primary" 
+            onClick={() => {
+              setFormData(initialFormData);
+              setSelectedProviderCode('');
+              setTestResult(null);
+              setShowConnectModal(true);
+            }}
+          >
+            + Connect Carrier
+          </button>
+        </div>
       </div>
 
       {/* Summary Cards */}
@@ -730,7 +741,7 @@ export default function CarrierIntegrationsPage() {
                         No Carrier Connections Yet
                       </h3>
                       <p style={{ fontSize: '13px', color: '#64748b', maxWidth: '460px', margin: '0 auto 16px auto', lineHeight: 1.5 }}>
-                        Connect Maersk, MSC, Hapag-Lloyd, CMA CGM, or custom shipping lines via API to automate container tracking, rate discovery, and space bookings.
+                        Connect Maersk, MSC, Hapag-Lloyd, Ocean Network Express (ONE), CMA CGM, or custom shipping lines via API to automate container tracking, rate discovery, and space bookings.
                       </p>
                       <button 
                         className="ci-btn-primary" 
@@ -798,11 +809,11 @@ export default function CarrierIntegrationsPage() {
                       <td>
                         <div className="ci-carrier-cell">
                           <div className="ci-carrier-logo" style={{
-                            background: carrier.carrier_scac === 'MAEU' ? '#e0f2fe' : carrier.carrier_scac === 'MSCU' ? '#fef3c7' : carrier.carrier_scac === 'HLCU' ? '#fee2e2' : carrier.carrier_scac === 'CMDU' ? '#dbeafe' : '#f1f5f9',
-                            color: carrier.carrier_scac === 'MAEU' ? '#0284c7' : carrier.carrier_scac === 'MSCU' ? '#b45309' : carrier.carrier_scac === 'HLCU' ? '#dc2626' : carrier.carrier_scac === 'CMDU' ? '#1e40af' : '#334155',
+                            background: carrier.carrier_scac === 'MAEU' ? '#e0f2fe' : carrier.carrier_scac === 'MSCU' ? '#fef3c7' : carrier.carrier_scac === 'HLCU' ? '#fee2e2' : carrier.carrier_scac === 'CMDU' ? '#dbeafe' : carrier.carrier_scac === 'ONEY' ? '#fdf2f8' : '#f1f5f9',
+                            color: carrier.carrier_scac === 'MAEU' ? '#0284c7' : carrier.carrier_scac === 'MSCU' ? '#b45309' : carrier.carrier_scac === 'HLCU' ? '#dc2626' : carrier.carrier_scac === 'CMDU' ? '#1e40af' : carrier.carrier_scac === 'ONEY' ? '#db2777' : '#334155',
                             fontWeight: 700
                           }}>
-                            {carrier.carrier_scac === 'CMDU' ? 'CMA' : (carrier.carrier_scac?.substring(0, 2) || 'CA')}
+                            {carrier.carrier_scac === 'CMDU' ? 'CMA' : carrier.carrier_scac === 'ONEY' ? 'ONE' : (carrier.carrier_scac?.substring(0, 2) || 'CA')}
                           </div>
                           <div className="ci-carrier-info">
                             <span className="ci-carrier-name">{(carrier.carrier_name || carrier.carrier_scac || '').replace(/\uFFFD|\?+/g, '–')}</span>
@@ -1081,7 +1092,7 @@ export default function CarrierIntegrationsPage() {
                       <input 
                         type="text" 
                         required 
-                        placeholder="e.g. MAEU, MSCU, HLCU" 
+                        placeholder="e.g. MAEU, MSCU, HLCU, ONEY" 
                         value={formData.carrier_scac}
                         onChange={e => setFormData({ ...formData, carrier_scac: e.target.value.toUpperCase() })}
                         className="ci-form-input"

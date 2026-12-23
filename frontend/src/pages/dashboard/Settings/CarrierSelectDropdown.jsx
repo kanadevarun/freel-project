@@ -284,7 +284,7 @@ export default function CarrierSelectDropdown({
             </div>
             <div className="placeholder-text-group">
               <span className="placeholder-main">Select supported ocean carrier...</span>
-              <span className="placeholder-sub">Maersk, MSC, Hapag-Lloyd, CMA CGM, or Custom SCAC</span>
+              <span className="placeholder-sub">Maersk, MSC, Hapag-Lloyd, ONE, CMA CGM, or Custom SCAC</span>
             </div>
           </div>
         )}

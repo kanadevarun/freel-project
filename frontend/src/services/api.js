@@ -237,16 +237,16 @@ async function request(path, opts = {}, isRetry = false) {
       return parseResponse(response, opts);
     }
 
-    // Handle 401: attempt one token refresh then retry
-    if (response.status === 401 && !isRetry && !isDemoSession()) {
+    // Handle 401: attempt one token refresh then retry (unless carrier API or skipAuthRefresh requested)
+    if (response.status === 401 && !isRetry && !isDemoSession() && !opts?.skipAuthRefresh && !path.includes('/carriers/') && !path.includes('/carrier-integrations/')) {
       const newToken = await refreshAccessToken();
       if (newToken) {
         return request(path, opts, true);
       }
     }
 
-    // If server responded with 404 or 500+ and mock is available:
-    if (isDemoSession() || response.status >= 404) {
+    // If demo session and mock is available:
+    if (isDemoSession()) {
       const mockResult = handleMockRequest(path, opts);
       if (mockResult) {
         if (
@@ -278,8 +278,12 @@ async function request(path, opts = {}, isRetry = false) {
 
     return parseResponse(response, opts);
   } catch (err) {
+    if (err?.status || err?.code) {
+      throw err;
+    }
     // Network failure (server unreachable or running standalone on Vercel):
-    const mockResult = handleMockRequest(path, opts);
+    if (isDemoSession()) {
+      const mockResult = handleMockRequest(path, opts);
     if (mockResult) {
       if (
         mockResult?.total_count !== undefined ||
@@ -306,8 +310,9 @@ async function request(path, opts = {}, isRetry = false) {
       }
       return mockResult.data;
     }
-    throw err;
   }
+  throw err;
+}
 }
 
 // ── Public HTTP method helpers ────────────────────────────────────────────────

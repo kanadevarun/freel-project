@@ -3,8 +3,16 @@ package server
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 
 	"github.com/freel/backend/internal/auth"
+	commProvider "github.com/freel/backend/internal/communications/provider"
+	commGmail "github.com/freel/backend/internal/communications/provider/gmail"
+	commGraph "github.com/freel/backend/internal/communications/provider/graph"
+	commRepository "github.com/freel/backend/internal/communications/repository"
+	commService "github.com/freel/backend/internal/communications/service"
+	commSync "github.com/freel/backend/internal/communications/sync"
+	commTransport "github.com/freel/backend/internal/communications/transport"
 	"github.com/freel/backend/internal/contracts"
 	"github.com/freel/backend/internal/customers"
 	"github.com/freel/backend/internal/dashboard"
@@ -23,6 +31,22 @@ import (
 )
 
 func (s *Server) setupRoutes() {
+	// Initialize Communications Workspace Handler and Sync Engine if db is available
+	if s.communicationsHandler == nil && s.db != nil {
+		commRepo := commRepository.NewRepository(s.db)
+		commReg := commProvider.NewRegistry()
+		commReg.Register(commGraph.NewMicrosoftGraphProvider(nil, nil))
+		commReg.Register(commGmail.NewGmailProvider(nil, nil))
+		cipher := commService.NewTokenCipher(os.Getenv("COMMUNICATIONS_TOKEN_KEY"))
+		commSvc := commService.NewService(commRepo, commReg, cipher)
+		s.syncService = commSync.NewSyncService(commRepo, commReg, commSvc, cipher, commSync.LoadConfigFromEnv())
+		aiTriage := commService.NewAITriageService(commRepo, nil, nil)
+		s.syncService.GetDeltaSynchronizer().SetAITriage(aiTriage)
+		s.communicationsHandler = commTransport.NewCommunicationsHandler(commSvc)
+		s.communicationsHandler.SetSyncTrigger(s.syncService)
+		s.communicationsHandler.SetAITriage(aiTriage)
+	}
+
 	// Health
 	s.router.Get("/health", health.HealthCheck)
 
@@ -44,19 +68,130 @@ func (s *Server) setupRoutes() {
 		r.With(authGuard.RequireAuth).Post("/logout", authHandler.Logout)
 	})
 
-	// Public Inbound Email Webhook (Bypasses Cognito AuthGuard)
+	// Inbound Email Webhook (bypasses Cognito; requires the internal service key and an explicit org_id)
 	s.router.Post("/api/v1/emails/inbound", s.leadsEmailHandler.InboundEmailWebhook)
 	
 	// Public Google OAuth Callback
 	s.router.Get("/api/v1/organizations/mailboxes/connect/gmail/callback", s.orgHandler.HandleGmailOAuthCallback)
 	
+	// Public Microsoft Entra ID OAuth Browser Redirect Callback (Task 4)
+	if s.communicationsHandler != nil {
+		s.router.Get("/api/v1/communications/oauth/{provider}/callback", s.communicationsHandler.HandleCompleteOAuthRedirect)
+	}
+
+	// Public Microsoft Graph Webhook Handshake & Notification Callback (Task 5)
+	if s.syncService != nil {
+		s.router.HandleFunc("/api/v1/communications/webhooks/microsoft", s.syncService.GetWebhookHandler().HandleMicrosoftWebhook)
+		s.router.HandleFunc("/api/v1/communications/webhooks/gmail", s.syncService.GetWebhookHandler().HandleGmailWebhook)
+	}
+	
 	// Public Stripe Webhook
 	s.router.Post("/api/v1/subscription/webhook", s.subscriptionHandler.Webhook)
 	s.router.Get("/api/v1/subscription/plans_public", s.subscriptionHandler.GetPlans)
 
+	// Logical /api/carriers route group (Auth + RBAC protected)
+	s.router.Route("/api/carriers", func(r chi.Router) {
+		r.Use(authGuard.RequireAuth)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/commercial-schedules/routes", s.carrierHandler.HandleGetPointToPointRoutesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/commercial-schedules/vessels", s.carrierHandler.HandleGetVesselSchedulesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/commercial-schedules/ports", s.carrierHandler.HandleGetPortSchedulesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/commercial-schedules/sync-status", s.carrierHandler.HandleGetScheduleSyncStatus)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/{carrier}/commercial-schedules/sync", s.carrierHandler.HandleSyncCommercialSchedules)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/commercial-schedules/routes/persisted", s.carrierHandler.HandleListPersistedPointToPointRoutes)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/commercial-schedules/ports/persisted", s.carrierHandler.HandleListPersistedPortSchedules)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/commercial-schedules/vessels/persisted", s.carrierHandler.HandleListPersistedVesselSchedules)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/operational-vessel-schedules", s.carrierHandler.HandleGetOperationalVesselSchedulesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/operational-schedules", s.carrierHandler.HandleGetOperationalVesselSchedulesByCarrier)
+
+		// MSC DCSA Just-in-Time (JIT) APIs (Task 3)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/jit/events", s.carrierHandler.HandleGetJitEventsByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/jit/ports/{unLocationCode}/latest", s.carrierHandler.HandleGetLatestJitEventsByPortByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/jit/last/{unLocationCode}", s.carrierHandler.HandleGetLatestJitEventsByPortByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/{carrier}/jit/timestamps", s.carrierHandler.HandleSubmitJitTimestampByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/jit/submissions", s.carrierHandler.HandleListJitSubmissions)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/jit/submissions/{submissionId}", s.carrierHandler.HandleGetJitSubmission)
+
+		// MSC Contract Rates APIs (Task 3)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/{carrier}/contract-rates/search", s.carrierHandler.HandleSearchContractRatesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/contract-rates", s.carrierHandler.HandleListContractRateOffers)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/contract-rates/{offerId}", s.carrierHandler.HandleGetContractRateOffer)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/contract-rates/offers/{offerReference}/versions", s.carrierHandler.HandleListContractRateOfferVersions)
+
+		// ONE Contract Rates APIs (Task 5)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/{carrier}/contract-rates/one/search", s.carrierHandler.HandleSearchOneContractRatesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/one/contract-rates/search", s.carrierHandler.HandleSearchOneContractRatesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/contract-rates/one", s.carrierHandler.HandleListSavedOneContractRates)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/one/contract-rates", s.carrierHandler.HandleListSavedOneContractRates)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/contract-rates/one/{rateId}", s.carrierHandler.HandleGetSavedOneContractRateByID)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/one/contract-rates/{rateId}", s.carrierHandler.HandleGetSavedOneContractRateByID)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/contract-rates/one/inquiry/{inquiryId}", s.carrierHandler.HandleGetSavedOneContractRatesByInquiry)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/one/contract-rates/inquiry/{inquiryId}", s.carrierHandler.HandleGetSavedOneContractRatesByInquiry)
+
+		// MSC Referential Master Data APIs (Task 3)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/referential/equipment-activities", s.carrierHandler.HandleListEquipmentActivityCodes)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/{carrier}/referential/equipment-activities/sync", s.carrierHandler.HandleSyncEquipmentActivityCodes)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/referential/vessels", s.carrierHandler.HandleSearchVessels)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/referential/vessels/{vesselId}", s.carrierHandler.HandleGetVessel)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/referential/unlocationcodes", s.carrierHandler.HandleSearchUNLocationCodes)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/referential/unlocationcodes/{unLocode}", s.carrierHandler.HandleGetUNLocationCode)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/referential/hs-codes", s.carrierHandler.HandleSearchHarmonizedSystemCodes)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/referential/hs-codes/{hsCode}", s.carrierHandler.HandleGetHarmonizedSystemCode)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/referential/sync-status", s.carrierHandler.HandleGetReferentialSyncStatus)
+
+		// Carrier API Consumption Reporting (Task 2)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/consumption/overview", s.carrierHandler.HandleGetConsumptionOverview)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/{carrier}/consumption", s.carrierHandler.HandleGetCarrierConsumption)
+	})
+
 	s.router.Route("/api/v1", func(r chi.Router) {
 		// Enforce JWT Auth for all /api/v1/ routes
 		r.Use(authGuard.RequireAuth)
+
+		// ── Communications Workspace (Task 2) ───────────────────────────
+		if s.communicationsHandler != nil {
+			r.Route("/communications", func(cr chi.Router) {
+				s.communicationsHandler.RegisterRoutes(cr)
+			})
+		}
 
 		// ── Customers Module (Task 21.1) ──────────────────────────────────
 		customers.AddCustomerHandlers(r, s.customersEndpoints, authGuard.RequireAuth, rbacGuard)
@@ -224,6 +359,124 @@ func (s *Server) setupRoutes() {
 				Post("/carrier-integrations/{id}/documents", s.carrierHandler.HandleGetDocuments)
 			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
 				Get("/carrier-integrations/{id}/documents", s.carrierHandler.HandleGetDocuments)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carrier-integrations/{id}/schedules/routes", s.carrierHandler.HandleGetPointToPointRoutes)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carrier-integrations/{id}/schedules/vessels", s.carrierHandler.HandleGetVesselSchedules)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carrier-integrations/{id}/schedules/ports", s.carrierHandler.HandleGetPortSchedules)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/commercial-schedules/routes", s.carrierHandler.HandleGetPointToPointRoutesByCarrier)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/commercial-schedules/vessels", s.carrierHandler.HandleGetVesselSchedulesByCarrier)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/commercial-schedules/ports", s.carrierHandler.HandleGetPortSchedulesByCarrier)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/commercial-schedules/sync-status", s.carrierHandler.HandleGetScheduleSyncStatus)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+				Post("/carriers/{carrier}/commercial-schedules/sync", s.carrierHandler.HandleSyncCommercialSchedules)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/commercial-schedules/routes/persisted", s.carrierHandler.HandleListPersistedPointToPointRoutes)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/commercial-schedules/ports/persisted", s.carrierHandler.HandleListPersistedPortSchedules)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/commercial-schedules/vessels/persisted", s.carrierHandler.HandleListPersistedVesselSchedules)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+				Post("/carrier-integrations/{id}/schedules/sync", s.carrierHandler.HandleSyncCommercialSchedules)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carrier-integrations/{id}/operational-vessel-schedules", s.carrierHandler.HandleGetOperationalVesselSchedules)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carrier-integrations/{id}/operational-schedules", s.carrierHandler.HandleGetOperationalVesselSchedules)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/operational-vessel-schedules", s.carrierHandler.HandleGetOperationalVesselSchedulesByCarrier)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/operational-schedules", s.carrierHandler.HandleGetOperationalVesselSchedulesByCarrier)
+
+			// MSC DCSA Just-in-Time (JIT) APIs by Integration ID (Task 3)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carrier-integrations/{id}/jit/events", s.carrierHandler.HandleGetJitEvents)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carrier-integrations/{id}/jit/ports/{unLocationCode}/latest", s.carrierHandler.HandleGetLatestJitEventsByPort)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carrier-integrations/{id}/jit/last/{unLocationCode}", s.carrierHandler.HandleGetLatestJitEventsByPort)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+				Post("/carrier-integrations/{id}/jit/timestamps", s.carrierHandler.HandleSubmitJitTimestamp)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carrier-integrations/jit/submissions", s.carrierHandler.HandleListJitSubmissions)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carrier-integrations/jit/submissions/{submissionId}", s.carrierHandler.HandleGetJitSubmission)
+
+			// MSC DCSA Just-in-Time (JIT) APIs by Carrier Code (Task 3)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/jit/events", s.carrierHandler.HandleGetJitEventsByCarrier)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/jit/ports/{unLocationCode}/latest", s.carrierHandler.HandleGetLatestJitEventsByPortByCarrier)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/jit/last/{unLocationCode}", s.carrierHandler.HandleGetLatestJitEventsByPortByCarrier)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+				Post("/carriers/{carrier}/jit/timestamps", s.carrierHandler.HandleSubmitJitTimestampByCarrier)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/jit/submissions", s.carrierHandler.HandleListJitSubmissions)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/jit/submissions/{submissionId}", s.carrierHandler.HandleGetJitSubmission)
+
+			// MSC Contract Rates APIs by Integration ID (Task 3)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+				Post("/carrier-integrations/{id}/contract-rates/search", s.carrierHandler.HandleSearchContractRates)
+
+			// MSC Contract Rates APIs by Carrier Code (Task 3)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+				Post("/carriers/{carrier}/contract-rates/search", s.carrierHandler.HandleSearchContractRatesByCarrier)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/contract-rates", s.carrierHandler.HandleListContractRateOffers)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/contract-rates/{offerId}", s.carrierHandler.HandleGetContractRateOffer)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/contract-rates/offers/{offerReference}/versions", s.carrierHandler.HandleListContractRateOfferVersions)
+
+			// ONE Contract Rates APIs (Task 5)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+				Post("/carrier-integrations/{id}/contract-rates/one/search", s.carrierHandler.HandleSearchOneContractRates)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+				Post("/carriers/{carrier}/contract-rates/one/search", s.carrierHandler.HandleSearchOneContractRatesByCarrier)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+				Post("/carriers/one/contract-rates/search", s.carrierHandler.HandleSearchOneContractRatesByCarrier)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/contract-rates/one", s.carrierHandler.HandleListSavedOneContractRates)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/one/contract-rates", s.carrierHandler.HandleListSavedOneContractRates)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/contract-rates/one/{rateId}", s.carrierHandler.HandleGetSavedOneContractRateByID)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/one/contract-rates/{rateId}", s.carrierHandler.HandleGetSavedOneContractRateByID)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/contract-rates/one/inquiry/{inquiryId}", s.carrierHandler.HandleGetSavedOneContractRatesByInquiry)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/one/contract-rates/inquiry/{inquiryId}", s.carrierHandler.HandleGetSavedOneContractRatesByInquiry)
+
+			// MSC Referential Master Data APIs (Task 3)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/referential/equipment-activities", s.carrierHandler.HandleListEquipmentActivityCodes)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+				Post("/carriers/{carrier}/referential/equipment-activities/sync", s.carrierHandler.HandleSyncEquipmentActivityCodes)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/referential/vessels", s.carrierHandler.HandleSearchVessels)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/referential/vessels/{vesselId}", s.carrierHandler.HandleGetVessel)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/referential/unlocationcodes", s.carrierHandler.HandleSearchUNLocationCodes)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/referential/unlocationcodes/{unLocode}", s.carrierHandler.HandleGetUNLocationCode)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/referential/hs-codes", s.carrierHandler.HandleSearchHarmonizedSystemCodes)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/referential/hs-codes/{hsCode}", s.carrierHandler.HandleGetHarmonizedSystemCode)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/referential/sync-status", s.carrierHandler.HandleGetReferentialSyncStatus)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/consumption/overview", s.carrierHandler.HandleGetConsumptionOverview)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+				Get("/carriers/{carrier}/consumption", s.carrierHandler.HandleGetCarrierConsumption)
 
 			// Universal Audit Logs (Task 1)
 			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
@@ -283,6 +536,62 @@ func (s *Server) setupRoutes() {
 			Post("/carrier-integrations/{id}/documents", s.carrierHandler.HandleGetDocuments)
 		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
 			Get("/carrier-integrations/{id}/documents", s.carrierHandler.HandleGetDocuments)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carrier-integrations/{id}/schedules/routes", s.carrierHandler.HandleGetPointToPointRoutes)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carrier-integrations/{id}/schedules/vessels", s.carrierHandler.HandleGetVesselSchedules)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carrier-integrations/{id}/schedules/ports", s.carrierHandler.HandleGetPortSchedules)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/commercial-schedules/routes", s.carrierHandler.HandleGetPointToPointRoutesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/commercial-schedules/vessels", s.carrierHandler.HandleGetVesselSchedulesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/commercial-schedules/ports", s.carrierHandler.HandleGetPortSchedulesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/commercial-schedules/sync-status", s.carrierHandler.HandleGetScheduleSyncStatus)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/carriers/{carrier}/commercial-schedules/sync", s.carrierHandler.HandleSyncCommercialSchedules)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/commercial-schedules/routes/persisted", s.carrierHandler.HandleListPersistedPointToPointRoutes)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/commercial-schedules/ports/persisted", s.carrierHandler.HandleListPersistedPortSchedules)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/commercial-schedules/vessels/persisted", s.carrierHandler.HandleListPersistedVesselSchedules)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/carrier-integrations/{id}/schedules/sync", s.carrierHandler.HandleSyncCommercialSchedules)
+
+		// MSC Contract Rates APIs (Task 3)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/carrier-integrations/{id}/contract-rates/search", s.carrierHandler.HandleSearchContractRates)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/carriers/{carrier}/contract-rates/search", s.carrierHandler.HandleSearchContractRatesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/contract-rates", s.carrierHandler.HandleListContractRateOffers)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/contract-rates/{offerId}", s.carrierHandler.HandleGetContractRateOffer)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/contract-rates/offers/{offerReference}/versions", s.carrierHandler.HandleListContractRateOfferVersions)
+
+		// ONE Contract Rates APIs (Task 5)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/carrier-integrations/{id}/contract-rates/one/search", s.carrierHandler.HandleSearchOneContractRates)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/carriers/{carrier}/contract-rates/one/search", s.carrierHandler.HandleSearchOneContractRatesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+			Post("/carriers/one/contract-rates/search", s.carrierHandler.HandleSearchOneContractRatesByCarrier)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/contract-rates/one", s.carrierHandler.HandleListSavedOneContractRates)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/one/contract-rates", s.carrierHandler.HandleListSavedOneContractRates)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/contract-rates/one/{rateId}", s.carrierHandler.HandleGetSavedOneContractRateByID)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/one/contract-rates/{rateId}", s.carrierHandler.HandleGetSavedOneContractRateByID)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/{carrier}/contract-rates/one/inquiry/{inquiryId}", s.carrierHandler.HandleGetSavedOneContractRatesByInquiry)
+		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+			Get("/carriers/one/contract-rates/inquiry/{inquiryId}", s.carrierHandler.HandleGetSavedOneContractRatesByInquiry)
 
 		// Leads Endpoints
 		r.Route("/leads", func(r chi.Router) {

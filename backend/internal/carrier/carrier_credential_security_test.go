@@ -458,10 +458,12 @@ func TestScenario10_ExistingMaerskHapagMSCTestsContinueToPass(t *testing.T) {
 	assert.Contains(t, hapagCaps, domain.CapTracking)
 	assert.NotContains(t, hapagCaps, domain.CapRates)
 
-	// Verify MSC capability matrix (real tracking only)
+	// Verify MSC capability matrix (Tracking and Booking supported)
 	mscCaps := msc.SupportedCapabilities()
 	assert.Contains(t, mscCaps, domain.CapTracking)
-	assert.NotContains(t, mscCaps, domain.CapBooking)
+	assert.Contains(t, mscCaps, domain.CapBooking)
+	assert.NotContains(t, mscCaps, domain.CapRates)
+	assert.NotContains(t, mscCaps, domain.CapDocuments)
 
 	// Test connection with mock credentials
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

@@ -1,9 +1,65 @@
+import PropTypes from 'prop-types';
+import { motion } from 'framer-motion';
+import KnowledgeBreadcrumb from './KnowledgeBreadcrumb';
+import './knowledge.css';
 import './KnowledgeHero.css';
 
-export default function KnowledgeHero() {
+/**
+ * Standard hero for Trade Intelligence pages: breadcrumb, eyebrow, title, subtitle,
+ * optional actions (buttons) and an optional row of stats.
+ */
+export default function KnowledgeHero({ eyebrow, title, subtitle, icon, breadcrumb, actions, stats = [] }) {
   return (
-    <div className="ti-shared-comp">
-      {/* KnowledgeHero Content */}
-    </div>
+    <section className="kn-hero">
+      <div className="kn-hero-bg" aria-hidden="true">
+        <div className="kn-hero-grid" />
+        <div className="kn-hero-orb kn-hero-orb--teal" />
+        <div className="kn-hero-orb kn-hero-orb--indigo" />
+      </div>
+      <div className="kn-hero-inner">
+        {breadcrumb && <KnowledgeBreadcrumb items={breadcrumb} />}
+        <motion.div
+          className="kn-hero-copy"
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+        >
+          {eyebrow && (
+            <div className="kn-hero-eyebrow">
+              {icon && <span aria-hidden="true">{icon}</span>}
+              {eyebrow}
+            </div>
+          )}
+          <h1 className="kn-hero-title">{title}</h1>
+          {subtitle && <p className="kn-hero-subtitle">{subtitle}</p>}
+          {actions && <div className="kn-hero-actions">{actions}</div>}
+        </motion.div>
+        {stats.length > 0 && (
+          <motion.dl
+            className="kn-hero-stats"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.5, delay: 0.15 }}
+          >
+            {stats.map((stat) => (
+              <div key={stat.label} className="kn-hero-stat">
+                <dt>{stat.label}</dt>
+                <dd>{stat.value}</dd>
+              </div>
+            ))}
+          </motion.dl>
+        )}
+      </div>
+    </section>
   );
 }
+
+KnowledgeHero.propTypes = {
+  eyebrow: PropTypes.node,
+  title: PropTypes.node.isRequired,
+  subtitle: PropTypes.node,
+  icon: PropTypes.node,
+  breadcrumb: PropTypes.array,
+  actions: PropTypes.node,
+  stats: PropTypes.arrayOf(PropTypes.shape({ label: PropTypes.string.isRequired, value: PropTypes.node.isRequired })),
+};

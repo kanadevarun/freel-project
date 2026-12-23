@@ -25,7 +25,7 @@ export default function DocumentationGuidePage() {
       {/* ── FULL IMAGE HERO SECTION ─────────────────────── */}
       <section className="dg-hero-full-image">
          <img 
-            src="/images/documentation/hero-section-documentation-picture-cropped.png" 
+            src="/images/documentation/hero-section-documentation-picture-cropped.webp" 
             alt="Documentation Hero"
          />
       </section>

@@ -255,10 +255,13 @@ func (e *CarrierTrackingEngine) SyncShipmentTracking(ctx context.Context, orgID 
 	for _, ev := range trackingResult.Events {
 		eventID := ev.EventID
 		if eventID == "" {
-			eventID = fmt.Sprintf("%s-%s-%s-%d", scac, ev.MilestoneCode, ev.ContainerNumber, ev.EventTime.Unix())
+			eventID = fmt.Sprintf("%s-%s-%s-%s-%d", scac, ev.EventType, ev.MilestoneCode, ev.ContainerNumber, ev.EventTime.Unix())
 		}
 
-		rawPayloadBytes, _ := json.Marshal(ev)
+		rawPayloadBytes := ev.RawPayload
+		if len(rawPayloadBytes) == 0 {
+			rawPayloadBytes, _ = json.Marshal(ev)
+		}
 
 		// Idempotent insert into carrier_tracking_events
 		queryEvent := `
@@ -285,18 +288,23 @@ func (e *CarrierTrackingEngine) SyncShipmentTracking(ctx context.Context, orgID 
 			}
 		}
 
-		// Update or Insert into shipment_milestones
+		// Update or Insert into shipment_milestones (preserving ACT vs EST distinction)
+		isCompleted := 1
+		if ev.EventClassifierCode == carrierDomain.DCSAClassifierEstimated {
+			isCompleted = 0
+		}
+
 		queryMilestone := `
 			INSERT INTO shipment_milestones (
 				shipment_id, milestone_name, event_timestamp, location, is_completed, source, created_at
 			) VALUES (
-				?, ?, ?, ?, 1, 'CARRIER_API', NOW()
+				?, ?, ?, ?, ?, 'CARRIER_API', NOW()
 			) ON DUPLICATE KEY UPDATE
 				event_timestamp = VALUES(event_timestamp),
 				location = VALUES(location),
-				is_completed = 1
+				is_completed = CASE WHEN shipment_milestones.is_completed = 1 THEN 1 ELSE VALUES(is_completed) END
 		`
-		_, _ = tx.ExecContext(ctx, queryMilestone, shipmentID, ev.MilestoneCode, ev.EventTime, ev.Location)
+		_, _ = tx.ExecContext(ctx, queryMilestone, shipmentID, ev.MilestoneCode, ev.EventTime, ev.Location, isCompleted)
 	}
 
 	// 7. Update Shipment Master Record based on authoritative actual status

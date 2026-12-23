@@ -2,6 +2,10 @@ package server
 
 import (
 	"net/http"
+	"os"
+	"strings"
+
+	"github.com/freel/backend/internal/config"
 
 	internalmiddleware "github.com/freel/backend/internal/middleware"
 	"github.com/go-chi/chi/v5/middleware"
@@ -11,7 +15,7 @@ import (
 func (s *Server) setupMiddleware() {
 	// 1. Trace requests end-to-end by generating/propagating correlation IDs immediately.
 	s.router.Use(internalmiddleware.TraceMiddleware)
-	
+
 	s.router.Use(middleware.Logger)
 	s.router.Use(middleware.Recoverer)
 
@@ -29,23 +33,9 @@ func (s *Server) setupMiddleware() {
 		})
 	})
 
-	// Basic CORS setup
+	// CORS: only explicitly allow-listed origins may make credentialed cross-origin calls.
 	s.router.Use(cors.Handler(cors.Options{
-		AllowedOrigins: []string{
-			s.cfg.FrontendURL,
-			s.cfg.FrontendProdURL,
-			s.cfg.SportalURL,
-			s.cfg.SportalProdURL,
-			"http://127.0.0.1:5173",
-			"http://localhost:5173",
-			"http://127.0.0.1:5174",
-			"http://localhost:5174",
-			"https://app.logisticshq.in",
-			"https://sportal.logisticshq.in",
-		},
-		AllowOriginFunc: func(r *http.Request, origin string) bool {
-			return true
-		},
+		AllowedOrigins:   corsAllowedOrigins(s.cfg),
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
 		AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type", "X-CSRF-Token", "X-Correlation-ID", "X-Test-Org-ID"},
 		ExposedHeaders:   []string{"Link", "X-Correlation-ID"},
@@ -54,3 +44,37 @@ func (s *Server) setupMiddleware() {
 	}))
 }
 
+// corsAllowedOrigins builds the CORS allow-list from configuration.
+// Production hosts and the configured frontend URLs are always allowed; local Vite
+// dev servers are allowed only in development/test. Extra origins can be supplied
+// as a comma-separated list in CORS_ALLOWED_ORIGINS.
+func corsAllowedOrigins(cfg *config.Config) []string {
+	candidates := []string{
+		"https://app.logisticshq.in",
+		"https://sportal.logisticshq.in",
+	}
+	if cfg != nil {
+		candidates = append(candidates, cfg.FrontendURL, cfg.FrontendProdURL, cfg.SportalURL, cfg.SportalProdURL)
+		if cfg.IsDevelopmentOrTest() {
+			candidates = append(candidates,
+				"http://127.0.0.1:5173",
+				"http://localhost:5173",
+				"http://127.0.0.1:5174",
+				"http://localhost:5174",
+			)
+		}
+	}
+	candidates = append(candidates, strings.Split(os.Getenv("CORS_ALLOWED_ORIGINS"), ",")...)
+
+	seen := make(map[string]bool, len(candidates))
+	origins := make([]string, 0, len(candidates))
+	for _, o := range candidates {
+		o = strings.TrimRight(strings.TrimSpace(o), "/")
+		if o == "" || o == "*" || seen[o] {
+			continue
+		}
+		seen[o] = true
+		origins = append(origins, o)
+	}
+	return origins
+}

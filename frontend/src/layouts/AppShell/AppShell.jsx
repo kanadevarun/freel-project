@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
+import RouteFallback from '../../components/RouteFallback';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import Sidebar from './Sidebar';
@@ -79,7 +80,9 @@ export default function AppShell() {
         />
         <main className="app-shell-main" ref={mainRef} id="main-content-scroll">
           <div className="app-shell-container">
-            <Outlet />
+            <Suspense fallback={<RouteFallback />}>
+              <Outlet />
+            </Suspense>
           </div>
         </main>
       </div>

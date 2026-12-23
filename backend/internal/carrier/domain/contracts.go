@@ -14,15 +14,24 @@ type TrackingRequest struct {
 
 // NormalizedTrackingEvent represents a canonical telemetry milestone returned by a carrier adapter.
 type NormalizedTrackingEvent struct {
-	EventID         string    `json:"event_id"`
-	MilestoneCode   string    `json:"milestone_code"` // e.g., "GATE_IN", "LOADED", "DEPARTED", "ARRIVED", "DISCHARGED", "GATE_OUT", "DELIVERED"
-	EventTime       time.Time `json:"event_time"`
-	Location        string    `json:"location"`
-	VesselName      string    `json:"vessel_name,omitempty"`
-	VoyageNumber    string    `json:"voyage_number,omitempty"`
-	ContainerNumber string    `json:"container_number,omitempty"`
-	Description     string    `json:"description"`
-	RawPayload      []byte    `json:"raw_payload,omitempty"`
+	EventID              string       `json:"event_id"`
+	MilestoneCode        string       `json:"milestone_code"` // e.g., "GATE_IN", "LOADED", "DEPARTED", "ARRIVED", "DISCHARGED", "GATE_OUT", "DELIVERED"
+	EventTime            time.Time    `json:"event_time"`
+	Location             string       `json:"location"`
+	VesselName           string       `json:"vessel_name,omitempty"`
+	VoyageNumber         string       `json:"voyage_number,omitempty"`
+	ContainerNumber      string       `json:"container_number,omitempty"`
+	Description          string       `json:"description"`
+	RawPayload           []byte       `json:"raw_payload,omitempty"`
+	EventType            string       `json:"event_type,omitempty"`
+	EventClassifierCode  string       `json:"event_classifier_code,omitempty"`
+	EventCreatedDateTime *time.Time   `json:"event_created_date_time,omitempty"`
+	VesselIMONumber      string       `json:"vessel_imo_number,omitempty"`
+	ExportVoyageNumber   string       `json:"export_voyage_number,omitempty"`
+	ImportVoyageNumber   string       `json:"import_voyage_number,omitempty"`
+	DocumentReferences   []DCSADocRef `json:"document_references,omitempty"`
+	References           []DCSARef    `json:"references,omitempty"`
+	Seals                []DCSASeal   `json:"seals,omitempty"`
 }
 
 // NormalizedTrackingResult represents the aggregated tracking status returned by an adapter.
@@ -119,6 +128,61 @@ type NormalizedBookingResult struct {
 	VGMDeadline          *time.Time `json:"vgm_deadline,omitempty"`
 	EmptyPickupLocation  string     `json:"empty_pickup_location,omitempty"`
 	AllocatedContainers  []string   `json:"allocated_containers,omitempty"`
+	AmendmentStatus      string     `json:"amendment_status,omitempty"`
+	CancellationStatus   string     `json:"cancellation_status,omitempty"`
+}
+
+// AmendBookingRequest represents a structured request to amend an existing carrier booking via PUT.
+type AmendBookingRequest struct {
+	CarrierSCAC                    string    `json:"carrier_scac"`
+	BookingReference               string    `json:"booking_reference"` // Carrier confirmed ref or intake request ref
+	ContractNumber                 string    `json:"contract_number,omitempty"`
+	OriginPort                     string    `json:"origin_port"`
+	DestinationPort                string    `json:"destination_port"`
+	EquipmentType                  string    `json:"equipment_type"`
+	Quantity                       int       `json:"quantity"`
+	CargoReadyDate                 time.Time `json:"cargo_ready_date"`
+	Commodity                      string    `json:"commodity"`
+	ShipperName                    string    `json:"shipper_name"`
+	ConsigneeName                  string    `json:"consignee_name"`
+	CustomerReference              string    `json:"customer_reference,omitempty"`
+	CarrierBookingRequestReference string    `json:"carrier_booking_request_reference,omitempty"`
+	CarrierBookingReference        string    `json:"carrier_booking_reference,omitempty"`
+	BookingChannelReference        string    `json:"booking_channel_reference,omitempty"`
+	DeclaredValue                  *float64  `json:"declared_value,omitempty"`
+	DeclaredValueCurrency          string    `json:"declared_value_currency,omitempty"`
+	IncoTerms                      string    `json:"incoterms,omitempty"`
+	IsEquipmentSubstitutionAllowed bool      `json:"is_equipment_substitution_allowed"`
+}
+
+// NormalizedAmendmentResult holds carrier response after submitting an amendment.
+type NormalizedAmendmentResult struct {
+	CarrierSCAC                    string `json:"carrier_scac"`
+	BookingReference               string `json:"booking_reference"`
+	AmendmentStatus                string `json:"amendment_status"` // e.g. "AMENDMENT_RECEIVED"
+	CarrierBookingRequestReference string `json:"carrier_booking_request_reference,omitempty"`
+	CarrierBookingReference        string `json:"carrier_booking_reference,omitempty"`
+	Message                        string `json:"message,omitempty"`
+}
+
+// CancelBookingRequestContract represents a structured request to cancel an existing carrier booking via PATCH.
+type CancelBookingRequestContract struct {
+	CarrierSCAC                    string `json:"carrier_scac"`
+	BookingReference               string `json:"booking_reference"` // Carrier confirmed ref or intake request ref
+	Reason                         string `json:"reason"`
+	CarrierBookingRequestReference string `json:"carrier_booking_request_reference,omitempty"`
+	CarrierBookingReference        string `json:"carrier_booking_reference,omitempty"`
+	IsConfirmed                    bool   `json:"is_confirmed"`
+}
+
+// NormalizedCancellationResult holds carrier response after submitting a cancellation.
+type NormalizedCancellationResult struct {
+	CarrierSCAC                    string `json:"carrier_scac"`
+	BookingReference               string `json:"booking_reference"`
+	CancellationStatus             string `json:"cancellation_status"` // e.g. "CANCELLATION_RECEIVED"
+	CarrierBookingRequestReference string `json:"carrier_booking_request_reference,omitempty"`
+	CarrierBookingReference        string `json:"carrier_booking_reference,omitempty"`
+	Message                        string `json:"message,omitempty"`
 }
 
 // DocumentRequest represents a query to fetch carrier-issued transport documents.

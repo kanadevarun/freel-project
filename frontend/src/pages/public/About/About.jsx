@@ -326,7 +326,7 @@ export default function About() {
               {/* Right Image - Horizontal Slanted View */}
               <div className="w-full lg:w-[58%] relative min-h-[320px] lg:min-h-full bg-slate-50 border-l border-slate-100 overflow-hidden">
                 <img 
-                  src="/images/about/whatsapp-stage.png" 
+                  src="/images/about/whatsapp-stage.webp" 
                   alt="WhatsApp Logistics Chaos" 
                   className="absolute top-1/2 left-1/2 w-[155%] max-w-none h-auto -translate-y-1/2 -translate-x-[38%] -rotate-[10deg] origin-center" 
                   style={{ filter: 'drop-shadow(0 20px 40px rgba(0,0,0,0.12))' }}

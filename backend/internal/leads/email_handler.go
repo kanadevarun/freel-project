@@ -37,8 +37,12 @@ func NewEmailHandler(leadsBL BusinessLogic, rfqBL rfq.BusinessLogic, backendBase
 	}
 }
 
-// InboundEmailRequest represents the request body schema from the mock email client.
+// maxInboundEmailBodyBytes caps the inbound webhook payload to prevent memory exhaustion.
+const maxInboundEmailBodyBytes = 1 << 20 // 1 MiB
+
+// InboundEmailRequest represents the request body schema for the inbound email webhook.
 type InboundEmailRequest struct {
+	OrgID     int32  `json:"org_id"`
 	From      string `json:"from"`
 	To        string `json:"to"`
 	Subject   string `json:"subject"`
@@ -47,11 +51,24 @@ type InboundEmailRequest struct {
 	ThreadID  string `json:"thread_id"`
 }
 
-// InboundEmailWebhook handles POST /api/v1/emails/inbound (unprotected or API-key protected webhook)
+// InboundEmailWebhook handles POST /api/v1/emails/inbound.
+// It is a machine-to-machine endpoint: callers must send the internal service key
+// (X-LogisticsHQ-Service-Key) and name the target organization explicitly via org_id.
 func (h *EmailHandler) InboundEmailWebhook(w http.ResponseWriter, r *http.Request) {
+	if err := h.authenticate(r); err != nil {
+		utils.Error(w, http.StatusUnauthorized, "Unauthorized", "UNAUTHORIZED")
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, maxInboundEmailBodyBytes)
 	var req InboundEmailRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		utils.Error(w, http.StatusBadRequest, "Invalid request body", "INVALID_PAYLOAD")
+		return
+	}
+
+	if req.OrgID <= 0 {
+		utils.Error(w, http.StatusBadRequest, "org_id is required", "MISSING_PARAMS")
 		return
 	}
 
@@ -60,7 +77,7 @@ func (h *EmailHandler) InboundEmailWebhook(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	orgID := int32(1) // default organization ID for local testing (Freel Global Logistics)
+	orgID := req.OrgID
 
 	inboundEmail := InboundEmail{
 		From:         req.From,
@@ -76,7 +93,8 @@ func (h *EmailHandler) InboundEmailWebhook(w http.ResponseWriter, r *http.Reques
 
 	inter, err := h.leadsBL.ProcessInboundEmail(r.Context(), orgID, inboundEmail)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to process inbound email: "+err.Error(), "SERVER_ERROR")
+		log.Printf("[INBOUND_EMAIL] org=%d failed to process inbound email: %v", orgID, err)
+		utils.Error(w, http.StatusInternalServerError, "Failed to process inbound email", "SERVER_ERROR")
 		return
 	}
 

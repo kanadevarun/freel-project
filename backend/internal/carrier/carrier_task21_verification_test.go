@@ -201,21 +201,34 @@ func TestTask21_Test8_MscCapabilities(t *testing.T) {
 	msc := registry.GetAdapterBySCAC("MSCU")
 	require.NotNil(t, msc)
 
-	// Tracking must be supported
+	// Tracking, Booking, and Commercial Schedules must be supported
 	assert.True(t, msc.SupportsCapability(domain.CapTracking), "MSC must support CapTracking")
 	assert.True(t, msc.HasCapability(domain.CapTracking), "HasCapability must also return true for CapTracking")
+	assert.True(t, msc.SupportsCapability(domain.CapBooking), "MSC must support CapBooking")
+	assert.True(t, msc.HasCapability(domain.CapBooking), "HasCapability must also return true for CapBooking")
+	assert.True(t, msc.SupportsCapability(domain.CapCommercialSchedules), "MSC must support CapCommercialSchedules")
+	assert.True(t, msc.HasCapability(domain.CapCommercialSchedules), "HasCapability must also return true for CapCommercialSchedules")
+	assert.True(t, msc.SupportsCapability(domain.CapOperationalVesselSchedules), "MSC must support CapOperationalVesselSchedules")
+	assert.True(t, msc.HasCapability(domain.CapOperationalVesselSchedules), "HasCapability must also return true for CapOperationalVesselSchedules")
+	assert.True(t, msc.SupportsCapability(domain.CapJustInTime), "MSC must support CapJustInTime")
+	assert.True(t, msc.HasCapability(domain.CapJustInTime), "HasCapability must also return true for CapJustInTime")
+	assert.True(t, msc.SupportsCapability(domain.CapContractRates), "MSC must support CapContractRates")
+	assert.True(t, msc.HasCapability(domain.CapContractRates), "HasCapability must also return true for CapContractRates")
 
 	// Other capabilities must NOT be advertised
 	assert.False(t, msc.SupportsCapability(domain.CapRates), "MSC must NOT advertise CapRates")
 	assert.False(t, msc.SupportsCapability(domain.CapSpotRates), "MSC must NOT advertise CapSpotRates")
-	assert.False(t, msc.SupportsCapability(domain.CapContractRates), "MSC must NOT advertise CapContractRates")
-	assert.False(t, msc.SupportsCapability(domain.CapBooking), "MSC must NOT advertise CapBooking")
 	assert.False(t, msc.SupportsCapability(domain.CapDocuments), "MSC must NOT advertise CapDocuments")
 
 	// Verify exact list
 	caps := msc.SupportedCapabilities()
-	assert.Len(t, caps, 1, "MSC must advertise exactly 1 capability")
-	assert.Equal(t, domain.CapTracking, caps[0])
+	assert.Len(t, caps, 6, "MSC must advertise exactly 6 capabilities")
+	assert.Contains(t, caps, domain.CapTracking)
+	assert.Contains(t, caps, domain.CapBooking)
+	assert.Contains(t, caps, domain.CapCommercialSchedules)
+	assert.Contains(t, caps, domain.CapOperationalVesselSchedules)
+	assert.Contains(t, caps, domain.CapJustInTime)
+	assert.Contains(t, caps, domain.CapContractRates)
 }
 
 // Test 9 — Maersk regression
