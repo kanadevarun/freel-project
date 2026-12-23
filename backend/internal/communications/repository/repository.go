@@ -1579,10 +1579,9 @@ func (r *mysqlRepository) SearchCustomers(ctx context.Context, orgID int64, quer
 	}
 	likeQ := "%" + query + "%"
 	sqlQuery := `
-		SELECT c.id, comp.name, c.status
+		SELECT c.id, c.name, COALESCE(c.status, 'ACTIVE')
 		FROM customers c
-		JOIN companies comp ON comp.id = c.company_id
-		WHERE c.org_id = ? AND comp.name LIKE ?
+		WHERE c.org_id = ? AND c.name LIKE ?
 		ORDER BY c.id DESC
 		LIMIT ?
 	`

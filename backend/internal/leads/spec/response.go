@@ -13,7 +13,7 @@ type Lead struct {
 	Phone            *string    `json:"phone" db:"phone"`
 	Status           string     `json:"status" db:"status"` // NEW, QUALIFIED, CONVERTED, REJECTED
 	Source           *string    `json:"source" db:"source"`
-	AIScore          int32      `json:"ai_score" db:"ai_score"`
+	AIScore          *int32     `json:"ai_score" db:"ai_score"` // null until the lead has been scored
 	AIResearchReport *string    `json:"ai_research_report" db:"ai_research_report"`
 	Notes            *string    `json:"notes" db:"notes"`
 	Location         *string    `json:"location" db:"location"`

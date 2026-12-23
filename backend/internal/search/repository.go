@@ -155,8 +155,7 @@ func (r *mysqlRepository) SearchAll(ctx context.Context, orgID int64, query stri
 			       COALESCE(r.destination, '') AS dest, COALESCE(r.stage, r.status, 'DRAFT') AS stage,
 			       COALESCE(c.name, '') AS cust_name, r.created_at
 			FROM rfqs r
-			LEFT JOIN customers cust ON r.customer_id = cust.id
-			LEFT JOIN companies c ON cust.company_id = c.id
+			LEFT JOIN customers c ON r.customer_id = c.id AND c.org_id = r.org_id
 			WHERE r.org_id = ? AND (
 				r.rfq_number LIKE ? OR
 				r.origin LIKE ? OR
@@ -254,15 +253,14 @@ func (r *mysqlRepository) SearchAll(ctx context.Context, orgID int64, query stri
 	// 5. CUSTOMERS & COMPANIES
 	if filterCat == "" || filterCat == "ALL" || filterCat == "CUSTOMER" || filterCat == "CUSTOMERS" {
 		custQuery := `
-			SELECT cust.id, COALESCE(comp.name, '') AS name, COALESCE(comp.domain, '') AS domain,
-			       COALESCE(comp.industry, '') AS industry, COALESCE(cust.status, 'ACTIVE') AS status,
+			SELECT cust.id, COALESCE(cust.name, '') AS name, COALESCE(cust.domain, '') AS domain,
+			       COALESCE(cust.industry, '') AS industry, COALESCE(cust.status, 'ACTIVE') AS status,
 			       cust.created_at
 			FROM customers cust
-			JOIN companies comp ON cust.company_id = comp.id
 			WHERE cust.org_id = ? AND (
-				comp.name LIKE ? OR
-				comp.domain LIKE ? OR
-				comp.industry LIKE ?
+				cust.name LIKE ? OR
+				cust.domain LIKE ? OR
+				cust.industry LIKE ?
 			)
 			ORDER BY cust.id DESC LIMIT ?`
 		rows, err := r.db.QueryContext(ctx, custQuery, orgID, pattern, pattern, pattern, perCategoryLimit)

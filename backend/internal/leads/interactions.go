@@ -133,17 +133,17 @@ func (d *dataLayer) LogInteraction(ctx context.Context, inter *LeadInteraction) 
 func (d *dataLayer) ListInteractions(ctx context.Context, orgID int32, leadID int32) ([]*LeadInteraction, error) {
 	var list []*LeadInteraction
 	query := `
-		SELECT li.id, li.org_id, li.lead_id, li.channel, li.direction, li.subject, li.content, 
-		       li.raw_email_id, li.thread_id, li.sentiment, li.intent, li.linked_rfq_id, li.ai_confidence, 
-		       li.ai_summary, li.drafted_reply, li.parent_interaction_id, li.partial_rfq_context,
+		SELECT li.id, li.org_id, li.lead_id, li.channel, li.direction, COALESCE(li.subject, '') AS subject, COALESCE(li.content, '') AS content, 
+		       COALESCE(li.raw_email_id, '') AS raw_email_id, COALESCE(li.thread_id, '') AS thread_id, COALESCE(li.sentiment, '') AS sentiment, COALESCE(li.intent, '') AS intent, li.linked_rfq_id, li.ai_confidence, 
+		       COALESCE(li.ai_summary, '') AS ai_summary, COALESCE(li.drafted_reply, '') AS drafted_reply, li.parent_interaction_id, li.partial_rfq_context,
 		       COALESCE(li.rfc_message_id, '') AS rfc_message_id,
 		       COALESCE(li.in_reply_to, '') AS in_reply_to,
 		       COALESCE(li.references_header, '') AS references_header,
 		       COALESCE(li.sender, '') AS sender,
 		       COALESCE(li.recipients, '') AS recipients,
 		       COALESCE(li.cc_recipients, '') AS cc_recipients,
-		       li.created_at, li.mailbox_id, li.status,
-		       li.retry_count, li.last_retry_at, li.last_error,
+		       li.created_at, li.mailbox_id, COALESCE(li.status, 'SENT') AS status,
+		       COALESCE(li.retry_count, 0) AS retry_count, li.last_retry_at, li.last_error,
 		       COALESCE(m.email, '') AS mailbox_email
 		FROM lead_interactions li
 		LEFT JOIN org_connected_mailboxes m ON li.mailbox_id = m.id
@@ -165,17 +165,17 @@ func (d *dataLayer) ListInteractions(ctx context.Context, orgID int32, leadID in
 func (d *dataLayer) FindByThreadID(ctx context.Context, orgID int32, threadID string) ([]*LeadInteraction, error) {
 	var list []*LeadInteraction
 	query := `
-		SELECT li.id, li.org_id, li.lead_id, li.channel, li.direction, li.subject, li.content, 
-		       li.raw_email_id, li.thread_id, li.sentiment, li.intent, li.linked_rfq_id, li.ai_confidence, 
-		       li.ai_summary, li.drafted_reply, li.parent_interaction_id, li.partial_rfq_context,
+		SELECT li.id, li.org_id, li.lead_id, li.channel, li.direction, COALESCE(li.subject, '') AS subject, COALESCE(li.content, '') AS content, 
+		       COALESCE(li.raw_email_id, '') AS raw_email_id, COALESCE(li.thread_id, '') AS thread_id, COALESCE(li.sentiment, '') AS sentiment, COALESCE(li.intent, '') AS intent, li.linked_rfq_id, li.ai_confidence, 
+		       COALESCE(li.ai_summary, '') AS ai_summary, COALESCE(li.drafted_reply, '') AS drafted_reply, li.parent_interaction_id, li.partial_rfq_context,
 		       COALESCE(li.rfc_message_id, '') AS rfc_message_id,
 		       COALESCE(li.in_reply_to, '') AS in_reply_to,
 		       COALESCE(li.references_header, '') AS references_header,
 		       COALESCE(li.sender, '') AS sender,
 		       COALESCE(li.recipients, '') AS recipients,
 		       COALESCE(li.cc_recipients, '') AS cc_recipients,
-		       li.created_at, li.mailbox_id, li.status,
-		       li.retry_count, li.last_retry_at, li.last_error,
+		       li.created_at, li.mailbox_id, COALESCE(li.status, 'SENT') AS status,
+		       COALESCE(li.retry_count, 0) AS retry_count, li.last_retry_at, li.last_error,
 		       COALESCE(m.email, '') AS mailbox_email
 		FROM lead_interactions li
 		LEFT JOIN org_connected_mailboxes m ON li.mailbox_id = m.id
@@ -233,17 +233,17 @@ func (d *dataLayer) UpdateInteractionContext(ctx context.Context, orgID int64, i
 func (d *dataLayer) GetInteractionByRawEmailID(ctx context.Context, orgID int32, rawEmailID string) (*LeadInteraction, error) {
 	var inter LeadInteraction
 	query := `
-		SELECT li.id, li.org_id, li.lead_id, li.channel, li.direction, li.subject, li.content, 
-		       li.raw_email_id, li.thread_id, li.sentiment, li.intent, li.linked_rfq_id, li.ai_confidence, 
-		       li.ai_summary, li.drafted_reply, li.parent_interaction_id, li.partial_rfq_context,
+		SELECT li.id, li.org_id, li.lead_id, li.channel, li.direction, COALESCE(li.subject, '') AS subject, COALESCE(li.content, '') AS content, 
+		       COALESCE(li.raw_email_id, '') AS raw_email_id, COALESCE(li.thread_id, '') AS thread_id, COALESCE(li.sentiment, '') AS sentiment, COALESCE(li.intent, '') AS intent, li.linked_rfq_id, li.ai_confidence, 
+		       COALESCE(li.ai_summary, '') AS ai_summary, COALESCE(li.drafted_reply, '') AS drafted_reply, li.parent_interaction_id, li.partial_rfq_context,
 		       COALESCE(li.rfc_message_id, '') AS rfc_message_id,
 		       COALESCE(li.in_reply_to, '') AS in_reply_to,
 		       COALESCE(li.references_header, '') AS references_header,
 		       COALESCE(li.sender, '') AS sender,
 		       COALESCE(li.recipients, '') AS recipients,
 		       COALESCE(li.cc_recipients, '') AS cc_recipients,
-		       li.created_at, li.mailbox_id, li.status,
-		       li.retry_count, li.last_retry_at, li.last_error,
+		       li.created_at, li.mailbox_id, COALESCE(li.status, 'SENT') AS status,
+		       COALESCE(li.retry_count, 0) AS retry_count, li.last_retry_at, li.last_error,
 		       COALESCE(m.email, '') AS mailbox_email
 		FROM lead_interactions li
 		LEFT JOIN org_connected_mailboxes m ON li.mailbox_id = m.id
@@ -261,17 +261,17 @@ func (d *dataLayer) GetInteractionByRawEmailID(ctx context.Context, orgID int32,
 func (d *dataLayer) GetInteractionByID(ctx context.Context, orgID int32, id int64) (*LeadInteraction, error) {
 	var inter LeadInteraction
 	query := `
-		SELECT li.id, li.org_id, li.lead_id, li.channel, li.direction, li.subject, li.content, 
-		       li.raw_email_id, li.thread_id, li.sentiment, li.intent, li.linked_rfq_id, li.ai_confidence, 
-		       li.ai_summary, li.drafted_reply, li.parent_interaction_id, li.partial_rfq_context,
+		SELECT li.id, li.org_id, li.lead_id, li.channel, li.direction, COALESCE(li.subject, '') AS subject, COALESCE(li.content, '') AS content, 
+		       COALESCE(li.raw_email_id, '') AS raw_email_id, COALESCE(li.thread_id, '') AS thread_id, COALESCE(li.sentiment, '') AS sentiment, COALESCE(li.intent, '') AS intent, li.linked_rfq_id, li.ai_confidence, 
+		       COALESCE(li.ai_summary, '') AS ai_summary, COALESCE(li.drafted_reply, '') AS drafted_reply, li.parent_interaction_id, li.partial_rfq_context,
 		       COALESCE(li.rfc_message_id, '') AS rfc_message_id,
 		       COALESCE(li.in_reply_to, '') AS in_reply_to,
 		       COALESCE(li.references_header, '') AS references_header,
 		       COALESCE(li.sender, '') AS sender,
 		       COALESCE(li.recipients, '') AS recipients,
 		       COALESCE(li.cc_recipients, '') AS cc_recipients,
-		       li.created_at, li.mailbox_id, li.status,
-		       li.retry_count, li.last_retry_at, li.last_error,
+		       li.created_at, li.mailbox_id, COALESCE(li.status, 'SENT') AS status,
+		       COALESCE(li.retry_count, 0) AS retry_count, li.last_retry_at, li.last_error,
 		       COALESCE(m.email, '') AS mailbox_email
 		FROM lead_interactions li
 		LEFT JOIN org_connected_mailboxes m ON li.mailbox_id = m.id
@@ -289,17 +289,17 @@ func (d *dataLayer) GetInteractionByID(ctx context.Context, orgID int32, id int6
 func (d *dataLayer) GetInteractionByRFCMessageID(ctx context.Context, orgID int32, rfcMessageID string) (*LeadInteraction, error) {
 	var inter LeadInteraction
 	query := `
-		SELECT li.id, li.org_id, li.lead_id, li.channel, li.direction, li.subject, li.content, 
-		       li.raw_email_id, li.thread_id, li.sentiment, li.intent, li.linked_rfq_id, li.ai_confidence, 
-		       li.ai_summary, li.drafted_reply, li.parent_interaction_id, li.partial_rfq_context,
+		SELECT li.id, li.org_id, li.lead_id, li.channel, li.direction, COALESCE(li.subject, '') AS subject, COALESCE(li.content, '') AS content, 
+		       COALESCE(li.raw_email_id, '') AS raw_email_id, COALESCE(li.thread_id, '') AS thread_id, COALESCE(li.sentiment, '') AS sentiment, COALESCE(li.intent, '') AS intent, li.linked_rfq_id, li.ai_confidence, 
+		       COALESCE(li.ai_summary, '') AS ai_summary, COALESCE(li.drafted_reply, '') AS drafted_reply, li.parent_interaction_id, li.partial_rfq_context,
 		       COALESCE(li.rfc_message_id, '') AS rfc_message_id,
 		       COALESCE(li.in_reply_to, '') AS in_reply_to,
 		       COALESCE(li.references_header, '') AS references_header,
 		       COALESCE(li.sender, '') AS sender,
 		       COALESCE(li.recipients, '') AS recipients,
 		       COALESCE(li.cc_recipients, '') AS cc_recipients,
-		       li.created_at, li.mailbox_id, li.status,
-		       li.retry_count, li.last_retry_at, li.last_error,
+		       li.created_at, li.mailbox_id, COALESCE(li.status, 'SENT') AS status,
+		       COALESCE(li.retry_count, 0) AS retry_count, li.last_retry_at, li.last_error,
 		       COALESCE(m.email, '') AS mailbox_email
 		FROM lead_interactions li
 		LEFT JOIN org_connected_mailboxes m ON li.mailbox_id = m.id

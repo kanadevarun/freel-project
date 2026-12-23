@@ -347,7 +347,7 @@ func (b *businessLogic) UpdateLead(ctx context.Context, req spec.UpdateLeadReque
 		lead.Source = req.Source
 	}
 	if req.AIScore != nil {
-		lead.AIScore = *req.AIScore
+		lead.AIScore = req.AIScore
 	}
 	if req.AIResearchReport != nil {
 		lead.AIResearchReport = req.AIResearchReport

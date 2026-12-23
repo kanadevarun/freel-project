@@ -560,7 +560,7 @@ export default function ShipmentsPage() {
                       <div className="sl-ref-cell">
                         <div className="sl-ref-line">
                           <span className="sl-ref-id">SH-{s.id}</span>
-                          <SHCBadge item={s} size="xs" variant="compact" />
+                          <SHCBadge item={s} size="xs" variant="compact" hideGeneral />
                         </div>
                         <span className="sl-ref-sub">{s.booking_number ? `Booking ${s.booking_number}` : 'No booking linked'}</span>
                         {containers > 0 && (

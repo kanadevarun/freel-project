@@ -2,6 +2,7 @@ package predictions
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -65,7 +66,7 @@ func (h *Handler) HandleListPredictions(w http.ResponseWriter, r *http.Request) 
 
 	items, total, err := h.svc.ListPredictions(r.Context(), int64(user.OrgID), params)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "INTERNAL_ERROR")
+		writeInternalError(w, err, "INTERNAL_ERROR")
 		return
 	}
 
@@ -128,7 +129,7 @@ func (h *Handler) HandleGetPrediction(w http.ResponseWriter, r *http.Request) {
 			utils.Error(w, http.StatusNotFound, "Prediction not found", "NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "INTERNAL_ERROR")
+		writeInternalError(w, err, "INTERNAL_ERROR")
 		return
 	}
 
@@ -262,7 +263,7 @@ func (h *Handler) HandleGetAuditHistory(w http.ResponseWriter, r *http.Request) 
 	predID := chi.URLParam(r, "id")
 	history, err := h.svc.GetAuditHistory(r.Context(), int64(user.OrgID), predID)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "INTERNAL_ERROR")
+		writeInternalError(w, err, "INTERNAL_ERROR")
 		return
 	}
 
@@ -289,7 +290,7 @@ func (h *Handler) HandleGetShipmentPredictedETA(w http.ResponseWriter, r *http.R
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrPredictShipmentETA(r.Context(), int64(user.OrgID), &user.UserID, shipmentID, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -312,7 +313,7 @@ func (h *Handler) HandleRefreshShipmentPredictedETA(w http.ResponseWriter, r *ht
 
 	pred, err := h.svc.GetOrPredictShipmentETA(r.Context(), int64(user.OrgID), &user.UserID, shipmentID, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -336,7 +337,7 @@ func (h *Handler) HandleGetShipmentPredictedExceptions(w http.ResponseWriter, r 
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrForecastShipmentExceptions(r.Context(), int64(user.OrgID), &user.UserID, shipmentID, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -359,7 +360,7 @@ func (h *Handler) HandleRefreshShipmentPredictedExceptions(w http.ResponseWriter
 
 	pred, err := h.svc.GetOrForecastShipmentExceptions(r.Context(), int64(user.OrgID), &user.UserID, shipmentID, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -383,7 +384,7 @@ func (h *Handler) HandleGetLeadPredictedIntelligence(w http.ResponseWriter, r *h
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrPredictLeadIntelligence(r.Context(), int64(user.OrgID), &user.UserID, leadID, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -406,7 +407,7 @@ func (h *Handler) HandleRefreshLeadPredictedIntelligence(w http.ResponseWriter, 
 
 	pred, err := h.svc.GetOrPredictLeadIntelligence(r.Context(), int64(user.OrgID), &user.UserID, leadID, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -430,7 +431,7 @@ func (h *Handler) HandleGetCustomerPredictedIntelligence(w http.ResponseWriter, 
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrPredictCustomerIntelligence(r.Context(), int64(user.OrgID), &user.UserID, customerID, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -453,7 +454,7 @@ func (h *Handler) HandleRefreshCustomerPredictedIntelligence(w http.ResponseWrit
 
 	pred, err := h.svc.GetOrPredictCustomerIntelligence(r.Context(), int64(user.OrgID), &user.UserID, customerID, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -477,7 +478,7 @@ func (h *Handler) HandleGetRFQPredictedMargin(w http.ResponseWriter, r *http.Req
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrPredictRFQMarginIntelligence(r.Context(), int64(user.OrgID), &user.UserID, rfqID, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -500,7 +501,7 @@ func (h *Handler) HandleRefreshRFQPredictedMargin(w http.ResponseWriter, r *http
 
 	pred, err := h.svc.GetOrPredictRFQMarginIntelligence(r.Context(), int64(user.OrgID), &user.UserID, rfqID, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -524,7 +525,7 @@ func (h *Handler) HandleGetContractPredictedRatePressure(w http.ResponseWriter, 
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrPredictContractRatePressure(r.Context(), int64(user.OrgID), &user.UserID, contractID, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -547,7 +548,7 @@ func (h *Handler) HandleRefreshContractPredictedRatePressure(w http.ResponseWrit
 
 	pred, err := h.svc.GetOrPredictContractRatePressure(r.Context(), int64(user.OrgID), &user.UserID, contractID, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -571,7 +572,7 @@ func (h *Handler) HandleGetInvoicePredictedCollection(w http.ResponseWriter, r *
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrPredictInvoiceCollections(r.Context(), int64(user.OrgID), &user.UserID, invoiceID, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -594,7 +595,7 @@ func (h *Handler) HandleRefreshInvoicePredictedCollection(w http.ResponseWriter,
 
 	pred, err := h.svc.GetOrPredictInvoiceCollections(r.Context(), int64(user.OrgID), &user.UserID, invoiceID, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -622,7 +623,7 @@ func (h *Handler) HandleGetContractPredictedComplianceRisk(w http.ResponseWriter
 			utils.Error(w, http.StatusNotFound, err.Error(), "CONTRACT_NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -649,7 +650,7 @@ func (h *Handler) HandleRefreshContractPredictedComplianceRisk(w http.ResponseWr
 			utils.Error(w, http.StatusNotFound, err.Error(), "CONTRACT_NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -677,7 +678,7 @@ func (h *Handler) HandleGetShipmentPredictedReadiness(w http.ResponseWriter, r *
 			utils.Error(w, http.StatusNotFound, err.Error(), "SHIPMENT_NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -704,7 +705,7 @@ func (h *Handler) HandleRefreshShipmentPredictedReadiness(w http.ResponseWriter,
 			utils.Error(w, http.StatusNotFound, err.Error(), "SHIPMENT_NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -731,7 +732,7 @@ func (h *Handler) HandleGetCarrierPredictedPerformance(w http.ResponseWriter, r 
 			utils.Error(w, http.StatusNotFound, err.Error(), "CARRIER_NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -757,7 +758,7 @@ func (h *Handler) HandleRefreshCarrierPredictedPerformance(w http.ResponseWriter
 			utils.Error(w, http.StatusNotFound, err.Error(), "CARRIER_NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -784,7 +785,7 @@ func (h *Handler) HandleGetLanePredictedPerformance(w http.ResponseWriter, r *ht
 			utils.Error(w, http.StatusNotFound, err.Error(), "LANE_NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -810,7 +811,7 @@ func (h *Handler) HandleRefreshLanePredictedPerformance(w http.ResponseWriter, r
 			utils.Error(w, http.StatusNotFound, err.Error(), "LANE_NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -838,7 +839,7 @@ func (h *Handler) HandleGetCustomerPredictedServicePerformance(w http.ResponseWr
 			utils.Error(w, http.StatusNotFound, err.Error(), "CUSTOMER_NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -865,7 +866,7 @@ func (h *Handler) HandleRefreshCustomerPredictedServicePerformance(w http.Respon
 			utils.Error(w, http.StatusNotFound, err.Error(), "CUSTOMER_NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -887,7 +888,7 @@ func (h *Handler) HandleGetPredictedWorkload(w http.ResponseWriter, r *http.Requ
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrPredictWorkloadPlanning(r.Context(), int64(user.OrgID), &user.UserID, area, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -908,7 +909,7 @@ func (h *Handler) HandleRefreshPredictedWorkload(w http.ResponseWriter, r *http.
 
 	pred, err := h.svc.GetOrPredictWorkloadPlanning(r.Context(), int64(user.OrgID), &user.UserID, area, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -930,7 +931,7 @@ func (h *Handler) HandleGetPredictedCapacity(w http.ResponseWriter, r *http.Requ
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrPredictCapacityPlanning(r.Context(), int64(user.OrgID), &user.UserID, dimension, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -951,7 +952,7 @@ func (h *Handler) HandleRefreshPredictedCapacity(w http.ResponseWriter, r *http.
 
 	pred, err := h.svc.GetOrPredictCapacityPlanning(r.Context(), int64(user.OrgID), &user.UserID, dimension, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -973,7 +974,7 @@ func (h *Handler) HandleGetPredictedDemand(w http.ResponseWriter, r *http.Reques
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrPredictDemandPlanning(r.Context(), int64(user.OrgID), &user.UserID, segment, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -994,7 +995,7 @@ func (h *Handler) HandleRefreshPredictedDemand(w http.ResponseWriter, r *http.Re
 
 	pred, err := h.svc.GetOrPredictDemandPlanning(r.Context(), int64(user.OrgID), &user.UserID, segment, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -1043,7 +1044,7 @@ func (h *Handler) HandleGetOperationalBottleneck(w http.ResponseWriter, r *http.
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrPredictOperationalBottleneck(r.Context(), int64(user.OrgID), &user.UserID, bottleneckType, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -1064,7 +1065,7 @@ func (h *Handler) HandleRefreshOperationalBottleneck(w http.ResponseWriter, r *h
 
 	pred, err := h.svc.GetOrPredictOperationalBottleneck(r.Context(), int64(user.OrgID), &user.UserID, bottleneckType, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -1086,7 +1087,7 @@ func (h *Handler) HandleGetResourceAllocation(w http.ResponseWriter, r *http.Req
 	forceRefresh := r.URL.Query().Get("refresh") == "true"
 	pred, err := h.svc.GetOrPredictResourceAllocation(r.Context(), int64(user.OrgID), &user.UserID, dimension, forceRefresh)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -1107,7 +1108,7 @@ func (h *Handler) HandleRefreshResourceAllocation(w http.ResponseWriter, r *http
 
 	pred, err := h.svc.GetOrPredictResourceAllocation(r.Context(), int64(user.OrgID), &user.UserID, dimension, true)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
@@ -1123,15 +1124,20 @@ func (h *Handler) HandleGetResourceBottleneckSummary(w http.ResponseWriter, r *h
 
 	summary, err := h.svc.GetResourceBottleneckSummary(r.Context(), int64(user.OrgID), &user.UserID)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "PREDICTION_FAILED")
+		writeInternalError(w, err, "PREDICTION_FAILED")
 		return
 	}
 
 	utils.Success(w, http.StatusOK, "Consolidated resource allocation and operational bottleneck intelligence retrieved", summary)
 }
 
-
-
-
-
-
+// writeInternalError logs the real cause and sends the user a plain message,
+// so internal details (addresses, SQL, service names) never reach the browser.
+func writeInternalError(w http.ResponseWriter, err error, code string) {
+	log.Printf("[predictions] %s: %v", code, err)
+	msg := "Something went wrong on our side. Please try again in a moment."
+	if code == "PREDICTION_FAILED" {
+		msg = "AI insights are not available right now. Please try again later."
+	}
+	utils.Error(w, http.StatusInternalServerError, msg, code)
+}

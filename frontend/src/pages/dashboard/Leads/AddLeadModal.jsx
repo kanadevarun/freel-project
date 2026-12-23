@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { createLead } from '../../../services/leadsService';
 import LocationPickerMap from '../../../components/dashboard/LocationPickerMap';
+import { sourceOptions } from './leadSources';
 
 /**
  * AddLeadModal — A clean popup form to manually add a new lead.
@@ -133,13 +134,7 @@ export default function AddLeadModal({ onClose, onLeadAdded, users = [] }) {
             <label>Lead Source</label>
             <select name="source" value={form.source} onChange={handleChange}>
               <option value="">Select source...</option>
-              <option value="Trade Show">Trade Show</option>
-              <option value="Referral">Referral</option>
-              <option value="LinkedIn">LinkedIn</option>
-              <option value="Cold Outreach">Cold Outreach</option>
-              <option value="Website">Website</option>
-              <option value="ImportYeti">ImportYeti</option>
-              <option value="Other">Other</option>
+              {sourceOptions(form.source).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             </select>
           </div>
 

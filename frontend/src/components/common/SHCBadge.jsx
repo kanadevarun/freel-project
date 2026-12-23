@@ -178,9 +178,11 @@ export default function SHCBadge({
   showIcon = true,
   showCodeOnly = false,
   className = '',
-  style = {}
+  style = {},
+  hideGeneral = false, // lists: show nothing when no special handling is known
 }) {
   const resolvedCode = code ? detectSHCCode(code) : (item ? detectSHCCode(item) : 'GEN');
+  if (hideGeneral && resolvedCode === 'GEN') return null;
   const def = SHC_DEFINITIONS[resolvedCode] || SHC_DEFINITIONS.GEN;
   const { Icon } = def;
 

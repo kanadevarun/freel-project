@@ -13,6 +13,7 @@ import { useRBAC } from '../../../context/RBACContext';
 import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
 import { Users, UploadCloud, Zap, Target, Building2, Plus } from 'lucide-react';
 import SHCBadge, { detectSHCCode } from '../../../components/common/SHCBadge';
+import { sourceLabel, sourceOptions } from './leadSources';
 import './LeadsPage.css';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
@@ -447,11 +448,11 @@ export default function LeadsPage() {
       <div className="leads-header-row">
         <div>
           <div className="leads-badge-pill">
-            <span>⚡ Sales & Lead Pipeline</span>
+            <span>Sales</span>
           </div>
-          <h1 className="leads-page-title">Leads & Inbound Inquiries</h1>
+          <h1 className="leads-page-title">Leads</h1>
           <p className="leads-page-subtitle">
-            Discover, score, and qualify high-value shipping prospects into active commercial RFQs.
+            Companies that may ship with you. Follow up, qualify them, and turn the good ones into RFQs.
           </p>
         </div>
 
@@ -502,7 +503,7 @@ export default function LeadsPage() {
             <div className="leads-stat-value">{loading && dbCounts.all === 0 ? '···' : dbCounts.all}</div>
             <div className="leads-stat-label">Total Leads</div>
           </div>
-          <div className="leads-stat-subtext">Entire database pipeline</div>
+          <div className="leads-stat-subtext">Everyone in your list</div>
         </div>
 
         {/* New */}
@@ -518,13 +519,13 @@ export default function LeadsPage() {
                 <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
               </svg>
             </div>
-            <span className="leads-card-pill">Fresh Inbound</span>
+            <span className="leads-card-pill">New</span>
           </div>
           <div className="leads-stat-info">
             <div className="leads-stat-value">{loading && dbCounts.new === 0 ? '···' : dbCounts.new}</div>
             <div className="leads-stat-label">New Leads</div>
           </div>
-          <div className="leads-stat-subtext">Awaiting initial qualification</div>
+          <div className="leads-stat-subtext">Not contacted yet</div>
         </div>
 
         {/* Qualified */}
@@ -547,7 +548,7 @@ export default function LeadsPage() {
             <div className="leads-stat-value">{loading && dbCounts.qualified === 0 ? '···' : dbCounts.qualified}</div>
             <div className="leads-stat-label">Qualified Leads</div>
           </div>
-          <div className="leads-stat-subtext">Verified freight intent & readiness</div>
+          <div className="leads-stat-subtext">Confirmed they have cargo to move</div>
         </div>
 
         {/* In Progress */}
@@ -566,13 +567,13 @@ export default function LeadsPage() {
                 <path d="M5 2v4c0 4 4 6 4 6s-4 2-4 6v4" />
               </svg>
             </div>
-            <span className="leads-card-pill">Active Sales</span>
+            <span className="leads-card-pill">Talking</span>
           </div>
           <div className="leads-stat-info">
             <div className="leads-stat-value">{loading && dbCounts.in_progress === 0 ? '···' : dbCounts.in_progress}</div>
             <div className="leads-stat-label">In Progress</div>
           </div>
-          <div className="leads-stat-subtext">Active negotiation & outreach</div>
+          <div className="leads-stat-subtext">You are talking to them</div>
         </div>
 
         {/* Converted to RFQ */}
@@ -591,13 +592,13 @@ export default function LeadsPage() {
                 <line x1="16" y1="17" x2="8" y2="17" />
               </svg>
             </div>
-            <span className="leads-card-pill">Deals Won</span>
+            <span className="leads-card-pill">Became RFQ</span>
           </div>
           <div className="leads-stat-info">
             <div className="leads-stat-value">{loading && dbCounts.converted === 0 ? '···' : dbCounts.converted}</div>
             <div className="leads-stat-label">Converted to RFQ</div>
           </div>
-          <div className="leads-stat-subtext">Handoff to commercial pricing</div>
+          <div className="leads-stat-subtext">Turned into an RFQ</div>
         </div>
 
       </div>
@@ -666,12 +667,10 @@ export default function LeadsPage() {
                   value={activeSourceFilter}
                   onChange={handleSourceChange}
                 >
-                  <option value="">All Sources</option>
-                  <option value="LinkedIn">LinkedIn</option>
-                  <option value="Website">Website</option>
-                  <option value="Cold Outreach">Cold Outreach</option>
-                  <option value="Referral">Referral</option>
-                  <option value="Email">Email</option>
+                  <option value="">All sources</option>
+                  {sourceOptions(allLeads.map((l) => l.source), activeSourceFilter).map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
                 </select>
               </div>
               {(searchQuery || activeSourceFilter) && (
@@ -702,10 +701,10 @@ export default function LeadsPage() {
             <ModuleHeroEmptyState
               icon={<Users size={28} />}
               badgeTheme="indigo"
-              title="No Sales Leads in Your Pipeline"
-              description="Start building your freight customer base by capturing shipper inquiries, importing contacts, or converting inbound quotes into active commercial pipelines."
+              title="No leads yet"
+              description="Add a company you want to win as a customer, or import a list of contacts."
               primaryAction={{
-                label: 'Add First Lead',
+                label: 'Add your first lead',
                 icon: <Plus size={15} />,
                 onClick: () => setShowAddModal(true),
               }}
@@ -719,22 +718,22 @@ export default function LeadsPage() {
                   icon: <Zap size={18} />,
                   iconBg: '#eef2ff',
                   iconColor: '#4f46e5',
-                  title: 'Instant Lead-to-RFQ Conversion',
-                  desc: 'Convert qualified shipper inquiries directly into priced shipment RFQs with one click.',
+                  title: 'Turn a lead into an RFQ',
+                  desc: 'When a lead asks for a price, create the RFQ from their details.',
                 },
                 {
                   icon: <Target size={18} />,
                   iconBg: '#ecfdf5',
                   iconColor: '#059669',
-                  title: 'Automated Outreach Sequences',
-                  desc: 'Nurture potential shippers and exporters with multi-touch follow-up workflows.',
+                  title: 'Follow up by email',
+                  desc: 'Send and track emails to the lead from their page.',
                 },
                 {
                   icon: <Building2 size={18} />,
                   iconBg: '#eff6ff',
                   iconColor: '#2563eb',
-                  title: 'Shipper & Consignee Intelligence',
-                  desc: 'Centralize contact details, preferred trade lanes, customs requirements, and volume history.',
+                  title: 'Everything in one place',
+                  desc: 'Contacts, notes, emails and their RFQs on one page.',
                 },
               ]}
             />
@@ -806,7 +805,7 @@ export default function LeadsPage() {
                               <div className="lead-company-name">{lead.company_name}</div>
                               <div className="lead-contact-name">{lead.contact_name || '—'}</div>
                               <div className="lead-table-tags" style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '3px' }}>
-                                <SHCBadge code={lead.special_handling_code || detectSHCCode(lead)} size="xs" variant="compact" />
+                                <SHCBadge code={lead.special_handling_code || detectSHCCode(lead)} size="xs" variant="compact" hideGeneral />
                                 {lead.tags && lead.tags.slice(0, 2).map((t, idx) => (
                                   <span key={idx} className="lead-tag-pill compact">{t}</span>
                                 ))}
@@ -825,7 +824,7 @@ export default function LeadsPage() {
                         </td>
                         <td>
                           <span style={{ fontSize: '12.5px', color: '#475569', fontWeight: 500 }}>
-                            {lead.source || '—'}
+                            {sourceLabel(lead.source) || '—'}
                           </span>
                         </td>
                         <td>

@@ -1863,7 +1863,7 @@ export function handleMockRequest(path, opts = {}) {
         email: body.email || 'inbound@shipper-logistics.com',
         phone: body.phone || '+91 98000 55443',
         status: 'NEW',
-        source: body.source || 'MANUAL_ENTRY',
+        source: body.source || null,
         ai_score: Math.floor(Math.random() * 15) + 82,
         notes: body.notes || 'Inbound sales lead captured for freight operations and lane pricing.',
         location: body.location || 'Mumbai, India',

@@ -467,7 +467,7 @@ func (d *dataLayer) GetActivities(ctx context.Context, orgID int32, leadID int32
 		CreatedAt  time.Time `db:"created_at"`
 	}
 	queryInter := `
-		SELECT id, channel, direction, subject, content, created_at
+		SELECT id, channel, direction, subject, COALESCE(content, '') AS content, created_at
 		FROM lead_interactions
 		WHERE lead_id = ? AND org_id = ?
 	`

@@ -60,7 +60,7 @@ These were failing before this plan started. Task 19 fixes them.
   - ShipmentDetailTabs (2)
   - api.test (2)
   - authService
-- **Backend packages (7):** automations, carrier, carrier/domain, leads, rates, recommendations, workforce
+- **Backend packages (5 left):** automations, carrier, carrier/domain, recommendations, workforce. (rates fixed in T2, leads fixed in T3.)
 
 ## Tasks
 
@@ -79,7 +79,7 @@ These were failing before this plan started. Task 19 fixes them.
 |---|---|---|
 | T1 | Tracking | **Done.** Production no longer falls back to the tracking simulator; the journey uses the shipment's real status and dates; list cards and filters work in both modes; the detail page reads real responses and no longer invents ports, vessels, containers, positions, delays or notes. Demo mode returns the backend's shapes. 7 unit tests + Tracking added to the browser suite. |
 | T2 | Rate Management | **Done (Rates tab).** Listing rates always failed on the backend (missing field), so saved rates never showed; fixed. Status filter now uses the date rule the table shows; search finds carrier and port codes. Rates backend tests compile and pass again. Page: plain wording, "Valid today" card counts expiring-soon rates, a fixed fake date removed, no-match and load-error states, a crash on the charge edit icon fixed. Demo mode follows the backend rules. The other five tabs (contracts, spot requests, expiry, live carrier rates, MSC/ONE) were only renamed, not reviewed. |
-| T3 | Leads | Includes the lead email and notes fixes from the company-separation work |
+| T3 | Leads | **Done.** The leads list failed for any lead without an AI score, so the page showed "No leads"; fixed. Lead emails never saved or loaded on MySQL (missing columns, migration 148) and the outreach history table was never created (migration 149); both fixed, and all leads backend tests pass. Global search and the email "link to customer" search joined a table that does not exist, so customers were never found; fixed. The AI panel no longer shows internal error text (all 38 prediction errors now send a plain message). One shared lead-source list fixes the source filter and stops the lead page blanking a saved source. Plain wording, the table scrolls instead of cutting off, and lists no longer show a guessed "SHC: GEN" tag. 4 unit tests + leads browser spec (8 checks, both modes). |
 | T4 | Customers | |
 | T5 | Contracts | |
 | T6 | Documents | |
@@ -92,14 +92,14 @@ These were failing before this plan started. Task 19 fixes them.
 | T13 | Email workspace, connected accounts, sync and operations | |
 | T14 | Settings | Users, roles and carrier connections |
 | T15 | Home (operations dashboard) | Last, because it sums up all the other sections |
-| T16 | Leftovers | RFQ detail tabs after Overview; wording in the Schedules sub-tools; "SHC: GEN" shown on every Shipments row |
+| T16 | Leftovers | RFQ detail tabs after Overview; wording in the Schedules sub-tools; Rate Management's other five tabs |
 
 ### Safe for real customers
 
 | # | Task | Notes |
 |---|---|---|
-| T17 | Company separation follow-ups | Check the leads tests; the audit log falls back to company 1; review the admin portal (`sportal`) login |
-| T18 | Security items from the review | `err.Error()` sent to the browser (42 handlers); Gmail webhook not verified; database dump committed in git; `multiStatements=true` |
+| T17 | Company separation follow-ups | The audit log falls back to company 1; review the admin portal (`sportal`) login |
+| T18 | Security items from the review | `err.Error()` sent to the browser (the predictions handlers are done in T3; the rest remain); Gmail webhook not verified; database dump committed in git; `multiStatements=true` |
 | T19 | Test suite green | The 8 frontend and 7 backend failures above; CI needs a MySQL service and Go 1.25 |
 
 ### Launch (needs the team)

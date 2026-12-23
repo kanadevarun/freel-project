@@ -168,14 +168,14 @@ export default function CustomerLeadPredictiveIntelligenceCard({
         <div className="cl-pred-card__error-content">
           <AlertCircle className="text-red-500 flex-shrink-0" size={20} />
           <div className="cl-pred-card__error-body">
-            <h4 className="cl-pred-card__error-title">Predictive Intelligence Unavailable</h4>
+            <h4 className="cl-pred-card__error-title">AI insights not available</h4>
             <p className="cl-pred-card__error-desc">{error}</p>
           </div>
           <button
             onClick={() => fetchIntelligence(true)}
             className="cl-pred-card__btn cl-pred-card__btn--secondary"
           >
-            Retry Analysis
+            Try again
           </button>
         </div>
       </div>

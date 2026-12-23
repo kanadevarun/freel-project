@@ -29,6 +29,7 @@ import LocationPickerMap from '../../../components/dashboard/LocationPickerMap';
 import { LEAD_STATUS } from './LeadsPage';
 import CustomerLeadPredictiveIntelligenceCard from '../../../components/predictions/CustomerLeadPredictiveIntelligenceCard';
 import SHCBadge, { detectSHCCode } from '../../../components/common/SHCBadge';
+import { sourceOptions } from './leadSources';
 import CrmEmailTimeline from '../../../components/common/CrmEmailTimeline';
 
 
@@ -1261,16 +1262,7 @@ export default function LeadDetailPanel({ lead, initialTab, onClose, onLeadUpdat
                       name="source"
                       value={formState.source}
                       onChange={(e) => handleFieldChange('source', e.target.value)}
-                      options={[
-                        { value: '', label: 'Select source...' },
-                        { value: 'Trade Show', label: 'Trade Show' },
-                        { value: 'Referral', label: 'Referral' },
-                        { value: 'LinkedIn', label: 'LinkedIn' },
-                        { value: 'Cold Outreach', label: 'Cold Outreach' },
-                        { value: 'Website', label: 'Website' },
-                        { value: 'ImportYeti', label: 'ImportYeti' },
-                        { value: 'Other', label: 'Other' }
-                      ]}
+                      options={[{ value: '', label: 'Select source...' }, ...sourceOptions(formState.source, lead.source)]}
                       disabled={updating}
                       placeholder="Select source..."
                     />
