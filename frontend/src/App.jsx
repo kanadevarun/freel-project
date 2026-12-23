@@ -68,6 +68,7 @@ import RequirePermission from './routes/RequirePermission';
 import SettingsIndex from './routes/SettingsIndex';
 import AppShell from './layouts/AppShell/AppShell';
 const DashboardHome = lazyWithRetry(() => import('./pages/dashboard/Home/DashboardHome'));
+const TodayHome = lazyWithRetry(() => import('./pages/dashboard/Home/TodayHome'));
 const ReportsPage = lazyWithRetry(() => import('./pages/dashboard/Reports/ReportsPage'));
 const UsersPage = lazyWithRetry(() => import('./pages/dashboard/Settings/UsersPage'));
 const CompanyProfilePage = lazyWithRetry(() => import('./pages/dashboard/Settings/CompanyProfilePage'));
@@ -328,7 +329,8 @@ export default function App() {
             <Route element={<ProtectedRoute />}>
               <Route element={<AppShell />}>
                 {/* ── 1. OPERATIONS ── */}
-                <Route path="/dashboard" element={<DashboardHome />} />
+                <Route path="/dashboard" element={<TodayHome />} />
+                <Route path="/dashboard/overview" element={<RequirePermission module="FINANCE"><DashboardHome /></RequirePermission>} />
                 <Route path="/dashboard/command-center" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard/leads" element={<RequirePermission module="LEADS"><LeadsPage /></RequirePermission>} />
                 <Route path="/dashboard/rfqs" element={<RequirePermission module="RFQS"><RFQPage /></RequirePermission>} />

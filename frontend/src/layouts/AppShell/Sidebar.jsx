@@ -1,105 +1,26 @@
 import { useState, useEffect } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
-  LayoutDashboard,
-  Target,
-  FileText,
-  Ship,
-  Package,
-  MapPin,
-  FileSpreadsheet,
-  BarChart3,
-  ScrollText,
-  Users,
-  Folder,
-  CheckSquare,
-  CreditCard,
-  TrendingUp,
-  Settings,
   ChevronDown,
-  Zap,
-  Lock,
-  FileWarning,
-  Compass,
-  Anchor,
-  Clock,
-  Cpu,
-  Bell,
   PanelLeftClose,
   PanelLeftOpen,
-  FileCheck,
-  Receipt,
-  BookOpen,
-  Activity,
-  Mail,
-  AtSign,
+  LifeBuoy,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useRBAC } from '../../context/RBACContext';
 import LogisticsHQLogo from '../../components/Brand/LogisticsHQLogo';
 import { dashboardService } from '../../services/dashboardService';
 import { notificationCenterService } from '../../services/notificationCenterService';
+import { visibleAreas, findLocation } from './navConfig';
 import './Sidebar.css';
 
-const NAV_GROUPS = [
-  {
-    section: 'OPERATIONS',
-    items: [
-      { path: '/dashboard/leads', label: 'Leads', Icon: Target, badgeKey: 'open_leads', module: 'LEADS', action: 'READ' },
-      { path: '/dashboard/rfqs', label: 'RFQs', Icon: FileText, badgeKey: 'open_rfqs', module: 'RFQS', action: 'READ' },
-      { path: '/dashboard/shipments', label: 'Shipments', Icon: Ship, badgeKey: 'active_shipments', module: 'SHIPMENTS', action: 'READ' },
-      { path: '/dashboard/bookings', label: 'Bookings', Icon: Package, badgeKey: 'booked_shipments', module: 'SHIPMENTS', action: 'READ' },
-      { path: '/dashboard/tracking', label: 'Tracking', Icon: MapPin, module: 'SHIPMENTS', action: 'READ' },
-      { path: '/dashboard/schedules', label: 'Schedules', Icon: Compass, module: 'SHIPMENTS', action: 'READ' },
-    ],
-  },
-  {
-    section: 'COMMERCIAL',
-    items: [
-      { path: '/dashboard/quotations', label: 'Quotations', Icon: FileSpreadsheet, module: 'OPPORTUNITIES', action: 'READ' },
-      { path: '/dashboard/rate-management', label: 'Rate Management', Icon: BarChart3, module: 'RFQS', action: 'READ' },
-      { path: '/dashboard/contracts', label: 'Contracts', Icon: ScrollText, module: 'DOCUMENTS', action: 'READ' },
-      { path: '/dashboard/customers', label: 'Customers', Icon: Users, module: 'COMPANIES', action: 'READ' },
-      { path: '/dashboard/outreach', label: 'Outreach', Icon: Zap, module: 'OUTREACH', action: 'READ' },
-    ],
-  },
-  {
-    section: 'COMMUNICATIONS',
-    items: [
-      { path: '/dashboard/communications/email', label: 'Email Workspace', Icon: Mail, module: 'SETTINGS', action: 'READ' },
-      { path: '/dashboard/communications/accounts', label: 'Connected Accounts', Icon: AtSign, module: 'SETTINGS', action: 'READ' },
-      { path: '/dashboard/communications/analytics', label: 'Sync & Operations', Icon: Activity, module: 'SETTINGS', action: 'READ' },
-    ],
-  },
-  {
-    section: 'DOCUMENTS',
-    items: [
-      { path: '/dashboard/documents', label: 'Documents', Icon: Folder, module: 'DOCUMENTS', action: 'READ' },
-      { path: '/dashboard/approvals', label: 'Approvals', Icon: CheckSquare, module: 'DOCUMENTS', action: 'READ' },
-      { path: '/dashboard/notifications', label: 'Notifications', Icon: Bell, badgeKey: 'unread_notifications' },
-    ],
-  },
-  {
-    section: 'FINANCE',
-    items: [
-      { path: '/dashboard/invoices', label: 'Invoices', Icon: CreditCard, module: 'FINANCE', action: 'READ', sensitive: true },
-      { path: '/dashboard/debit-notes', label: 'Debit Notes', Icon: FileWarning, module: 'FINANCE', action: 'READ', sensitive: true },
-      { path: '/dashboard/credit-notes', label: 'Credit Notes', Icon: FileCheck, module: 'FINANCE', action: 'READ', sensitive: true },
-      { path: '/dashboard/reports', label: 'Reports', Icon: TrendingUp, module: 'FINANCE', action: 'READ', sensitive: true },
-    ],
-  },
-  {
-    section: 'ADMIN',
-    items: [
-      { path: '/dashboard/settings', label: 'Settings', Icon: Settings, anyOf: [['SETTINGS', 'READ'], ['USERS', 'READ']], sensitive: true },
-    ],
-  },
-];
-
 export default function Sidebar({ isCollapsed = false, onToggleCollapse }) {
-  const { user, org, memberRole, logout } = useAuth();
+  const { user, org, memberRole } = useAuth();
   const { can } = useRBAC();
+  const location = useLocation();
   const [stats, setStats] = useState({});
+  const areas = visibleAreas(can);
+  const current = findLocation(location.pathname, areas);
 
   useEffect(() => {
     let isMounted = true;
@@ -116,11 +37,6 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }) {
     });
     return () => { isMounted = false; };
   }, []);
-
-  const handleLogout = async () => {
-    await logout();
-    window.location.href = '/login';
-  };
 
   // Resolve display name and role
   const resolvedName = user?.full_name || (user?.name && !user.name.includes('@') ? user.name : null) || (user?.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : null) || user?.email || 'User';
@@ -174,89 +90,43 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }) {
         )}
       </div>
 
-      {/* ── Main Dashboard Button ── */}
-      <div className="sidebar-top-nav">
-        <NavLink
-          to="/dashboard"
-          end
-          className={({ isActive }) => `sidebar-dashboard-btn ${isActive ? 'active' : ''}`}
-          title={isCollapsed ? 'Dashboard' : undefined}
-          aria-label="Dashboard"
-        >
-          <LayoutDashboard size={17} strokeWidth={2} className="dashboard-btn-icon" />
-          {!isCollapsed && <span className="dashboard-btn-label">Dashboard</span>}
-        </NavLink>
-      </div>
-
-      {/* ── Nav Groups ── */}
-      <nav className="sidebar-nav-scroll" aria-label="Main Navigation">
-        {NAV_GROUPS.map((group) => {
-          const visibleItems = group.items.map((item) => {
-            const hasAccess = item.anyOf
-              ? item.anyOf.some(([m, a]) => can(m, a))
-              : (!item.module || !item.action) ? true : can(item.module, item.action);
-            return { ...item, hasAccess };
-          }).filter((item) => {
-            if (item.sensitive && !item.hasAccess) return false;
-            return true;
-          });
-
-          if (visibleItems.length === 0) return null;
-
+      {/* ── Main navigation: one link per area ── */}
+      <nav className="sidebar-nav-scroll sidebar-areas" aria-label="Main Navigation">
+        {areas.map((area) => {
+          const AreaIcon = area.Icon;
+          const isActive = current?.area.id === area.id;
+          const badgeCount = area.badgeKey ? Number(stats[area.badgeKey]) || 0 : 0;
           return (
-            <div key={group.section} className="sidebar-nav-group">
-              {isCollapsed ? (
-                <div className="sidebar-collapsed-divider" />
-              ) : (
-                <div className="sidebar-group-heading">{group.section}</div>
+            <NavLink
+              key={area.id}
+              to={area.tabs[0].path}
+              end={area.tabs[0].exact}
+              className={() => `sidebar-area-link ${isActive ? 'active' : ''}`}
+              title={isCollapsed ? `${area.label}${badgeCount > 0 ? ` (${badgeCount})` : ''}` : area.hint}
+              aria-label={area.label}
+              aria-current={isActive ? 'page' : undefined}
+            >
+              <span className="sidebar-area-icon">
+                <AreaIcon size={18} strokeWidth={2} />
+              </span>
+              {!isCollapsed && <span className="sidebar-area-label">{area.label}</span>}
+              {!isCollapsed && badgeCount > 0 && (
+                <span className="sidebar-item-badge">{badgeCount}</span>
               )}
-              <div className="sidebar-group-list">
-                {visibleItems.map((item) => {
-                  const ItemIcon = item.Icon;
-                  const badgeCount = item.badgeKey ? Number(stats[item.badgeKey]) : 0;
-                  const itemTitle = isCollapsed ? `${item.label}${badgeCount > 0 ? ` (${badgeCount})` : ''}` : undefined;
-
-                  if (!item.hasAccess) {
-                    return (
-                      <div
-                        key={item.path}
-                        className="sidebar-nav-link locked"
-                        title={isCollapsed ? `${item.label} (Locked)` : 'Upgrade or request permissions to access'}
-                        aria-label={`${item.label} (Locked)`}
-                      >
-                        <ItemIcon size={16} strokeWidth={1.75} className="sidebar-item-icon" />
-                        {!isCollapsed && <span className="sidebar-item-label">{item.label}</span>}
-                        {!isCollapsed && (
-                          <Lock size={13} className="sidebar-lock-icon" style={{ marginLeft: 'auto', color: '#94A3B8' }} />
-                        )}
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      className={({ isActive }) => `sidebar-nav-link ${isActive ? 'active' : ''}`}
-                      title={itemTitle}
-                      aria-label={item.label}
-                    >
-                      <ItemIcon size={16} strokeWidth={1.75} className="sidebar-item-icon" />
-                      {!isCollapsed && <span className="sidebar-item-label">{item.label}</span>}
-                      {!isCollapsed && badgeCount > 0 && (
-                        <span className="sidebar-item-badge">{badgeCount}</span>
-                      )}
-                      {isCollapsed && badgeCount > 0 && (
-                        <span className="sidebar-collapsed-badge-dot" title={`${badgeCount} active`} />
-                      )}
-                    </NavLink>
-                  );
-                })}
-              </div>
-            </div>
+              {isCollapsed && badgeCount > 0 && (
+                <span className="sidebar-collapsed-badge-dot" />
+              )}
+            </NavLink>
           );
         })}
       </nav>
+
+      {!isCollapsed && (
+        <a className="sidebar-help-link" href="/contact" target="_blank" rel="noreferrer">
+          <LifeBuoy size={15} strokeWidth={2} />
+          <span>Need help? Contact us</span>
+        </a>
+      )}
 
       {/* ── Bottom Profile Card ── */}
       <div

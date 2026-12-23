@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -157,34 +158,13 @@ func (s *serviceImpl) GetAdvancedReport(ctx context.Context, orgID, userID int64
 		CorrelationID:        corrID,
 	}
 
-	bodyBytes, err := json.Marshal(sidecarReq)
-	if err != nil {
-		return nil, fmt.Errorf("failed to serialize sidecar request: %w", err)
-	}
-
-	// 3. Call Python AI Sidecar (POST /reporting/forecast-and-narrative)
-	reqURL := fmt.Sprintf("%s/reporting/forecast-and-narrative", s.sidecarURL)
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, bytes.NewReader(bodyBytes))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create sidecar HTTP request: %w", err)
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("X-LogisticsHQ-Service-Key", s.serviceKey)
-
-	resp, err := s.httpClient.Do(httpReq)
-	if err != nil {
-		return nil, fmt.Errorf("AI sidecar forecasting service unavailable: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		respBytes, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("AI sidecar returned status %d: %s", resp.StatusCode, string(respBytes))
-	}
-
-	var sidecarResp SidecarReportResponse
-	if err := json.NewDecoder(resp.Body).Decode(&sidecarResp); err != nil {
-		return nil, fmt.Errorf("failed to decode AI sidecar response: %w", err)
+	// 3. Ask the AI sidecar for a forecast. The metrics above are the real
+	// numbers, so the report is still useful without it: when the sidecar is
+	// down or misbehaves, return them with the forecast marked unavailable.
+	sidecarResp, sidecarErr := s.requestForecast(ctx, sidecarReq)
+	if sidecarErr != nil {
+		log.Printf("[reports] forecast unavailable (correlation_id=%s): %v", corrID, sidecarErr)
+		sidecarResp = forecastUnavailable()
 	}
 
 	// 4. Persist snapshot in analytics_report_snapshots
@@ -379,4 +359,47 @@ func (s *serviceImpl) GetMetrics(ctx context.Context, orgID int32) (*spec.GetMet
 		WinRate:        winRate,
 		Revenue:        revenue,
 	}, nil
+}
+
+// forecastUnavailable is the report's AI part when the forecasting service
+// cannot be reached: no forecast, and a plain note saying why.
+func forecastUnavailable() *SidecarReportResponse {
+	return &SidecarReportResponse{
+		IsForecastAvailable: false,
+		ForecastSeries:      []ForecastDataPointDTO{},
+		ForecastLimitations: []string{"Forecasts are not available right now. The figures shown are your actual results."},
+	}
+}
+
+// requestForecast calls the AI sidecar (POST /reporting/forecast-and-narrative).
+func (s *serviceImpl) requestForecast(ctx context.Context, sidecarReq SidecarReportRequest) (*SidecarReportResponse, error) {
+	bodyBytes, err := json.Marshal(sidecarReq)
+	if err != nil {
+		return nil, fmt.Errorf("failed to serialize sidecar request: %w", err)
+	}
+
+	reqURL := fmt.Sprintf("%s/reporting/forecast-and-narrative", s.sidecarURL)
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create sidecar HTTP request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("X-LogisticsHQ-Service-Key", s.serviceKey)
+
+	resp, err := s.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("AI sidecar forecasting service unavailable: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		respBytes, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return nil, fmt.Errorf("AI sidecar returned status %d: %s", resp.StatusCode, string(respBytes))
+	}
+
+	var sidecarResp SidecarReportResponse
+	if err := json.NewDecoder(resp.Body).Decode(&sidecarResp); err != nil {
+		return nil, fmt.Errorf("failed to decode AI sidecar response: %w", err)
+	}
+	return &sidecarResp, nil
 }

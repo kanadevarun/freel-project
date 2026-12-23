@@ -4,6 +4,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Sparkles } from 'lucide-react';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
+import AreaTabs from './AreaTabs';
 import AICopilotDrawer from '../../components/Copilot/AICopilotDrawer';
 import './AppShell.css';
 
@@ -80,6 +81,7 @@ export default function AppShell() {
         />
         <main className="app-shell-main" ref={mainRef} id="main-content-scroll">
           <div className="app-shell-container">
+            <AreaTabs />
             <Suspense fallback={<RouteFallback />}>
               <Outlet />
             </Suspense>

@@ -193,6 +193,46 @@ func TestGetAdvancedReportWithSidecar(t *testing.T) {
 	}
 }
 
+// TestGetAdvancedReportWithoutSidecar: the real figures still come back when
+// the forecasting service is down; only the forecast is marked unavailable.
+func TestGetAdvancedReportWithoutSidecar(t *testing.T) {
+	down := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	downURL := down.URL
+	down.Close() // nothing listens here any more
+
+	svc := NewService(newMockRepository(), WithSidecar(downURL, DefaultServiceKey))
+	rep, err := svc.GetAdvancedReport(context.Background(), 1, 42, "OPERATIONAL_VOLUME", "LAST_90D")
+	if err != nil {
+		t.Fatalf("report should not fail when the forecaster is down: %v", err)
+	}
+	if rep.IsForecastAvailable {
+		t.Error("forecast must be marked unavailable")
+	}
+	if len(rep.ForecastSeries) != 0 {
+		t.Errorf("expected no forecast points, got %d", len(rep.ForecastSeries))
+	}
+	if len(rep.ForecastLimitations) == 0 {
+		t.Error("expected a note explaining the missing forecast")
+	}
+}
+
+// TestGetAdvancedReportSidecarError: a sidecar error response is handled the same way.
+func TestGetAdvancedReportSidecarError(t *testing.T) {
+	failing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "model crashed", http.StatusInternalServerError)
+	}))
+	defer failing.Close()
+
+	svc := NewService(newMockRepository(), WithSidecar(failing.URL, DefaultServiceKey))
+	rep, err := svc.GetAdvancedReport(context.Background(), 1, 42, "OPERATIONAL_VOLUME", "LAST_90D")
+	if err != nil {
+		t.Fatalf("report should not fail on a sidecar error: %v", err)
+	}
+	if rep.IsForecastAvailable {
+		t.Error("forecast must be marked unavailable")
+	}
+}
+
 // TestExportReportCSVAndJSON tests CSV and JSON export logic
 func TestExportReportCSVAndJSON(t *testing.T) {
 	repo := newMockRepository()

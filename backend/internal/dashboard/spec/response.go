@@ -21,7 +21,7 @@ type GetMissionControlResponse struct {
 
 type AttentionItem struct {
 	ID               string `json:"id"`
-	Urgency          string `json:"urgency"` // "CRITICAL", "IMPORTANT", "INFORMATIONAL"
+	Urgency          string `json:"urgency"`  // "CRITICAL", "IMPORTANT", "INFORMATIONAL"
 	Priority         string `json:"priority"` // "CRITICAL", "IMPORTANT", "INFORMATIONAL" (mirrors urgency for backward compatibility)
 	Category         string `json:"category"` // "Shipments", "Approvals", "Finance", "RFQs", "Contracts", "Leads"
 	Module           string `json:"module"`   // "shipments", "approvals", "invoices", "rfqs", "contracts", "leads"
@@ -88,12 +88,12 @@ type Stats struct {
 	InvoicesTrendDirection  string  `json:"invoices_trend_direction"`
 
 	// Real 7-day sparklines (distribution of counts across past 7 days)
-	LeadsSparkline          []int   `json:"leads_sparkline"`
-	RFQsSparkline           []int   `json:"rfqs_sparkline"`
-	QuotesSparkline         []int   `json:"quotes_sparkline"`
-	ShipmentsSparkline      []int   `json:"shipments_sparkline"`
-	ApprovalsSparkline      []int   `json:"approvals_sparkline"`
-	InvoicesSparkline       []int   `json:"invoices_sparkline"`
+	LeadsSparkline     []int `json:"leads_sparkline"`
+	RFQsSparkline      []int `json:"rfqs_sparkline"`
+	QuotesSparkline    []int `json:"quotes_sparkline"`
+	ShipmentsSparkline []int `json:"shipments_sparkline"`
+	ApprovalsSparkline []int `json:"approvals_sparkline"`
+	InvoicesSparkline  []int `json:"invoices_sparkline"`
 }
 
 type PipelineStats struct {
@@ -115,6 +115,8 @@ type ShipmentStatusCounts struct {
 	CustomsHold int `json:"customs_hold"`
 	Booked      int `json:"booked"`
 	Total       int `json:"total"`
+	// WithProblems counts shipments that have an open exception.
+	WithProblems int `json:"with_problems"`
 }
 
 type InvoiceSummary struct {
@@ -247,11 +249,11 @@ type OrganizationInfo struct {
 }
 
 type DateRangeInfo struct {
-	StartDate        string `json:"start_date"`
-	EndDate          string `json:"end_date"`
-	Preset           string `json:"preset"`
-	Label            string `json:"label"`
-	ComparisonLabel  string `json:"comparison_label"`
-	DaysCount        int    `json:"days_count"`
-	HasDataInPeriod  bool   `json:"has_data_in_period"`
+	StartDate       string `json:"start_date"`
+	EndDate         string `json:"end_date"`
+	Preset          string `json:"preset"`
+	Label           string `json:"label"`
+	ComparisonLabel string `json:"comparison_label"`
+	DaysCount       int    `json:"days_count"`
+	HasDataInPeriod bool   `json:"has_data_in_period"`
 }
