@@ -98,26 +98,26 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	// Log successful login
 	actorID := data.User.ID
 	orgID := data.Org.ID
-	if orgID <= 0 {
-		orgID = 1
-	}
 
-	_, _ = audit.Record(r.Context(), domain.CreateAuditLogParams{
-		OrgID:        orgID,
-		ActorID:      &actorID,
-		ActorType:    domain.ActorTypeUser,
-		ActorName:    data.User.FullName,
-		ActorRole:    data.Role.DisplayName,
-		Action:       domain.ActionLogin,
-		Module:       domain.ModuleAuthentication,
-		ResourceType: "USER",
-		ResourceID:   fmt.Sprintf("%d", data.User.ID),
-		ResourceName: data.User.Email,
-		Description:  fmt.Sprintf("%s logged in", data.User.FullName),
-		Result:       domain.ResultSuccess,
-		IPAddress:    clientIP,
-		UserAgent:    r.UserAgent(),
-	})
+	// A user with no company has no company audit log to write to.
+	if orgID > 0 {
+		_, _ = audit.Record(r.Context(), domain.CreateAuditLogParams{
+			OrgID:        orgID,
+			ActorID:      &actorID,
+			ActorType:    domain.ActorTypeUser,
+			ActorName:    data.User.FullName,
+			ActorRole:    data.Role.DisplayName,
+			Action:       domain.ActionLogin,
+			Module:       domain.ModuleAuthentication,
+			ResourceType: "USER",
+			ResourceID:   fmt.Sprintf("%d", data.User.ID),
+			ResourceName: data.User.Email,
+			Description:  fmt.Sprintf("%s logged in", data.User.FullName),
+			Result:       domain.ResultSuccess,
+			IPAddress:    clientIP,
+			UserAgent:    r.UserAgent(),
+		})
+	}
 
 	utils.Success(w, http.StatusOK, "Login successful", data)
 }
@@ -238,4 +238,3 @@ func (h *Handler) ValidateInvite(w http.ResponseWriter, r *http.Request) {
 
 	utils.Success(w, http.StatusOK, "Invitation valid", data)
 }
-
