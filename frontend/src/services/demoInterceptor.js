@@ -36,6 +36,7 @@ import {
   DEMO_CARRIER_INTEGRATIONS,
 } from './demoMockData.js';
 import { buildQuotationPdfBlob } from '../pages/dashboard/Quotations/utils/quotationPdfGenerator.js';
+import { matchesShipmentQuery, shipmentKpis } from '../pages/dashboard/Shipments/shipmentListModel';
 import { matchesQuotationStatus, quotationSummary, shouldAutoExpire } from '../pages/dashboard/Quotations/quotationStatus.js';
 import { buildLogisticsDocumentPdfBlob } from '../pages/dashboard/Documents/utils/logisticsDocumentPdfGenerator.js';
 import { applyRfqQuery } from '../pages/dashboard/RFQ/utils/rfqListModel';
@@ -1189,43 +1190,15 @@ export function handleMockRequest(path, opts = {}) {
       const pageParam = Math.max(1, parseInt(queryParams.get('page') || '1', 10));
       const limitParam = Math.max(1, parseInt(queryParams.get('limit') || '10', 10));
 
-      let filtered = [...shipmentsStore];
-      if (statusParam && statusParam !== 'ALL') {
-        filtered = filtered.filter((s) => s.status === statusParam);
-      }
-      if (searchParam) {
-        const q = searchParam.toLowerCase();
-        filtered = filtered.filter(
-          (s) =>
-            (s.shipment_number || '').toLowerCase().includes(q) ||
-            (s.customer_name || '').toLowerCase().includes(q) ||
-            (s.booking_number || '').toLowerCase().includes(q) ||
-            (s.bl_number || '').toLowerCase().includes(q) ||
-            (s.vessel_name || '').toLowerCase().includes(q)
-        );
-      }
-
-      const totalShipments = shipmentsStore.length;
-      const inTransit = shipmentsStore.filter((s) => s.status === 'IN_TRANSIT' || s.tracking_state === 'IN_TRANSIT').length;
-      const arrived = shipmentsStore.filter((s) => s.status === 'ARRIVED' || s.tracking_state === 'ARRIVED').length;
-      const delivered = shipmentsStore.filter((s) => s.status === 'DELIVERED').length;
-      const exceptions = shipmentsStore.filter((s) => s.status === 'EXCEPTION' || Boolean(s.has_exception) || (s.active_exceptions_count && s.active_exceptions_count > 0)).length;
-      const readyForClosure = shipmentsStore.filter((s) => s.closure_status === 'READY_FOR_CLOSURE').length;
-      const bookingPending = shipmentsStore.filter((s) => s.status === 'BOOKING_PENDING').length;
-      const booked = shipmentsStore.filter((s) => s.status === 'BOOKED').length;
-
-      const kpis = {
-        total_shipments: totalShipments,
-        total: totalShipments,
-        active_count: inTransit + arrived,
-        in_transit: inTransit,
-        arrived: arrived,
-        delivered: delivered,
-        exceptions: exceptions,
-        ready_for_closure: readyForClosure,
-        booking_pending: bookingPending,
-        booked: booked,
-      };
+      // Same rules as the backend: status list, carrier, recently updated, card views and search.
+      const filtered = shipmentsStore.filter((s) => matchesShipmentQuery(s, {
+        status: statusParam,
+        search: searchParam,
+        carrier: queryParams.get('carrier'),
+        updated_within_days: queryParams.get('updated_within_days'),
+        view: queryParams.get('view'),
+      }));
+      const kpis = shipmentKpis(shipmentsStore);
 
       const startIndex = (pageParam - 1) * limitParam;
       const paginated = filtered.slice(startIndex, startIndex + limitParam);

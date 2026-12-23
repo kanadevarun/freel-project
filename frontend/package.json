@@ -16,7 +16,8 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
-    "test:e2e:report": "playwright show-report test-artifacts/playwright-report"
+    "test:e2e:report": "playwright show-report test-artifacts/playwright-report",
+    "test:dashboard": "playwright test -c playwright.dashboard.config.js"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.7",

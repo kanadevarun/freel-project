@@ -1,0 +1,110 @@
+# LogisticsHQ: task plan to launch
+
+Work happens one task at a time, top to bottom. A task is only ticked when every
+item in "Done means" below is true, and it is committed on `main`.
+
+Last updated: 23 Dec 2026
+
+## How each task is done
+
+1. **Look first.** Open the section on both local servers, and use it like a customer would:
+   - `http://localhost:5173`: demo mode, the "1-Click Review Access" sign-in
+   - `http://localhost:5174`: the real Go backend and database
+2. **Fix the backend.** Check that lists, filters and counts are right, that each company sees only its own data, and that no raw error text reaches the browser.
+3. **Fix the page.**
+   - No invented values: show "Not set" when something is missing.
+   - Plain wording, inside the current look.
+   - Tabs, cards, search and buttons all work.
+   - It fits a laptop and a phone.
+4. **Demo mode follows the same rules** as the backend: one shared function, not a copy.
+5. **Test, then commit.**
+
+### Done means
+
+- [ ] Backend tests for the section pass, including a company-separation test.
+- [ ] Unit tests for the page's rules pass.
+- [ ] The section is added to the browser suite (`frontend/e2e/dashboard`), and it passes in **both** demo and live mode.
+- [ ] Clicked through by hand in the browser on 5173 and 5174, at desktop and phone size.
+- [ ] No new failures in the full frontend and backend test runs, and the build passes.
+- [ ] Committed on `main`.
+
+### Test commands
+
+| What | Command (from `frontend/` unless noted) |
+|---|---|
+| Browser suite, both modes | `npm run test:dashboard` |
+| Browser suite, one mode | `npm run test:dashboard -- --project=demo` |
+| Browser suite report | `npx playwright show-report ../test-artifacts/dashboard-report` |
+| Frontend unit tests | `npm test -- --run` |
+| Backend tests (from `backend/`) | `go test ./...` (MySQL must be running) |
+
+The live browser tests need the backend running on port 8080 with `APP_ENV=development`.
+
+The browser suite checks every finished section in both modes:
+- every tab or card shows exactly the items its number says
+- a search with no match shows the empty message, and clearing it brings the list back
+- the first item opens
+- the page fits a phone screen without scrolling sideways
+- the page never crashes
+
+It also opens every page in the sidebar and fails if one crashes.
+
+## Known failing tests
+
+These were failing before this plan started. Task 19 fixes them.
+
+- **Frontend (8):**
+  - RecommendationsWidget
+  - GoldenPathBusinessWorkflow
+  - OneShipmentTracking
+  - ShipmentDetailTabs (2)
+  - api.test (2)
+  - authService
+- **Backend packages (7):** automations, carrier, carrier/domain, leads, rates, recommendations, workforce
+
+## Tasks
+
+### Done
+
+- [x] Schedules
+- [x] Shipments
+- [x] RFQs (list and Overview tab)
+- [x] Bookings
+- [x] Quotations
+- [x] **T0: browser test suite** for the finished sections, in both modes. It found that the demo Shipments cards (In transit, Needs attention, Ready to close) showed empty lists. Fixed.
+
+### Dashboard sections, one by one
+
+| # | Section | Notes |
+|---|---|---|
+| T1 | Tracking | Next to Shipments; check the tracking events are real, not invented |
+| T2 | Rate Management | Carrier rates and contract rates |
+| T3 | Leads | Includes the lead email and notes fixes from the company-separation work |
+| T4 | Customers | |
+| T5 | Contracts | |
+| T6 | Documents | |
+| T7 | Approvals | |
+| T8 | Invoices | |
+| T9 | Debit notes and credit notes | |
+| T10 | Reports | |
+| T11 | Outreach | |
+| T12 | Notifications | |
+| T13 | Email workspace, connected accounts, sync and operations | |
+| T14 | Settings | Users, roles and carrier connections |
+| T15 | Home (operations dashboard) | Last, because it sums up all the other sections |
+| T16 | Leftovers | RFQ detail tabs after Overview; wording in the Schedules sub-tools; "SHC: GEN" shown on every Shipments row |
+
+### Safe for real customers
+
+| # | Task | Notes |
+|---|---|---|
+| T17 | Company separation follow-ups | Check the leads tests; the audit log falls back to company 1; review the admin portal (`sportal`) login |
+| T18 | Security items from the review | `err.Error()` sent to the browser (42 handlers); Gmail webhook not verified; database dump committed in git; `multiStatements=true` |
+| T19 | Test suite green | The 8 frontend and 7 backend failures above; CI needs a MySQL service and Go 1.25 |
+
+### Launch (needs the team)
+
+| # | Task | Who |
+|---|---|---|
+| T20 | Host the backend and database. Decide on `VITE_DEMO_MODE`. Push to GitHub and deploy with Vercel | Team, with my help |
+| T21 | Check the trade facts on the public pages; replace the placeholder marketing numbers | Team |

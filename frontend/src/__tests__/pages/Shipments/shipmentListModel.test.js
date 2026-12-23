@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildListQuery, containerCount, daysLate, problemSummary, shipmentsToCsv, statusLabel, trackingState,
+  buildListQuery, containerCount, daysLate, matchesShipmentQuery, problemSummary, shipmentKpis, shipmentsToCsv,
+  statusLabel, trackingState,
 } from '../../../pages/dashboard/Shipments/shipmentListModel';
 
 const NOW = new Date('2026-12-23T12:00:00Z').getTime();
@@ -57,5 +58,30 @@ describe('shipmentListModel', () => {
     expect(row).toContain(`"'=HYPERLINK(""x"")"`);
     expect(row).toContain('"Late"');
     expect(row).toContain('"MSCU1 MSCU2"');
+  });
+});
+
+describe('list rules shared with demo mode', () => {
+  const now = new Date('2026-12-23T12:00:00Z').getTime();
+  const list = [
+    { shipment_number: 'SH-1', status: 'DEPARTED', carrier_scac: 'MSCU', updated_at: '2026-12-22T00:00:00Z' },
+    { shipment_number: 'SH-2', status: 'IN_TRANSIT', carrier_scac: 'MAEU', active_exceptions_count: 1, container_numbers: ['MSKU1234567'] },
+    { shipment_number: 'SH-3', status: 'DELIVERED', closure_status: 'READY_FOR_CLOSURE', updated_at: '2026-11-01T00:00:00Z' },
+  ];
+  const pick = (params) => list.filter((s) => matchesShipmentQuery(s, params, now)).map((s) => s.shipment_number);
+
+  it('treats the In transit card as departed or in transit', () => {
+    expect(pick({ status: 'DEPARTED,IN_TRANSIT' })).toEqual(['SH-1', 'SH-2']);
+  });
+  it('filters by card view, carrier, recent updates and search', () => {
+    expect(pick({ view: 'needs_attention' })).toEqual(['SH-2']);
+    expect(pick({ view: 'ready_to_close' })).toEqual(['SH-3']);
+    expect(pick({ carrier: 'MSCU' })).toEqual(['SH-1']);
+    expect(pick({ updated_within_days: 7 })).toEqual(['SH-1']);
+    expect(pick({ search: 'msku1234' })).toEqual(['SH-2']);
+  });
+  it('counts the cards like the backend', () => {
+    const k = shipmentKpis(list);
+    expect(k).toMatchObject({ total_shipments: 3, in_transit: 2, delivered: 1, exceptions: 1, ready_for_closure: 1 });
   });
 });

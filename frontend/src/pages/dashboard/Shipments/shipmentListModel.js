@@ -110,3 +110,62 @@ export function shipmentsToCsv(shipments, now = Date.now()) {
   ]);
   return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n');
 }
+
+// ─── Same list rules as the backend (internal/shipments/dl.go) ───────────────
+// Used by demo mode, so the cards, filters and search behave exactly like the
+// real server.
+
+const SEARCH_FIELDS = [
+  'shipment_number', 'booking_number', 'rfq_number', 'customer_name', 'vessel_name', 'voyage_number',
+  'origin_port', 'destination_port', 'mbl_number', 'hbl_number', 'bl_number',
+];
+
+export function hasOpenProblem(shipment) {
+  return (shipment?.active_exceptions_count ?? 0) > 0 || Boolean(shipment?.has_exception);
+}
+
+export function matchesShipmentQuery(shipment, params = {}, now = Date.now()) {
+  const statuses = String(params.status || '')
+    .split(',')
+    .map((s) => s.trim().toUpperCase())
+    .filter((s) => s && s !== 'ALL');
+  if (statuses.length && !statuses.includes(String(shipment.status || '').toUpperCase())) return false;
+
+  if (params.carrier && params.carrier !== 'ALL' && shipment.carrier_scac !== params.carrier) return false;
+
+  const days = Number(params.updated_within_days || 0);
+  if (days > 0) {
+    const updated = toTime(shipment.updated_at);
+    if (updated === null || updated < now - days * DAY_MS) return false;
+  }
+
+  if (params.view === 'needs_attention' && !hasOpenProblem(shipment)) return false;
+  if (params.view === 'ready_to_close' && shipment.closure_status !== 'READY_FOR_CLOSURE') return false;
+
+  const q = String(params.search || '').trim().toLowerCase();
+  if (q) {
+    const containers = Array.isArray(shipment.container_numbers) ? shipment.container_numbers.join(' ') : shipment.container_numbers;
+    const haystack = [...SEARCH_FIELDS.map((f) => shipment[f]), containers]
+      .filter(Boolean)
+      .join(' ')
+      .toLowerCase();
+    if (!haystack.includes(q)) return false;
+  }
+  return true;
+}
+
+// Card counts across the whole workspace, as the backend counts them.
+export function shipmentKpis(list = []) {
+  const n = (fn) => list.filter(fn).length;
+  return {
+    total_shipments: list.length,
+    total: list.length,
+    booking_pending: n((s) => s.status === 'BOOKING_PENDING'),
+    booked: n((s) => s.status === 'BOOKED'),
+    in_transit: n((s) => s.status === 'DEPARTED' || s.status === 'IN_TRANSIT'),
+    arrived: n((s) => s.status === 'ARRIVED'),
+    delivered: n((s) => s.status === 'DELIVERED'),
+    exceptions: n(hasOpenProblem),
+    ready_for_closure: n((s) => s.closure_status === 'READY_FOR_CLOSURE'),
+  };
+}
