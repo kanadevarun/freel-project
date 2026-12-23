@@ -176,8 +176,9 @@ export default function CustomersPage() {
   };
 
   const renderHealthIndicator = (status, score) => {
+    if (!status && !score) return <span className="intel-pill">—</span>;
     const s = status || 'HEALTHY';
-    const sc = score || 85;
+    const sc = score;
     switch (s) {
       case 'HEALTHY':
         return <span className="intel-pill health-healthy">🟢 Healthy ({sc})</span>;
@@ -188,13 +189,13 @@ export default function CustomersPage() {
       case 'CRITICAL':
         return <span className="intel-pill health-critical">🔴 Critical ({sc})</span>;
       default:
-        return <span className="intel-pill health-healthy">🟢 Healthy ({sc})</span>;
+        return <span className="intel-pill">{sc ? `Score ${sc}` : '—'}</span>;
     }
   };
 
   const renderTrendIndicator = (trend) => {
-    const t = trend || 'STABLE';
-    switch (t) {
+    if (!trend) return <span className="trend-tag">—</span>;
+    switch (trend) {
       case 'INCREASING':
         return <span className="trend-tag trend-increasing">↑ Increasing</span>;
       case 'STABLE':
@@ -204,13 +205,13 @@ export default function CustomersPage() {
       case 'INACTIVE':
         return <span className="trend-tag trend-inactive">⏸ Inactive</span>;
       default:
-        return <span className="trend-tag trend-stable">→ Stable</span>;
+        return <span className="trend-tag">—</span>;
     }
   };
 
   const renderCreditBadge = (status) => {
-    const st = status || 'GOOD_STANDING';
-    switch (st) {
+    if (!status) return <span className="credit-badge">—</span>;
+    switch (status) {
       case 'GOOD_STANDING':
         return <span className="credit-badge status-good">Good Standing</span>;
       case 'REVIEW_REQUIRED':
@@ -220,7 +221,7 @@ export default function CustomersPage() {
       case 'NO_CREDIT_LIMIT':
         return <span className="credit-badge status-nolimit">No Credit Limit</span>;
       default:
-        return <span className="credit-badge status-good">Good Standing</span>;
+        return <span className="credit-badge">{status.replace(/_/g, ' ').toLowerCase()}</span>;
     }
   };
 
@@ -255,14 +256,14 @@ export default function CustomersPage() {
       {/* Header Banner */}
       <div className="cust-header-bar">
         <div className="header-titles">
-          <h1 className="cust-page-title">Customer Accounts & Directory</h1>
+          <h1 className="cust-page-title">Customers</h1>
           <p className="cust-page-subtitle">
-            Comprehensive directory of verified shippers, commercial contracts, contacts, addresses, and finance terms.
+            Companies you ship for, with their contacts, credit terms and contracts.
           </p>
         </div>
         <div className="cust-header-actions">
           <button className="btn-secondary-action" onClick={fetchData}>
-            <RefreshCw size={15} /> Refresh Directory
+            <RefreshCw size={15} /> Refresh
           </button>
           <button className="btn-primary-action" onClick={handleCreateNew}>
             <Plus size={16} /> New Customer
@@ -270,56 +271,53 @@ export default function CustomersPage() {
         </div>
       </div>
 
-      {/* Business KPI Cards Grid */}
+      {/* Business KPI Cards Grid (totals from the backend, not just this page) */}
       <div className="cust-kpi-grid">
         <div className="cust-kpi-card kpi-card-healthy">
-          <div className="kpi-icon-badge bg-blue-badge" style={{ backgroundColor: '#eff6ff', color: '#2563eb' }}>
+          <div className="kpi-icon-badge" style={{ backgroundColor: '#eff6ff', color: '#2563eb' }}>
             <Building2 size={20} />
           </div>
           <div className="kpi-info">
-            <span className="kpi-label">Total Accounts</span>
+            <span className="kpi-label">Total customers</span>
             <div className="kpi-value-row">
-              <span className="kpi-value">{total || customers.length || 0}</span>
-              <span className="kpi-sub-tag text-emerald">Active Customer Directory</span>
+              <span className="kpi-value">{kpis.total_customers ?? 0}</span>
+              <span className="kpi-sub-tag">Everyone in your list</span>
             </div>
           </div>
         </div>
-
-        <div className="cust-kpi-card kpi-card-watch">
-          <div className="kpi-icon-badge bg-indigo-badge" style={{ backgroundColor: '#eef2ff', color: '#4f46e5' }}>
-            <Users size={20} />
-          </div>
-          <div className="kpi-info">
-            <span className="kpi-label">Commercial Shippers</span>
-            <div className="kpi-value-row">
-              <span className="kpi-value">{customers.filter(c => (c.customer_type || 'SHIPPER') === 'SHIPPER').length || customers.length}</span>
-              <span className="kpi-sub-tag text-indigo" style={{ color: '#4f46e5' }}>Direct Cargo Owners</span>
-            </div>
-          </div>
-        </div>
-
         <div className="cust-kpi-card kpi-card-atrisk">
-          <div className="kpi-icon-badge bg-green-badge" style={{ backgroundColor: '#ecfdf5', color: '#059669' }}>
+          <div className="kpi-icon-badge" style={{ backgroundColor: '#ecfdf5', color: '#059669' }}>
             <CheckCircle2 size={20} />
           </div>
           <div className="kpi-info">
-            <span className="kpi-label">Credit Approved</span>
+            <span className="kpi-label">Active</span>
             <div className="kpi-value-row">
-              <span className="kpi-value">{customers.filter(c => (c.credit_status || 'GOOD_STANDING') === 'GOOD_STANDING').length || customers.length}</span>
-              <span className="kpi-sub-tag text-emerald">Good Financial Standing</span>
+              <span className="kpi-value">{kpis.active_customers ?? 0}</span>
+              <span className="kpi-sub-tag">Currently doing business</span>
             </div>
           </div>
         </div>
-
-        <div className="cust-kpi-card kpi-card-opps">
-          <div className="kpi-icon-badge bg-teal-badge" style={{ backgroundColor: '#f0fdfa', color: '#0d9488' }}>
-            <DollarSign size={20} />
+        <div className="cust-kpi-card kpi-card-watch">
+          <div className="kpi-icon-badge" style={{ backgroundColor: '#eef2ff', color: '#4f46e5' }}>
+            <Users size={20} />
           </div>
           <div className="kpi-info">
-            <span className="kpi-label">Payment Terms</span>
+            <span className="kpi-label">With an active contract</span>
             <div className="kpi-value-row">
-              <span className="kpi-value">NET15 / NET30</span>
-              <span className="kpi-sub-tag text-teal" style={{ color: '#0d9488' }}>Standard Terms Enforced</span>
+              <span className="kpi-value">{kpis.with_active_contracts ?? 0}</span>
+              <span className="kpi-sub-tag">Signed rates in force</span>
+            </div>
+          </div>
+        </div>
+        <div className="cust-kpi-card kpi-card-opps">
+          <div className="kpi-icon-badge" style={{ backgroundColor: '#fff7ed', color: '#c2410c' }}>
+            <ShieldAlert size={20} />
+          </div>
+          <div className="kpi-info">
+            <span className="kpi-label">Need attention</span>
+            <div className="kpi-value-row">
+              <span className="kpi-value">{kpis.requiring_attention ?? 0}</span>
+              <span className="kpi-sub-tag">At risk, churned or low health score</span>
             </div>
           </div>
         </div>
@@ -352,7 +350,9 @@ export default function CustomersPage() {
               { value: 'ALL', label: 'All Statuses' },
               { value: 'ACTIVE', label: 'Active', badge: 'Active', badgeColor: { bg: '#dcfce7', fg: '#15803d' } },
               { value: 'INACTIVE', label: 'Inactive', badge: 'Inactive', badgeColor: { bg: '#f1f5f9', fg: '#64748b' } },
-              { value: 'PROSPECT', label: 'Prospect', badge: 'Prospect', badgeColor: { bg: '#eff6ff', fg: '#1d4ed8' } },
+              { value: 'ONBOARDING', label: 'Onboarding', badge: 'Onboarding', badgeColor: { bg: '#eff6ff', fg: '#1d4ed8' } },
+              { value: 'AT_RISK', label: 'At risk', badge: 'At risk', badgeColor: { bg: '#fff7ed', fg: '#c2410c' } },
+              { value: 'CHURNED', label: 'Churned', badge: 'Churned', badgeColor: { bg: '#fef2f2', fg: '#b91c1c' } },
             ]}
           />
 

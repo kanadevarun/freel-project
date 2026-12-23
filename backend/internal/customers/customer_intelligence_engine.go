@@ -72,18 +72,21 @@ func EvaluateCustomerHealth(kpis Customer360KPIs, fin CustomerFinancialProfile, 
 		score = 0
 	}
 
-	var status string
-	if score >= 80 {
-		status = HealthStatusHealthy
-	} else if score >= 60 {
-		status = HealthStatusWatch
-	} else if score >= 30 {
-		status = HealthStatusAtRisk
-	} else {
-		status = HealthStatusCritical
-	}
+	return HealthStatusFromScore(score), score, factors
+}
 
-	return status, score, factors
+// HealthStatusFromScore maps a 0–100 health score to its status.
+func HealthStatusFromScore(score int) string {
+	switch {
+	case score >= 80:
+		return HealthStatusHealthy
+	case score >= 60:
+		return HealthStatusWatch
+	case score >= 30:
+		return HealthStatusAtRisk
+	default:
+		return HealthStatusCritical
+	}
 }
 
 // DetectCustomerRisks evaluates data signals to identify actionable customer risk events

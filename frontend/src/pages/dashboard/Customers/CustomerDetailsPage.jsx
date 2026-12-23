@@ -261,86 +261,11 @@ export default function CustomerDetailsPage() {
       if (!resolvedContacts.length && Array.isArray(contactsResult) && contactsResult.length) {
         resolvedContacts = contactsResult;
       }
-      if (!resolvedContacts.length) {
-        resolvedContacts = [
-          {
-            id: 201,
-            first_name: 'Astrid',
-            last_name: 'Lindgren',
-            email: customerData.contact_email || 'astrid@nordicfreight.se',
-            phone: customerData.contact_phone || '+46 31 123 4567',
-            job_title: 'Logistics Operations Lead',
-            department: 'Logistics & Supply Chain',
-            is_primary: true,
-            contact_role: 'COMMERCIAL',
-          },
-          {
-            id: 202,
-            first_name: 'Magnus',
-            last_name: 'Svensson',
-            email: 'magnus.svensson@nordicfreight.se',
-            phone: '+46 31 789 1234',
-            job_title: 'VP of Global Procurement',
-            department: 'Procurement',
-            is_primary: false,
-            contact_role: 'COMMERCIAL',
-          },
-          {
-            id: 203,
-            first_name: 'Elin',
-            last_name: 'Bergman',
-            email: 'elin.bergman@nordicfreight.se',
-            phone: '+46 31 456 7890',
-            job_title: 'Senior Finance & Billing Manager',
-            department: 'Finance & Accounts',
-            is_primary: false,
-            contact_role: 'FINANCIAL',
-          },
-        ];
-      }
-
       // Resolve Addresses
       let resolvedAddresses = safeArray(customerData.addresses);
       if (!resolvedAddresses.length && Array.isArray(addressesResult) && addressesResult.length) {
         resolvedAddresses = addressesResult;
       }
-      if (!resolvedAddresses.length) {
-        resolvedAddresses = [
-          {
-            id: 201,
-            address_type: 'REGISTERED',
-            label: 'Corporate Headquarters',
-            address_line_1: 'Skeppsbron 4, Port Operations Tower',
-            address_line_2: 'Floor 7, Suite 702',
-            city: customerData.city || 'Gothenburg',
-            state: 'Västra Götaland',
-            postal_code: '411 18',
-            country: customerData.country || 'Sweden',
-            country_code: 'SE',
-            is_primary_billing: true,
-            is_primary_shipping: false,
-            contact_name: customerData.contact_name || 'Astrid Lindgren',
-            contact_phone: customerData.contact_phone || '+46 31 123 4567',
-          },
-          {
-            id: 202,
-            address_type: 'OPERATIONAL',
-            label: 'Gothenburg Harbor Logistics Depot',
-            address_line_1: 'Port of Gothenburg Berth 6',
-            address_line_2: 'Gate 3, Heavy Machinery Logistics Hub',
-            city: customerData.city || 'Gothenburg',
-            state: 'Västra Götaland',
-            postal_code: '418 34',
-            country: customerData.country || 'Sweden',
-            country_code: 'SE',
-            is_primary_billing: false,
-            is_primary_shipping: true,
-            contact_name: 'Magnus Svensson',
-            contact_phone: '+46 31 789 1234',
-          },
-        ];
-      }
-
       setContacts(resolvedContacts);
       setAddresses(resolvedAddresses);
 
@@ -389,7 +314,7 @@ export default function CustomerDetailsPage() {
     commercialMetrics.quotation_pipeline ??
     (quotations.length
       ? quotations.reduce((sum, q) => sum + Number(q.total_amount || q.total_value || q.amount || 0), 0)
-      : (kpis.total_quotation_value || 2850));
+      : (kpis.total_quotation_value || 0));
 
   const acceptedValue =
     commercialMetrics.accepted_quotation_value ??
@@ -398,12 +323,25 @@ export default function CustomerDetailsPage() {
       ? quotations
           .filter((q) => String(q.status || '').toUpperCase() === 'ACCEPTED')
           .reduce((sum, q) => sum + Number(q.total_amount || q.total_value || q.amount || 0), 0)
-      : (kpis.accepted_value || 2850));
+      : (kpis.accepted_value || 0));
 
   const activeContractValue =
     commercialMetrics.active_contract_value ??
     commercialMetrics.total_active_contract_value ??
-    (kpis.active_contract_value || 2125000);
+    (kpis.active_contract_value || 0);
+
+  // Share of quotes that the customer accepted; null when nothing has been decided yet.
+  const decidedQuotes = quotations.filter((q) => ['ACCEPTED', 'REJECTED', 'DECLINED', 'EXPIRED'].includes(String(q.status || '').toUpperCase()));
+  const winRate = commercialMetrics.quote_conversion_rate ?? (decidedQuotes.length
+    ? Math.round((decidedQuotes.filter((q) => String(q.status || '').toUpperCase() === 'ACCEPTED').length / decidedQuotes.length) * 100)
+    : null);
+  const creditLimit = Number(financialProfile.credit_limit ?? customer?.credit_limit ?? 0);
+  const outstanding = customer?.outstanding_balance != null ? Number(customer.outstanding_balance) : null;
+  const usedPct = creditLimit > 0 && outstanding != null ? Math.min(100, Math.round((outstanding / creditLimit) * 1000) / 10) : null;
+  const paymentTerms = financialProfile.payment_terms || customer?.payment_terms || '—';
+  const ownerName = accountOwnership.primary_owner_name || customer?.account_owner_name || '';
+  const latestShipment = shipments[0] || null;
+  const winRateText = winRate == null ? 'No decided quotes yet' : `${winRate}% of decided quotes won`;
 
   const tabs = [
     { id: 'overview', label: 'Overview' },
@@ -514,7 +452,7 @@ export default function CustomerDetailsPage() {
             <div className="customer-title-line">
               <h1>{customer.name}</h1>
               <span className={`customer-status-badge ${customer.status === 'ACTIVE' ? 'active-customer' : 'inactive-customer'}`}>
-                {customer.status === 'ACTIVE' ? 'Active Customer' : customer.status || 'Active'}
+                {customer.status === 'ACTIVE' ? 'Active customer' : String(customer.status || '—').replace(/_/g, ' ').toLowerCase()}
               </span>
             </div>
 
@@ -594,7 +532,7 @@ export default function CustomerDetailsPage() {
           <div className="customer-kpi-content">
             <span className="kpi-label">Quotations</span>
             <strong className="kpi-value">{commercialMetrics.total_quotations ?? (quotations.length || 1)}</strong>
-            <small className="kpi-sublabel">{formatCurrency(totalQuotedValue || 2850, currency)} Quoted Value</small>
+            <small className="kpi-sublabel">{formatCurrency(totalQuotedValue || 0, currency)} quoted</small>
           </div>
         </div>
 
@@ -605,9 +543,9 @@ export default function CustomerDetailsPage() {
           </div>
           <div className="customer-kpi-content">
             <span className="kpi-label">Active Contracts</span>
-            <strong className="kpi-value">{activeContractsCount || 2}</strong>
+            <strong className="kpi-value">{activeContractsCount || 0}</strong>
             <small className="kpi-sublabel">
-              {activeContractValue ? formatCurrency(activeContractValue, currency) : '$2.12M MSA Portfolio'}
+              {activeContractValue ? formatCurrency(activeContractValue, currency) : 'No active contract'}
             </small>
           </div>
         </div>
@@ -619,8 +557,8 @@ export default function CustomerDetailsPage() {
           </div>
           <div className="customer-kpi-content">
             <span className="kpi-label">Shipments</span>
-            <strong className="kpi-value">{shipments.length || 1}</strong>
-            <small className="kpi-sublabel">{activeShipmentsCount || 1} Active Cargo Movement</small>
+            <strong className="kpi-value">{shipments.length}</strong>
+            <small className="kpi-sublabel">{activeShipmentsCount} in progress</small>
           </div>
         </div>
 
@@ -631,8 +569,8 @@ export default function CustomerDetailsPage() {
           </div>
           <div className="customer-kpi-content">
             <span className="kpi-label">Accepted Value</span>
-            <strong className="kpi-value">{formatCurrency(acceptedValue || 2850, currency)}</strong>
-            <small className="kpi-sublabel">100% Quote Win Rate</small>
+            <strong className="kpi-value">{formatCurrency(acceptedValue || 0, currency)}</strong>
+            <small className="kpi-sublabel">{winRateText}</small>
           </div>
         </div>
 
@@ -643,8 +581,8 @@ export default function CustomerDetailsPage() {
           </div>
           <div className="customer-kpi-content">
             <span className="kpi-label">Credit & Terms</span>
-            <strong className="kpi-value">{financialProfile.payment_terms || customer.payment_terms || 'NET30'}</strong>
-            <small className="kpi-sublabel">Facility: {formatCurrency(financialProfile.credit_limit ?? customer.credit_limit ?? 75000, currency)}</small>
+            <strong className="kpi-value">{paymentTerms}</strong>
+            <small className="kpi-sublabel">Credit limit: {creditLimit ? formatCurrency(creditLimit, currency) : 'not set'}</small>
           </div>
         </div>
 
@@ -681,27 +619,25 @@ export default function CustomerDetailsPage() {
               <div className="cust-hero-top">
                 <div className="cust-hero-identity">
                   <div className="cust-hero-monogram">
-                    {getInitials(customer.name || 'Apex Global')}
+                    {getInitials(customer.name || '')}
                   </div>
                   <div className="cust-hero-titles">
                     <div className="cust-hero-title-row">
                       <h2>{customer.name}</h2>
-                      <span className="cust-tier-badge">
-                        <ShieldCheck size={13} />
-                        Enterprise Shipper Tier 1
-                      </span>
                     </div>
                     <div className="cust-hero-tags">
                       {customer.trading_name && (
                         <span className="cust-trade-pill">Trading as: {customer.trading_name}</span>
                       )}
-                      <span className="cust-industry-pill">
-                        <Building2 size={12} />
-                        {customer.industry || 'Manufacturing & Automotive'}
-                      </span>
+                      {customer.industry && (
+                        <span className="cust-industry-pill">
+                          <Building2 size={12} />
+                          {customer.industry}
+                        </span>
+                      )}
                       <span className="cust-status-pill-live">
                         <span className="cust-live-dot" />
-                        Active Account
+                        {customer.status === 'ACTIVE' ? 'Active' : String(customer.status || '—').replace(/_/g, ' ').toLowerCase()}
                       </span>
                     </div>
                   </div>
@@ -739,7 +675,7 @@ export default function CustomerDetailsPage() {
                 <div className="cust-spec-cell">
                   <span className="cust-spec-label">Tax ID / EIN</span>
                   <div className="cust-spec-val-wrap">
-                    <strong className="font-mono">{customer.tax_id || 'US-EIN-987654321'}</strong>
+                    <strong className="font-mono">{customer.tax_id || '—'}</strong>
                   </div>
                 </div>
 
@@ -747,7 +683,7 @@ export default function CustomerDetailsPage() {
                   <span className="cust-spec-label">Headquarters</span>
                   <div className="cust-spec-val-wrap">
                     <MapPin size={13} className="text-slate-400" />
-                    <strong>{[customer.city, customer.country].filter(Boolean).join(', ') || 'Chicago, IL, United States'}</strong>
+                    <strong>{[customer.city, customer.country].filter(Boolean).join(', ') || '—'}</strong>
                   </div>
                 </div>
 
@@ -755,22 +691,26 @@ export default function CustomerDetailsPage() {
                   <span className="cust-spec-label">Corporate Web</span>
                   <div className="cust-spec-val-wrap">
                     <Globe size={13} className="text-blue-500" />
-                    <a
-                      href={customer.website ? (customer.website.startsWith('http') ? customer.website : `https://${customer.website}`) : 'https://apexlogistics.com'}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="cust-external-link"
-                    >
-                      {(customer.website || 'apexlogistics.com').replace(/^https?:\/\//, '')}
-                      <ArrowUpRight size={11} />
-                    </a>
+                    {(customer.website || customer.domain) ? (
+                      <a
+                        href={/^https?:/.test(customer.website || customer.domain) ? (customer.website || customer.domain) : `https://${customer.website || customer.domain}`}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="cust-external-link"
+                      >
+                        {(customer.website || customer.domain).replace(/^https?:\/\//, '')}
+                        <ArrowUpRight size={11} />
+                      </a>
+                    ) : (
+                      <span>—</span>
+                    )}
                   </div>
                 </div>
 
                 <div className="cust-spec-cell">
                   <span className="cust-spec-label">Customer Type</span>
                   <div className="cust-spec-val-wrap">
-                    <span className="cust-type-tag">{customer.customer_type || 'SHIPPER & IMPORTER'}</span>
+                    <span className="cust-type-tag">{customer.customer_type || '—'}</span>
                   </div>
                 </div>
 
@@ -778,7 +718,7 @@ export default function CustomerDetailsPage() {
                   <span className="cust-spec-label">Relationship Start</span>
                   <div className="cust-spec-val-wrap">
                     <Calendar size={13} className="text-slate-400" />
-                    <strong>{formatDate(customer.created_at || '2026-01-15')}</strong>
+                    <strong>{customer.created_at ? formatDate(customer.created_at) : '—'}</strong>
                   </div>
                 </div>
               </div>
@@ -790,13 +730,9 @@ export default function CustomerDetailsPage() {
                     <User size={13} />
                   </div>
                   <div>
-                    <span className="cust-lead-role">Designated Account Manager:</span>
-                    <strong>Varun Kanade</strong>
-                    <span className="cust-lead-team"> • Global Forwarding Division</span>
+                    <span className="cust-lead-role">Account owner:</span>
+                    <strong>{ownerName || 'Not assigned'}</strong>
                   </div>
-                </div>
-                <div className="cust-lead-actions">
-                  <span className="cust-lead-badge">Tier 1 Dedicated Support</span>
                 </div>
               </div>
             </div>
@@ -828,28 +764,28 @@ export default function CustomerDetailsPage() {
                 <div className="cust-revenue-stats">
                   <div className="cust-rev-stat">
                     <span className="rev-stat-label">Active Quoted Pipeline</span>
-                    <strong className="rev-stat-val text-blue-600">{formatCurrency(totalQuotedValue || 2850, currency)}</strong>
-                    <span className="rev-stat-hint">1 Open Quotation</span>
+                    <strong className="rev-stat-val text-blue-600">{formatCurrency(totalQuotedValue || 0, currency)}</strong>
+                    <span className="rev-stat-hint">{kpis.open_quotations ?? 0} open quotation{(kpis.open_quotations ?? 0) === 1 ? '' : 's'}</span>
                   </div>
                   <div className="cust-rev-divider" />
                   <div className="cust-rev-stat">
                     <span className="rev-stat-label">Accepted Revenue</span>
-                    <strong className="rev-stat-val text-emerald-600">{formatCurrency(acceptedValue || 2850, currency)}</strong>
-                    <span className="rev-stat-hint">100% Win Rate</span>
+                    <strong className="rev-stat-val text-emerald-600">{formatCurrency(acceptedValue || 0, currency)}</strong>
+                    <span className="rev-stat-hint">{winRateText}</span>
                   </div>
                   <div className="cust-rev-divider" />
                   <div className="cust-rev-stat">
                     <span className="rev-stat-label">Contracted Portfolio</span>
-                    <strong className="rev-stat-val text-slate-800">{formatCurrency(activeContractValue || 2125000, currency)}</strong>
-                    <span className="rev-stat-hint">2 Signed Master MSAs</span>
+                    <strong className="rev-stat-val text-slate-800">{formatCurrency(activeContractValue || 0, currency)}</strong>
+                    <span className="rev-stat-hint">{activeContractsCount} active contract{activeContractsCount === 1 ? '' : 's'}</span>
                   </div>
                 </div>
 
                 {/* Conversion Performance Meter */}
                 <div className="cust-conversion-meter-box">
                   <div className="cust-meter-top">
-                    <span>Quote-to-Booking Win Rate</span>
-                    <strong>100% Optimal</strong>
+                    <span>Quote win rate</span>
+                    <strong>{winRate == null ? '—' : `${winRate}%`}</strong>
                   </div>
                   <div className="cust-meter-bar">
                     <div className="cust-meter-fill bg-emerald-500" style={{ width: '100%' }} />
@@ -882,30 +818,32 @@ export default function CustomerDetailsPage() {
                   <div className="cust-credit-top-row">
                     <div>
                       <span className="cust-credit-label">Total Credit Facility</span>
-                      <strong className="cust-credit-amount">{formatCurrency(financialProfile.credit_limit || 75000, currency)}</strong>
+                      <strong className="cust-credit-amount">{creditLimit ? formatCurrency(creditLimit, currency) : 'Not set'}</strong>
                     </div>
                     <div className="text-right">
                       <span className="cust-credit-label">Approved Payment Terms</span>
-                      <strong className="cust-terms-badge">{financialProfile.payment_terms || customer.payment_terms || 'NET30'}</strong>
+                      <strong className="cust-terms-badge">{paymentTerms}</strong>
                     </div>
                   </div>
 
-                  {/* Credit Utilization Gauge */}
-                  <div className="cust-utilization-gauge">
-                    <div className="cust-gauge-labels">
-                      <span>Utilized: {formatCurrency(customer.outstanding_balance || 11300, currency)} (15.1%)</span>
-                      <span className="text-emerald-600">Available: {formatCurrency((financialProfile.credit_limit || 75000) - (customer.outstanding_balance || 11300), currency)}</span>
+                  {/* Credit used: shown only when the outstanding balance is known */}
+                  {usedPct != null && (
+                    <div className="cust-utilization-gauge">
+                      <div className="cust-gauge-labels">
+                        <span>Used: {formatCurrency(outstanding, currency)} ({usedPct}%)</span>
+                        <span className="text-emerald-600">Available: {formatCurrency(creditLimit - outstanding, currency)}</span>
+                      </div>
+                      <div className="cust-gauge-track">
+                        <div className="cust-gauge-fill" style={{ width: `${usedPct}%` }} />
+                      </div>
                     </div>
-                    <div className="cust-gauge-track">
-                      <div className="cust-gauge-fill" style={{ width: '15.1%' }} />
-                    </div>
-                  </div>
+                  )}
 
                   {/* Security & Risk Rating Badge */}
                   <div className="cust-credit-health-strip">
                     <div className="cust-health-status">
                       <ShieldCheck size={15} className="text-emerald-600" />
-                      <span>Account in <strong>Good Standing</strong> • Prompt Pay Index: <strong>98/100</strong></span>
+                      <span>Credit status: <strong>{String(financialProfile.credit_status || customer.credit_status || '—').replace(/_/g, ' ').toLowerCase()}</strong></span>
                     </div>
                   </div>
                 </div>
@@ -950,26 +888,26 @@ export default function CustomerDetailsPage() {
                         </div>
                         <span className="cust-contract-status-active">
                           <span className="cust-green-dot" />
-                          {cnt.status || 'ACTIVE'}
+                          {cnt.status || '—'}
                         </span>
                       </div>
 
                       <h4 className="cust-contract-title">
-                        {cnt.contract_name || cnt.title || 'Global Ocean Master Service Agreement'}
+                        {cnt.contract_name || cnt.title || cnt.contract_number || 'Contract'}
                       </h4>
 
                       <div className="cust-contract-specs-row">
                         <div className="cust-contract-spec">
                           <span className="spec-sub">Carrier / Partner</span>
-                          <strong className="spec-main">{cnt.carrier_name || cnt.party_name || 'Maersk Line'}</strong>
+                          <strong className="spec-main">{cnt.carrier_name || cnt.party_name || '—'}</strong>
                         </div>
                         <div className="cust-contract-spec">
                           <span className="spec-sub">Volume Tier</span>
-                          <strong className="spec-main">{cnt.committed_volume || `${cnt.committed_teus || 500} TEU`}</strong>
+                          <strong className="spec-main">{cnt.committed_volume || (cnt.committed_teus ? `${cnt.committed_teus} TEU` : '—')}</strong>
                         </div>
                         <div className="cust-contract-spec">
                           <span className="spec-sub">Free Days</span>
-                          <strong className="spec-main">{cnt.free_days_origin || 14}d Origin / {cnt.free_days_dest || 21}d Dest</strong>
+                          <strong className="spec-main">{cnt.free_days_origin != null || cnt.free_days_dest != null ? `${cnt.free_days_origin ?? '—'}d origin / ${cnt.free_days_dest ?? '—'}d destination` : '—'}</strong>
                         </div>
                         <div className="cust-contract-spec">
                           <span className="spec-sub">Valid Until</span>
@@ -1003,53 +941,52 @@ export default function CustomerDetailsPage() {
                 </button>
               </div>
 
-              <div className="cust-live-shipment-card">
-                <div className="cust-shipment-header-row">
-                  <div className="cust-shipment-ref">
-                    <Ship size={14} className="text-orange-600" />
-                    <strong>SH-2026-DEV-001</strong>
-                    <span className="cust-shipment-mode-pill">Ocean FCL • 40HC</span>
+              {latestShipment ? (
+                <div className="cust-live-shipment-card">
+                  <div className="cust-shipment-header-row">
+                    <div className="cust-shipment-ref">
+                      <Ship size={14} className="text-orange-600" />
+                      <strong>{latestShipment.shipment_number || `Shipment #${latestShipment.id}`}</strong>
+                      {latestShipment.mode_of_transport && (
+                        <span className="cust-shipment-mode-pill">{latestShipment.mode_of_transport}</span>
+                      )}
+                    </div>
+                    <span className="cust-shipment-status-pill">
+                      {String(latestShipment.status || '—').replace(/_/g, ' ').toLowerCase()}
+                    </span>
                   </div>
-                  <span className="cust-shipment-status-pill in-transit">
-                    <span className="cust-pulse-dot" />
-                    IN TRANSIT • ON SCHEDULE
-                  </span>
-                </div>
-
-                <div className="cust-shipment-route-corridor">
-                  <div className="corridor-point">
-                    <span className="point-tag">POL (Origin)</span>
-                    <strong>Nhava Sheva, India</strong>
-                    <small>INNSA • Departed Oct 21</small>
-                  </div>
-                  <div className="corridor-line">
-                    <div className="corridor-icon">
-                      <Ship size={13} />
+                  <div className="cust-shipment-route-corridor">
+                    <div className="corridor-point">
+                      <span className="point-tag">From</span>
+                      <strong>{latestShipment.origin || '—'}</strong>
+                    </div>
+                    <div className="corridor-line">
+                      <div className="corridor-icon">
+                        <Ship size={13} />
+                      </div>
+                    </div>
+                    <div className="corridor-point text-right">
+                      <span className="point-tag">To</span>
+                      <strong>{latestShipment.destination || '—'}</strong>
                     </div>
                   </div>
-                  <div className="corridor-point text-right">
-                    <span className="point-tag">POD (Destination)</span>
-                    <strong>Rotterdam, Netherlands</strong>
-                    <small>NLRTM • ETA Nov 14, 2026</small>
+                  <div className="cust-shipment-footer">
+                    <div className="cust-carrier-meta">
+                      <span>{shipments.length} shipment{shipments.length === 1 ? '' : 's'} for this customer</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="cust-btn-track"
+                      onClick={() => navigate(`/dashboard/shipments/${latestShipment.id}`)}
+                    >
+                      <span>Open shipment</span>
+                      <ArrowRight size={13} />
+                    </button>
                   </div>
                 </div>
-
-                <div className="cust-shipment-footer">
-                  <div className="cust-carrier-meta">
-                    <span>Carrier: <strong>Maersk Line (MAEU)</strong></span>
-                    <span> • </span>
-                    <span>Vessel: <strong>MAERSK MC-KINNEY / 2603W</strong></span>
-                  </div>
-                  <button
-                    type="button"
-                    className="cust-btn-track"
-                    onClick={() => navigate('/dashboard/shipments')}
-                  >
-                    <span>Track Live Cargo</span>
-                    <ArrowRight size={13} />
-                  </button>
-                </div>
-              </div>
+              ) : (
+                <p className="cust-empty-hint">No shipments for this customer yet.</p>
+              )}
             </div>
 
           </div>
@@ -1102,7 +1039,7 @@ export default function CustomerDetailsPage() {
                             <strong>{fullName}</strong>
                             {isPrimary && <span className="cust-primary-chip">Primary</span>}
                           </div>
-                          <span className="cust-contact-job">{contact.job_title || contact.title || 'Supply Chain Lead'}</span>
+                          <span className="cust-contact-job">{contact.job_title || contact.title || ''}</span>
                           
                           <div className="cust-contact-actions-row">
                             {contact.email && (
@@ -1165,7 +1102,7 @@ export default function CustomerDetailsPage() {
                           <span className="cust-flow-time">{formatDate(evt.timestamp || evt.created_at)}</span>
                         </div>
                         <strong className="cust-flow-title">{evt.title || evt.event_type}</strong>
-                        <p className="cust-flow-desc">{evt.description || 'Milestone event processed successfully.'}</p>
+                        <p className="cust-flow-desc">{evt.description || ''}</p>
                       </div>
                     </div>
                   ))
@@ -1235,7 +1172,7 @@ export default function CustomerDetailsPage() {
                       </div>
                       <div className="contact-card-header-info">
                         <h3>{fullName}</h3>
-                        <span>{contact.job_title || contact.department || 'Customer Contact'}</span>
+                        <span>{contact.job_title || contact.department || ''}</span>
                       </div>
                     </div>
 
@@ -1444,7 +1381,7 @@ export default function CustomerDetailsPage() {
                       </div>
                       <div className="commercial-row-main">
                         <div className="commercial-title-row">
-                          <strong>{rfq.rfq_number || `RFQ-${customer.id || 101}-${index + 1}`}</strong>
+                          <strong>{rfq.rfq_number || `RFQ #${rfq.id}`}</strong>
                           <span className="commercial-tag-badge">
                             {rfq.transport_mode ? rfq.transport_mode.replace(/_/g, ' ') : 'OCEAN FCL'}
                           </span>
@@ -1453,7 +1390,7 @@ export default function CustomerDetailsPage() {
                           )}
                         </div>
                         <span className="commercial-route-desc">
-                          {(rfq.origin || rfq.origin_code || 'Nhava Sheva (INNSA)')} → {(rfq.destination || rfq.destination_code || 'Rotterdam (NLRTM)')}
+                          {(rfq.origin || rfq.origin_code || '—')} → {(rfq.destination || rfq.destination_code || '—')}
                           {rfq.commodity ? ` • ${rfq.commodity}` : ''}
                         </span>
                       </div>
@@ -1515,7 +1452,7 @@ export default function CustomerDetailsPage() {
             {quotations && quotations.length > 0 ? (
               <div className="customer-commercial-list">
                 {quotations.map((quotation, index) => {
-                  const statusKey = String(quotation.status || 'ACCEPTED').toLowerCase().replace(/_/g, '-');
+                  const statusKey = String(quotation.status || 'DRAFT').toLowerCase().replace(/_/g, '-');
                   return (
                     <div className="customer-commercial-row" key={quotation.id || index}>
                       <div className="commercial-row-icon quotation">
@@ -1532,13 +1469,13 @@ export default function CustomerDetailsPage() {
                           )}
                         </div>
                         <span className="commercial-route-desc">
-                          {(quotation.origin || 'Nhava Sheva')} → {(quotation.destination || 'Rotterdam')}
+                          {(quotation.origin || '—')} → {(quotation.destination || '—')}
                           {quotation.valid_until ? ` • Valid until ${quotation.valid_until}` : ''}
                         </span>
                       </div>
                       <div className="commercial-row-value">
                         <strong className="text-emerald-700">
-                          {formatCurrency(quotation.total_amount || quotation.total_value || quotation.amount || 2850, currency)}
+                          {formatCurrency(quotation.total_amount || quotation.total_value || quotation.amount || 0, currency)}
                         </strong>
                         <span>Quoted Commercial Value</span>
                       </div>
@@ -1682,7 +1619,7 @@ export default function CustomerDetailsPage() {
                           <strong>{booking.booking_number || booking.reference || `Booking ${index + 1}`}</strong>
                           <span>{booking.status || 'Booking created'}</span>
                         </div>
-                        <div className="operational-list-status">{booking.status || 'Active'}</div>
+                        <div className="operational-list-status">{booking.status || '—'}</div>
                       </div>
                     ))}
                   </div>
@@ -1715,7 +1652,7 @@ export default function CustomerDetailsPage() {
                           <strong>{shipment.shipment_number || shipment.reference || `Shipment ${index + 1}`}</strong>
                           <span>{shipment.status || 'Shipment created'}</span>
                         </div>
-                        <div className="operational-list-status">{shipment.status || 'Active'}</div>
+                        <div className="operational-list-status">{shipment.status || '—'}</div>
                       </div>
                     ))}
                   </div>
@@ -1761,7 +1698,7 @@ export default function CustomerDetailsPage() {
                 <Clock size={18} className="text-indigo-500" />
                 <span className="financial-card-label">Payment Terms</span>
               </div>
-              <strong className="financial-card-value">{financialProfile.payment_terms || customer.payment_terms || 'NET60'}</strong>
+              <strong className="financial-card-value">{paymentTerms}</strong>
               <small className="financial-card-sub">Invoice settlement window</small>
             </div>
 
@@ -1771,7 +1708,7 @@ export default function CustomerDetailsPage() {
                 <span className="financial-card-label">Credit Limit</span>
               </div>
               <strong className="financial-card-value">
-                {formatCurrency(financialProfile.credit_limit ?? customer.credit_limit ?? 100000, currency)}
+                {creditLimit ? formatCurrency(creditLimit, currency) : 'Not set'}
               </strong>
               <small className="financial-card-sub">Authorized credit exposure</small>
             </div>
@@ -1798,22 +1735,22 @@ export default function CustomerDetailsPage() {
             <div className="customer-info-list" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem', padding: '1rem 1.25rem' }}>
               <div className="customer-info-row" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '0.6rem' }}>
                 <span className="info-key">Tax / VAT Registration</span>
-                <strong className="info-val font-mono font-semibold">{customer.tax_id || 'SE-VAT-556677889901'}</strong>
+                <strong className="info-val font-mono font-semibold">{customer.tax_id || '—'}</strong>
               </div>
 
               <div className="customer-info-row" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '0.6rem' }}>
                 <span className="info-key">EORI Number</span>
-                <strong className="info-val font-mono">{customer.eori_number || 'SE556677889900'}</strong>
+                <strong className="info-val font-mono">{customer.eori_number || '—'}</strong>
               </div>
 
               <div className="customer-info-row" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '0.6rem' }}>
                 <span className="info-key">Corporate Reg / PAN</span>
-                <strong className="info-val font-mono">{customer.pan_number || 'BBBCB2345C'}</strong>
+                <strong className="info-val font-mono">{customer.pan_number || '—'}</strong>
               </div>
 
               <div className="customer-info-row" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '0.6rem' }}>
                 <span className="info-key">Invoicing Contact</span>
-                <strong className="info-val">{customer.contact_name || 'Astrid Lindgren'}</strong>
+                <strong className="info-val">{customer.contact_name || '—'}</strong>
               </div>
 
               <div className="customer-info-row" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '0.6rem' }}>
@@ -1825,7 +1762,7 @@ export default function CustomerDetailsPage() {
 
               <div className="customer-info-row" style={{ borderBottom: '1px solid #f1f5f9', paddingBottom: '0.6rem' }}>
                 <span className="info-key">Settlement Window</span>
-                <strong className="info-val">{financialProfile.payment_terms || customer.payment_terms || 'NET30'}</strong>
+                <strong className="info-val">{paymentTerms}</strong>
               </div>
             </div>
           </div>
@@ -1858,7 +1795,7 @@ export default function CustomerDetailsPage() {
               <strong>Commercial Notes</strong>
             </div>
             <p className="notes-card-text">
-              {financialProfile.commercial_notes || customer.notes || 'VIP Enterprise Shipper account with verified corporate billing profile and standard NET terms.'}
+              {financialProfile.commercial_notes || customer.notes || 'No notes yet.'}
             </p>
           </div>
         </section>
@@ -1930,9 +1867,9 @@ export default function CustomerDetailsPage() {
                         </div>
                       </td>
                       <td>
-                        <span className={`compliance-pill ${(d.status || 'VERIFIED').toLowerCase()}`}>
+                        <span className={`compliance-pill ${(d.status || 'pending').toLowerCase()}`}>
                           <CheckCircle2 size={12} />
-                          {d.status || 'VERIFIED'}
+                          {d.status || 'Not checked'}
                         </span>
                       </td>
                       <td>{d.created_at ? formatDate(d.created_at) : '—'}</td>
@@ -2014,7 +1951,7 @@ export default function CustomerDetailsPage() {
                         <time className="timeline-event-date">{formatDate(event.created_at || event.event_at || event.timestamp)}</time>
                       </div>
                       <h3 className="timeline-event-heading">{event.title || event.event_type || 'Customer Account Activity'}</h3>
-                      <p className="timeline-event-desc">{event.description || 'Customer account milestone recorded.'}</p>
+                      <p className="timeline-event-desc">{event.description || ''}</p>
                     </div>
                   </div>
                 ))}

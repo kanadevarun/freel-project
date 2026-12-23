@@ -160,11 +160,11 @@ func (d *dataLayer) List(ctx context.Context, orgID int64, params ListFilterPara
 		SELECT 
 			c.id, c.org_id, COALESCE(c.customer_code, CONCAT('CUST-', YEAR(c.created_at), '-', LPAD(c.id, 5, '0'))) AS customer_code,
 			c.name, c.trading_name, c.customer_type, c.domain, c.industry, c.tax_id, c.pan_number, c.eori_number,
-			c.currency, c.payment_terms, c.credit_limit, c.health_score, c.account_owner_id, c.website, c.country, c.city,
-			c.contact_name, c.contact_email, c.contact_phone, c.notes, c.status, c.company_id, c.created_at, c.updated_at, c.archived_at,
+			c.currency, c.payment_terms, c.credit_limit, COALESCE(c.credit_status, '') AS credit_status, c.health_score, c.account_owner_id, c.website, c.country, c.city,
+			c.contact_name, c.contact_email, c.contact_phone, c.notes, COALESCE(c.status, 'ACTIVE') AS status, c.company_id, c.created_at, c.updated_at, c.archived_at,
 			CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, '')) AS account_owner_name,
 			(SELECT COUNT(*) FROM contracts con JOIN contract_parties cp ON con.party_id = cp.id WHERE con.org_id = c.org_id AND cp.customer_id = c.id AND con.status = 'ACTIVE') AS active_contracts,
-			COALESCE((SELECT SUM(total_amount) FROM shipment_customer_invoices sci JOIN shipments sh ON sci.shipment_id = sh.id JOIN rfqs r ON sh.rfq_id = r.id WHERE sci.org_id = c.org_id AND r.customer_id = c.id AND sci.status IN ('APPROVED', 'PAID')), 0.00) AS ytd_revenue,
+			COALESCE((SELECT SUM(total_amount) FROM shipment_customer_invoices sci JOIN shipments sh ON sci.shipment_id = sh.id JOIN rfqs r ON sh.rfq_id = r.id WHERE sci.org_id = c.org_id AND r.customer_id = c.id AND sci.status IN ('APPROVED', 'PAID') AND sci.created_at >= MAKEDATE(YEAR(CURDATE()), 1)), 0.00) AS ytd_revenue,
 			c.updated_at AS last_activity
 		FROM customers c
 		LEFT JOIN users u ON c.account_owner_id = u.id
@@ -186,22 +186,11 @@ func (d *dataLayer) List(ctx context.Context, orgID int64, params ListFilterPara
 		if hStatus != "" {
 			list[i].HealthStatus = hStatus
 			list[i].HealthScore = hScore
-		} else {
-			if list[i].Status == "ACTIVE" {
-				list[i].HealthStatus = HealthStatusHealthy
-				list[i].HealthScore = 85
-			} else {
-				list[i].HealthStatus = HealthStatusWatch
-				list[i].HealthScore = 65
-			}
+		} else if list[i].HealthScore > 0 {
+			// No health check yet: use the score saved on the customer, not a made-up one.
+			list[i].HealthStatus = HealthStatusFromScore(list[i].HealthScore)
 		}
-		if list[i].ActivityTrend == "" {
-			if list[i].ActiveContracts > 0 || list[i].YTDRevenue > 0 {
-				list[i].ActivityTrend = "INCREASING"
-			} else {
-				list[i].ActivityTrend = "STABLE"
-			}
-		}
+		// ActivityTrend stays empty until there is real activity history to compare.
 	}
 
 	return list, total, nil
@@ -249,18 +238,14 @@ func (d *dataLayer) GetKPIs(ctx context.Context, orgID int64) (CustomerKPIs, err
 		SELECT SUM(sci.total_amount)
 		FROM shipment_customer_invoices sci
 		WHERE sci.org_id = ? AND sci.status IN ('APPROVED', 'PAID')
+		  AND sci.created_at >= MAKEDATE(YEAR(CURDATE()), 1)
 	`
 	_ = d.db.GetContext(ctx, &ytdRev, revenueQuery, orgID)
 	if ytdRev.Valid {
 		kpis.TotalRevenueYTD = ytdRev.Float64
 	}
 
-	// Static trends matching enterprise layout indicators
-	kpis.TotalCustomersTrend = 12.0
-	kpis.ActiveCustomersTrend = 8.0
-	kpis.ContractsTrend = 15.0
-	kpis.RevenueTrend = 18.0
-	kpis.AttentionTrend = -5.0
+	// Trends stay 0 (not shown) until there is a previous period to compare with.
 
 	return kpis, nil
 }
@@ -271,7 +256,7 @@ func (d *dataLayer) GetByID(ctx context.Context, orgID int64, customerID int64) 
 			c.id, c.org_id, COALESCE(c.customer_code, CONCAT('CUST-', YEAR(c.created_at), '-', LPAD(c.id, 5, '0'))) AS customer_code,
 			c.name, c.trading_name, c.customer_type, c.domain, c.industry, c.tax_id, c.pan_number, c.eori_number,
 			c.currency, c.payment_terms, c.credit_limit, c.health_score, c.account_owner_id, c.website, c.country, c.city,
-			c.contact_name, c.contact_email, c.contact_phone, c.notes, c.status, c.company_id, c.created_at, c.updated_at, c.archived_at,
+			c.contact_name, c.contact_email, c.contact_phone, c.notes, COALESCE(c.status, 'ACTIVE') AS status, c.company_id, c.created_at, c.updated_at, c.archived_at,
 			CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, '')) AS account_owner_name,
 			(SELECT COUNT(*) FROM contracts con JOIN contract_parties cp ON con.party_id = cp.id WHERE con.org_id = c.org_id AND cp.customer_id = c.id AND con.status = 'ACTIVE') AS active_contracts,
 			COALESCE((SELECT SUM(total_amount) FROM shipment_customer_invoices sci JOIN shipments sh ON sci.shipment_id = sh.id JOIN rfqs r ON sh.rfq_id = r.id WHERE sci.org_id = c.org_id AND r.customer_id = c.id AND sci.status IN ('APPROVED', 'PAID')), 0.00) AS ytd_revenue,

@@ -42,6 +42,7 @@ import { matchesQuotationStatus, quotationSummary, shouldAutoExpire } from '../p
 import { buildLogisticsDocumentPdfBlob } from '../pages/dashboard/Documents/utils/logisticsDocumentPdfGenerator.js';
 import { applyRfqQuery } from '../pages/dashboard/RFQ/utils/rfqListModel';
 import { bookingKpis, matchesBookingFilter } from '../pages/dashboard/Bookings/bookingGroups';
+import { listCustomers, customerKpis, healthStatusFromScore } from '../pages/dashboard/Customers/customerModel';
 
 function loadStore(key, fallback) {
   try {
@@ -1584,34 +1585,29 @@ export function handleMockRequest(path, opts = {}) {
 
   // ── Customers Endpoints ─────────────────────────────────────────────────────
   if (cleanPath.startsWith('/api/v1/customers')) {
-    if (cleanPath === '/api/v1/customers' || cleanPath === '/api/v1/customers/') {
-      return {
-        success: true,
-        data: {
-          customers: customersStore,
-          total: customersStore.length,
-        },
-        customers: customersStore,
-        total: customersStore.length,
-      };
+    if ((cleanPath === '/api/v1/customers' || cleanPath === '/api/v1/customers/') && method === 'GET') {
+      const q = Object.fromEntries(new URLSearchParams(path.split('?')[1] || ''));
+      const withHealth = customersStore.map((c) => ({
+        ...c,
+        health_status: c.health_status || (c.health_score ? healthStatusFromScore(c.health_score) : ''),
+      }));
+      return { success: true, data: listCustomers(withHealth, q) };
     }
 
     if (cleanPath === '/api/v1/customers/kpis') {
-      return {
-        success: true,
-        data: {
-          total_customers: customersStore.length,
-          active_customers: customersStore.length,
-          total_revenue: 184500.0,
-          avg_health: 89,
-        },
-      };
+      const withContracts = new Set(
+        contractsStore.filter((c) => String(c.status || '').toUpperCase() === 'ACTIVE' && c.customer_id).map((c) => String(c.customer_id))
+      ).size;
+      return { success: true, data: customerKpis(customersStore, { withActiveContracts: withContracts }) };
     }
 
     const parts = cleanPath.split('/');
     const customerId = parseInt(parts[4], 10);
     const subRoute = parts[5];
-    const customer = customersStore.find((c) => c.id === customerId || String(c.id) === String(parts[4])) || customersStore[0];
+    const customer = customersStore.find((c) => c.id === customerId || String(c.id) === String(parts[4]));
+    if (!customer && /^\d+$/.test(parts[4] || '')) {
+      return { success: false, status: 404, error: { message: 'Customer not found' } };
+    }
 
     const matchCustomer = (item) => {
       if (!item) return false;
@@ -1623,108 +1619,80 @@ export function handleMockRequest(path, opts = {}) {
       return false;
     };
 
-    const custContracts = contractsStore.filter((c) => matchCustomer(c) || true);
+    const custContracts = contractsStore.filter((c) => matchCustomer(c));
     const custShipments = shipmentsStore.filter((s) => matchCustomer(s));
     const custBookings = bookingsStore.filter((b) => matchCustomer(b));
     const custRfqs = rfqsStore.filter((r) => matchCustomer(r));
     const custQuotes = quotationsStore.filter((q) => matchCustomer(q));
 
-    // Ensure Apex Global Logistics Corp (id 101) has at least 1 RFQ and 1 Quote
-    const resolvedRfqs = custRfqs.length > 0 ? custRfqs : rfqsStore.filter((r) => r.customer_id === 101 || r.customer_name === 'Apex Global Logistics Corp');
-    const resolvedQuotes = custQuotes.length > 0 ? custQuotes : quotationsStore.filter((q) => q.customer_id === 101 || q.customer_name === 'Apex Global Logistics Corp');
+    // Only this customer's own records (no borrowing from another customer).
+    const resolvedRfqs = custRfqs;
+    const resolvedQuotes = custQuotes;
+
+    // Timeline built from this customer's own records, newest first.
+    const ownTimeline = () => [
+      ...resolvedRfqs.map((r) => ({ id: `rfq-${r.id}`, event_type: 'RFQ_RECEIVED', title: `RFQ ${r.rfq_number || r.id} received`, description: [r.origin, r.destination].filter(Boolean).join(' → '), created_at: r.created_at })),
+      ...resolvedQuotes.map((q) => ({ id: `qt-${q.id}`, event_type: 'QUOTATION', title: `Quotation ${q.quotation_number || q.id} (${String(q.status || '').toLowerCase()})`, description: '', created_at: q.created_at })),
+      ...custShipments.map((sh) => ({ id: `sh-${sh.id}`, event_type: 'SHIPMENT', title: `Shipment ${sh.shipment_number || sh.id} (${String(sh.status || '').toLowerCase()})`, description: '', created_at: sh.created_at })),
+      { id: 'created', event_type: 'ACCOUNT_CREATED', title: 'Customer account created', description: '', created_at: customer.created_at },
+    ].filter((e) => e.created_at).sort((x, y) => new Date(y.created_at) - new Date(x.created_at));
 
     if (subRoute === 'dashboard') {
-      const totalQuotesVal = resolvedQuotes.reduce((acc, q) => acc + Number(q.total_amount || q.total_value || 0), 0) || 2850.0;
-      const acceptedVal = resolvedQuotes.filter(q => String(q.status).toUpperCase() === 'ACCEPTED').reduce((acc, q) => acc + Number(q.total_amount || q.total_value || 0), 0) || 2850.0;
+      const amount = (q) => Number(q.total_amount || q.total_value || 0);
+      const qs = (q) => String(q.status || '').toUpperCase();
+      const activeContracts = custContracts.filter((c) => String(c.status || '').toUpperCase() === 'ACTIVE');
       const kpisData = {
-        total_rfqs: resolvedRfqs.length || 1,
-        total_quotations: resolvedQuotes.length || 1,
-        active_contracts: custContracts.length || 2,
-        active_shipments: custShipments.length || 1,
-        accepted_value: acceptedVal,
-        total_quotation_value: totalQuotesVal,
-        active_contract_value: 2125000.0,
-        credit_limit: 75000.0,
-        payment_terms: 'NET30',
+        total_rfqs: resolvedRfqs.length,
+        active_rfqs: resolvedRfqs.filter((r) => !/WON|LOST|CLOSED|CANCEL/.test(String(r.stage || r.status || '').toUpperCase())).length,
+        total_quotations: resolvedQuotes.length,
+        open_quotations: resolvedQuotes.filter((q) => ['DRAFT', 'READY_FOR_REVIEW', 'APPROVED', 'SENT'].includes(qs(q))).length,
+        accepted_quotations: resolvedQuotes.filter((q) => qs(q) === 'ACCEPTED').length,
+        active_bookings: custBookings.filter((b) => !/CANCEL|REJECT/.test(String(b.status || '').toUpperCase())).length,
+        active_shipments: custShipments.filter((s) => !/DELIVERED|CLOSED|CANCEL/.test(String(s.status || '').toUpperCase())).length,
+        active_contracts: activeContracts.length,
+        accepted_value: resolvedQuotes.filter((q) => qs(q) === 'ACCEPTED').reduce((acc, q) => acc + amount(q), 0),
+        total_quotation_value: resolvedQuotes.reduce((acc, q) => acc + amount(q), 0),
+        active_contract_value: activeContracts.reduce((acc, c) => acc + Number(c.total_value || c.contract_value || 0), 0),
       };
 
       return {
         success: true,
         data: {
           customer: customer,
-          total_spend: 34200.0,
-          active_shipments: custShipments.length || 1,
-          open_rfqs: resolvedRfqs.length || 1,
-          health_score: customer.health_score || 94,
+          health_score: customer.health_score,
           kpis: kpisData,
           recent_rfqs: resolvedRfqs,
           recent_quotations: resolvedQuotes,
-          recent_shipments: custShipments.length ? custShipments : shipmentsStore.slice(0, 1),
+          recent_shipments: custShipments,
           recent_contracts: custContracts,
-          timeline: [
-            {
-              id: 1,
-              event_type: 'QUOTATION_ACCEPTED',
-              title: 'Commercial Quotation Accepted',
-              description: 'QT-2026-DEV-001 ($2,850.00 USD) approved for Ocean FCL 40HC corridor',
-              timestamp: '2026-10-24T11:30:00Z',
-              created_at: '2026-10-24T11:30:00Z',
-            },
-            {
-              id: 2,
-              event_type: 'SHIPMENT_IN_TRANSIT',
-              title: 'Shipment Dispatched & In-Transit',
-              description: 'SH-2026-DEV-001 departed Nhava Sheva (INNSA) bound for Rotterdam (NLRTM)',
-              timestamp: '2026-10-22T08:15:00Z',
-              created_at: '2026-10-22T08:15:00Z',
-            },
-            {
-              id: 3,
-              event_type: 'CONTRACT_EXECUTED',
-              title: 'Master Service Agreement Signed',
-              description: 'CNT-2026-MSK-01 executed with Maersk Line for 500 TEU annual volume commitment',
-              timestamp: '2026-10-15T14:00:00Z',
-              created_at: '2026-10-15T14:00:00Z',
-            },
-            {
-              id: 4,
-              event_type: 'CREDIT_APPROVED',
-              title: 'Credit Facility Activated',
-              description: 'Approved NET30 credit line of $75,000 USD following enterprise financial review',
-              timestamp: '2026-10-01T09:00:00Z',
-              created_at: '2026-10-01T09:00:00Z',
-            },
-          ],
+          timeline: ownTimeline(),
         },
         customer: customer,
         kpis: kpisData,
         recent_rfqs: resolvedRfqs,
         recent_quotations: resolvedQuotes,
-        recent_shipments: custShipments.length ? custShipments : shipmentsStore.slice(0, 1),
+        recent_shipments: custShipments,
         recent_contracts: custContracts,
-        total_spend: 34200.0,
-        active_shipments: custShipments.length || 1,
-        open_rfqs: resolvedRfqs.length || 1,
       };
     }
 
     if (subRoute === 'rfqs') {
-      const list = resolvedRfqs.length ? resolvedRfqs : rfqsStore.slice(0, 1);
+      const list = resolvedRfqs;
       return { success: true, data: list, rfqs: list };
     }
 
     if (subRoute === 'quotations') {
-      const list = resolvedQuotes.length ? resolvedQuotes : quotationsStore.slice(0, 1);
+      const list = resolvedQuotes;
       return { success: true, data: list, quotations: list };
     }
 
     if (subRoute === 'bookings') {
-      const list = custBookings.length ? custBookings : bookingsStore.slice(0, 1);
+      const list = custBookings;
       return { success: true, data: list, bookings: list };
     }
 
     if (subRoute === 'shipments') {
-      const list = custShipments.length ? custShipments : shipmentsStore.slice(0, 1);
+      const list = custShipments;
       return { success: true, data: list, shipments: list };
     }
 
@@ -1733,111 +1701,55 @@ export function handleMockRequest(path, opts = {}) {
     }
 
     if (subRoute === 'timeline' || subRoute === 'activity') {
-      return {
-        success: true,
-        data: [
-          {
-            id: 1,
-            event_type: 'QUOTATION_ACCEPTED',
-            title: 'Commercial Quotation Accepted',
-            description: 'QT-2026-DEV-001 ($2,850.00 USD) approved for Ocean FCL 40HC corridor',
-            timestamp: '2026-10-24T11:30:00Z',
-            created_at: '2026-10-24T11:30:00Z',
-          },
-          {
-            id: 2,
-            event_type: 'SHIPMENT_IN_TRANSIT',
-            title: 'Shipment Dispatched & In-Transit',
-            description: 'SH-2026-DEV-001 departed Nhava Sheva (INNSA) bound for Rotterdam (NLRTM)',
-            timestamp: '2026-10-22T08:15:00Z',
-            created_at: '2026-10-22T08:15:00Z',
-          },
-          {
-            id: 3,
-            event_type: 'CONTRACT_EXECUTED',
-            title: 'Master Service Agreement Signed',
-            description: 'CNT-2026-MSK-01 executed with Maersk Line for 500 TEU annual volume commitment',
-            timestamp: '2026-10-15T14:00:00Z',
-            created_at: '2026-10-15T14:00:00Z',
-          },
-          {
-            id: 4,
-            event_type: 'CREDIT_APPROVED',
-            title: 'Credit Facility Activated',
-            description: 'Approved NET30 credit line of $75,000 USD following enterprise financial review',
-            timestamp: '2026-10-01T09:00:00Z',
-            created_at: '2026-10-01T09:00:00Z',
-          },
-        ],
-      };
+      return { success: true, data: ownTimeline() };
     }
 
     if (subRoute === 'financial-profile') {
       return {
         success: true,
         data: {
-          credit_limit: 75000.0,
-          current_balance: 11300.0,
-          payment_terms: 'NET30',
-          credit_terms: 'NET30',
-          credit_status: 'GOOD_STANDING',
-          risk_rating: 'LOW',
-          payment_punctuality_pct: 98,
+          customer_id: customer.id,
+          currency: customer.currency || 'USD',
+          payment_terms: customer.payment_terms || null,
+          credit_limit: Number(customer.credit_limit || 0),
+          credit_status: customer.credit_status || 'GOOD_STANDING',
         },
       };
     }
 
     if (subRoute === 'commercial-metrics') {
-      const metricsData = {
-        total_rfqs: resolvedRfqs.length || 1,
-        total_quotations: resolvedQuotes.length || 1,
-        total_quotation_value: 2850.0,
-        quotation_pipeline: 2850.0,
-        accepted_quotation_value: 2850.0,
-        accepted_value: 2850.0,
-        active_contract_value: 2125000.0,
-        ltv: 124000.0,
-        total_orders: 18,
-        avg_order_value: 6888.0,
-        gross_margin_pct: 28.4,
-      };
-      return {
-        success: true,
-        data: metricsData,
-        ...metricsData,
-      };
-    }
-
-    if (subRoute === 'ownership') {
+      const amount = (q) => Number(q.total_amount || q.total_value || 0);
+      const st = (q) => String(q.status || '').toUpperCase();
+      const accepted = resolvedQuotes.filter((q) => st(q) === 'ACCEPTED');
+      const decided = resolvedQuotes.filter((q) => ['ACCEPTED', 'REJECTED', 'DECLINED', 'EXPIRED'].includes(st(q)));
+      const activeContracts = custContracts.filter((c) => String(c.status || '').toUpperCase() === 'ACTIVE');
       return {
         success: true,
         data: {
-          primary_owner: 'Varun Kanade',
-          account_tier: 'Strategic Enterprise',
-          sales_rep: 'Varun Kanade',
-          ops_lead: 'Priya Sharma',
+          total_quotation_value: resolvedQuotes.reduce((n, q) => n + amount(q), 0),
+          open_quotation_value: resolvedQuotes.filter((q) => ['DRAFT', 'READY_FOR_REVIEW', 'APPROVED', 'SENT'].includes(st(q))).reduce((n, q) => n + amount(q), 0),
+          accepted_quotation_value: accepted.reduce((n, q) => n + amount(q), 0),
+          expired_quotation_value: resolvedQuotes.filter((q) => st(q) === 'EXPIRED').reduce((n, q) => n + amount(q), 0),
+          active_contract_value: activeContracts.reduce((n, c) => n + Number(c.total_value || c.contract_value || 0), 0),
+          expiring_contract_value: 0,
+          total_rfqs: resolvedRfqs.length,
+          total_quotations: resolvedQuotes.length,
+          accepted_quotations: accepted.length,
+          quote_conversion_rate: decided.length ? Math.round((accepted.length / decided.length) * 100) : 0,
         },
       };
     }
 
+    if (subRoute === 'account-ownership' || subRoute === 'ownership') {
+      return { success: true, data: { customer_id: customer.id, primary_owner_id: customer.account_owner_id || null, primary_owner_name: customer.account_owner_name || '' } };
+    }
+
     if (subRoute === 'contacts') {
-      return {
-        success: true,
-        data: customer.contacts || [
-          { id: 1, name: 'David Miller', title: 'VP Logistics & Supply Chain', email: 'd.miller@apexlogistics.com', phone: '+1 312 555 0192', is_primary: true },
-          { id: 2, name: 'Sarah Jenkins', title: 'Procurement Specialist', email: 's.jenkins@apexlogistics.com', phone: '+1 312 555 0198', is_primary: false },
-        ],
-      };
+      return { success: true, data: customer.contacts || [] };
     }
 
     if (subRoute === 'addresses') {
-      return {
-        success: true,
-        data: customer.addresses || [
-          { id: 1, type: 'BILLING', line1: '100 North Michigan Avenue', city: 'Chicago', state: 'IL', country: 'United States', postal_code: '60601' },
-          { id: 2, type: 'DELIVERY', line1: 'Terminal 4, O\'Hare Cargo Center', city: 'Chicago', state: 'IL', country: 'United States', postal_code: '60666' },
-        ],
-      };
+      return { success: true, data: customer.addresses || [] };
     }
 
     return {

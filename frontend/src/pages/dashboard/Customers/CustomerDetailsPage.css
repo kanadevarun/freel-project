@@ -2804,3 +2804,12 @@
     grid-template-columns: 1fr;
   }
 }
+.cust-empty-hint {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  color: #64748b;
+  font-size: 13.5px;
+  text-align: center;
+}

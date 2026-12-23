@@ -216,21 +216,21 @@ export default function CustomerIntelligence360Section({ customerId }) {
               <span className="cust-intel-column-label">
                 <Briefcase size={13} className="text-blue-600" /> Commercial Position
               </span>
-              <p>{ai.commercial_position || 'Commercial status stable.'}</p>
+              <p>{ai.commercial_position || 'Not enough data yet.'}</p>
             </div>
 
             <div className="cust-intel-ai-column">
               <span className="cust-intel-column-label">
                 <Package size={13} className="text-emerald-600" /> Operational Position
               </span>
-              <p>{ai.operational_position || 'Operations running as scheduled.'}</p>
+              <p>{ai.operational_position || 'Not enough data yet.'}</p>
             </div>
 
             <div className="cust-intel-ai-column">
               <span className="cust-intel-column-label">
                 <DollarSign size={13} className="text-amber-600" /> Financial & Approvals
               </span>
-              <p>{ai.financial_and_approval_concerns || 'Financial standing good.'}</p>
+              <p>{ai.financial_and_approval_concerns || 'Not enough data yet.'}</p>
             </div>
           </div>
 
@@ -372,7 +372,7 @@ export default function CustomerIntelligence360Section({ customerId }) {
             </div>
             <div className="cust-intel-metric-row">
               <span className="metric-label">Performance Status</span>
-              <span className="metric-sub">{ops.delivery_performance_summary || 'Normal'}</span>
+              <span className="metric-sub">{ops.delivery_performance_summary || '—'}</span>
             </div>
           </div>
         </div>
@@ -384,7 +384,7 @@ export default function CustomerIntelligence360Section({ customerId }) {
               <DollarSign size={16} className="text-violet-600" />
               <span>Financial Summary</span>
             </div>
-            <span className="cust-intel-card-tag">{fin.payment_terms || 'NET30'}</span>
+            <span className="cust-intel-card-tag">{fin.payment_terms || '—'}</span>
           </div>
 
           <div className="cust-intel-metric-rows">
@@ -414,7 +414,7 @@ export default function CustomerIntelligence360Section({ customerId }) {
             </div>
             <div className="cust-intel-metric-row">
               <span className="metric-label">Credit Status</span>
-              <span className="cust-intel-credit-tag">{fin.credit_status || 'GOOD_STANDING'}</span>
+              <span className="cust-intel-credit-tag">{fin.credit_status || '—'}</span>
             </div>
             {collectionSummary && (
               <>
@@ -487,7 +487,7 @@ export default function CustomerIntelligence360Section({ customerId }) {
             </div>
             <div className="cust-intel-metric-row">
               <span className="metric-label">Customer Tier / Stage</span>
-              <span className="metric-sub">{identity.tier || 'STANDARD'} &bull; {identity.lifecycle_stage || 'ACTIVE'}</span>
+              <span className="metric-sub">{[identity.tier, identity.lifecycle_stage].filter(Boolean).join(' • ') || '—'}</span>
             </div>
             <div className="cust-intel-metric-row">
               <span className="metric-label">Last Audit Action</span>
