@@ -196,7 +196,7 @@ func (s *Seeder) SeedUsersAndOrganizations(ctx context.Context) error {
 		description string
 	}{
 		// Org 1 Roles
-		{1, 1, "CEO", "Chief Executive Officer / Super Admin"},
+		{1, 1, "SUPER_ADMIN", "Chief Executive Officer / Super Admin"},
 		{2, 1, "ADMIN", "Administrator"},
 		{3, 1, "SALES", "Sales Representative"},
 		{4, 1, "PRICING", "Pricing & Procurement Specialist"},
