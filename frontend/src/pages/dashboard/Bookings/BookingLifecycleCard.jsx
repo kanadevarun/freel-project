@@ -9,15 +9,24 @@ import {
  */
 export const formatMainStatus = (status) => {
   switch (status?.toUpperCase()) {
-    case 'DRAFT': return { label: 'Draft Booking', theme: 'draft', desc: 'Internal booking draft created' };
-    case 'REQUESTED': return { label: 'Space Requested', theme: 'requested', desc: 'Space requested from carrier' };
-    case 'PENDING_CONFIRMATION': return { label: 'Pending Carrier Space', theme: 'pending', desc: 'Awaiting carrier booking confirmation' };
-    case 'CONFIRMED': return { label: 'Confirmed Space', theme: 'confirmed', desc: 'Carrier booking confirmed and allocated' };
-    case 'CANCELLED': return { label: 'Booking Cancelled', theme: 'cancelled', desc: 'Booking has been cancelled' };
-    case 'COMPLETED': return { label: 'Completed & Executed', theme: 'completed', desc: 'Voyage executed and closed' };
-    case 'REJECTED': return { label: 'Rejected by Carrier', theme: 'rejected', desc: 'Carrier rejected booking request' };
-    case 'DECLINED': return { label: 'Declined by Shipper', theme: 'declined', desc: 'Commercial quote/space declined' };
-    default: return { label: status || 'Unknown', theme: 'neutral', desc: 'Status unassigned' };
+    case 'DRAFT': return { label: 'Draft', theme: 'draft', desc: 'Not sent to the carrier yet' };
+    case 'REQUESTED': return { label: 'Requested', theme: 'requested', desc: 'Space requested from the carrier' };
+    case 'SUBMITTING': return { label: 'Sending to carrier', theme: 'pending', desc: 'The request is being sent to the carrier' };
+    case 'AWAITING_CARRIER_INTAKE':
+    case 'PENDING_CARRIER':
+    case 'PENDING_CONFIRMATION': return { label: 'Waiting on carrier', theme: 'pending', desc: 'The carrier has the request but has not confirmed yet' };
+    case 'CONFIRMED': return { label: 'Confirmed', theme: 'confirmed', desc: 'The carrier confirmed the space' };
+    case 'CANCELLED': return { label: 'Cancelled', theme: 'cancelled', desc: 'This booking was cancelled' };
+    case 'COMPLETED': return { label: 'Completed', theme: 'completed', desc: 'The voyage is done and the booking is closed' };
+    case 'SUBMISSION_UNKNOWN':
+    case 'AMBIGUOUS_TIMEOUT': return { label: 'Check with carrier', theme: 'warning', desc: "We couldn't tell if the carrier received the request. Check before sending again, to avoid a double booking" };
+    case 'FAILED': return { label: 'Sending failed', theme: 'rejected', desc: "The request didn't reach the carrier" };
+    case 'REJECTED': return { label: 'Rejected by carrier', theme: 'rejected', desc: 'The carrier rejected the request' };
+    case 'DECLINED': return { label: 'Declined', theme: 'declined', desc: 'The space was declined' };
+    default: {
+      const text = String(status || '').replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+      return { label: text || 'No status', theme: 'neutral', desc: '' };
+    }
   }
 };
 
@@ -31,7 +40,13 @@ export const formatCarrierStatus = (status) => {
     case 'REJECTED': return { label: 'Carrier Rejected Request', theme: 'rejected', desc: 'Carrier rejected booking due to validation or space restrictions' };
     case 'DECLINED': return { label: 'Carrier Declined Request', theme: 'declined', desc: 'Carrier declined space for route or equipment' };
     case 'CANCELLED': return { label: 'Carrier Booking Cancelled', theme: 'cancelled', desc: 'Carrier confirmed booking cancellation' };
-    default: return { label: status ? status.replace(/_/g, ' ') : 'Not Submitted to Carrier', theme: 'neutral', desc: 'Direct DCSA carrier submission pending' };
+    case 'REQUESTED':
+    case 'PENDING_CARRIER': return { label: 'Waiting on carrier', theme: 'pending', desc: 'The carrier has not confirmed yet' };
+    default: return {
+      label: status ? status.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()) : 'Not sent to carrier',
+      theme: 'neutral',
+      desc: status ? '' : 'Not sent to the carrier yet',
+    };
   }
 };
 
@@ -71,16 +86,16 @@ export default function BookingLifecycleCard({ booking }) {
       <div className="lifecycle-card-header">
         <div className="lifecycle-header-title">
           <Layers size={18} className="lifecycle-header-icon" />
-          <h3 className="lifecycle-title">Independent Carrier Booking Lifecycle Dimensions</h3>
+          <h3 className="lifecycle-title">Where this booking stands</h3>
         </div>
         <div className="lifecycle-header-badge" title="DCSA Event Synchronization Standard">
           <Info size={13} />
-          <span>DCSA Event Architecture</span>
+          <span>4 separate checks</span>
         </div>
       </div>
 
       <p className="lifecycle-card-desc">
-        LogisticsHQ decouples main operational booking status, carrier confirmation, amendments, and cancellations into four independent dimensions to prevent state corruption from asynchronous carrier webhooks.
+        Your booking, the carrier's answer, any change request and any cancellation are tracked separately, so a late reply from the carrier can't overwrite the others.
       </p>
 
       {/* Uncertainty Alert Banner for SUBMISSION_UNKNOWN */}
@@ -88,9 +103,9 @@ export default function BookingLifecycleCard({ booking }) {
         <div className="lifecycle-alert-banner warning">
           <AlertTriangle size={18} />
           <div>
-            <strong>Operational Attention Required: Submission Outcome Unknown</strong>
+            <strong>Check with the carrier: we couldn't tell if they received this booking</strong>
             <p>
-              The booking request was transmitted to MSC, but the intake confirmation timed out. Do NOT submit a duplicate booking. An authorized operator must verify MSC intake before resolving.
+              We sent the request to MSC, but the connection timed out before MSC replied. Don't send it again yet: check the MSC website or call MSC, then click “Record carrier's answer”.
             </p>
           </div>
         </div>

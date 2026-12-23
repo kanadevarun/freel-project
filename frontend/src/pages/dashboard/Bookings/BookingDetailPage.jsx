@@ -9,7 +9,7 @@ import {
 import bookingService from '../../../services/bookingService';
 import { RBACContext } from '../../../context/RBACContext';
 import CarrierDocumentsCard from './CarrierDocumentsCard';
-import BookingLifecycleCard from './BookingLifecycleCard';
+import BookingLifecycleCard, { formatMainStatus } from './BookingLifecycleCard';
 import CarrierReferencesCard from './CarrierReferencesCard';
 import AmendBookingModal from './AmendBookingModal';
 import CancelBookingModal from './CancelBookingModal';
@@ -225,7 +225,7 @@ export default function BookingDetailPage() {
       <div className="booking-detail-page">
         <div className="skeleton-loading" style={{ marginTop: '80px' }}>
           <span className="skeleton-pulse">···</span>
-          <p style={{ marginTop: '16px', fontWeight: 600 }}>Loading Carrier Booking Workspace...</p>
+          <p style={{ marginTop: '16px', fontWeight: 600 }}>Loading booking...</p>
         </div>
       </div>
     );
@@ -248,53 +248,62 @@ export default function BookingDetailPage() {
   const b = detail?.booking || detail || {};
   const booking = b;
   const source_rfq = detail?.source_rfq || {
-    id: booking.rfq_id || 101,
-    rfq_number: booking.rfq_number || 'RFQ-2026-DEV-001',
-    customer_id: booking.customer_id || 101,
-    customer_name: booking.customer_name || 'Direct Commercial Shipper',
-    origin: booking.origin_port || 'Nhava Sheva (INNSA)',
-    destination: booking.destination_port || 'Rotterdam (NLRTM)',
+    id: booking.rfq_id,
+    rfq_number: booking.rfq_number || (booking.rfq_id ? `RFQ #${booking.rfq_id}` : ''),
+    customer_id: booking.customer_id,
+    customer_name: booking.customer_name || '',
+    origin: booking.origin_port || '',
+    destination: booking.destination_port || '',
   };
+  // Only what the booking actually carries: no guessed buy price or margin.
   const commercial_quote = detail?.commercial_quote || (booking.quote_sell_price ? {
-    id: booking.quote_id || 101,
-    quote_reference: booking.quotation_number || `QT-${booking.booking_number}`,
-    carrier_name: booking.carrier_name || 'Carrier',
-    buy_price: Math.round((booking.quote_sell_price || 2850) * 0.78),
-    sell_price: booking.quote_sell_price || 2850,
-    margin_amount: Math.round((booking.quote_sell_price || 2850) * 0.22),
-    margin_percent: 22.0,
-    currency: 'USD',
-    approved_by: 'Varun Kanade',
+    id: booking.quote_id,
+    quote_reference: booking.quote_reference || booking.quotation_number || '',
+    carrier_name: booking.carrier_name || '',
+    buy_price: null,
+    sell_price: booking.quote_sell_price,
+    margin_amount: null,
+    margin_percent: null,
+    currency: booking.currency || 'USD',
+    approved_by: null,
   } : null);
+  const hasBuy = commercial_quote?.buy_price != null && Number(commercial_quote.buy_price) > 0;
+  const quoteMargin = commercial_quote
+    ? (commercial_quote.margin_amount ?? (hasBuy ? Number(commercial_quote.sell_price || 0) - Number(commercial_quote.buy_price) : null))
+    : null;
+  const quoteMarginPct = commercial_quote
+    ? (commercial_quote.margin_percent ?? (quoteMargin != null && Number(commercial_quote.sell_price) > 0 ? (quoteMargin / Number(commercial_quote.sell_price)) * 100 : null))
+    : null;
+  const money = (v) => `${commercial_quote?.currency === 'USD' || !commercial_quote?.currency ? '$' : `${commercial_quote.currency} `}${Number(v || 0).toLocaleString()}`;
   const cargo_summary = detail?.cargo_summary || {
-    cargo_type: `${booking.container_count || 1}x40HC FCL`,
-    commodity: booking.cargo_summary || 'Commercial Containerized Cargo',
-    packaging_type: 'Standard Pallets',
-    total_weight_kg: 24000,
-    total_volume_cbm: 48,
+    cargo_type: '',
+    commodity: booking.cargo_summary || '',
+    packaging_type: '',
+    total_weight_kg: 0,
+    total_volume_cbm: 0,
   };
   const linked_shipment = detail?.linked_shipment || (booking.shipment_id ? {
     id: booking.shipment_id,
-    status: 'ACTIVE',
-    container_numbers: ['MSKU8842109', 'MSKU9934120'],
+    status: booking.shipment_status || '',
+    container_numbers: [],
   } : null);
-  const activity_events = detail?.activity_events || [
+  const activity_events = detail?.activity_events || (booking.created_at ? [
     {
       id: 1,
       type: 'BOOKING_CREATED',
-      title: 'Booking Created',
-      description: `Carrier booking ${booking.booking_number || ''} logged in system.`,
-      actor_name: 'Varun Kanade',
-      timestamp: booking.created_at || new Date().toISOString(),
+      title: 'Booking created',
+      description: `Booking ${booking.booking_number || ''} was created.`,
+      actor_name: '',
+      timestamp: booking.created_at,
     },
-  ];
+  ] : []);
   const allowed_actions = detail?.allowed_actions || ['CONFIRM', 'CANCEL', 'HANDOFF_SHIPMENT'];
 
   // Determine Lifecycle Stage Index (1 to 4)
   let activeStageStep = 3;
-  const bStatus = booking.status || 'CONFIRMED';
+  const bStatus = String(booking.status || '').toUpperCase();
   if (bStatus === 'DRAFT') activeStageStep = 2;
-  if (bStatus === 'REQUESTED' || bStatus === 'PENDING_CONFIRMATION') activeStageStep = 2;
+  if (bStatus !== 'CONFIRMED' && bStatus !== 'COMPLETED') activeStageStep = 2;
   if (bStatus === 'CONFIRMED' && !linked_shipment) activeStageStep = 3;
   if (linked_shipment || bStatus === 'COMPLETED') activeStageStep = 4;
 
@@ -307,7 +316,7 @@ export default function BookingDetailPage() {
           <div className="hero-breadcrumbs">
             <Link to="/dashboard">Dashboard</Link>
             <span className="breadcrumb-sep">/</span>
-            <Link to="/dashboard/bookings">Bookings Workspace</Link>
+            <Link to="/dashboard/bookings">Bookings</Link>
             <span className="breadcrumb-sep">/</span>
             <span className="breadcrumb-current">{booking.booking_number}</span>
           </div>
@@ -315,11 +324,11 @@ export default function BookingDetailPage() {
           <div className="hero-badge-cluster">
             <span className="hero-mode-pill">
               <Ship size={13} className="hero-mode-icon" />
-              <span>Ocean Freight • FCL</span>
+              <span>Ocean freight</span>
             </span>
-            <span className={`status-pill ${booking.status?.toLowerCase()}`}>
+            <span className={`status-pill ${formatMainStatus(booking.status).theme}`}>
               <span className="status-dot"></span>
-              {booking.status?.replace(/_/g, ' ')}
+              {formatMainStatus(booking.status).label}
             </span>
             {linked_shipment && (
               <Link
@@ -368,7 +377,7 @@ export default function BookingDetailPage() {
                 <div>
                   <span className="party-label">CUSTOMER</span>
                   <div className="party-val">
-                    <strong>{source_rfq.customer_name || 'Direct Commercial Shipper'}</strong>
+                    <strong>{source_rfq.customer_name || 'No customer linked'}</strong>
                   </div>
                 </div>
               </div>
@@ -383,7 +392,7 @@ export default function BookingDetailPage() {
               </div>
               <div className="route-node-text">
                 <span className="route-node-label">ORIGIN (POL)</span>
-                <strong className="route-node-name">{booking.origin_port || 'Nhava Sheva (INNSA)'}</strong>
+                <strong className="route-node-name">{booking.origin_port || 'Not set'}</strong>
                 <span className="route-node-sub">{booking.etd ? `ETD: ${new Date(booking.etd).toLocaleDateString()}` : 'Scheduled Departure'}</span>
               </div>
             </div>
@@ -392,7 +401,7 @@ export default function BookingDetailPage() {
               <div className="route-track-line">
                 <span className="track-pulse-dot"></span>
               </div>
-              <div className="route-vessel-badge" title="Direct Ocean Freight Route">
+              <div className="route-vessel-badge" title="Sea route">
                 <Ship size={13} />
                 <span>
                   {booking.etd && booking.eta
@@ -408,7 +417,7 @@ export default function BookingDetailPage() {
               </div>
               <div className="route-node-text">
                 <span className="route-node-label">DESTINATION (POD)</span>
-                <strong className="route-node-name">{booking.destination_port || 'Rotterdam (NLRTM)'}</strong>
+                <strong className="route-node-name">{booking.destination_port || 'Not set'}</strong>
                 <span className="route-node-sub">{booking.eta ? `ETA: ${new Date(booking.eta).toLocaleDateString()}` : 'Scheduled Arrival'}</span>
               </div>
             </div>
@@ -426,7 +435,7 @@ export default function BookingDetailPage() {
             ) : booking.carrier_booking_request_reference ? (
               <div className="carrier-stream-badge" style={{ background: '#fef3c7', color: '#92400e', borderColor: '#fcd34d' }}>
                 <Clock size={13} />
-                <span>Awaiting Carrier Intake (Req Ref: <strong>{booking.carrier_booking_request_reference}</strong>)</span>
+                <span>Carrier received the request (request no. <strong>{booking.carrier_booking_request_reference}</strong>)</span>
               </div>
             ) : booking.carrier_booking_status === 'SUBMISSION_UNKNOWN' ? (
               <div className="carrier-stream-badge" style={{ background: '#fee2e2', color: '#991b1b', borderColor: '#fca5a5' }}>
@@ -441,7 +450,7 @@ export default function BookingDetailPage() {
             ) : (
               <div className="carrier-stream-badge neutral">
                 <Zap size={13} />
-                <span>Carrier Direct DCSA API Ready (Not Submitted)</span>
+                <span>Not sent to the carrier yet</span>
               </div>
             )}
           </div>
@@ -493,7 +502,7 @@ export default function BookingDetailPage() {
                 style={{ background: '#b45309', color: '#ffffff', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 onClick={() => setIsResolveModalOpen(true)}
               >
-                <ShieldCheck size={14} /> Resolve Submission
+                <ShieldCheck size={14} /> Record carrier's answer
               </button>
             )}
 
@@ -547,7 +556,7 @@ export default function BookingDetailPage() {
 
             {booking.status === 'CONFIRMED' && !linked_shipment && (
               <button className="btn-detail-action shipment" onClick={handleOpenShipmentModal}>
-                <Ship size={14} /> Handoff to Shipment Execution
+                <Ship size={14} /> Create shipment
               </button>
             )}
 
@@ -580,7 +589,7 @@ export default function BookingDetailPage() {
         <div className="pipeline-header">
           <div className="pipeline-title">
             <Navigation size={14} className="pipeline-title-icon" />
-            <span>Operational Handoff Lifecycle</span>
+            <span>From request to shipment</span>
           </div>
           <span className="pipeline-status-counter">
             {activeStageStep === 4 ? 'All Stages Complete' : `Stage ${activeStageStep} of 4 Active`}
@@ -595,7 +604,7 @@ export default function BookingDetailPage() {
             </div>
             <div className="step-info">
               <span className="step-index">01 • RFQ</span>
-              <strong className="step-label">Commercial RFQ</strong>
+              <strong className="step-label">Customer request</strong>
               <span className="step-subtext">{source_rfq.rfq_number}</span>
             </div>
             <ChevronRight size={16} className="step-chevron" />
@@ -608,8 +617,8 @@ export default function BookingDetailPage() {
             </div>
             <div className="step-info">
               <span className="step-index">02 • QUOTE</span>
-              <strong className="step-label">Carrier Quote</strong>
-              <span className="step-subtext">{commercial_quote ? `${commercial_quote.carrier_name}` : 'Approved Tariff'}</span>
+              <strong className="step-label">Quote</strong>
+              <span className="step-subtext">{commercial_quote ? (commercial_quote.quote_reference || commercial_quote.carrier_name || 'Quote linked') : 'No quote linked'}</span>
             </div>
             <ChevronRight size={16} className="step-chevron" />
           </div>
@@ -620,9 +629,9 @@ export default function BookingDetailPage() {
               {activeStageStep > 3 ? <Check size={14} /> : '3'}
             </div>
             <div className="step-info">
-              <span className="step-index">03 • ALLOTMENT</span>
+              <span className="step-index">03 • SPACE</span>
               <strong className="step-label">Space Confirmed</strong>
-              <span className="step-subtext highlight">{booking.status}</span>
+              <span className="step-subtext highlight">{formatMainStatus(booking.status).label}</span>
             </div>
             <ChevronRight size={16} className="step-chevron" />
           </div>
@@ -633,9 +642,9 @@ export default function BookingDetailPage() {
               {activeStageStep === 4 ? <Check size={14} /> : '4'}
             </div>
             <div className="step-info">
-              <span className="step-index">04 • EXECUTION</span>
-              <strong className="step-label">Shipment Execution</strong>
-              <span className="step-subtext">{linked_shipment ? `Shipment #${linked_shipment.id}` : 'Pending Handoff'}</span>
+              <span className="step-index">04 • SHIPMENT</span>
+              <strong className="step-label">Shipment</strong>
+              <span className="step-subtext">{linked_shipment ? `Shipment #${linked_shipment.id}` : 'Not created yet'}</span>
             </div>
           </div>
         </div>
@@ -658,11 +667,9 @@ export default function BookingDetailPage() {
               </h3>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <span className="card-badge scac">
-                  SCAC: <strong>{booking.carrier_scac || 'MAEU'}</strong>
+                  SCAC: <strong>{booking.carrier_scac || 'Not set'}</strong>
                 </span>
-                <span className="card-badge standard">
-                  DCSA v2 Verified
-                </span>
+
               </div>
             </div>
 
@@ -674,12 +681,12 @@ export default function BookingDetailPage() {
                     {booking.carrier_booking_status === 'CONFIRMED' ? (
                       <>
                         <span className="live-indicator-dot"></span>
-                        <span>Carrier Direct API Confirmed</span>
+                        <span>Confirmed by the carrier</span>
                       </>
                     ) : booking.carrier_booking_status === 'AWAITING_CARRIER_INTAKE' ? (
                       <>
                         <Clock size={14} style={{ color: '#d97706' }} />
-                        <span style={{ color: '#b45309' }}>Awaiting Carrier Intake (Asynchronous)</span>
+                        <span style={{ color: '#b45309' }}>Carrier received it, not confirmed yet</span>
                       </>
                     ) : booking.carrier_booking_status === 'PENDING_CONFIRMATION' ? (
                       <>
@@ -730,7 +737,7 @@ export default function BookingDetailPage() {
                   {booking.carrier_booking_request_reference && (
                     <div className="edi-ref-row" style={{ marginTop: booking.carrier_booking_reference ? '6px' : '0' }}>
                       <div>
-                        <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 500 }}>Carrier Request Reference (Intake)</span>
+                        <span style={{ fontSize: '0.75rem', color: '#64748b', display: 'block', fontWeight: 500 }}>Carrier request number</span>
                         <span className="edi-ref-code" style={{ background: '#f1f5f9', color: '#334155' }}>{booking.carrier_booking_request_reference}</span>
                       </div>
                       <button
@@ -746,13 +753,13 @@ export default function BookingDetailPage() {
                   )}
 
                   <div className="edi-meta-row">
-                    <span>Internal Status: <strong>{booking.status || 'DRAFT'}</strong></span>
-                    <span>• Carrier Status: <strong>{booking.carrier_booking_status || 'NOT_SUBMITTED'}</strong></span>
+                    <span>Booking status: <strong>{booking.status || 'Not set'}</strong></span>
+                    <span>• Carrier status: <strong>{booking.carrier_booking_status || 'Not sent'}</strong></span>
                     {booking.carrier_amendment_status && (
                       <span>• Amendment Status: <strong>{booking.carrier_amendment_status}</strong></span>
                     )}
                     {booking.carrier_confirmation_reference && (
-                      <span>• Allotment: <strong>{booking.carrier_confirmation_reference}</strong></span>
+                      <span>• Confirmation no.: <strong>{booking.carrier_confirmation_reference}</strong></span>
                     )}
                     {booking.carrier_booked_at && (
                       <span>• Booked: {new Date(booking.carrier_booked_at).toLocaleDateString()}</span>
@@ -798,7 +805,7 @@ export default function BookingDetailPage() {
                   style={{ background: '#b45309', color: '#ffffff', fontSize: '0.8rem', padding: '8px 14px', whiteSpace: 'nowrap' }}
                   onClick={() => setIsResolveModalOpen(true)}
                 >
-                  <ShieldCheck size={13} /> Resolve Submission
+                  <ShieldCheck size={13} /> Record carrier's answer
                 </button>
               </div>
             )}
@@ -848,7 +855,7 @@ export default function BookingDetailPage() {
                 <div className="voyage-tile-icon"><Navigation size={16} /></div>
                 <div className="voyage-tile-body">
                   <span className="voyage-tile-label">Vessel Name</span>
-                  <strong className="voyage-tile-value">{booking.vessel_name || 'MAERSK MC-KINNEY MOLLER'}</strong>
+                  <strong className="voyage-tile-value">{booking.vessel_name || 'Not assigned yet'}</strong>
                 </div>
               </div>
 
@@ -896,7 +903,7 @@ export default function BookingDetailPage() {
                 <div className="voyage-tile full-width">
                   <div className="voyage-tile-icon highlight"><Package size={16} /></div>
                   <div className="voyage-tile-body">
-                    <span className="voyage-tile-label">Assigned Container Allotments</span>
+                    <span className="voyage-tile-label">Containers</span>
                     <div className="container-tag-list">
                       {linked_shipment.container_numbers && linked_shipment.container_numbers.length > 0 ? (
                         linked_shipment.container_numbers.map((c, i) => (
@@ -952,9 +959,11 @@ export default function BookingDetailPage() {
                 <Package size={18} className="card-title-icon" />
                 <span>Cargo & Consignment Summary</span>
               </h3>
-              <span className="card-badge cargo-type">
-                {cargo_summary.cargo_type}
-              </span>
+              {cargo_summary.cargo_type && (
+                <span className="card-badge cargo-type">
+                  {cargo_summary.cargo_type}
+                </span>
+              )}
             </div>
 
             {/* 4-Stat Visual Grid */}
@@ -963,8 +972,8 @@ export default function BookingDetailPage() {
                 <div className="cargo-stat-icon weight"><Scale size={18} /></div>
                 <div className="cargo-stat-content">
                   <span className="cargo-stat-label">TOTAL GROSS WEIGHT</span>
-                  <strong className="cargo-stat-val">{cargo_summary.total_weight_kg ? cargo_summary.total_weight_kg.toLocaleString() : '32,000'} kg</strong>
-                  <span className="cargo-stat-sub">Verified Gross Mass (VGM)</span>
+                  <strong className="cargo-stat-val">{cargo_summary.total_weight_kg ? `${cargo_summary.total_weight_kg.toLocaleString()} kg` : 'Not set'}</strong>
+                  <span className="cargo-stat-sub">From the RFQ's cargo lines</span>
                 </div>
               </div>
 
@@ -972,8 +981,8 @@ export default function BookingDetailPage() {
                 <div className="cargo-stat-icon volume"><Box size={18} /></div>
                 <div className="cargo-stat-content">
                   <span className="cargo-stat-label">TOTAL VOLUME</span>
-                  <strong className="cargo-stat-val">{cargo_summary.total_volume_cbm ? cargo_summary.total_volume_cbm.toLocaleString() : '56'} CBM</strong>
-                  <span className="cargo-stat-sub">Volumetric Capacity</span>
+                  <strong className="cargo-stat-val">{cargo_summary.total_volume_cbm ? `${cargo_summary.total_volume_cbm.toLocaleString()} CBM` : 'Not set'}</strong>
+                  <span className="cargo-stat-sub">From the RFQ's cargo lines</span>
                 </div>
               </div>
 
@@ -981,8 +990,8 @@ export default function BookingDetailPage() {
                 <div className="cargo-stat-icon packaging"><Truck size={18} /></div>
                 <div className="cargo-stat-content">
                   <span className="cargo-stat-label">PACKAGING TYPE</span>
-                  <strong className="cargo-stat-val">{cargo_summary.packaging_type}</strong>
-                  <span className="cargo-stat-sub">Export Secured Pallet Units</span>
+                  <strong className="cargo-stat-val">{cargo_summary.packaging_type || 'Not set'}</strong>
+                  <span className="cargo-stat-sub">As entered on the RFQ</span>
                 </div>
               </div>
 
@@ -990,7 +999,7 @@ export default function BookingDetailPage() {
                 <div className="cargo-stat-icon commodity"><FileText size={18} /></div>
                 <div className="cargo-stat-content">
                   <span className="cargo-stat-label">COMMODITY DESCRIPTION</span>
-                  <strong className="cargo-stat-val">{cargo_summary.commodity}</strong>
+                  <strong className="cargo-stat-val">{cargo_summary.commodity || 'Not set'}</strong>
                 </div>
               </div>
             </div>
@@ -1001,7 +1010,7 @@ export default function BookingDetailPage() {
             <div className="detail-card-header">
               <h3 className="detail-card-title">
                 <ExternalLink size={18} className="card-title-icon" />
-                <span>Commercial Upstream Quotation</span>
+                <span>Customer & quote</span>
               </h3>
               {commercial_quote?.margin_percent != null && (
                 <span className="margin-pill-vibrant">
@@ -1013,15 +1022,15 @@ export default function BookingDetailPage() {
             <div className="commercial-lineage-card">
               <div className="lineage-parties-row">
                 <div className="lineage-field">
-                  <span className="lineage-label">SOURCE COMMERCIAL RFQ</span>
+                  <span className="lineage-label">FROM RFQ</span>
                   <Link to={`/dashboard/rfqs/${source_rfq.id}`} className="lineage-link-val">
                     <span>{source_rfq.rfq_number}</span>
                     <ArrowUpRight size={13} />
                   </Link>
                 </div>
                 <div className="lineage-field">
-                  <span className="lineage-label">COMMERCIAL CLIENT</span>
-                  <strong className="lineage-client-val">{source_rfq.customer_name || 'Apex Global Logistics Corp'}</strong>
+                  <span className="lineage-label">CUSTOMER</span>
+                  <strong className="lineage-client-val">{source_rfq.customer_name || 'No customer linked'}</strong>
                 </div>
               </div>
 
@@ -1029,48 +1038,52 @@ export default function BookingDetailPage() {
                 <div className="commercial-financial-box">
                   <div className="quote-reference-header">
                     <span className="quote-ref-title">
-                      Selected Quote: <strong>{commercial_quote.quote_reference || `QT-${booking.booking_number}`}</strong>
+                      Selected quote: <strong>{commercial_quote.quote_reference || (commercial_quote.id ? `Quote #${commercial_quote.id}` : 'Not recorded')}</strong>
                     </span>
-                    <span className="quote-approved-tag">
-                      <CheckCheck size={13} /> Approved by {commercial_quote.approved_by || 'Varun Kanade'}
-                    </span>
+                    {commercial_quote.approved_by && (
+                      <span className="quote-approved-tag">
+                        <CheckCheck size={13} /> Approved by {commercial_quote.approved_by}
+                      </span>
+                    )}
                   </div>
 
                   {/* Financial Breakdown Grid */}
                   <div className="financial-trio-grid">
                     <div className="fin-metric-tile buy">
-                      <span className="fin-label">Carrier Buy Rate</span>
-                      <strong className="fin-val">${(commercial_quote.buy_price ?? 0).toLocaleString()}</strong>
-                      <span className="fin-cur">{commercial_quote.currency || 'USD'} Direct Buy</span>
+                      <span className="fin-label">Carrier buy rate</span>
+                      <strong className="fin-val">{hasBuy ? money(commercial_quote.buy_price) : 'Not recorded'}</strong>
+                      <span className="fin-cur">What the carrier charges</span>
                     </div>
 
                     <div className="fin-metric-tile sell">
-                      <span className="fin-label">Customer Sell Price</span>
-                      <strong className="fin-val">${(commercial_quote.sell_price ?? 0).toLocaleString()}</strong>
-                      <span className="fin-cur">{commercial_quote.currency || 'USD'} Quoted Sell</span>
+                      <span className="fin-label">Customer sell price</span>
+                      <strong className="fin-val">{money(commercial_quote.sell_price)}</strong>
+                      <span className="fin-cur">What the customer pays</span>
                     </div>
 
                     <div className="fin-metric-tile profit">
-                      <span className="fin-label">Net Profit Margin</span>
-                      <strong className="fin-val">+${(commercial_quote.margin_amount ?? Math.max(0, (commercial_quote.sell_price || 0) - (commercial_quote.buy_price || 0))).toLocaleString()}</strong>
-                      <span className="fin-cur">{(commercial_quote.margin_percent ?? 0).toFixed(1)}% Yield</span>
+                      <span className="fin-label">Your margin</span>
+                      <strong className="fin-val">{quoteMargin != null ? `${quoteMargin >= 0 ? '+' : '−'}${money(Math.abs(quoteMargin))}` : 'Not known'}</strong>
+                      <span className="fin-cur">{quoteMarginPct != null ? `${quoteMarginPct.toFixed(1)}% of the sell price` : 'Needs the buy rate'}</span>
                     </div>
                   </div>
 
-                  {/* Profit Margin Visual Ratio Bar */}
+                  {/* Profit Margin Visual Ratio Bar (only when the margin is known) */}
+                  {quoteMarginPct != null && (
                   <div className="margin-visual-wrapper">
                     <div className="margin-bar-track">
                       <div
                         className="margin-bar-fill"
-                        style={{ width: `${Math.min(100, Math.max(10, commercial_quote.margin_percent ?? 15))}%` }}
-                        title={`${(commercial_quote.margin_percent ?? 0).toFixed(1)}% Gross Margin`}
+                        style={{ width: `${Math.min(100, Math.max(2, quoteMarginPct))}%` }}
+                        title={`${quoteMarginPct.toFixed(1)}% margin`}
                       ></div>
                     </div>
                     <div className="margin-bar-labels">
-                      <span>Buy Cost: ${(commercial_quote.buy_price ?? 0).toLocaleString()} ({(100 - (commercial_quote.margin_percent ?? 0)).toFixed(1)}%)</span>
-                      <span className="profit-share">Profit: +${(commercial_quote.margin_amount ?? Math.max(0, (commercial_quote.sell_price || 0) - (commercial_quote.buy_price || 0))).toLocaleString()} ({(commercial_quote.margin_percent ?? 0).toFixed(1)}%)</span>
+                      <span>Buy cost: {hasBuy ? money(commercial_quote.buy_price) : 'Not recorded'} ({(100 - quoteMarginPct).toFixed(1)}%)</span>
+                      <span className="profit-share">Margin: {money(quoteMargin)} ({quoteMarginPct.toFixed(1)}%)</span>
                     </div>
                   </div>
+                  )}
                 </div>
               ) : (
                 <p style={{ fontSize: '0.85rem', color: '#94a3b8', fontStyle: 'italic', marginTop: '12px' }}>
@@ -1085,7 +1098,7 @@ export default function BookingDetailPage() {
             <div className="detail-card-header">
               <h3 className="detail-card-title">
                 <Clock size={18} className="card-title-icon" />
-                <span>Operational Audit & Activity Timeline</span>
+                <span>Activity</span>
               </h3>
               <span className="card-badge count">
                 {activity_events?.length || 0} Events
@@ -1123,7 +1136,7 @@ export default function BookingDetailPage() {
                           </p>
                           <div className="timeline-event-actor">
                             <span>Actor:</span>
-                            <strong>{evt.actor_name || 'Operations Coordinator'}</strong>
+                            <strong>{evt.actor_name || 'System'}</strong>
                           </div>
                         </div>
                       </div>
@@ -1179,7 +1192,7 @@ export default function BookingDetailPage() {
             <form onSubmit={handleStatusSubmit}>
               <div className="modal-body">
                 <p style={{ fontSize: '0.88rem', color: '#475569', margin: '0 0 16px 0' }}>
-                  Are you sure you want to transition booking <strong>{booking.booking_number}</strong> from <strong>{booking.status}</strong> to <strong>{targetStatus}</strong>?
+                  Are you sure you want to transition booking <strong>{booking.booking_number}</strong> from <strong>{formatMainStatus(booking.status).label}</strong> to <strong>{formatMainStatus(targetStatus).label}</strong>?
                 </p>
 
                 <div className="form-group">
@@ -1217,7 +1230,7 @@ export default function BookingDetailPage() {
         <div className="modal-overlay" onClick={() => setShipmentModalOpen(false)}>
           <div className="modal-card" style={{ maxWidth: '520px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="modal-title">Initiate Shipment Execution</h3>
+              <h3 className="modal-title">Create shipment</h3>
               <button className="btn-close-modal" onClick={() => setShipmentModalOpen(false)}>✕</button>
             </div>
 
@@ -1241,7 +1254,7 @@ export default function BookingDetailPage() {
                 </div>
 
                 <div className="form-group">
-                  <label className="form-label">Handoff Instructions / Notes</label>
+                  <label className="form-label">Notes for the operations team</label>
                   <textarea
                     className="form-textarea"
                     rows="2"
@@ -1297,9 +1310,9 @@ export default function BookingDetailPage() {
                   <div className="carrier-usecase-header">
                     <div className="carrier-usecase-tag">
                       <Info size={14} />
-                      <span>Why Direct Carrier API Booking is Required</span>
+                      <span>Why send it straight to the carrier</span>
                     </div>
-                    <span className="carrier-standard-badge">DCSA v2 / EDI Standard</span>
+                    <span className="carrier-standard-badge">Direct connection</span>
                   </div>
                   <p className="carrier-usecase-text">
                     Direct integration with shipping line booking engines connects your commercial quotation directly to the carrier's space management systems. It secures confirmed slot allocations, eliminates manual booking email delays, locks negotiated contract/spot tariffs to prevent invoice discrepancies, and automatically triggers end-to-end container tracking milestones.
@@ -1310,8 +1323,8 @@ export default function BookingDetailPage() {
                         <CheckCircle2 size={16} />
                       </div>
                       <div>
-                        <strong>Instant Space Lock</strong>
-                        <span>Authoritative allotment on scheduled vessel voyages</span>
+                        <strong>No re-typing</strong>
+                        <span>The request goes to the carrier as entered here, not by email or portal</span>
                       </div>
                     </div>
                     <div className="carrier-usecase-item">
@@ -1319,8 +1332,8 @@ export default function BookingDetailPage() {
                         <Lock size={16} />
                       </div>
                       <div>
-                        <strong>Tariff & Rate Protection</strong>
-                        <span>Locks quoted prices against spot rate surges</span>
+                        <strong>Answer comes back here</strong>
+                        <span>The carrier's confirmation or rejection updates this booking</span>
                       </div>
                     </div>
                     <div className="carrier-usecase-item">
@@ -1328,8 +1341,8 @@ export default function BookingDetailPage() {
                         <RefreshCw size={16} />
                       </div>
                       <div>
-                        <strong>Automated Telemetry</strong>
-                        <span>Auto-provisions container milestones upon confirmation</span>
+                        <strong>Tracking can start itself</strong>
+                        <span>Container updates can begin once the carrier confirms</span>
                       </div>
                     </div>
                   </div>
@@ -1381,7 +1394,7 @@ export default function BookingDetailPage() {
                   <div className="carrier-specs-row">
                     <div className="carrier-spec-col">
                       <span className="spec-label">EQUIPMENT & PACKAGING</span>
-                      <strong className="spec-val">{cargo_summary?.packaging_type || '1x 40HC High Cube Dry'}</strong>
+                      <strong className="spec-val">{cargo_summary?.packaging_type || 'Not set'}</strong>
                     </div>
                     <div className="carrier-spec-col">
                       <span className="spec-label">GROSS WEIGHT / VOLUME</span>
@@ -1450,7 +1463,7 @@ export default function BookingDetailPage() {
                         onChange={(e) => setAutoProvisionTracking(e.target.checked)}
                       />
                       <span>
-                        <strong>Auto-Provision Real-Time Tracking Telemetry:</strong> Automatically stream live milestone events (Gate-in, Vessel Departure, Transshipment, Discharge) into LogisticsHQ once confirmed.
+                        <strong>Start tracking automatically:</strong> once the carrier confirms, show container updates here (gate-in, departure, transshipment, discharge).
                       </span>
                     </label>
                   </div>
@@ -1459,7 +1472,7 @@ export default function BookingDetailPage() {
                 {/* 4. TRUST & SECURITY PROTOCOL */}
                 <div className="carrier-protocol-footer">
                   <Lock size={12} />
-                  <span>DCSA v2 / EDI Standard Protocol • Idempotent Reservation • Zero Rate Leakage Guarantee</span>
+                  <span>Sending the same request twice won't create a second booking.</span>
                 </div>
               </div>
 
@@ -1529,7 +1542,7 @@ export default function BookingDetailPage() {
               <div className="carrier-book-modal-body">
                 <div className="carrier-usecase-banner" style={{ background: '#fffbeb', borderColor: '#fde68a' }}>
                   <p style={{ margin: 0, fontSize: '0.85rem', color: '#92400e' }}>
-                    <strong>Mandatory Operational Protocol:</strong> Due to a network timeout during dispatch, LogisticsHQ cannot determine if the carrier ingested this booking. MSC does not support API lookup by channel reference. An operator must check the MSC portal or contact MSC support before resolving.
+                    <strong>Please check first:</strong> the connection timed out while sending, so we can't tell if the carrier received this booking, and MSC doesn't let us look it up automatically. Check the MSC website or call MSC before you choose below, so you don't book the space twice.
                   </p>
                 </div>
 

@@ -113,10 +113,10 @@ describe('BookingsPage Component', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/\+ Create Booking/i)).toBeInTheDocument();
+      expect(screen.getByText('Create booking')).toBeInTheDocument();
     });
 
-    fireEvent.click(screen.getByText(/\+ Create Booking/i));
+    fireEvent.click(screen.getByText('Create booking'));
 
     await waitFor(() => {
       expect(screen.getByText(/Select Eligible RFQ with Approved Quote/i)).toBeInTheDocument();

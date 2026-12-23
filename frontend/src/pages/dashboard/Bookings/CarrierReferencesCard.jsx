@@ -20,11 +20,11 @@ export default function CarrierReferencesCard({ booking }) {
           <FileCode size={18} className="card-header-icon" />
           <h3 className="card-title">Carrier References & Identification</h3>
         </div>
-        <span className="card-subtitle-pill">Segregated Reference Hierarchy</span>
+        <span className="card-subtitle-pill">Which number to use</span>
       </div>
 
       <p className="card-desc">
-        Internal LogisticsHQ operational identifiers are kept strictly segregated from carrier-assigned booking numbers. Only confirmed carrier references should be communicated to port terminals.
+        Your own booking number stays separate from the carrier's. Give terminals and truckers only the carrier's confirmed booking number.
       </p>
 
       <div className="references-grid">
@@ -59,7 +59,7 @@ export default function CarrierReferencesCard({ booking }) {
               </span>
             )}
           </div>
-          <span className="ref-help-text">Authoritative ocean liner reference for terminal delivery & container pickup.</span>
+          <span className="ref-help-text">Use this number for container pickup and terminal delivery.</span>
         </div>
 
         {/* Carrier Request Reference */}
@@ -68,7 +68,7 @@ export default function CarrierReferencesCard({ booking }) {
             <span className="ref-label">CARRIER REQUEST REFERENCE (INTAKE)</span>
             {booking.carrier_booking_request_reference && (
               <span className="intake-pill">
-                <Clock size={12} /> DCSA Intake
+                <Clock size={12} /> Request number
               </span>
             )}
           </div>
@@ -90,14 +90,14 @@ export default function CarrierReferencesCard({ booking }) {
               <span className="ref-empty-sub">Not issued or not applicable</span>
             )}
           </div>
-          <span className="ref-help-text">UUID/Reference assigned by carrier upon initial async submission (HTTP 202).</span>
+          <span className="ref-help-text">The number the carrier gave when it received your request, before confirming.</span>
         </div>
 
         {/* Internal LogisticsHQ Booking Reference */}
         <div className="reference-item">
           <div className="ref-label-row">
             <span className="ref-label">LOGISTICSHQ INTERNAL BOOKING REF</span>
-            <span className="internal-pill">Internal Workspace</span>
+            <span className="internal-pill">Yours</span>
           </div>
           <div className="ref-value-row">
             <strong className="ref-code">{booking.booking_number}</strong>
@@ -123,7 +123,7 @@ export default function CarrierReferencesCard({ booking }) {
           <div className="ref-value-row">
             <strong className="ref-carrier-name">{booking.carrier_name || 'MSC Mediterranean Shipping'}</strong>
           </div>
-          <span className="ref-help-text">Standard Carrier Alpha Code used for DCSA API routing.</span>
+          <span className="ref-help-text">The carrier's standard 4-letter code.</span>
         </div>
       </div>
     </div>

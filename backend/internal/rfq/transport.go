@@ -3,12 +3,14 @@ package rfq
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
 
+	carrierService "github.com/freel/backend/internal/carrier/service"
 	"github.com/freel/backend/internal/rfq/spec"
 	"github.com/freel/backend/internal/svcerror"
 	"github.com/go-chi/chi/v5"
@@ -986,6 +988,19 @@ func encodeAPIResponse(_ context.Context, w http.ResponseWriter, response interf
 func encodeErrorResponse(_ context.Context, err error, w http.ResponseWriter) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 
+	// A carrier that doesn't offer a feature (e.g. document download) is an
+	// expected answer, not a server failure.
+	if isCarrierCapabilityUnsupported(err) {
+		w.WriteHeader(http.StatusUnprocessableEntity)
+		json.NewEncoder(w).Encode(map[string]interface{}{
+			"error": map[string]interface{}{
+				"code":    "UNSUPPORTED_OPERATION",
+				"message": "This carrier does not offer this feature through its connection yet.",
+			},
+		})
+		return
+	}
+
 	if svcErr, ok := err.(*svcerror.ServiceError); ok {
 		switch svcErr.Code {
 		case svcerror.ErrInvalidArgument:
@@ -1013,4 +1028,16 @@ func encodeErrorResponse(_ context.Context, err error, w http.ResponseWriter) {
 			"message": err.Error(),
 		},
 	})
+}
+
+func isCarrierCapabilityUnsupported(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, carrierService.ErrCapabilityNotSupported) || errors.Is(err, carrierService.ErrCapabilityDisabled) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, carrierService.ErrCapabilityNotSupported.Error()) ||
+		strings.Contains(msg, carrierService.ErrCapabilityDisabled.Error())
 }

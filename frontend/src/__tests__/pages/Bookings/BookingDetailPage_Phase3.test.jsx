@@ -96,7 +96,7 @@ describe('BookingDetailPage Phase 3 Frontend Alignment', () => {
     });
 
     expect(screen.getByText('Confirmed Booking Reference')).toBeInTheDocument();
-    expect(screen.getByText('Carrier Request Reference (Intake)')).toBeInTheDocument();
+    expect(screen.getByText('Carrier request number')).toBeInTheDocument();
   });
 
   it('Test 21: Empty carrier status does not display CONFIRMED', async () => {
@@ -112,8 +112,8 @@ describe('BookingDetailPage Phase 3 Frontend Alignment', () => {
     });
 
     // The hero should indicate Not Submitted, and should NOT claim CONFIRMED
-    expect(screen.getByText(/Carrier Direct DCSA API Ready \(Not Submitted\)/i)).toBeInTheDocument();
-    expect(screen.queryByText(/Carrier Status: CONFIRMED/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Not sent to the carrier yet/i).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Carrier status: CONFIRMED/i)).not.toBeInTheDocument();
   });
 
   it('Test 22: Submission button is guarded appropriately and SUBMISSION_UNKNOWN requires resolution', async () => {
@@ -145,6 +145,6 @@ describe('BookingDetailPage Phase 3 Frontend Alignment', () => {
 
     expect(screen.getByText(/Submission outcome unknown\. MSC may have received this booking, but LogisticsHQ did not receive the response/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Book with Carrier \(Direct API\)/i })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: /Resolve Submission/i }).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByRole('button', { name: /Record carrier's answer/i }).length).toBeGreaterThanOrEqual(1);
   });
 });

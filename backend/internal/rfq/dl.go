@@ -21,7 +21,7 @@ type Datalayer interface {
 	UpdateStage(ctx context.Context, orgID, rfqID int32, stage string) error
 	UpdateAgentStatus(ctx context.Context, orgID, rfqID int32, status string) error
 	ConvertLead(ctx context.Context, orgID int32, leadID int64) error
-	
+
 	// Items & Quotes
 	CreateRFQItem(ctx context.Context, item *spec.RFQItem) error
 	CreateQuote(ctx context.Context, quote *spec.Quote) error
@@ -76,8 +76,6 @@ type Datalayer interface {
 	FindBookingsByCarrierReference(ctx context.Context, orgID int32, carrierBookingRef, carrierBookingRequestRef, bookingChannelRef string) ([]spec.RFQBooking, error)
 	ApplyCarrierWebhookBookingUpdate(ctx context.Context, orgID int32, bookingID int64, carrierRef *string, carrierStatus, amendmentStatus, cancellationStatus *string, internalStatus, activityAction, activityDetail, actor string) error
 }
-
-
 
 type dataLayer struct {
 	db *sqlx.DB
@@ -166,13 +164,13 @@ func (d *dataLayer) GetRFQByID(ctx context.Context, orgID, rfqID int32) (*spec.R
 	if err != nil {
 		return nil, err
 	}
-	
+
 	// Load items
 	_ = d.db.SelectContext(ctx, &rfq.Items, `SELECT * FROM rfq_items WHERE rfq_id = ? ORDER BY id ASC`, rfq.ID)
 	if rfq.Items == nil {
 		rfq.Items = []spec.RFQItem{}
 	}
-	
+
 	// Load quotes
 	_ = d.db.SelectContext(ctx, &rfq.Quotes, `SELECT * FROM rfq_quotes WHERE rfq_id = ? ORDER BY created_at ASC`, rfq.ID)
 	if rfq.Quotes == nil {
@@ -189,7 +187,6 @@ func (d *dataLayer) GetRFQByID(ctx context.Context, orgID, rfqID int32) (*spec.R
 
 	return &rfq, nil
 }
-
 
 func (d *dataLayer) GetRFQByLeadID(ctx context.Context, orgID int32, leadID int64) (*spec.RFQ, error) {
 	var rfq spec.RFQ
@@ -316,7 +313,7 @@ func (d *dataLayer) CreateRFQItem(ctx context.Context, item *spec.RFQItem) error
 	`
 	item.CreatedAt = time.Now()
 	item.UpdatedAt = time.Now()
-	
+
 	res, err := d.db.ExecContext(ctx, query, item.RFQID, item.Description, item.Quantity, item.WeightKG, item.VolumeCBM)
 	if err != nil {
 		return err
@@ -339,7 +336,7 @@ func (d *dataLayer) CreateQuote(ctx context.Context, quote *spec.Quote) error {
 	if quote.Status == "" {
 		quote.Status = "DRAFT"
 	}
-	
+
 	res, err := d.db.ExecContext(ctx, query,
 		quote.RFQID, quote.CarrierName, quote.TransitTimeDays, quote.BuyPrice, quote.SellPrice,
 		quote.IsRecommended, quote.ReliabilityScore, quote.HistoricalSuccessRate, quote.AiReasoning, quote.Status,
@@ -643,7 +640,6 @@ func (d *dataLayer) DeleteRFQQuote(ctx context.Context, orgID, rfqID int32, quot
 	}
 	return nil
 }
-
 
 func (d *dataLayer) CreateAITask(ctx context.Context, orgID int64, entityType string, entityID string, taskType string, payload map[string]interface{}) error {
 	payloadJSON, err := json.Marshal(payload)
@@ -1136,25 +1132,25 @@ func (d *dataLayer) GetRFQShipments(ctx context.Context, orgID, rfqID int32) ([]
 		}
 
 		result = append(result, spec.RFQShipment{
-			ID:               s.ID,
-			OrgID:            s.OrgID,
-			RFQID:            s.RFQID,
-			QuoteID:          s.QuoteID,
-			BookingID:        s.BookingID,
-			BookingNumber:    s.BookingNumber,
-			CarrierSCAC:      s.CarrierSCAC,
-			CarrierName:      cName,
-			Status:           s.Status,
-			OriginPort:       s.OriginPort,
-			DestinationPort:  s.DestinationPort,
-			VesselName:       s.VesselName,
-			VoyageNumber:     s.VoyageNumber,
-			ContainerNumbers: containers,
-			ETD:              s.ETD,
-			ETA:              s.ETA,
-			CurrentMilestone: milestone,
-			CreatedAt:        s.CreatedAt,
-			UpdatedAt:        s.UpdatedAt,
+			ID:                    s.ID,
+			OrgID:                 s.OrgID,
+			RFQID:                 s.RFQID,
+			QuoteID:               s.QuoteID,
+			BookingID:             s.BookingID,
+			BookingNumber:         s.BookingNumber,
+			CarrierSCAC:           s.CarrierSCAC,
+			CarrierName:           cName,
+			Status:                s.Status,
+			OriginPort:            s.OriginPort,
+			DestinationPort:       s.DestinationPort,
+			VesselName:            s.VesselName,
+			VoyageNumber:          s.VoyageNumber,
+			ContainerNumbers:      containers,
+			ETD:                   s.ETD,
+			ETA:                   s.ETA,
+			CurrentMilestone:      milestone,
+			CreatedAt:             s.CreatedAt,
+			UpdatedAt:             s.UpdatedAt,
 			ActiveExceptionsCount: s.ActiveExceptionsCount,
 		})
 	}
@@ -1169,9 +1165,13 @@ func (d *dataLayer) GetRFQShipments(ctx context.Context, orgID, rfqID int32) ([]
 func (d *dataLayer) GetBookingsWorkspace(ctx context.Context, orgID int32, filter spec.BookingListFilter) ([]spec.BookingWorkspaceItem, spec.BookingKPIs, int, error) {
 	// 1. Calculate live KPIs for the organization
 	var kpis spec.BookingKPIs
+	attentionIn := sqlStringList(spec.BookingAttentionStatuses)
+	notWaitingIn := sqlStringList(append(append([]string{}, spec.BookingSettledStatuses...), spec.BookingAttentionStatuses...))
 	kpiQuery := `
 		SELECT 
 			COUNT(*) AS total_bookings,
+			COUNT(CASE WHEN status IN (` + attentionIn + `) THEN 1 END) AS needs_attention,
+			COUNT(CASE WHEN COALESCE(status, '') NOT IN (` + notWaitingIn + `) THEN 1 END) AS waiting_on_carrier,
 			COUNT(CASE WHEN status = 'DRAFT' THEN 1 END) AS draft,
 			COUNT(CASE WHEN status = 'REQUESTED' THEN 1 END) AS requested,
 			COUNT(CASE WHEN status = 'PENDING_CONFIRMATION' THEN 1 END) AS pending_confirmation,
@@ -1182,7 +1182,9 @@ func (d *dataLayer) GetBookingsWorkspace(ctx context.Context, orgID int32, filte
 		FROM bookings
 		WHERE org_id = ?
 	`
-	_ = d.db.GetContext(ctx, &kpis, kpiQuery, orgID)
+	if err := d.db.GetContext(ctx, &kpis, kpiQuery, orgID); err != nil {
+		return nil, kpis, 0, err
+	}
 
 	// 2. Build filtered list query
 	baseQuery := `
@@ -1196,9 +1198,14 @@ func (d *dataLayer) GetBookingsWorkspace(ctx context.Context, orgID int32, filte
 	args := []interface{}{orgID}
 
 	if filter.Status != nil && *filter.Status != "" && *filter.Status != "ALL" {
-		if *filter.Status == "PENDING_ACTION" {
-			baseQuery += " AND b.status IN ('REQUESTED', 'PENDING_CONFIRMATION')"
-		} else {
+		switch *filter.Status {
+		case "WAITING", "PENDING_ACTION":
+			baseQuery += " AND COALESCE(b.status, '') NOT IN (" + notWaitingIn + ")"
+		case "ATTENTION":
+			baseQuery += " AND b.status IN (" + attentionIn + ")"
+		case "DEPARTING_SOON":
+			baseQuery += " AND b.status = 'CONFIRMED' AND b.etd IS NOT NULL AND b.etd >= NOW() AND b.etd <= DATE_ADD(NOW(), INTERVAL 7 DAY)"
+		default:
 			baseQuery += " AND b.status = ?"
 			args = append(args, *filter.Status)
 		}
@@ -1234,9 +1241,13 @@ func (d *dataLayer) GetBookingsWorkspace(ctx context.Context, orgID int32, filte
 			b.origin_port LIKE ? OR
 			b.destination_port LIKE ? OR
 			b.vessel_name LIKE ? OR
-			b.voyage_number LIKE ?
+			b.voyage_number LIKE ? OR
+			b.carrier_booking_reference LIKE ? OR
+			b.carrier_confirmation_reference LIKE ?
 		)`
-		args = append(args, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern)
+		for i := 0; i < 10; i++ {
+			args = append(args, searchPattern)
+		}
 	}
 
 	// Count total filtered items
@@ -1284,7 +1295,7 @@ func (d *dataLayer) GetBookingsWorkspace(ctx context.Context, orgID int32, filte
 	selectQuery := `
 		SELECT 
 			b.id, b.org_id, b.rfq_id, COALESCE(r.rfq_number, CONCAT('RFQ-', b.rfq_id)) AS rfq_number,
-			r.customer_id, COALESCE(NULLIF(c.name, ''), 'Direct Commercial Shipper') AS customer_name,
+			r.customer_id, COALESCE(c.name, '') AS customer_name,
 			b.quote_id, q.quote_reference, q.sell_price AS quote_sell_price,
 			COALESCE(q.currency, 'USD') AS currency,
 			b.booking_number, b.carrier_id, b.carrier_name, b.carrier_scac,
@@ -1712,7 +1723,7 @@ func (d *dataLayer) GetBookingWorkspaceDetail(ctx context.Context, orgID int32, 
 	// 2. Fetch Source RFQ
 	var sourceRFQ spec.BookingDetailSourceRFQ
 	rfqQuery := `
-		SELECT r.id, r.rfq_number, r.lead_id, r.customer_id, COALESCE(NULLIF(c.name, ''), 'Direct Commercial Shipper') AS customer_name,
+		SELECT r.id, r.rfq_number, r.lead_id, r.customer_id, COALESCE(c.name, '') AS customer_name,
 		       COALESCE(r.origin, '') AS origin_port, COALESCE(r.destination, '') AS destination_port, r.status, r.stage, r.created_at
 		FROM rfqs r
 		LEFT JOIN customers c ON r.customer_id = c.id AND c.org_id = r.org_id
@@ -1777,7 +1788,7 @@ func (d *dataLayer) GetBookingWorkspaceDetail(ctx context.Context, orgID int32, 
 			COALESCE(COUNT(*), 0) AS items_count,
 			COALESCE(SUM(weight_kg), 0) AS total_weight_kg,
 			COALESCE(SUM(volume_cbm), 0) AS total_volume_cbm,
-			COALESCE(MAX(description), 'General Cargo') AS commodity
+			COALESCE(MAX(NULLIF(description, '')), '') AS commodity
 		FROM rfq_items
 		WHERE rfq_id = ?
 	`
@@ -1792,9 +1803,9 @@ func (d *dataLayer) GetBookingWorkspaceDetail(ctx context.Context, orgID int32, 
 			ItemsCount:     cRow.ItemsCount,
 			TotalWeightKg:  cRow.TotalWeightKg,
 			TotalVolumeCbm: cRow.TotalVolumeCbm,
-			CargoType:      "FCL Ocean Freight",
-			Commodity:      cRow.Commodity,
-			PackagingType:  "Standard Export Packaging",
+			// The RFQ data has no cargo type or packaging fields; leave them
+			// empty rather than show values nobody entered.
+			Commodity: cRow.Commodity,
 		}
 	}
 
@@ -1820,14 +1831,17 @@ func (d *dataLayer) GetBookingWorkspaceDetail(ctx context.Context, orgID int32, 
 		CreatedAt   time.Time `db:"created_at"`
 	}
 	actQuery := `
-		SELECT id, entity_type, entity_id, action, description, 'Operations Coordinator' AS actor, created_at
-		FROM activities
-		WHERE org_id = ? AND (
-			(entity_type = 'BOOKING' AND entity_id = ?) OR
-			(entity_type = 'RFQ' AND entity_id = ?) OR
-			(entity_type = 'SHIPMENT' AND entity_id IN (SELECT id FROM shipments WHERE booking_id = ?))
+		SELECT a.id, a.entity_type, a.entity_id, a.action, a.description,
+		       COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), 'System') AS actor,
+		       a.created_at
+		FROM activities a
+		LEFT JOIN users u ON u.id = a.user_id
+		WHERE a.org_id = ? AND (
+			(a.entity_type = 'BOOKING' AND a.entity_id = ?) OR
+			(a.entity_type = 'RFQ' AND a.entity_id = ?) OR
+			(a.entity_type = 'SHIPMENT' AND a.entity_id IN (SELECT id FROM shipments WHERE booking_id = ? AND org_id = a.org_id))
 		)
-		ORDER BY created_at DESC
+		ORDER BY a.created_at DESC
 		LIMIT 20
 	`
 	_ = d.db.SelectContext(ctx, &rawActs, actQuery, orgID, booking.ID, booking.RFQID, booking.ID)
@@ -1879,7 +1893,7 @@ func (d *dataLayer) GetEligibleRFQsForBooking(ctx context.Context, orgID int32) 
 	query := `
 		SELECT 
 			r.id AS rfq_id, COALESCE(r.rfq_number, CONCAT('RFQ-', r.id)) AS rfq_number,
-			r.customer_id, COALESCE(NULLIF(c.name, ''), 'Direct Commercial Shipper') AS customer_name,
+			r.customer_id, COALESCE(c.name, '') AS customer_name,
 			COALESCE(r.origin, '') AS origin_port, COALESCE(r.destination, '') AS destination_port, r.target_date,
 			q.id AS approved_quote_id, q.quote_reference, q.carrier_name, q.carrier_id AS carrier_scac,
 			COALESCE(q.currency, 'USD') AS currency, q.sell_price, q.buy_price, q.transit_time_days,
@@ -2056,5 +2070,12 @@ func (d *dataLayer) CreateShipmentFromBookingTx(ctx context.Context, orgID int32
 	}, nil
 }
 
-
-
+// sqlStringList renders fixed, code-defined values as a quoted SQL list.
+// Only use it with constants, never with user input.
+func sqlStringList(values []string) string {
+	quoted := make([]string, len(values))
+	for i, v := range values {
+		quoted[i] = "'" + strings.ReplaceAll(v, "'", "''") + "'"
+	}
+	return strings.Join(quoted, ", ")
+}

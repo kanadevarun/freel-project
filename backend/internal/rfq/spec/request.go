@@ -284,6 +284,15 @@ type GetShipmentHandoffRequest struct {
 // Task 15: Dedicated Booking Operations Workspace Requests
 // ──────────────────────────────────────────────────────────────────────────────
 
+// Booking statuses that need someone to act: the carrier submission may not
+// have gone through, or the carrier said no.
+var BookingAttentionStatuses = []string{"SUBMISSION_UNKNOWN", "AMBIGUOUS_TIMEOUT", "FAILED", "REJECTED", "DECLINED"}
+
+// Booking statuses that are settled. Anything not here and not in
+// BookingAttentionStatuses is waiting on the carrier (REQUESTED, SUBMITTING,
+// PENDING_CARRIER, PENDING_CONFIRMATION, AWAITING_CARRIER_INTAKE, ...).
+var BookingSettledStatuses = []string{"DRAFT", "CONFIRMED", "COMPLETED", "CANCELLED"}
+
 type BookingListFilter struct {
 	OrgID           int32      `json:"-"`
 	Status          *string    `json:"status,omitempty"`

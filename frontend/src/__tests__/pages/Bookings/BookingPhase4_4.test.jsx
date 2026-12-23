@@ -101,9 +101,9 @@ describe('Phase 4.4 — Complete Frontend Integration for MSC DCSA Booking Lifec
 
   // ── 1. Status Formatters & Multi-Dimensional Taxonomy ──
   it('Test 1: Status formatters accurately represent human-friendly text and themes', () => {
-    expect(formatMainStatus('CONFIRMED').label).toBe('Confirmed Space');
-    expect(formatMainStatus('PENDING_CONFIRMATION').label).toBe('Pending Carrier Space');
-    expect(formatMainStatus('CANCELLED').label).toBe('Booking Cancelled');
+    expect(formatMainStatus('CONFIRMED').label).toBe('Confirmed');
+    expect(formatMainStatus('PENDING_CONFIRMATION').label).toBe('Waiting on carrier');
+    expect(formatMainStatus('CANCELLED').label).toBe('Cancelled');
 
     expect(formatCarrierStatus('AWAITING_CARRIER_INTAKE').label).toBe('Awaiting Carrier Intake');
     expect(formatCarrierStatus('SUBMISSION_UNKNOWN').label).toBe('Submission Outcome Unknown');
@@ -166,7 +166,7 @@ describe('Phase 4.4 — Complete Frontend Integration for MSC DCSA Booking Lifec
     });
 
     // Independent status pills rendered
-    expect(screen.getAllByText('Confirmed Space').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Confirmed').length).toBeGreaterThan(0);
     expect(screen.getByText('Amendment Confirmed')).toBeInTheDocument();
     expect(screen.getByText('Cancellation Declined')).toBeInTheDocument();
   });
@@ -186,8 +186,8 @@ describe('Phase 4.4 — Complete Frontend Integration for MSC DCSA Booking Lifec
       expect(screen.getByRole('heading', { name: 'BKG-18133-9001' })).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Independent Carrier Booking Lifecycle Dimensions')).toBeInTheDocument();
-    expect(screen.getByTestId('dimension-main-status')).toHaveTextContent('Confirmed Space');
+    expect(screen.getByText('Where this booking stands')).toBeInTheDocument();
+    expect(screen.getByTestId('dimension-main-status')).toHaveTextContent('Confirmed');
     expect(screen.getByTestId('dimension-carrier-status')).toHaveTextContent('Carrier Space Confirmed');
     expect(screen.getByTestId('dimension-amendment-status')).toHaveTextContent('Amendment Intake Acknowledged');
     expect(screen.getByTestId('dimension-cancellation-status')).toHaveTextContent('Cancellation Declined');
@@ -209,10 +209,10 @@ describe('Phase 4.4 — Complete Frontend Integration for MSC DCSA Booking Lifec
     expect(screen.getByTestId('confirmed-reference-block')).toHaveTextContent('Confirmed by Carrier');
 
     expect(screen.getByTestId('request-reference-block')).toHaveTextContent('REQ-INTAKE-UUID-1234');
-    expect(screen.getByTestId('request-reference-block')).toHaveTextContent('DCSA Intake');
+    expect(screen.getByTestId('request-reference-block')).toHaveTextContent('Request number');
 
     expect(screen.getByText('BKG-INTERNAL-001')).toBeInTheDocument();
-    expect(screen.getByText('Internal Workspace')).toBeInTheDocument();
+    expect(screen.getByText('Yours')).toBeInTheDocument();
   });
 
   // ── 5. Amend Carrier Booking Action & Modal ──
@@ -395,6 +395,6 @@ describe('Phase 4.4 — Complete Frontend Integration for MSC DCSA Booking Lifec
       expect(screen.getAllByText(/Submission Outcome Unknown/i).length).toBeGreaterThan(0);
     });
 
-    expect(screen.getAllByRole('button', { name: /Resolve Submission/i }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: /Record carrier's answer/i }).length).toBeGreaterThan(0);
   });
 });

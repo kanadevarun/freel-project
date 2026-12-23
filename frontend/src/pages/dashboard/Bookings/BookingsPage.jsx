@@ -75,6 +75,10 @@ export default function BookingsPage() {
   const [submittingAction, setSubmittingAction] = useState(false);
 
   // Load Bookings Workspace Data
+  // Older servers don't send these two; fall back to the statuses they do count.
+  const waitingCount = kpis.waiting_on_carrier ?? ((kpis.requested || 0) + (kpis.pending_confirmation || 0));
+  const attentionCount = kpis.needs_attention ?? 0;
+
   const loadBookings = useCallback(async () => {
     try {
       setLoading(true);
@@ -270,26 +274,26 @@ export default function BookingsPage() {
       <div className="bookings-page-header">
         <div className="bph-left">
           <div className="bph-badge-row">
-            <span className="bph-tag">OPERATIONAL WORKSPACE</span>
+            <span className="bph-tag">OPERATIONS</span>
             <span className="bph-dot">·</span>
             <span className="bph-status-live">
               <span className="bph-pulse"></span>
-              Live Booking Operations
+              Live from your carriers
             </span>
           </div>
           <h1 className="bph-title">Carrier Bookings</h1>
           <p className="bph-description">
-            Authoritative carrier space bookings, confirmation lifecycles, and shipment execution handoffs.
+            Space you have booked with carriers, from the request to confirmation and the shipment.
           </p>
         </div>
         <div className="bph-actions">
-          <button className="bph-btn-outline" onClick={loadBookings} title="Refresh Database Records">
+          <button className="bph-btn-outline" onClick={loadBookings} title="Reload bookings">
             <RotateCw size={14} />
             <span>Refresh</span>
           </button>
           <button className="bph-btn-primary" onClick={openCreateModal}>
             <Plus size={15} />
-            <span>+ Create Booking</span>
+            <span>Create booking</span>
           </button>
         </div>
       </div>
@@ -299,12 +303,12 @@ export default function BookingsPage() {
         <div className="portfolio-strip-left">
           <Database size={15} className="portfolio-strip-icon" />
           <span>
-            <strong>Carrier Booking Operations</strong> — All records verified with commercial RFQ and Carrier Quote lineage.
+            <strong>Every booking starts from a won RFQ</strong>, so you can always trace it back to the customer's request and quote.
           </span>
         </div>
         <div className="portfolio-strip-right">
           <span className="portfolio-live-dot"></span>
-          <span className="portfolio-live-label">Total Active:</span>
+          <span className="portfolio-live-label">Total bookings:</span>
           <strong>{loading ? '...' : kpis.total_bookings}</strong>
         </div>
       </div>
@@ -324,23 +328,23 @@ export default function BookingsPage() {
             <div className="kpi-icon-wrapper icon-indigo">
               <FileText size={16} />
             </div>
-            <span className="kpi-tag tag-indigo">Repository</span>
+            <span className="kpi-tag tag-indigo">All</span>
           </div>
           <div className="kpi-card-body">
             <span className="kpi-card-label">Total Bookings</span>
             <div className="kpi-card-number">{loading ? '...' : kpis.total_bookings}</div>
-            <span className="kpi-card-subtitle">All active bookings</span>
+            <span className="kpi-card-subtitle">Every booking, any status</span>
           </div>
           <div className="kpi-card-footer">
             <span className="kpi-indicator-dot dot-indigo"></span>
-            <span className="kpi-footer-text">Operational baseline</span>
+            <span className="kpi-footer-text">Click to show all</span>
           </div>
         </div>
 
-        {/* 2. Pending Action */}
+        {/* 2. Waiting on carrier */}
         <div
-          className={`bookings-kpi-card kpi-amber ${statusFilter === 'PENDING_ACTION' ? 'active' : ''}`}
-          onClick={() => { setStatusFilter('PENDING_ACTION'); setPage(1); }}
+          className={`bookings-kpi-card kpi-amber ${statusFilter === 'WAITING' ? 'active' : ''}`}
+          onClick={() => { setStatusFilter('WAITING'); setPage(1); }}
         >
           <div className="kpi-watermark-icon">
             <Clock size={64} />
@@ -349,18 +353,18 @@ export default function BookingsPage() {
             <div className="kpi-icon-wrapper icon-amber">
               <Clock size={16} />
             </div>
-            <span className="kpi-tag tag-amber">Action Required</span>
+            <span className="kpi-tag tag-amber">With carrier</span>
           </div>
           <div className="kpi-card-body">
-            <span className="kpi-card-label">Pending Action</span>
+            <span className="kpi-card-label">Waiting on carrier</span>
             <div className="kpi-card-number text-amber">
-              {loading ? '...' : ((kpis.requested || 0) + (kpis.pending_confirmation || 0))}
+              {loading ? '...' : waitingCount}
             </div>
-            <span className="kpi-card-subtitle">Req + Pending Space</span>
+            <span className="kpi-card-subtitle">Sent, not confirmed yet</span>
           </div>
           <div className="kpi-card-footer">
             <span className="kpi-indicator-dot dot-amber"></span>
-            <span className="kpi-footer-text">Carrier response needed</span>
+            <span className="kpi-footer-text">Follow up if it takes too long</span>
           </div>
         </div>
 
@@ -379,20 +383,20 @@ export default function BookingsPage() {
             <span className="kpi-tag tag-emerald">Confirmed</span>
           </div>
           <div className="kpi-card-body">
-            <span className="kpi-card-label">Confirmed Space</span>
+            <span className="kpi-card-label">Confirmed</span>
             <div className="kpi-card-number text-emerald">{loading ? '...' : kpis.confirmed}</div>
-            <span className="kpi-card-subtitle">Space allocation secured</span>
+            <span className="kpi-card-subtitle">Carrier confirmed the space</span>
           </div>
           <div className="kpi-card-footer">
             <span className="kpi-indicator-dot dot-emerald"></span>
-            <span className="kpi-footer-text">Ready for execution</span>
+            <span className="kpi-footer-text">Ready to create the shipment</span>
           </div>
         </div>
 
         {/* 4. Departing Soon */}
         <div
-          className="bookings-kpi-card kpi-blue"
-          onClick={() => { setStatusFilter('CONFIRMED'); setPage(1); }}
+          className={`bookings-kpi-card kpi-blue ${statusFilter === 'DEPARTING_SOON' ? 'active' : ''}`}
+          onClick={() => { setStatusFilter('DEPARTING_SOON'); setPage(1); }}
         >
           <div className="kpi-watermark-icon">
             <Ship size={64} />
@@ -401,41 +405,41 @@ export default function BookingsPage() {
             <div className="kpi-icon-wrapper icon-blue">
               <Ship size={16} />
             </div>
-            <span className="kpi-tag tag-blue">ETD ≤ 7d</span>
+            <span className="kpi-tag tag-blue">Next 7 days</span>
           </div>
           <div className="kpi-card-body">
-            <span className="kpi-card-label">Departing Soon</span>
+            <span className="kpi-card-label">Departing soon</span>
             <div className="kpi-card-number text-blue">{loading ? '...' : kpis.departing_soon}</div>
-            <span className="kpi-card-subtitle">Upcoming departures</span>
+            <span className="kpi-card-subtitle">Confirmed, sailing within 7 days</span>
           </div>
           <div className="kpi-card-footer">
             <span className="kpi-indicator-dot dot-blue"></span>
-            <span className="kpi-footer-text">Vessel window active</span>
+            <span className="kpi-footer-text">Check documents are ready</span>
           </div>
         </div>
 
-        {/* 5. Executed / Completed */}
+        {/* 5. Needs attention */}
         <div
-          className={`bookings-kpi-card kpi-purple ${statusFilter === 'COMPLETED' ? 'active' : ''}`}
-          onClick={() => { setStatusFilter('COMPLETED'); setPage(1); }}
+          className={`bookings-kpi-card kpi-rose ${statusFilter === 'ATTENTION' ? 'active' : ''}`}
+          onClick={() => { setStatusFilter('ATTENTION'); setPage(1); }}
         >
           <div className="kpi-watermark-icon">
-            <Layers size={64} />
+            <AlertCircle size={64} />
           </div>
           <div className="kpi-card-header">
-            <div className="kpi-icon-wrapper icon-purple">
-              <Layers size={16} />
+            <div className="kpi-icon-wrapper icon-rose">
+              <AlertCircle size={16} />
             </div>
-            <span className="kpi-tag tag-purple">Executed</span>
+            <span className="kpi-tag tag-rose">Act now</span>
           </div>
           <div className="kpi-card-body">
-            <span className="kpi-card-label">Executed / Handoff</span>
-            <div className="kpi-card-number text-purple">{loading ? '...' : kpis.completed}</div>
-            <span className="kpi-card-subtitle">Converted to shipments</span>
+            <span className="kpi-card-label">Needs attention</span>
+            <div className="kpi-card-number text-rose">{loading ? '...' : attentionCount}</div>
+            <span className="kpi-card-subtitle">Rejected, failed or unclear</span>
           </div>
           <div className="kpi-card-footer">
-            <span className="kpi-indicator-dot dot-purple"></span>
-            <span className="kpi-footer-text">Full shipment lifecycle</span>
+            <span className="kpi-indicator-dot dot-rose"></span>
+            <span className="kpi-footer-text">Check with the carrier</span>
           </div>
         </div>
 
@@ -500,12 +504,12 @@ export default function BookingsPage() {
       {/* Status Filter Tabs */}
       <div className="status-tabs-container">
         {[
-          { id: 'ALL', label: 'All Bookings', count: kpis.total_bookings },
-          { id: 'PENDING_ACTION', label: 'Pending Action', count: (kpis.requested || 0) + (kpis.pending_confirmation || 0) },
+          { id: 'ALL', label: 'All bookings', count: kpis.total_bookings },
+          { id: 'WAITING', label: 'Waiting on carrier', count: waitingCount },
+          { id: 'ATTENTION', label: 'Needs attention', count: attentionCount },
           { id: 'DRAFT', label: 'Draft', count: kpis.draft },
-          { id: 'REQUESTED', label: 'Requested', count: kpis.requested },
-          { id: 'PENDING_CONFIRMATION', label: 'Pending Space', count: kpis.pending_confirmation },
           { id: 'CONFIRMED', label: 'Confirmed', count: kpis.confirmed },
+          { id: 'DEPARTING_SOON', label: 'Departing soon', count: kpis.departing_soon },
           { id: 'COMPLETED', label: 'Completed', count: kpis.completed },
           { id: 'CANCELLED', label: 'Cancelled', count: kpis.cancelled },
         ].map((tab) => (
@@ -609,7 +613,7 @@ export default function BookingsPage() {
                     <th className="bookings-th-route">Route</th>
                     <th className="bookings-th-vessel">Vessel</th>
                     <th className="bookings-th-schedule">Schedule</th>
-                    <th className="bookings-th-shipment">Execution</th>
+                    <th className="bookings-th-shipment">Shipment</th>
                     <th className="bookings-th-actions">Actions</th>
                   </tr>
                 </thead>
@@ -643,7 +647,9 @@ export default function BookingsPage() {
                             <span className="status-dot"></span>
                             {formatMainStatus(b.status).label}
                           </span>
-                          {b.carrier_booking_status && b.carrier_booking_status !== 'CONFIRMED' && (
+                          {b.carrier_booking_status && b.carrier_booking_status !== 'CONFIRMED'
+                            && formatCarrierStatus(b.carrier_booking_status).label.toLowerCase() !== formatMainStatus(b.status).label.toLowerCase()
+                            && String(b.carrier_booking_status).toUpperCase() !== String(b.status).toUpperCase() && (
                             <span className={`status-pill ${formatCarrierStatus(b.carrier_booking_status).theme}`} style={{ fontSize: '0.7rem', padding: '2px 7px' }}>
                               {formatCarrierStatus(b.carrier_booking_status).label}
                             </span>
@@ -663,7 +669,7 @@ export default function BookingsPage() {
 
                       {/* RFQ & Customer */}
                       <td>
-                        <div style={{ fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={b.customer_name || 'Direct Commercial Shipper'}>{b.customer_name || 'Direct Commercial Shipper'}</div>
+                        <div style={{ fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={b.customer_name || 'No customer linked'}>{b.customer_name || 'No customer linked'}</div>
                         <div style={{ fontSize: '0.8rem', marginTop: '2px' }}>
                           <Link to={`/dashboard/rfqs/${b.rfq_id}`} style={{ color: '#4f46e5', textDecoration: 'none', fontWeight: 600 }}>
                             {b.rfq_number}

@@ -202,7 +202,10 @@
 }
 
 @media (max-width: 480px) {
-  .bookings-kpi-grid { grid-template-columns: 1fr; }
+  .bookings-kpi-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .bookings-kpi-grid .bookings-kpi-card:first-child { grid-column: 1 / -1; }
+  .bookings-kpi-card .kpi-watermark-icon,
+  .bookings-kpi-card .kpi-card-footer { display: none; }
 }
 
 .bookings-kpi-card {
@@ -587,15 +590,15 @@
   table-layout: fixed;
 }
 
-.bookings-th-num { width: 11%; }
-.bookings-th-status { width: 9%; }
-.bookings-th-rfq { width: 14%; }
-.bookings-th-carrier { width: 11%; }
-.bookings-th-route { width: 14%; }
+.bookings-th-num { width: 12%; }
+.bookings-th-status { width: 12%; }
+.bookings-th-rfq { width: 12%; }
+.bookings-th-carrier { width: 10%; }
+.bookings-th-route { width: 13%; }
 .bookings-th-vessel { width: 10%; }
-.bookings-th-schedule { width: 10%; }
+.bookings-th-schedule { width: 9%; }
 .bookings-th-shipment { width: 9%; }
-.bookings-th-actions { width: 12%; }
+.bookings-th-actions { width: 13%; }
 
 .bookings-table th {
   background: #f8fafc;
@@ -685,6 +688,7 @@
   border: 1px solid #bfdbfe;
 }
 
+.status-pill.pending,
 .status-pill.pending_confirmation {
   background: #fffbeb;
   color: #b45309;
@@ -1436,3 +1440,30 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Needs attention card */
+.kpi-rose::before { background: #E11D48; }
+.kpi-rose .icon-rose { background: #FFF1F2; color: #E11D48; border: 1px solid #FECDD3; }
+.kpi-rose .tag-rose { background: #FFF1F2; color: #E11D48; border: 1px solid #FECDD3; }
+.kpi-rose .dot-rose { background: #E11D48; }
+.kpi-card-number.text-rose { color: #E11D48; }
+
+/* Status pills in the table wrap instead of being cut off */
+.bookings-table td .status-pill { white-space: normal; line-height: 1.25; max-width: 100%; }
+@media (max-width: 1100px) {
+  .bookings-table { min-width: 1080px; }
+}
+
+.status-pill.neutral { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+
+/* Phones: header buttons go under the title instead of off-screen */
+@media (max-width: 768px) {
+  .bookings-page-header { flex-direction: column; gap: 12px; }
+  .bph-actions { flex-wrap: wrap; }
+}
+
+/* Shared by the list and detail pages (the list doesn't load the detail CSS) */
+.status-pill.warning { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+.status-pill.rejected,
+.status-pill.declined { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+.status-pill.inactive { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }

@@ -28,17 +28,20 @@ export default function CarrierDocumentsCard({ bookingId, carrierName, carrierBo
       const data = res?.data?.data ?? res?.data ?? [];
       setDocuments(Array.isArray(data) ? data : []);
     } catch (err) {
-      const respData = err.response?.data;
-      const code = respData?.error?.code || respData?.code || '';
+      // The shared api helper throws { code, message, status, details };
+      // axios-style errors carry err.response instead. Read both.
+      const respData = err.response?.data || err.details;
+      const status = err.response?.status ?? err.status;
+      const code = respData?.error?.code || respData?.code || err.code || '';
       const message = respData?.error?.message || respData?.message || err.message || 'Failed to load documents';
 
       setErrorCode(code);
 
-      if (code === 'UNSUPPORTED_OPERATION' || message.includes('does not support capability') || message.includes('DOCUMENTS')) {
+      if (code === 'UNSUPPORTED_OPERATION' || status === 422 || /does not support capability|not supported by this carrier|does not offer this feature|DOCUMENTS/i.test(message)) {
         setIsUnsupported(true);
-      } else if (err.response?.status === 401 || code === 'AUTHENTICATION_FAILED') {
+      } else if (status === 401 || code === 'AUTHENTICATION_FAILED') {
         setError('Carrier authentication failed. Please verify carrier credentials in Settings.');
-      } else if (err.response?.status === 403 || code === 'AUTHORIZATION_FAILED') {
+      } else if (status === 403 || code === 'AUTHORIZATION_FAILED') {
         setError('Permission denied. You do not have authorization to view documents for this carrier.');
       } else {
         setError(message);
@@ -138,10 +141,10 @@ export default function CarrierDocumentsCard({ bookingId, carrierName, carrierBo
             <Info size={20} style={{ color: '#64748b', flexShrink: 0, marginTop: '2px' }} />
             <div>
               <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#334155' }}>
-                Documents Capability Not Supported
+                Documents aren't available here yet
               </div>
               <p style={{ margin: '4px 0 0 0', fontSize: '0.82rem', color: '#64748b' }}>
-                Electronic transport document retrieval is not supported by {carrierName || 'this carrier'}. Documents must be obtained directly through the carrier portal.
+                {carrierName || 'This carrier'} doesn't share transport documents through its connection yet. Download them from the carrier's own website.
               </p>
             </div>
           </div>

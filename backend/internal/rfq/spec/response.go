@@ -576,6 +576,9 @@ type BookingKPIs struct {
 	Cancelled           int `json:"cancelled" db:"cancelled"`
 	Completed           int `json:"completed" db:"completed"`
 	DepartingSoon       int `json:"departing_soon" db:"departing_soon"`
+	// Every booking falls in exactly one of these with draft/confirmed/completed/cancelled.
+	WaitingOnCarrier int `json:"waiting_on_carrier" db:"waiting_on_carrier"`
+	NeedsAttention   int `json:"needs_attention" db:"needs_attention"`
 }
 
 type BookingPagination struct {

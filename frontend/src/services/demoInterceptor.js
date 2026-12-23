@@ -38,6 +38,7 @@ import {
 import { buildQuotationPdfBlob } from '../pages/dashboard/Quotations/utils/quotationPdfGenerator.js';
 import { buildLogisticsDocumentPdfBlob } from '../pages/dashboard/Documents/utils/logisticsDocumentPdfGenerator.js';
 import { applyRfqQuery } from '../pages/dashboard/RFQ/utils/rfqListModel';
+import { bookingKpis, matchesBookingFilter } from '../pages/dashboard/Bookings/bookingGroups';
 
 function loadStore(key, fallback) {
   try {
@@ -887,11 +888,7 @@ export function handleMockRequest(path, opts = {}) {
       let filtered = [...bookingsStore];
 
       if (statusParam && statusParam !== 'ALL') {
-        if (statusParam === 'PENDING_ACTION') {
-          filtered = filtered.filter((b) => b.status === 'REQUESTED' || b.status === 'PENDING_CONFIRMATION');
-        } else {
-          filtered = filtered.filter((b) => b.status === statusParam);
-        }
+        filtered = filtered.filter((b) => matchesBookingFilter(b, statusParam));
       }
 
       if (carrierParam) {
@@ -906,44 +903,34 @@ export function handleMockRequest(path, opts = {}) {
           (b.carrier_name || '').toLowerCase().includes(searchParam) ||
           (b.vessel_name || '').toLowerCase().includes(searchParam) ||
           (b.origin_port || '').toLowerCase().includes(searchParam) ||
-          (b.destination_port || '').toLowerCase().includes(searchParam)
+          (b.destination_port || '').toLowerCase().includes(searchParam) ||
+          (b.voyage_number || '').toLowerCase().includes(searchParam) ||
+          (b.carrier_booking_reference || '').toLowerCase().includes(searchParam) ||
+          (b.carrier_confirmation_reference || '').toLowerCase().includes(searchParam)
         );
       }
-
-      const totalBookings = bookingsStore.length;
-      const confirmedCount = bookingsStore.filter((b) => b.status === 'CONFIRMED').length;
-      const requestedCount = bookingsStore.filter((b) => b.status === 'REQUESTED').length;
-      const pendingConfCount = bookingsStore.filter((b) => b.status === 'PENDING_CONFIRMATION').length;
-      const draftCount = bookingsStore.filter((b) => b.status === 'DRAFT').length;
-      const completedCount = bookingsStore.filter((b) => b.status === 'COMPLETED').length;
-      const cancelledCount = bookingsStore.filter((b) => b.status === 'CANCELLED').length;
 
       const carriers = Array.from(new Set(bookingsStore.map((b) => b.carrier_name))).map((name) => {
         const found = bookingsStore.find((b) => b.carrier_name === name);
         return { carrier_name: name, carrier_scac: found?.carrier_scac || '' };
       });
 
+      const pageSize = Math.max(1, Number(params.get('limit')) || 10);
+      const pageNum = Math.max(1, Number(params.get('page')) || 1);
+      const pageItems = filtered.slice((pageNum - 1) * pageSize, pageNum * pageSize);
       const responsePayload = {
-        items: filtered,
-        bookings: filtered,
-        data: filtered,
+        items: pageItems,
+        bookings: pageItems,
+        data: pageItems,
         total: filtered.length,
         total_items: filtered.length,
-        kpis: {
-          total_bookings: totalBookings,
-          draft: draftCount,
-          requested: requestedCount,
-          pending_confirmation: pendingConfCount,
-          confirmed: confirmedCount,
-          completed: completedCount,
-          cancelled: cancelledCount,
-          departing_soon: bookingsStore.filter((b) => b.status === 'CONFIRMED').length,
-        },
+        total_count: filtered.length,
+        kpis: bookingKpis(bookingsStore),
         pagination: {
-          current_page: 1,
-          page_size: 10,
+          current_page: pageNum,
+          page_size: pageSize,
           total_items: filtered.length,
-          total_pages: Math.ceil(filtered.length / 10) || 1,
+          total_pages: Math.ceil(filtered.length / pageSize) || 1,
         },
         carriers: carriers,
       };

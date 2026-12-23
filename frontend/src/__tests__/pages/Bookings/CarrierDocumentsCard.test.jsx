@@ -132,8 +132,8 @@ describe('CarrierDocumentsCard Component', () => {
       expect(screen.getByTestId('documents-unsupported')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Documents Capability Not Supported')).toBeInTheDocument();
-    expect(screen.getByText(/Electronic transport document retrieval is not supported by MSC/i)).toBeInTheDocument();
+    expect(screen.getByText("Documents aren't available here yet")).toBeInTheDocument();
+    expect(screen.getByText(/MSC doesn't share transport documents through its connection yet/i)).toBeInTheDocument();
   });
 
   it('renders error state and allows retry on failure', async () => {
