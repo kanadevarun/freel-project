@@ -57,7 +57,8 @@ export function RBACProvider({ children }) {
   function can(module, action) {
     if (!module || !action) return false;
     const key = `${String(module).toUpperCase()}:${String(action).toUpperCase()}`;
-    return permissionsSet.has(key) || permissionsSet.has('*') || hasRole('SUPER_ADMIN') || hasRole('CEO') || hasRole('ADMIN');
+    // Only SUPER_ADMIN bypasses checks, matching the backend's RBAC middleware.
+    return permissionsSet.has(key) || permissionsSet.has('*') || hasRole('SUPER_ADMIN');
   }
 
   /**

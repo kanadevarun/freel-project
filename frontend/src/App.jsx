@@ -64,6 +64,8 @@ const CallbackPage = lazyWithRetry(() => import('./pages/auth/Callback/CallbackP
 const AcceptInvitePage = lazyWithRetry(() => import('./pages/auth/AcceptInvite/AcceptInvitePage'));
 import PublicOnlyRoute from './routes/PublicOnlyRoute';
 import ProtectedRoute from './routes/ProtectedRoute';
+import RequirePermission from './routes/RequirePermission';
+import SettingsIndex from './routes/SettingsIndex';
 import AppShell from './layouts/AppShell/AppShell';
 const DashboardHome = lazyWithRetry(() => import('./pages/dashboard/Home/DashboardHome'));
 const ReportsPage = lazyWithRetry(() => import('./pages/dashboard/Reports/ReportsPage'));
@@ -328,95 +330,95 @@ export default function App() {
                 {/* ── 1. OPERATIONS ── */}
                 <Route path="/dashboard" element={<DashboardHome />} />
                 <Route path="/dashboard/command-center" element={<Navigate to="/dashboard" replace />} />
-                <Route path="/dashboard/leads" element={<LeadsPage />} />
-                <Route path="/dashboard/rfqs" element={<RFQPage />} />
-                <Route path="/dashboard/rfqs/:id" element={<RFQDetailPage />} />
-                <Route path="/dashboard/shipments" element={<ShipmentsPage />} />
-                <Route path="/dashboard/shipments/:id" element={<ShipmentDetail />} />
-                <Route path="/dashboard/bookings" element={<BookingsPage />} />
-                <Route path="/dashboard/bookings/:bookingId" element={<BookingDetailPage />} />
-                <Route path="/dashboard/tracking" element={<TrackingPage />} />
-                <Route path="/dashboard/tracking/:shipmentId" element={<TrackingDetailPage />} />
-                <Route path="/dashboard/schedules" element={<SchedulesPage />} />
-                <Route path="/dashboard/operational-schedules" element={<SchedulesPage defaultModule="operational" />} />
-                <Route path="/dashboard/operational-vessel-schedules" element={<SchedulesPage defaultModule="operational" />} />
-                <Route path="/dashboard/jit-events" element={<SchedulesPage defaultModule="jit" />} />
-                <Route path="/dashboard/jit-port-calls" element={<SchedulesPage defaultModule="jit" />} />
-                <Route path="/dashboard/contract-rates" element={<SchedulesPage defaultModule="contract_rates" />} />
-                <Route path="/dashboard/msc-contract-rates" element={<SchedulesPage defaultModule="contract_rates" />} />
-                <Route path="/dashboard/one-contract-rates" element={<SchedulesPage defaultModule="contract_rates" defaultCarrier="one" />} />
-                <Route path="/dashboard/referential" element={<SchedulesPage defaultModule="referential" />} />
-                <Route path="/dashboard/msc-referential" element={<SchedulesPage defaultModule="referential" />} />
+                <Route path="/dashboard/leads" element={<RequirePermission module="LEADS"><LeadsPage /></RequirePermission>} />
+                <Route path="/dashboard/rfqs" element={<RequirePermission module="RFQS"><RFQPage /></RequirePermission>} />
+                <Route path="/dashboard/rfqs/:id" element={<RequirePermission module="RFQS"><RFQDetailPage /></RequirePermission>} />
+                <Route path="/dashboard/shipments" element={<RequirePermission module="SHIPMENTS"><ShipmentsPage /></RequirePermission>} />
+                <Route path="/dashboard/shipments/:id" element={<RequirePermission module="SHIPMENTS"><ShipmentDetail /></RequirePermission>} />
+                <Route path="/dashboard/bookings" element={<RequirePermission module="SHIPMENTS"><BookingsPage /></RequirePermission>} />
+                <Route path="/dashboard/bookings/:bookingId" element={<RequirePermission module="SHIPMENTS"><BookingDetailPage /></RequirePermission>} />
+                <Route path="/dashboard/tracking" element={<RequirePermission module="SHIPMENTS"><TrackingPage /></RequirePermission>} />
+                <Route path="/dashboard/tracking/:shipmentId" element={<RequirePermission module="SHIPMENTS"><TrackingDetailPage /></RequirePermission>} />
+                <Route path="/dashboard/schedules" element={<RequirePermission module="SHIPMENTS"><SchedulesPage /></RequirePermission>} />
+                <Route path="/dashboard/operational-schedules" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="operational" /></RequirePermission>} />
+                <Route path="/dashboard/operational-vessel-schedules" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="operational" /></RequirePermission>} />
+                <Route path="/dashboard/jit-events" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="jit" /></RequirePermission>} />
+                <Route path="/dashboard/jit-port-calls" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="jit" /></RequirePermission>} />
+                <Route path="/dashboard/contract-rates" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="contract_rates" /></RequirePermission>} />
+                <Route path="/dashboard/msc-contract-rates" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="contract_rates" /></RequirePermission>} />
+                <Route path="/dashboard/one-contract-rates" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="contract_rates" defaultCarrier="one" /></RequirePermission>} />
+                <Route path="/dashboard/referential" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="referential" /></RequirePermission>} />
+                <Route path="/dashboard/msc-referential" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="referential" /></RequirePermission>} />
                 <Route path="/dashboard/api-consumption" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard/carrier-consumption" element={<Navigate to="/dashboard" replace />} />
 
                 {/* ── 2. COMMERCIAL ── */}
-                <Route path="/dashboard/quotations" element={<QuotationsPage />} />
-                <Route path="/dashboard/rate-management" element={<RateManagementPage />} />
-                <Route path="/dashboard/contracts" element={<ContractsPage />} />
-                <Route path="/dashboard/contract-documents" element={<ContractDocumentsPage />} />
-                <Route path="/dashboard/customers" element={<CustomersPage />} />
-                <Route path="/dashboard/customers/:id" element={<CustomerDetailsPage />} />
-                <Route path="/dashboard/companies" element={<CustomersPage />} />
+                <Route path="/dashboard/quotations" element={<RequirePermission module="OPPORTUNITIES"><QuotationsPage /></RequirePermission>} />
+                <Route path="/dashboard/rate-management" element={<RequirePermission module="RFQS"><RateManagementPage /></RequirePermission>} />
+                <Route path="/dashboard/contracts" element={<RequirePermission module="DOCUMENTS"><ContractsPage /></RequirePermission>} />
+                <Route path="/dashboard/contract-documents" element={<RequirePermission module="DOCUMENTS"><ContractDocumentsPage /></RequirePermission>} />
+                <Route path="/dashboard/customers" element={<RequirePermission module="COMPANIES"><CustomersPage /></RequirePermission>} />
+                <Route path="/dashboard/customers/:id" element={<RequirePermission module="COMPANIES"><CustomerDetailsPage /></RequirePermission>} />
+                <Route path="/dashboard/companies" element={<RequirePermission module="COMPANIES"><CustomersPage /></RequirePermission>} />
 
                 {/* ── 3. DOCUMENTS ── */}
-                <Route path="/dashboard/documents" element={<DocumentsPage />} />
-                <Route path="/dashboard/approvals" element={<ApprovalsPage />} />
+                <Route path="/dashboard/documents" element={<RequirePermission module="DOCUMENTS"><DocumentsPage /></RequirePermission>} />
+                <Route path="/dashboard/approvals" element={<RequirePermission module="DOCUMENTS"><ApprovalsPage /></RequirePermission>} />
                 <Route path="/dashboard/recommendations" element={<Navigate to="/dashboard/documents" replace />} />
                 <Route path="/dashboard/automations" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard/notifications" element={<NotificationCenterPage />} />
                 <Route path="/dashboard/ai-monitoring" element={<Navigate to="/dashboard" replace />} />
 
                 {/* ── COMMUNICATIONS WORKSPACE (Task 3 & Task 17 & Task 20) ── */}
-                <Route path="/dashboard/communications/email" element={<EmailWorkspacePage />} />
-                <Route path="/dashboard/communications/accounts" element={<ConnectedAccountsPage />} />
-                <Route path="/dashboard/communications/analytics" element={<OperationalAnalyticsDashboard />} />
-                <Route path="/dashboard/communications/qa-results" element={<CommunicationsQaResultsPage />} />
+                <Route path="/dashboard/communications/email" element={<RequirePermission module="SETTINGS"><EmailWorkspacePage /></RequirePermission>} />
+                <Route path="/dashboard/communications/accounts" element={<RequirePermission module="SETTINGS"><ConnectedAccountsPage /></RequirePermission>} />
+                <Route path="/dashboard/communications/analytics" element={<RequirePermission module="SETTINGS"><OperationalAnalyticsDashboard /></RequirePermission>} />
+                <Route path="/dashboard/communications/qa-results" element={<RequirePermission module="SETTINGS"><CommunicationsQaResultsPage /></RequirePermission>} />
                 <Route path="/dashboard/communications/operations" element={<Navigate to="/dashboard/communications/analytics" replace />} />
                 <Route path="/dashboard/communications" element={<Navigate to="/dashboard/communications/email" replace />} />
 
                 {/* ── 4. FINANCE ── */}
-                <Route path="/dashboard/invoices" element={<InvoicesPage />} />
-                <Route path="/dashboard/finance/invoices" element={<InvoicesPage />} />
-                <Route path="/dashboard/debit-notes" element={<DebitNotesPage />} />
-                <Route path="/dashboard/credit-notes" element={<CreditNotesPage />} />
-                <Route path="/dashboard/finance/credit-notes" element={<CreditNotesPage />} />
+                <Route path="/dashboard/invoices" element={<RequirePermission module="FINANCE"><InvoicesPage /></RequirePermission>} />
+                <Route path="/dashboard/finance/invoices" element={<RequirePermission module="FINANCE"><InvoicesPage /></RequirePermission>} />
+                <Route path="/dashboard/debit-notes" element={<RequirePermission module="FINANCE"><DebitNotesPage /></RequirePermission>} />
+                <Route path="/dashboard/credit-notes" element={<RequirePermission module="FINANCE"><CreditNotesPage /></RequirePermission>} />
+                <Route path="/dashboard/finance/credit-notes" element={<RequirePermission module="FINANCE"><CreditNotesPage /></RequirePermission>} />
                 <Route path="/dashboard/payments" element={<Navigate to="/dashboard/invoices" replace />} />
-                <Route path="/dashboard/reports" element={<ReportsPage />} />
+                <Route path="/dashboard/reports" element={<RequirePermission module="FINANCE"><ReportsPage /></RequirePermission>} />
 
                 {/* ── 5. OUTREACH & TOOLS ── */}
-                <Route path="/dashboard/outreach" element={<OutreachPage />} />
+                <Route path="/dashboard/outreach" element={<RequirePermission module="OUTREACH"><OutreachPage /></RequirePermission>} />
                 <Route path="/dashboard/market-insights" element={<Navigate to="/dashboard/rate-management" replace />} />
                 <Route path="/dashboard/routes" element={<Navigate to="/dashboard/schedules" replace />} />
                 <Route path="/dashboard/calculators" element={<Navigate to="/dashboard/rate-management" replace />} />
 
                 {/* ── 6. ADMIN & SETTINGS ── */}
-                <Route path="/dashboard/settings" element={<SettingsLayout />}>
-                  <Route index element={<Navigate to="roles" replace />} />
+                <Route path="/dashboard/settings" element={<RequirePermission anyOf={[['SETTINGS', 'READ'], ['USERS', 'READ']]}><SettingsLayout /></RequirePermission>}>
+                  <Route index element={<SettingsIndex />} />
                   
                   {/* SETTINGS */}
-                  <Route path="company-profile" element={<CompanyProfilePage />} />
+                  <Route path="company-profile" element={<RequirePermission module="SETTINGS"><CompanyProfilePage /></RequirePermission>} />
                   <Route path="company" element={<Navigate to="company-profile" replace />} />
-                  <Route path="workspace" element={<WorkspaceSettingsPage />} />
+                  <Route path="workspace" element={<RequirePermission module="SETTINGS"><WorkspaceSettingsPage /></RequirePermission>} />
                   <Route path="automations" element={<Navigate to="workspace" replace />} />
                   <Route path="memory" element={<Navigate to="workspace" replace />} />
                   <Route path="monitoring" element={<Navigate to="workspace" replace />} />
                   
                   {/* TEAM & ACCESS */}
-                  <Route path="users" element={<UsersPage />} />
-                  <Route path="roles" element={<RolesPage />} />
+                  <Route path="users" element={<RequirePermission module="USERS"><UsersPage /></RequirePermission>} />
+                  <Route path="roles" element={<RequirePermission module="USERS"><RolesPage /></RequirePermission>} />
                   
                   {/* SECURITY */}
-                  <Route path="audit-logs" element={<AuditLogsPage />} />
+                  <Route path="audit-logs" element={<RequirePermission module="SETTINGS"><AuditLogsPage /></RequirePermission>} />
                   
                   {/* INTEGRATIONS */}
-                  <Route path="external-integrations" element={<ExternalIntegrationsPage />} />
-                  <Route path="carrier-integrations" element={<CarrierIntegrationsPage />} />
+                  <Route path="external-integrations" element={<RequirePermission module="SETTINGS"><ExternalIntegrationsPage /></RequirePermission>} />
+                  <Route path="carrier-integrations" element={<RequirePermission module="SETTINGS"><CarrierIntegrationsPage /></RequirePermission>} />
                   <Route path="carrier-consumption" element={<Navigate to="external-integrations" replace />} />
                   <Route path="api-consumption" element={<Navigate to="external-integrations" replace />} />
-                  <Route path="email-settings" element={<EmailSettingsPage />} />
+                  <Route path="email-settings" element={<RequirePermission module="SETTINGS"><EmailSettingsPage /></RequirePermission>} />
                   {/* BILLING */}
-                  <Route path="subscription" element={<SubscriptionPage />} />
+                  <Route path="subscription" element={<RequirePermission module="SETTINGS"><SubscriptionPage /></RequirePermission>} />
                   <Route path="billing-invoices" element={<Navigate to="/dashboard/invoices" replace />} />
                 </Route>
 

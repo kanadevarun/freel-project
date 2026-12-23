@@ -595,33 +595,40 @@ func (s *Server) setupRoutes() {
 
 		// Leads Endpoints
 		r.Route("/leads", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceLeads))
 			leads.AddLeadsHandlers(r, s.leadsEndpoints, authGuard.RequireAuth)
 		})
 
 		// Leads Interactions Endpoints (Cognito Protected)
-		r.Get("/leads/{id:[0-9]+}/interactions", s.leadsEmailHandler.GetInteractions)
-		r.Post("/leads/{id:[0-9]+}/interactions", s.leadsEmailHandler.CreateInteraction)
-		r.Post("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/retry-clarification", s.leadsEmailHandler.RetryClarificationEmail)
-		r.Post("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/retry", s.leadsEmailHandler.RetryEmailInteraction)
-		r.Post("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/reply", s.leadsEmailHandler.ReplyToInteraction)
-		r.Get("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/draft", s.leadsEmailHandler.GetDraft)
-		r.Put("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/draft", s.leadsEmailHandler.SaveDraft)
-		r.Delete("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/draft", s.leadsEmailHandler.DeleteDraft)
-		r.Post("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/approve-draft", s.leadsEmailHandler.ApproveDraft)
-		r.Post("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/reject-draft", s.leadsEmailHandler.RejectDraft)
+		r.Group(func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceLeads))
+			r.Get("/leads/{id:[0-9]+}/interactions", s.leadsEmailHandler.GetInteractions)
+			r.Post("/leads/{id:[0-9]+}/interactions", s.leadsEmailHandler.CreateInteraction)
+			r.Post("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/retry-clarification", s.leadsEmailHandler.RetryClarificationEmail)
+			r.Post("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/retry", s.leadsEmailHandler.RetryEmailInteraction)
+			r.Post("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/reply", s.leadsEmailHandler.ReplyToInteraction)
+			r.Get("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/draft", s.leadsEmailHandler.GetDraft)
+			r.Put("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/draft", s.leadsEmailHandler.SaveDraft)
+			r.Delete("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/draft", s.leadsEmailHandler.DeleteDraft)
+			r.Post("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/approve-draft", s.leadsEmailHandler.ApproveDraft)
+			r.Post("/leads/{id:[0-9]+}/interactions/{interaction_id:[0-9]+}/reject-draft", s.leadsEmailHandler.RejectDraft)
+		})
 
 		// Outreach Endpoints — Campaign management + AI email generation
 		r.Route("/outreach", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceOutreach))
 			outreach.AddOutreachHandlers(r, s.outreachEndpoints, authGuard.RequireAuth)
 		})
 
 		// RFQ Endpoints — Shipment Initiation Platform
 		r.Route("/rfqs", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceRFQs))
 			rfq.AddRFQHandlers(r, s.rfqEndpoints, authGuard.RequireAuth)
 		})
 
 		// Dedicated Bookings Workspace Endpoints (Task 15)
 		r.Route("/bookings", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceShipments))
 			rfq.AddBookingsWorkspaceHandlers(r, s.rfqEndpoints, authGuard.RequireAuth)
 		})
 
@@ -658,12 +665,14 @@ func (s *Server) setupRoutes() {
 
 		// Reports Endpoints
 		r.Route("/reports", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceFinance))
 			reports.AddReportsHandlers(r, s.reportsEndpoints, authGuard.RequireAuth)
 		})
 
 		// ── Rate Management & Rate Intelligence Endpoints ────────────────────
 		// Managed via AddRatesHandlers in internal/rates/transport.go
 		r.Route("/rates", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceRFQs))
 			rates.AddRatesHandlers(r, s.ratesEndpoints, authGuard.RequireAuth)
 		})
 
@@ -677,6 +686,7 @@ func (s *Server) setupRoutes() {
 		// PUT  /api/v1/contracts/review/{id}/reject (Reject extraction)
 		// Contract Documents (AI Parsing)
 		r.Route("/contract-documents", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceDocuments))
 			r.Post("/upload", s.contractsHandler.Upload)
 			r.Get("/", s.contractsHandler.List)
 			r.Get("/review", s.contractsHandler.ListReview)
@@ -688,49 +698,63 @@ func (s *Server) setupRoutes() {
 
 		// Commercial Contracts
 		r.Route("/contracts", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceDocuments))
 			contracts.AddContractsHandlers(r, s.commercialContractsEndpoints, authGuard.RequireAuth)
 		})
 
 		// ── Shipment Operations Endpoints ─────────────────────────────────────
 		r.Route("/shipments", func(r chi.Router) {
-			shipments.AddShipmentHandlers(r, s.shipmentsEndpoints, s.shipmentsSvc, authGuard.RequireAuth)
-			
+			r.Group(func(r chi.Router) {
+				r.Use(rbacGuard.RequireModule(rbac.ResourceShipments))
+				shipments.AddShipmentHandlers(r, s.shipmentsEndpoints, s.shipmentsSvc, authGuard.RequireAuth)
+				// Gap-Closure: shipment closure
+				r.Post("/{id:[0-9]+}/close", s.billingHandler.CloseShipment)
+			})
+
 			// Phase 4: Document Compliance routes
-			r.Post("/{id:[0-9]+}/documents/upload", s.documentsHandler.UploadDocument)
-			r.Post("/discrepancies/{id:[0-9]+}/resolve", s.documentsHandler.ResolveDiscrepancy)
+			r.Group(func(r chi.Router) {
+				r.Use(rbacGuard.RequireModule(rbac.ResourceDocuments))
+				r.Post("/{id:[0-9]+}/documents/upload", s.documentsHandler.UploadDocument)
+				r.Post("/discrepancies/{id:[0-9]+}/resolve", s.documentsHandler.ResolveDiscrepancy)
+			})
 
-			// Phase 5: Finance routes
-			r.Post("/{id:[0-9]+}/finance/invoices/upload", s.financeHandler.IngestInvoice)
-			r.Get("/{id:[0-9]+}/finance", s.financeHandler.GetFinanceWorkspace)
-
-			// Gap-Closure: Customer Billing & Closure routes
-			r.Post("/{id:[0-9]+}/billing/invoices/generate", s.billingHandler.GenerateInvoice)
-			r.Get("/{id:[0-9]+}/billing", s.billingHandler.GetBillingWorkspace)
-			r.Post("/{id:[0-9]+}/close", s.billingHandler.CloseShipment)
+			// Phase 5: Finance and customer billing routes
+			r.Group(func(r chi.Router) {
+				r.Use(rbacGuard.RequireModule(rbac.ResourceFinance))
+				r.Post("/{id:[0-9]+}/finance/invoices/upload", s.financeHandler.IngestInvoice)
+				r.Get("/{id:[0-9]+}/finance", s.financeHandler.GetFinanceWorkspace)
+				r.Post("/{id:[0-9]+}/billing/invoices/generate", s.billingHandler.GenerateInvoice)
+				r.Get("/{id:[0-9]+}/billing", s.billingHandler.GetBillingWorkspace)
+			})
 		})
 		// Phase 5: Finance discrepancy resolution and manual approval
-		r.Post("/finance/discrepancies/{id:[0-9]+}/resolve", s.financeHandler.ResolveDiscrepancy)
-		r.Post("/finance/invoices/{id}/approve", s.financeHandler.ApproveInvoice)
+		r.With(rbacGuard.RequireModule(rbac.ResourceFinance)).Post("/finance/discrepancies/{id:[0-9]+}/resolve", s.financeHandler.ResolveDiscrepancy)
+		r.With(rbacGuard.RequireModule(rbac.ResourceFinance)).Post("/finance/invoices/{id}/approve", s.financeHandler.ApproveInvoice)
 		shipments.AddShipmentEmailWebhookHandler(r, s.shipmentsEndpoints, s.shipmentsSvc, authGuard.RequireAuth)
 
 		// ── Tracking Analytics & Operational Intelligence (Task 17.8) ────────
 		r.Route("/tracking", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceShipments))
 			shipments.AddTrackingAnalyticsHandlers(r, s.shipmentsEndpoints, s.shipmentsSvc, authGuard.RequireAuth)
 		})
 
 		// Customer invoice overrides
-		r.Post("/billing/invoices/{id}/approve", s.billingHandler.ApproveInvoice)
-		r.Post("/billing/invoices/{id}/pay", s.billingHandler.PayInvoice)
+		r.With(rbacGuard.RequireModule(rbac.ResourceFinance)).Post("/billing/invoices/{id}/approve", s.billingHandler.ApproveInvoice)
+		r.With(rbacGuard.RequireModule(rbac.ResourceFinance)).Post("/billing/invoices/{id}/pay", s.billingHandler.PayInvoice)
 
 		// Aggregate Document & Invoice routes
-		r.Get("/documents", s.documentsHandler.ListAllDocuments)
-		r.Post("/documents", s.documentsHandler.UploadGeneralDocument)
-		r.Post("/documents/upload", s.documentsHandler.UploadGeneralDocument)
-		r.Get("/documents/{id}", s.documentsHandler.GetDocument)
-		r.Get("/documents/{id}/download", s.documentsHandler.DownloadDocument)
-		r.Delete("/documents/{id}", s.documentsHandler.DeleteDocument)
+		r.Group(func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceDocuments))
+			r.Get("/documents", s.documentsHandler.ListAllDocuments)
+			r.Post("/documents", s.documentsHandler.UploadGeneralDocument)
+			r.Post("/documents/upload", s.documentsHandler.UploadGeneralDocument)
+			r.Get("/documents/{id}", s.documentsHandler.GetDocument)
+			r.Get("/documents/{id}/download", s.documentsHandler.DownloadDocument)
+			r.Delete("/documents/{id}", s.documentsHandler.DeleteDocument)
+		})
 		// Invoices Module Endpoints
 		r.Route("/invoices", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceFinance))
 			r.Get("/", s.invoicesHandler.ListInvoices)
 			r.Get("/kpi-stats", s.invoicesHandler.GetKPIStats)
 			r.Get("/payments", s.invoicesHandler.ListAllPayments)
@@ -749,6 +773,7 @@ func (s *Server) setupRoutes() {
 
 		// Debit Notes Module Endpoints
 		r.Route("/debit-notes", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceFinance))
 			r.Get("/", s.invoicesHandler.ListDebitNotes)
 			r.Get("/kpi-stats", s.invoicesHandler.GetDebitNoteKPIStats)
 			r.Post("/", s.invoicesHandler.CreateDebitNote)
@@ -761,6 +786,7 @@ func (s *Server) setupRoutes() {
 
 		// Approvals Endpoints
 		r.Route("/approvals", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceDocuments))
 			r.Get("/", s.approvalsHandler.ListApprovals)
 			r.Get("/stats", s.approvalsHandler.GetApprovalStats)
 			r.Get("/requirements", s.approvalsHandler.GetApprovalRequirements)
@@ -946,6 +972,7 @@ func (s *Server) setupRoutes() {
 
 		// SaaS Subscription & Billing Endpoints
 		r.Route("/subscription", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceSettings))
 			r.Get("/", s.subscriptionHandler.GetWorkspace)
 			r.Get("/plans", s.subscriptionHandler.GetPlans)
 			r.Post("/plan/preview", s.subscriptionHandler.PreviewPlanChange)
@@ -960,6 +987,7 @@ func (s *Server) setupRoutes() {
 
 		// Users & Team Management
 		r.Route("/users", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceUsers))
 			r.Get("/", s.usersHandler.ListUsers)
 			r.Get("/invites", s.usersHandler.ListInvitations)
 			r.Post("/invite", s.usersHandler.InviteUser)
@@ -970,19 +998,20 @@ func (s *Server) setupRoutes() {
 
 		// Roles & RBAC Settings
 		r.Route("/roles", func(r chi.Router) {
-			r.Get("/stats", s.rbacHandler.GetStats)
-			r.Get("/", s.rbacHandler.GetRoles)
-			r.Post("/", s.rbacHandler.CreateRole)
-			r.Get("/{id}/permissions", s.rbacHandler.GetRolePermissions)
-			r.Put("/{id}/permissions", s.rbacHandler.UpdateRolePermissions)
-			r.Put("/{id}", s.rbacHandler.UpdateRole)
-			r.Delete("/{id}", s.rbacHandler.DeleteRole)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceUsers, rbac.ActionRead)).Get("/stats", s.rbacHandler.GetStats)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceUsers, rbac.ActionRead)).Get("/", s.rbacHandler.GetRoles)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceUsers, rbac.ActionRead)).Get("/{id}/permissions", s.rbacHandler.GetRolePermissions)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).Post("/", s.rbacHandler.CreateRole)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionUpdate)).Put("/{id}/permissions", s.rbacHandler.UpdateRolePermissions)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionUpdate)).Put("/{id}", s.rbacHandler.UpdateRole)
+			r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionDelete)).Delete("/{id}", s.rbacHandler.DeleteRole)
 		})
 	})
 
 	// ── Quotations Module (Task 18) ────────────────────────────────────────────
 	s.router.Route("/api/v1/quotations", func(r chi.Router) {
 		r.Use(authGuard.RequireAuth)
+		r.Use(rbacGuard.RequireModule(rbac.ResourceOpportunities))
 		quotations.AddQuotationHandlers(r, s.quotationsEndpoints, func(h http.Handler) http.Handler { return h })
 	})
 	quotations.AddPublicQuotationHandlers(s.router, s.quotationsEndpoints)

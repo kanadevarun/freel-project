@@ -45,6 +45,12 @@ type Service interface {
 	// RemoveUser revokes a user's access to an organization.
 	// It calls the repository to delete the org_members record linking the user to the org.
 	RemoveUser(ctx context.Context, orgID, userID int64) error
+
+	// AuthorizeRoleAssignment, AuthorizeRoleChange and AuthorizeRemoval guard
+	// team changes against privilege escalation (see guard.go).
+	AuthorizeRoleAssignment(ctx context.Context, actor Actor, orgID, roleID int64) error
+	AuthorizeRoleChange(ctx context.Context, actor Actor, orgID, targetUserID, roleID int64) error
+	AuthorizeRemoval(ctx context.Context, actor Actor, orgID, targetUserID int64) error
 }
 
 // serviceImpl is the concrete implementation of the users Service interface.

@@ -55,6 +55,9 @@ type Repository interface {
 
 	// GetMemberRoleName returns the name of the role currently assigned to a user in an organization.
 	GetMemberRoleName(ctx context.Context, orgID, userID int64) (string, error)
+
+	// GetRoleNameByID returns the name of a role, only if it belongs to the organization.
+	GetRoleNameByID(ctx context.Context, orgID, roleID int64) (string, error)
 }
 
 // repositoryImpl is the concrete implementation of the Repository interface using sqlx.
@@ -266,6 +269,20 @@ func (r *repositoryImpl) GetMemberRoleName(ctx context.Context, orgID, userID in
 			return "", fmt.Errorf("member not found in organization")
 		}
 		return "", fmt.Errorf("failed to get member role name: %w", err)
+	}
+	return roleName, nil
+}
+
+// GetRoleNameByID retrieves a role's name, scoped to the organization so a
+// role from another organization can never be assigned.
+func (r *repositoryImpl) GetRoleNameByID(ctx context.Context, orgID, roleID int64) (string, error) {
+	var roleName string
+	err := r.db.GetContext(ctx, &roleName, `SELECT name FROM roles WHERE id = ? AND org_id = ?`, roleID, orgID)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return "", ErrRoleNotFound
+		}
+		return "", fmt.Errorf("failed to look up role: %w", err)
 	}
 	return roleName, nil
 }

@@ -53,3 +53,47 @@ func (m *RBACMiddleware) RequirePermission(resource, action string) func(http.Ha
 		})
 	}
 }
+
+// RequireModule guards a whole group of routes for one resource, choosing the
+// action from the HTTP method: GET, HEAD and OPTIONS need READ, DELETE needs
+// DELETE, and any other write (POST, PUT, PATCH) needs CREATE or UPDATE.
+func (m *RBACMiddleware) RequireModule(resource string) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			userCtx, ok := GetUserContext(r.Context())
+			if !ok {
+				http.Error(w, "Unauthorized", http.StatusUnauthorized)
+				return
+			}
+			if userCtx.Role == "SUPER_ADMIN" {
+				next.ServeHTTP(w, r)
+				return
+			}
+
+			for _, action := range actionsForMethod(r.Method) {
+				hasPerm, err := m.rbacSvc.HasPermission(r.Context(), userCtx.Role, userCtx.OrgID, resource, action)
+				if err != nil {
+					http.Error(w, "Error verifying permissions", http.StatusInternalServerError)
+					return
+				}
+				if hasPerm {
+					next.ServeHTTP(w, r)
+					return
+				}
+			}
+			http.Error(w, "Forbidden: You don't have permission to perform this action", http.StatusForbidden)
+		})
+	}
+}
+
+// actionsForMethod lists the actions, any one of which allows the request.
+func actionsForMethod(method string) []string {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodOptions:
+		return []string{"READ"}
+	case http.MethodDelete:
+		return []string{"DELETE"}
+	default:
+		return []string{"CREATE", "UPDATE"}
+	}
+}

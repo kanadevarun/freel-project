@@ -76,7 +76,7 @@ const NAV_GROUPS = [
     items: [
       { path: '/dashboard/documents', label: 'Documents', Icon: Folder, module: 'DOCUMENTS', action: 'READ' },
       { path: '/dashboard/approvals', label: 'Approvals', Icon: CheckSquare, module: 'DOCUMENTS', action: 'READ' },
-      { path: '/dashboard/notifications', label: 'Notifications', Icon: Bell, badgeKey: 'unread_notifications', module: 'DOCUMENTS', action: 'READ' },
+      { path: '/dashboard/notifications', label: 'Notifications', Icon: Bell, badgeKey: 'unread_notifications' },
     ],
   },
   {
@@ -85,13 +85,13 @@ const NAV_GROUPS = [
       { path: '/dashboard/invoices', label: 'Invoices', Icon: CreditCard, module: 'FINANCE', action: 'READ', sensitive: true },
       { path: '/dashboard/debit-notes', label: 'Debit Notes', Icon: FileWarning, module: 'FINANCE', action: 'READ', sensitive: true },
       { path: '/dashboard/credit-notes', label: 'Credit Notes', Icon: FileCheck, module: 'FINANCE', action: 'READ', sensitive: true },
-      { path: '/dashboard/reports', label: 'Reports', Icon: TrendingUp, module: 'DASHBOARD', action: 'READ', sensitive: true },
+      { path: '/dashboard/reports', label: 'Reports', Icon: TrendingUp, module: 'FINANCE', action: 'READ', sensitive: true },
     ],
   },
   {
     section: 'ADMIN',
     items: [
-      { path: '/dashboard/settings', label: 'Settings', Icon: Settings, module: 'SETTINGS', action: 'READ', sensitive: true },
+      { path: '/dashboard/settings', label: 'Settings', Icon: Settings, anyOf: [['SETTINGS', 'READ'], ['USERS', 'READ']], sensitive: true },
     ],
   },
 ];
@@ -192,7 +192,9 @@ export default function Sidebar({ isCollapsed = false, onToggleCollapse }) {
       <nav className="sidebar-nav-scroll" aria-label="Main Navigation">
         {NAV_GROUPS.map((group) => {
           const visibleItems = group.items.map((item) => {
-            const hasAccess = (!item.module || !item.action) ? true : can(item.module, item.action);
+            const hasAccess = item.anyOf
+              ? item.anyOf.some(([m, a]) => can(m, a))
+              : (!item.module || !item.action) ? true : can(item.module, item.action);
             return { ...item, hasAccess };
           }).filter((item) => {
             if (item.sensitive && !item.hasAccess) return false;

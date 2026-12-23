@@ -2,6 +2,7 @@ package users
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"strconv"
@@ -46,6 +47,11 @@ func (h *Handler) InviteUser(w http.ResponseWriter, r *http.Request) {
 	orgID, err := getOrgIDFromContext(r)
 	if err != nil {
 		utils.Error(w, http.StatusUnauthorized, "Unauthorized", "UNAUTHORIZED")
+		return
+	}
+
+	if err := h.service.AuthorizeRoleAssignment(r.Context(), actorFrom(r), orgID, req.RoleID); err != nil {
+		writeGuardError(w, err)
 		return
 	}
 
@@ -162,6 +168,11 @@ func (h *Handler) UpdateRole(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := h.service.AuthorizeRoleChange(r.Context(), actorFrom(r), orgID, userID, req.RoleID); err != nil {
+		writeGuardError(w, err)
+		return
+	}
+
 	err = h.service.UpdateRole(r.Context(), orgID, userID, req)
 	if err != nil {
 		if strings.Contains(err.Error(), "SUPER_ADMIN") {
@@ -191,6 +202,11 @@ func (h *Handler) RemoveUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := h.service.AuthorizeRemoval(r.Context(), actorFrom(r), orgID, userID); err != nil {
+		writeGuardError(w, err)
+		return
+	}
+
 	err = h.service.RemoveUser(r.Context(), orgID, userID)
 	if err != nil {
 		if strings.Contains(err.Error(), "SUPER_ADMIN") {
@@ -205,6 +221,24 @@ func (h *Handler) RemoveUser(w http.ResponseWriter, r *http.Request) {
 }
 
 // --- Helper Functions ---
+
+// actorFrom returns the signed-in user making the request.
+func actorFrom(r *http.Request) Actor {
+	userCtx, _ := middleware.GetUserContext(r.Context())
+	return Actor{UserID: userCtx.UserID, Role: userCtx.Role}
+}
+
+// writeGuardError maps a team-management guard error to an HTTP response.
+func writeGuardError(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, ErrRoleNotFound):
+		utils.Error(w, http.StatusNotFound, err.Error(), "ROLE_NOT_FOUND")
+	case errors.Is(err, ErrCannotChangeOwn), errors.Is(err, ErrCannotRemoveSelf), errors.Is(err, ErrSuperAdminRequired):
+		utils.Error(w, http.StatusForbidden, err.Error(), "FORBIDDEN")
+	default:
+		utils.Error(w, http.StatusInternalServerError, "Failed to verify permissions", "GUARD_FAILED")
+	}
+}
 
 // getOrgIDFromContext extracts the authenticated Organization ID from the request context.
 func getOrgIDFromContext(r *http.Request) (int64, error) {
