@@ -7,6 +7,9 @@ import { notificationCenterService } from '../../services/notificationCenterServ
 import {
   Search,
   Bell,
+  Globe,
+  Maximize2,
+  Minimize2,
   Calendar,
   ChevronDown,
   X,
@@ -33,7 +36,6 @@ import {
   PanelLeftOpen,
   ArrowLeft,
 } from 'lucide-react';
-import { findLocation, tabMatches } from './navConfig';
 import './TopBar.css';
 import { roleLabel } from '../../utils/userRole';
 
@@ -59,6 +61,24 @@ const SEARCH_CATEGORIES = [
   { key: 'LEAD', label: 'Leads' },
   { key: 'CONTRACT', label: 'Contracts' },
   { key: 'TRACKING', label: 'Tracking' },
+];
+
+const TIMEZONES = [
+  { key: 'UTC', label: 'UTC (Universal Coordinated Time)', offset: 'UTC +00:00' },
+  { key: 'America/New_York', label: 'America/New York (EST/EDT)', offset: 'UTC -05:00' },
+  { key: 'Europe/London', label: 'Europe/London (GMT/BST)', offset: 'UTC +01:00' },
+  { key: 'Asia/Kolkata', label: 'Asia/Kolkata (IST)', offset: 'UTC +05:30' },
+  { key: 'Asia/Singapore', label: 'Asia/Singapore (SGT)', offset: 'UTC +08:00' },
+  { key: 'Asia/Dubai', label: 'Asia/Dubai (GST)', offset: 'UTC +04:00' },
+];
+
+const CURRENCIES = [
+  { code: 'USD', symbol: '$', name: 'US Dollar', tag: 'Global Reserve', color: '#2563eb', bg: '#eff6ff' },
+  { code: 'EUR', symbol: '€', name: 'Euro', tag: 'European Union', color: '#4f46e5', bg: '#eef2ff' },
+  { code: 'GBP', symbol: '£', name: 'British Pound', tag: 'United Kingdom', color: '#059669', bg: '#ecfdf5' },
+  { code: 'INR', symbol: '₹', name: 'Indian Rupee', tag: 'India', color: '#d97706', bg: '#fffbeb' },
+  { code: 'AED', symbol: 'د.إ', name: 'UAE Dirham', tag: 'Middle East', color: '#7c3aed', bg: '#f5f3ff' },
+  { code: 'SGD', symbol: 'S$', name: 'Singapore Dollar', tag: 'Asia-Pacific Hub', color: '#0891b2', bg: '#ecfeff' },
 ];
 
 export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) {
@@ -128,6 +148,13 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
   const [customEndDate, setCustomEndDate] = useState(currentEndDateParam || new Date().toISOString().split('T')[0]);
   const [dateRangeLabel, setDateRangeLabel] = useState('Aug 9 – Aug 15, 2026');
 
+  // Globe / Localization Preferences
+  const [selectedLanguage, setSelectedLanguage] = useState(() => localStorage.getItem('freel_language') || 'en-US');
+  const [selectedCurrency, setSelectedCurrency] = useState(() => localStorage.getItem('freel_preferred_currency') || 'USD');
+  const [selectedTimezone, setSelectedTimezone] = useState(() => localStorage.getItem('freel_preferred_timezone') || 'UTC');
+  const [globeSavedToast, setGlobeSavedToast] = useState(false);
+  const [openLocaleDropdown, setOpenLocaleDropdown] = useState(null); // 'currency' | 'timezone' | null
+
   // Refs for closing popovers on click outside
   const searchInputRef = useRef(null);
   const popoverContainerRef = useRef(null);
@@ -169,6 +196,18 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
     document.addEventListener('fullscreenchange', handleFullscreenChange);
     return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
   }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (!document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      } else {
+        await document.exitFullscreen();
+      }
+    } catch (e) {
+      console.warn('Fullscreen request rejected by browser:', e);
+    }
+  };
 
   // 3. Global Shortcut Listeners (⌘K / Ctrl+K and Escape)
   useEffect(() => {
@@ -318,6 +357,22 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
     setActiveMenu(null);
   };
 
+  // Locale Preference Saver
+  const handleSaveLocalePreference = (type, val) => {
+    if (type === 'currency') {
+      setSelectedCurrency(val);
+      localStorage.setItem('freel_preferred_currency', val);
+    } else if (type === 'timezone') {
+      setSelectedTimezone(val);
+      localStorage.setItem('freel_preferred_timezone', val);
+    } else if (type === 'language') {
+      setSelectedLanguage(val);
+      localStorage.setItem('freel_language', val);
+    }
+    setGlobeSavedToast(true);
+    setTimeout(() => setGlobeSavedToast(false), 2000);
+  };
+
   const handleLogout = async () => {
     await logout();
     window.location.href = '/login';
@@ -371,34 +426,54 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
     }
   };
 
-  // Page title and hint come from the navigation, in plain words.
-  const navLocation = findLocation(location.pathname);
-  const isHome = (location.pathname || '').replace(/\/+$/, '') === '/dashboard';
-  const showDatePicker = (location.pathname || '').startsWith('/dashboard/overview');
+  // Determine contextual page title based on active route
   const getRouteContext = () => {
-    if (isHome) {
-      const hour = new Date().getHours();
-      const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-      return { title: `${greeting}, ${firstName}`, subtitle: 'Here is what needs your attention today' };
-    }
-    if (navLocation) {
-      const { area, tab } = navLocation;
-      const isTabPage = tabMatches({ ...tab, match: [] }, location.pathname) &&
-        (location.pathname || '').replace(/\/+$/, '') === tab.path;
+    const path = (location.pathname || '').toLowerCase();
+    if (path === '/dashboard' || path === '/dashboard/') {
       return {
-        title: area.tabs.length > 1 || !isTabPage ? tab.label : area.label,
-        subtitle: area.hint,
+        title: 'Operations Dashboard',
+        subtitle: 'Real-time freight operations, active pipeline & intelligence',
+        badge: 'LIVE WORKSPACE'
       };
     }
-    return { title: `Welcome, ${firstName}`, subtitle: 'Your freight workspace' };
+    if (path.includes('/dashboard/leads')) return { title: 'Lead Management', subtitle: 'Inbound shipper inquiries & qualification pipeline' };
+    if (path.includes('/dashboard/rfqs')) return { title: 'Request for Quotations (RFQs)', subtitle: 'Customer freight rate requests & spot pricing' };
+    if (path.includes('/dashboard/shipments')) return { title: 'Shipments & Movements', subtitle: 'Live freight execution, milestones & tracking' };
+    if (path.includes('/dashboard/bookings')) return { title: 'Carrier Bookings', subtitle: 'Ocean, air & road transport allocations' };
+    if (path.includes('/dashboard/tracking')) return { title: 'Shipment Tracking', subtitle: 'Real-time telemetry, AIS & vessel status' };
+    if (path.includes('/dashboard/schedules') || path.includes('/dashboard/operational-schedules') || path.includes('/dashboard/jit-events') || path.includes('/dashboard/contract-rates') || path.includes('/dashboard/referential')) {
+      return {
+        title: 'Carrier Schedules & Ocean Intelligence',
+        subtitle: 'Commercial sailings, operational vessel voyages, JIT port calls & contracted carrier tariffs',
+        badge: 'LIVE DCSA'
+      };
+    }
+    if (path.includes('/dashboard/quotations')) return { title: 'Commercial Quotations', subtitle: 'Customer rate proposals & margin calculations' };
+    if (path.includes('/dashboard/rate-management')) return { title: 'Rate Management', subtitle: 'Carrier buy rates & tariff schedules' };
+    if (path.includes('/dashboard/contracts')) return { title: 'Customer & Carrier Contracts', subtitle: 'Volume commitments & service agreements' };
+    if (path.includes('/dashboard/customers')) return { title: 'Customer Accounts', subtitle: 'Shippers, consignees & trade partners' };
+    if (path.includes('/dashboard/outreach')) return { title: 'Commercial Outreach', subtitle: 'Automated sales touchpoints & follow-ups' };
+    if (path.includes('/dashboard/documents')) return { title: 'Freight Documents', subtitle: 'Bills of lading, packing lists & customs declarations' };
+    if (path.includes('/dashboard/approvals')) return { title: 'Approval Queue', subtitle: 'Tiered authorizations & financial controls' };
+    if (path.includes('/dashboard/recommendations')) return { title: 'Recommendation Center', subtitle: 'AI pricing, margin & risk optimizations' };
+    if (path.includes('/dashboard/automations')) return { title: 'Workflow Automations', subtitle: 'Rule triggers, auto-notifications & actions' };
+    if (path.includes('/dashboard/notifications')) return { title: 'Notification Center', subtitle: 'Operational alerts & mission events' };
+    if (path.includes('/dashboard/invoices')) return { title: 'Billing & Invoices', subtitle: 'Accounts receivable & freight billing' };
+    if (path.includes('/dashboard/debit-notes')) return { title: 'Debit Notes', subtitle: 'Carrier detention, demurrage & ancillary adjustments' };
+    if (path.includes('/dashboard/reports')) return { title: 'Operational Reports', subtitle: 'Freight volume, revenue & profitability analytics' };
+    if (path.includes('/dashboard/settings')) return { title: 'Settings & Administration', subtitle: 'Workspace preferences, security & user access' };
+    if (path.includes('/dashboard/ai-monitoring')) return { title: 'AI Telemetry & Monitoring', subtitle: 'Multi-agent orchestration & LangGraph execution' };
+
+    return {
+      title: `Welcome, ${firstName}`,
+      subtitle: 'Freight forwarding workspace',
+    };
   };
 
   // Intelligent Back / History Navigation
-  // Main pages are reached from the sidebar and tabs; only detail pages get Back.
-  const isAreaPage = Boolean(navLocation) &&
-    (location.pathname || '').replace(/\/+$/, '') === navLocation.tab.path;
   const canGoBack = Boolean(
-    location.pathname && !isHome && !isAreaPage
+    (location.pathname && location.pathname !== '/dashboard' && location.pathname !== '/dashboard/') ||
+    (isFullscreen && window.history?.state?.idx > 0)
   );
 
   const handleGoBack = () => {
@@ -634,10 +709,208 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
                 </div>
               )}
             </div>
+
+            {/* 2. Globe / Localization & Region */}
+            <div className="topbar-globe-container">
+              <button
+                className={`topbar-icon-btn ${activeMenu === 'globe' ? 'active' : ''}`}
+                aria-label="Language & Region Settings"
+                title="Language & Regional Settings"
+                onClick={() => setActiveMenu((prev) => (prev === 'globe' ? null : 'globe'))}
+              >
+                <Globe size={17} />
+              </button>
+
+              {activeMenu === 'globe' && (
+                <div className="topbar-globe-popover animate-fade-in-down">
+                  <div className="popover-panel-header">
+                    <div className="popover-panel-title">
+                      <Globe size={15} className="text-blue-600" />
+                      <span>Language & Regional Preferences</span>
+                    </div>
+                    {globeSavedToast && <span className="save-indicator-badge">✓ Saved</span>}
+                  </div>
+
+                  <div className="globe-popover-content">
+                    {/* Supported Language */}
+                    <div className="pref-row">
+                      <label className="pref-label">Interface Language</label>
+                      <div className="pref-badge-row">
+                        <span className="lang-pill active">
+                          <Check size={12} /> English (United States)
+                        </span>
+                        <span className="lang-pill muted" title="Application default is English">
+                          Metric (DCSA Standard)
+                        </span>
+                      </div>
+                      <p className="pref-subtext">LogisticsHQ operates in English with universal DCSA shipping standards.</p>
+                    </div>
+
+                    {/* Display Currency */}
+                    <div className="pref-row">
+                      <label className="pref-label">Display Currency</label>
+                      <div className="custom-locale-dropdown-container">
+                        {(() => {
+                          const currentCurrencyObj = CURRENCIES.find((c) => c.code === selectedCurrency) || CURRENCIES[0];
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                className={`custom-locale-trigger ${openLocaleDropdown === 'currency' ? 'open' : ''}`}
+                                onClick={() => setOpenLocaleDropdown((prev) => (prev === 'currency' ? null : 'currency'))}
+                              >
+                                <div className="locale-trigger-left">
+                                  <div
+                                    className="currency-badge-icon"
+                                    style={{
+                                      background: currentCurrencyObj.bg,
+                                      color: currentCurrencyObj.color,
+                                    }}
+                                  >
+                                    {currentCurrencyObj.symbol}
+                                  </div>
+                                  <div className="locale-trigger-text">
+                                    <span className="locale-trigger-title">{currentCurrencyObj.name}</span>
+                                    <span className="locale-trigger-sub">{currentCurrencyObj.code} • {currentCurrencyObj.tag}</span>
+                                  </div>
+                                </div>
+                                <ChevronDown size={14} className={`locale-chevron ${openLocaleDropdown === 'currency' ? 'rotate' : ''}`} />
+                              </button>
+
+                              {openLocaleDropdown === 'currency' && (
+                                <div className="custom-locale-menu animate-fade-in-down" role="listbox">
+                                  {CURRENCIES.map((c) => {
+                                    const isSelected = selectedCurrency === c.code;
+                                    return (
+                                      <button
+                                        key={c.code}
+                                        type="button"
+                                        role="option"
+                                        aria-selected={isSelected}
+                                        className={`custom-locale-option ${isSelected ? 'selected' : ''}`}
+                                        onClick={() => {
+                                          handleSaveLocalePreference('currency', c.code);
+                                          setOpenLocaleDropdown(null);
+                                        }}
+                                      >
+                                        <div className="locale-option-left">
+                                          <div
+                                            className="currency-badge-icon"
+                                            style={{
+                                              background: c.bg,
+                                              color: c.color,
+                                            }}
+                                          >
+                                            {c.symbol}
+                                          </div>
+                                          <div className="locale-option-text">
+                                            <span className="locale-option-title">{c.name}</span>
+                                            <span className="locale-option-code">{c.code} • {c.tag}</span>
+                                          </div>
+                                        </div>
+                                        {isSelected && <Check size={14} className="locale-check" />}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </div>
+
+                    {/* Workspace Timezone */}
+                    <div className="pref-row">
+                      <label className="pref-label">Workspace Timezone</label>
+                      <div className="custom-locale-dropdown-container">
+                        {(() => {
+                          const currentTimezoneObj = TIMEZONES.find((tz) => tz.key === selectedTimezone) || TIMEZONES[0];
+                          return (
+                            <>
+                              <button
+                                type="button"
+                                className={`custom-locale-trigger ${openLocaleDropdown === 'timezone' ? 'open' : ''}`}
+                                onClick={() => setOpenLocaleDropdown((prev) => (prev === 'timezone' ? null : 'timezone'))}
+                              >
+                                <div className="locale-trigger-left">
+                                  <div className="timezone-badge-icon">
+                                    <Clock size={13} />
+                                  </div>
+                                  <div className="locale-trigger-text">
+                                    <span className="locale-trigger-title">{currentTimezoneObj.label.split('(')[0].trim()}</span>
+                                    <span className="locale-trigger-sub">{currentTimezoneObj.offset}</span>
+                                  </div>
+                                </div>
+                                <ChevronDown size={14} className={`locale-chevron ${openLocaleDropdown === 'timezone' ? 'rotate' : ''}`} />
+                              </button>
+
+                              {openLocaleDropdown === 'timezone' && (
+                                <div className="custom-locale-menu animate-fade-in-down" role="listbox">
+                                  {TIMEZONES.map((tz) => {
+                                    const isSelected = selectedTimezone === tz.key;
+                                    return (
+                                      <button
+                                        key={tz.key}
+                                        type="button"
+                                        role="option"
+                                        aria-selected={isSelected}
+                                        className={`custom-locale-option ${isSelected ? 'selected' : ''}`}
+                                        onClick={() => {
+                                          handleSaveLocalePreference('timezone', tz.key);
+                                          setOpenLocaleDropdown(null);
+                                        }}
+                                      >
+                                        <div className="locale-option-left">
+                                          <div className="timezone-badge-icon">
+                                            <Clock size={12} />
+                                          </div>
+                                          <div className="locale-option-text">
+                                            <span className="locale-option-title">{tz.label.split('(')[0].trim()}</span>
+                                            <span className="locale-option-code">{tz.offset}</span>
+                                          </div>
+                                        </div>
+                                        {isSelected && <Check size={14} className="locale-check" />}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="popover-panel-footer">
+                    <button
+                      className="panel-link-btn"
+                      onClick={() => {
+                        setActiveMenu(null);
+                        navigate('/dashboard/settings/workspace');
+                      }}
+                    >
+                      <span>Manage Workspace & Organization Settings</span>
+                      <ChevronRight size={13} />
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Expand / Fullscreen Toggle */}
+            <button
+              className={`topbar-icon-btn ${isFullscreen ? 'active' : ''}`}
+              aria-label={isFullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+              title={isFullscreen ? 'Exit Fullscreen (Esc)' : 'Expand Dashboard Fullscreen'}
+              onClick={toggleFullscreen}
+            >
+              {isFullscreen ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+            </button>
           </div>
 
-          {/* 4. Date range: only where a page uses it */}
-          {showDatePicker && (
+          {/* 4. Date Range Picker Dropdown */}
           <div className="topbar-date-picker-container">
             <div
               className={`topbar-date-picker ${activeMenu === 'datePicker' ? 'active' : ''}`}
@@ -720,7 +993,6 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
               </div>
             )}
           </div>
-          )}
 
           {/* 5. User Profile Menu */}
           <div className="topbar-profile-container">

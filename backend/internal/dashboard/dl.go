@@ -489,12 +489,6 @@ func (d *dataLayer) GetStats(ctx context.Context, orgID int64, startDate, endDat
 
 	// 7. Shipment Status Breakdown
 	shipmentStatus.Total = stats.TotalShipments
-	_ = d.db.QueryRowContext(ctx, `
-		SELECT COUNT(DISTINCT se.shipment_id)
-		FROM shipment_exceptions se
-		JOIN shipments s ON s.id = se.shipment_id AND s.org_id = ?
-		WHERE se.status NOT IN ('RESOLVED', 'DISMISSED')
-	`, orgID).Scan(&shipmentStatus.WithProblems)
 	statusRows, err := d.db.QueryContext(ctx, `
 		SELECT status, COUNT(*) 
 		FROM shipments 

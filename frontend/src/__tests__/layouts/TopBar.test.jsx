@@ -1,6 +1,6 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { BrowserRouter, MemoryRouter } from 'react-router-dom';
+import { BrowserRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import TopBar from '../../layouts/AppShell/TopBar';
 import { dashboardService } from '../../services/dashboardService';
@@ -81,35 +81,17 @@ describe('TopBar Global Header Component', () => {
     vi.clearAllMocks();
   });
 
-  it('greets the user by first name on Home and keeps search', async () => {
+  it('renders welcome greeting with real user first name and header controls', async () => {
     render(
-      <MemoryRouter initialEntries={['/dashboard']}>
+      <BrowserRouter>
         <TopBar />
-      </MemoryRouter>
+      </BrowserRouter>
     );
 
-    expect(screen.getByText(/Good (morning|afternoon|evening), Varun/)).toBeInTheDocument();
-    expect(screen.getByText(/Here is what needs your attention today/)).toBeInTheDocument();
+    expect(screen.getByText(/Operations Command|Welcome/i)).toBeInTheDocument();
     expect(screen.getByText(/Search shipments, RFQs, bookings, invoices.../i)).toBeInTheDocument();
-    // The date range only affects the business overview, so it is hidden here.
-    expect(screen.queryByText(/Aug 9 – Aug 15, 2026/i)).not.toBeInTheDocument();
-  });
+    expect(screen.getByText(/Aug 9 – Aug 15, 2026/i)).toBeInTheDocument();
 
-  it('names the page in plain words and shows the date range on the business overview', async () => {
-    const { unmount } = render(
-      <MemoryRouter initialEntries={['/dashboard/rfqs']}>
-        <TopBar />
-      </MemoryRouter>
-    );
-    expect(screen.getByText('Enquiries (RFQs)')).toBeInTheDocument();
-    unmount();
-
-    render(
-      <MemoryRouter initialEntries={['/dashboard/overview']}>
-        <TopBar />
-      </MemoryRouter>
-    );
-    expect(await screen.findByText(/Aug 9 – Aug 15, 2026/i)).toBeInTheDocument();
   });
 
   it('opens and closes global search command palette with keyboard shortcut and mouse clicks', async () => {
@@ -153,15 +135,22 @@ describe('TopBar Global Header Component', () => {
     });
   });
 
-  it('opens the profile menu with the user details and sign out', async () => {
+  it('toggles notifications, globe locale popover, date picker, and user profile popover with mutual exclusion', async () => {
     render(
       <BrowserRouter>
         <TopBar />
       </BrowserRouter>
     );
 
-    expect(screen.queryByRole('button', { name: /Language & Region Settings/i })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /User Account Menu/i }));
+    // 1. Open Globe
+    const globeBtn = screen.getByRole('button', { name: /Language & Region Settings/i });
+    fireEvent.click(globeBtn);
+    expect(screen.getByText(/Language & Regional Preferences/i)).toBeInTheDocument();
+
+    // 2. Open Profile (should close Globe)
+    const profileBtn = screen.getByRole('button', { name: /User Account Menu/i });
+    fireEvent.click(profileBtn);
+    expect(screen.queryByText(/Language & Regional Preferences/i)).not.toBeInTheDocument();
     expect(screen.getByText('varunkanade3456@gmail.com')).toBeInTheDocument();
     expect(screen.getByText('Org Admin')).toBeInTheDocument();
     expect(screen.getByText(/Sign out of LogisticsHQ/i)).toBeInTheDocument();

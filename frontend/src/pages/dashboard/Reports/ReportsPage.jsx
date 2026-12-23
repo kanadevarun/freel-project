@@ -215,22 +215,22 @@ export default function ReportsPage() {
           <div className="metric-card">
             <span className="metric-label">Total Shipments</span>
             <span className="metric-value">{m.total_shipments ?? 0}</span>
-            <span className="fact-badge">Actual figure</span>
+            <span className="fact-badge">Measured Fact • MariaDB</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">Delivered Shipments</span>
             <span className="metric-value text-emerald">{m.delivered ?? 0}</span>
-            <span className="fact-badge">Actual figure</span>
+            <span className="fact-badge">Measured Fact • MariaDB</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">In-Transit Freight</span>
             <span className="metric-value text-blue">{m.in_transit ?? 0}</span>
-            <span className="fact-badge">Actual figure</span>
+            <span className="fact-badge">Measured Fact • MariaDB</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">On-Time Delivery Rate</span>
             <span className="metric-value">{m.on_time_delivery_rate || '0.0%'}</span>
-            <span className="fact-badge">Calculated</span>
+            <span className="fact-badge">Deterministic Calculation</span>
           </div>
         </div>
       );
@@ -244,26 +244,26 @@ export default function ReportsPage() {
             <span className="metric-value text-blue">
               ${(m.total_invoiced_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </span>
-            <span className="fact-badge">Actual figure</span>
+            <span className="fact-badge">Measured Fact • MariaDB</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">Total Collected</span>
             <span className="metric-value text-emerald">
               ${(m.total_collected_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </span>
-            <span className="fact-badge">Actual figure</span>
+            <span className="fact-badge">Measured Fact • MariaDB</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">Outstanding Receivables</span>
             <span className="metric-value text-amber">
               ${(m.outstanding_receivables_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
             </span>
-            <span className="fact-badge">Actual figure</span>
+            <span className="fact-badge">Measured Fact • MariaDB</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">Invoices Issued</span>
             <span className="metric-value">{m.total_invoices_issued ?? 0}</span>
-            <span className="fact-badge">Actual count</span>
+            <span className="fact-badge">Deterministic Count</span>
           </div>
         </div>
       );
@@ -275,22 +275,22 @@ export default function ReportsPage() {
           <div className="metric-card">
             <span className="metric-label">Total Leads</span>
             <span className="metric-value">{m.total_leads ?? 0}</span>
-            <span className="fact-badge">Actual figure</span>
+            <span className="fact-badge">Measured Fact • MariaDB</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">RFQs Generated</span>
             <span className="metric-value">{m.total_rfqs ?? 0}</span>
-            <span className="fact-badge">Actual figure</span>
+            <span className="fact-badge">Measured Fact • MariaDB</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">Quotations Won</span>
             <span className="metric-value text-emerald">{m.total_won_quotes ?? 0}</span>
-            <span className="fact-badge">Actual figure</span>
+            <span className="fact-badge">Measured Fact • MariaDB</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">Overall Win Rate</span>
             <span className="metric-value text-blue">{m.overall_win_rate || '0.0%'}</span>
-            <span className="fact-badge">Calculated</span>
+            <span className="fact-badge">Deterministic Conversion</span>
           </div>
         </div>
       );
@@ -302,17 +302,17 @@ export default function ReportsPage() {
           <div className="metric-card">
             <span className="metric-label">Active Master Contracts</span>
             <span className="metric-value text-emerald">{m.active_contracts ?? 0}</span>
-            <span className="fact-badge">Actual figure</span>
+            <span className="fact-badge">Measured Fact • MariaDB</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">Expiring within 30 Days</span>
             <span className="metric-value text-amber">{m.expiring_within_30d ?? 0}</span>
-            <span className="fact-badge">Calculated</span>
+            <span className="fact-badge">Deterministic Calculation</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">Expiring within 60 Days</span>
             <span className="metric-value">{m.expiring_within_60d ?? 0}</span>
-            <span className="fact-badge">Calculated</span>
+            <span className="fact-badge">Deterministic Calculation</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">Compliance Audits Done</span>
@@ -332,20 +332,20 @@ export default function ReportsPage() {
       <div className="reports-top-header">
         <div className="reports-title-area">
           <div className="title-row">
-            <h1>Reports &amp; forecasts</h1>
-            <span className="system-pill">Your real numbers</span>
+            <h1>Advanced Reporting & Forecasting</h1>
+            <span className="system-pill">Authoritative Analytics</span>
           </div>
           <p>
-            Your actual results for the period you pick, with an estimate of what comes next when forecasts are available.
+            Deterministic business metrics from MariaDB combined with calibrated statistical forecasting from the Python AI Sidecar.
           </p>
         </div>
 
         <div className="reports-header-actions">
-          <button className="btn-secondary" onClick={() => handleExport('CSV')} title="Download as a spreadsheet (CSV)">
+          <button className="btn-secondary" onClick={() => handleExport('CSV')} title="Download Authoritative CSV">
             <FileSpreadsheet size={16} />
             <span>Export CSV</span>
           </button>
-          <button className="btn-secondary" onClick={() => handleExport('JSON')} title="Download as JSON data">
+          <button className="btn-secondary" onClick={() => handleExport('JSON')} title="Download Authoritative JSON">
             <FileCode size={16} />
             <span>Export JSON</span>
           </button>
@@ -355,7 +355,7 @@ export default function ReportsPage() {
             title="External distribution requires Human Approval"
           >
             <Send size={16} />
-            <span>Send report (needs approval)</span>
+            <span>Distribute Report (HITL Gate)</span>
           </button>
           <button className="btn-icon" onClick={openHistoryModal} title="View Snapshot & Distribution History">
             <History size={18} />
@@ -417,10 +417,10 @@ export default function ReportsPage() {
             <div className="card-header-row">
               <div>
                 <h3>
-                  {REPORT_TABS.find((t) => t.id === activeTab)?.label} trend and forecast
+                  {REPORT_TABS.find((t) => t.id === activeTab)?.label} Trend & Calibrated Projection
                 </h3>
                 <p className="card-subtitle">
-                  What actually happened, with a shaded estimate of the next few weeks.
+                  Historical actuals from MariaDB plotted alongside Python AI statistical projections with confidence intervals.
                 </p>
               </div>
 
@@ -429,7 +429,7 @@ export default function ReportsPage() {
                   <span className="legend-dot actual-dot"></span> Actual Measured (Fact)
                 </span>
                 <span className="legend-item">
-                  <span className="legend-dot forecast-dot"></span> Forecast (estimate)
+                  <span className="legend-dot forecast-dot"></span> Projected Forecast (Model-generated)
                 </span>
               </div>
             </div>
@@ -437,7 +437,7 @@ export default function ReportsPage() {
             {chartData.length === 0 ? (
               <div className="chart-empty-state">
                 <Info size={32} />
-                <p>No activity recorded for {dateRange}.</p>
+                <p>No activity records found in MariaDB for {dateRange}.</p>
                 <span className="empty-sub">Once records are processed, authoritative trend lines will render here.</span>
               </div>
             ) : (
@@ -535,7 +535,7 @@ export default function ReportsPage() {
                 <span className="ai-source-badge">
                   <Sparkles size={14} /> AI Narrative & Trend Insights
                 </span>
-                <span className="ai-runtime-pill">AI estimate</span>
+                <span className="ai-runtime-pill">Python AI Sidecar</span>
                 <span className="fact-check-badge">
                   <ShieldCheck size={14} /> Grounded in Real Data
                 </span>
@@ -756,7 +756,7 @@ export default function ReportsPage() {
                 <div className="history-sections">
                   {/* Snapshots Table */}
                   <div className="history-subcard">
-                    <h4>Saved reports</h4>
+                    <h4>Authoritative Report Snapshots</h4>
                     {snapshotsHistory.length === 0 ? (
                       <p className="empty-sub">No snapshots generated yet.</p>
                     ) : (
@@ -797,7 +797,7 @@ export default function ReportsPage() {
 
                   {/* Distribution Requests Table */}
                   <div className="history-subcard">
-                    <h4>Reports sent outside the company, and their approval</h4>
+                    <h4>External Distribution Requests & HITL Status</h4>
                     {distributionsHistory.length === 0 ? (
                       <p className="empty-sub">No external distribution requests recorded.</p>
                     ) : (
