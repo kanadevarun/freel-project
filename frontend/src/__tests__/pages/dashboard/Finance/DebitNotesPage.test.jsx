@@ -7,6 +7,7 @@ import { generateDebitNotePDF } from '../../../../pages/dashboard/Finance/utils/
 
 vi.mock('../../../../pages/dashboard/Finance/utils/debitNotePdfGenerator', () => ({
   generateDebitNotePDF: vi.fn(),
+  getForwarderProfile: () => ({ name: 'TEST FORWARDER', address: 'Test address', tax_id: 'Not set' }),
 }));
 
 vi.mock('../../../../services/api', () => ({

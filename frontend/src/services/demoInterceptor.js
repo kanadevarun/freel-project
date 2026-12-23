@@ -2522,6 +2522,9 @@ export function handleMockRequest(path, opts = {}) {
         total_draft: creditNotesStore.filter((c) => c.status === 'DRAFT').length,
         total_void: creditNotesStore.filter((c) => c.status === 'VOID').length,
         total_credit_amount: creditNotesStore.reduce((sum, c) => sum + Number(c.total_amount || c.amount || 0), 0),
+        issued_amount: creditNotesStore.filter((c) => c.status === 'ISSUED').reduce((sum, c) => sum + Number(c.total_amount || c.amount || 0), 0),
+        draft_amount: creditNotesStore.filter((c) => c.status === 'DRAFT').reduce((sum, c) => sum + Number(c.total_amount || c.amount || 0), 0),
+        void_amount: creditNotesStore.filter((c) => c.status === 'VOID').reduce((sum, c) => sum + Number(c.total_amount || c.amount || 0), 0),
         currency: 'USD',
       };
       return { success: true, data: stats, stats };

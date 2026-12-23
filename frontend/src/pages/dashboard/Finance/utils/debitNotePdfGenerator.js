@@ -166,25 +166,25 @@ export function buildDebitNotePdf(dn = {}) {
     }
   };
 
-  const debitNoteNumber = dn.debit_note_number || dn.debitNoteNumber || `DN-2026-${String(dn.id || '001').padStart(3, '0')}`;
+  const debitNoteNumber = dn.debit_note_number || dn.debitNoteNumber || (dn.id ? `Debit note #${dn.id}` : 'Debit note');
   const statusRaw = String(dn.status || 'ISSUED').toUpperCase();
   const statusDisplay = statusRaw === 'DRAFT' ? 'SAMPLE \x7f DRAFT' : `STATUS \x7f ${statusRaw}`;
 
   const ff = getForwarderProfile(dn);
 
   // Customer resolution
-  const customerName = dn.customer_name || dn.customer || 'ABC Exports Pvt. Ltd.';
-  const customerAddress = dn.customer_address || dn.customerAddress || (dn.customer_country ? `Commercial District, ${dn.customer_country}` : 'Pune, Maharashtra, India');
-  const customerTaxId = dn.customer_tax_id || dn.customerTaxId || (dn.customer_id ? `TAX-CUST-${dn.customer_id}` : '[Customer Tax ID]');
+  const customerName = dn.customer_name || dn.customer || 'Customer not set';
+  const customerAddress = dn.customer_address || dn.customerAddress || (dn.customer_country || 'Address not set');
+  const customerTaxId = dn.customer_tax_id || dn.customerTaxId || 'Not set';
 
-  const issueDate = formatDate(dn.issue_date || dn.created_at, '24 Oct 2026');
-  const dueDate = formatDate(dn.due_date, '07 Nov 2026');
+  const issueDate = formatDate(dn.issue_date || dn.created_at, '—');
+  const dueDate = formatDate(dn.due_date, '—');
 
   // References
-  const refInvoice = dn.invoice_number || dn.invoiceNumber || (dn.invoice_id ? `INV-2026-${dn.invoice_id}` : 'INV-2026-001');
-  const refShipment = dn.shipment_number || dn.shipmentNumber || (dn.shipment_id ? `SH-2026-${dn.shipment_id}` : 'SH-2026-001');
-  const reasonText = dn.reason || 'Additional handling charge confirmed after original invoice';
-  const explanationText = dn.notes || dn.reason || 'Additional charges were confirmed after the original invoice was prepared. Replace this with the actual reason and supporting details.';
+  const refInvoice = dn.invoice_number || dn.invoiceNumber || (dn.invoice_id ? `Invoice #${dn.invoice_id}` : '—');
+  const refShipment = dn.shipment_number || dn.shipmentNumber || (dn.shipment_id ? `Shipment #${dn.shipment_id}` : '—');
+  const reasonText = dn.reason || 'Reason not given';
+  const explanationText = dn.notes || dn.reason || 'No details given.';
 
   // Line items
   const rawItems = Array.isArray(dn.line_items) && dn.line_items.length > 0
@@ -203,7 +203,7 @@ export function buildDebitNotePdf(dn = {}) {
         taxStr = `${taxRate}%`;
       }
       return {
-        description: item.description || item.service_category || 'Additional freight charge adjustment',
+        description: item.description || item.service_category || 'Charge',
         qty: String(qty),
         rate: formatMoney(rate),
         tax: taxStr,
@@ -212,10 +212,10 @@ export function buildDebitNotePdf(dn = {}) {
       };
     });
   } else {
-    // Default 2 realistic adjustment rows matching design reference
+    // No itemised charges saved: one line for the real amount, not an invented breakdown.
+    const whole = Number(dn.subtotal || dn.total_amount || dn.amount || dn.total || 0);
     lineItems = [
-      { description: 'Additional handling charge', qty: '1', rate: '125.00', tax: '—', amount: '125.00', rawAmount: 125 },
-      { description: 'Demurrage / detention adjustment (if applicable)', qty: '1', rate: '75.00', tax: '—', amount: '75.00', rawAmount: 75 },
+      { description: dn.reason || 'Charges as noted (no itemised breakdown saved)', qty: '1', rate: formatMoney(whole), tax: '—', amount: formatMoney(whole), rawAmount: whole },
     ];
   }
 
@@ -612,7 +612,7 @@ export function buildDebitNotePdf(dn = {}) {
 
   // Statutory disclaimer footer
   ops.push('q 1 0 0 1 51.02362 176.2047 cm q 0 0 0 rg BT /F1 10 Tf 12 TL ET');
-  ops.push('q 1 0 0 1 6 3 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F1 7 Tf 9 TL (Freel Global Logistics Operating System \x7f Commercial debit adjustment subject to standard freight forwarding terms.) Tj T* ET Q Q');
+  ops.push('q 1 0 0 1 6 3 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F1 7 Tf 9 TL (${escapePdfText(fitTextToWidth(`${ff.name} \x7f Debit note`, 520, 7))}) Tj T* ET Q Q');
   ops.push('q 1 J 1 j .847059 .878431 .917647 RG .6 w n 0 19 m 493.2283 19 l S Q');
   ops.push('Q Q');
 

@@ -53,7 +53,7 @@ export default function CreditNoteDetailsPanel({ creditNote: cn, onClose, onActi
     : [
         {
           id: 1,
-          description: cn.reason_for_credit || 'Freight charge adjustment',
+          description: cn.reason_for_credit || 'Credit as noted',
           quantity: 1,
           unit_rate: totalAmount,
           tax: 0,
@@ -179,10 +179,10 @@ export default function CreditNoteDetailsPanel({ creditNote: cn, onClose, onActi
             </div>
             <div className="cn-hero-chips">
               <span className="cn-hero-chip accent">
-                <FileText size={12} /> Ref Invoice: <strong>{cn.reference_invoice || cn.invoice_number || 'INV-2026-001'}</strong>
+                <FileText size={12} /> Ref Invoice: <strong>{cn.reference_invoice || cn.invoice_number || '—'}</strong>
               </span>
               <span className="cn-hero-chip accent">
-                <Truck size={12} /> Shipment: <strong>{cn.shipment_reference || cn.shipment_number || 'SH-2026-001'}</strong>
+                <Truck size={12} /> Shipment: <strong>{cn.shipment_reference || cn.shipment_number || '—'}</strong>
               </span>
               <span className="cn-hero-chip">
                 <Calendar size={12} /> Date: <strong>{cn.date || cn.issue_date || '2026-10-23'}</strong>
@@ -219,7 +219,7 @@ export default function CreditNoteDetailsPanel({ creditNote: cn, onClose, onActi
                 Reason for Credit
               </h4>
               <div className="cn-reason-text">
-                {cn.reason_for_credit || cn.reason || 'Correction / agreed reduction in charges'}
+                {cn.reason_for_credit || cn.reason || 'Reason not given'}
                 {cn.adjustment_explanation && (
                   <div className="cn-reason-sub">
                     {cn.adjustment_explanation}
@@ -289,11 +289,11 @@ export default function CreditNoteDetailsPanel({ creditNote: cn, onClose, onActi
               </div>
               <div className="cn-meta-card-row">
                 <span>Customer:</span>
-                <strong>{cn.customer_name || cn.customer || 'Apex Global Logistics Corp'}</strong>
+                <strong>{cn.customer_name || cn.customer || 'Customer not set'}</strong>
               </div>
               <div className="cn-meta-card-row">
                 <span>Address:</span>
-                <span>{cn.customer_address || 'Pune, Maharashtra, India'}</span>
+                <span>{cn.customer_address || 'Address not set'}</span>
               </div>
               <div className="cn-meta-card-row">
                 <span>Account Type:</span>
@@ -308,11 +308,11 @@ export default function CreditNoteDetailsPanel({ creditNote: cn, onClose, onActi
               </div>
               <div className="cn-meta-card-row">
                 <span>Shipment Reference:</span>
-                <strong style={{ color: '#1d4ed8' }}>{cn.shipment_reference || cn.shipment_number || 'SH-2026-001'}</strong>
+                <strong style={{ color: '#1d4ed8' }}>{cn.shipment_reference || cn.shipment_number || '—'}</strong>
               </div>
               <div className="cn-meta-card-row">
                 <span>Reference Invoice:</span>
-                <strong style={{ color: '#1d4ed8' }}>{cn.reference_invoice || cn.invoice_number || 'INV-2026-001'}</strong>
+                <strong style={{ color: '#1d4ed8' }}>{cn.reference_invoice || cn.invoice_number || '—'}</strong>
               </div>
               <div className="cn-meta-card-row">
                 <span>Creation Date:</span>

@@ -36,6 +36,7 @@ type Repository interface {
 	GetDebitNoteByID(ctx context.Context, orgID int64, id int64) (*DebitNote, error)
 	UpdateDebitNoteStatus(ctx context.Context, orgID int64, id int64, status string) error
 	GetDebitNoteKPIStats(ctx context.Context, orgID int64) (*DebitNoteKPIStats, error)
+	ResolveDebitNoteLinks(ctx context.Context, orgID int64, in *CreateDebitNoteInput) error
 	GenerateDebitNoteNumber(ctx context.Context, orgID int64) (string, error)
 }
 
@@ -688,61 +689,117 @@ func (r *repository) UpdateDebitNoteStatus(ctx context.Context, orgID int64, id 
 func (r *repository) GetDebitNoteKPIStats(ctx context.Context, orgID int64) (*DebitNoteKPIStats, error) {
 	type row struct {
 		Status      string  `db:"status"`
+		Currency    string  `db:"currency"`
 		Cnt         int     `db:"cnt"`
 		TotalAmount float64 `db:"total_amount"`
 	}
 	var rows []row
 	err := r.db.SelectContext(ctx, &rows,
-		`SELECT status, COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS total_amount
-		 FROM debit_notes WHERE org_id = ? GROUP BY status`,
+		`SELECT status, UPPER(COALESCE(currency, '')) AS currency, COUNT(*) AS cnt, COALESCE(SUM(total_amount), 0) AS total_amount
+		 FROM debit_notes WHERE org_id = ? GROUP BY status, UPPER(COALESCE(currency, ''))`,
 		orgID,
 	)
 	if err != nil {
 		return nil, err
 	}
 
-	stats := &DebitNoteKPIStats{}
+	currencies := map[string]bool{}
+	type sum struct {
+		n   int
+		amt float64
+	}
+	by := map[string]*sum{"DRAFT": {}, "ISSUED": {}, "ACKNOWLEDGED": {}, "VOID": {}}
 	for _, row := range rows {
-		metric := KPICardMetric{
-			Amount:        fmt.Sprintf("%.2f", row.TotalAmount),
-			DisplayAmount: fmt.Sprintf("$%.2f", row.TotalAmount),
-			Count:         row.Cnt,
-			Label:         fmt.Sprintf("%d Debit Notes", row.Cnt),
+		if row.Currency != "" {
+			currencies[row.Currency] = true
 		}
-		switch row.Status {
-		case "DRAFT":
-			stats.Draft = metric
-		case "ISSUED":
-			stats.TotalIssued = metric
-		case "ACKNOWLEDGED":
-			// outstanding = ISSUED + ACKNOWLEDGED — sum them
-			prev := stats.Outstanding
-			prevAmt, _ := fmt.Sscanf(prev.Amount, "%f", new(float64))
-			_ = prevAmt
-			stats.Outstanding = KPICardMetric{
-				Amount:        fmt.Sprintf("%.2f", row.TotalAmount),
-				DisplayAmount: fmt.Sprintf("$%.2f", row.TotalAmount),
-				Count:         stats.Outstanding.Count + row.Cnt,
-				Label:         fmt.Sprintf("%d Debit Notes", stats.Outstanding.Count+row.Cnt),
-			}
-		case "VOID":
-			stats.Void = metric
+		if s, ok := by[row.Status]; ok {
+			s.n += row.Cnt
+			s.amt += row.TotalAmount
 		}
 	}
-	// Also add ISSUED count/amount into Outstanding
-	issued := stats.TotalIssued
-	var issuedAmt float64
-	fmt.Sscanf(issued.Amount, "%f", &issuedAmt)
-	var outAmt float64
-	fmt.Sscanf(stats.Outstanding.Amount, "%f", &outAmt)
-	totalOut := issuedAmt + outAmt
-	totalOutCount := issued.Count + stats.Outstanding.Count
-	stats.Outstanding = KPICardMetric{
-		Amount:        fmt.Sprintf("%.2f", totalOut),
-		DisplayAmount: fmt.Sprintf("$%.2f", totalOut),
-		Count:         totalOutCount,
-		Label:         fmt.Sprintf("%d Debit Notes", totalOutCount),
+	prefix := "USD "
+	if len(currencies) == 1 {
+		for c := range currencies {
+			prefix = c + " "
+		}
+	} else if len(currencies) > 1 {
+		prefix = "Mixed currencies "
 	}
-	return stats, nil
+	card := func(n int, amt float64) KPICardMetric {
+		return KPICardMetric{
+			Amount:        fmt.Sprintf("%.2f", amt),
+			DisplayAmount: fmt.Sprintf("%s%.2f", prefix, amt),
+			Count:         n,
+			Label:         fmt.Sprintf("%d %s", n, plural(n, "debit note")),
+		}
+	}
+	// Issued and acknowledged notes are both still owed by the customer.
+	owed := by["ISSUED"].amt + by["ACKNOWLEDGED"].amt
+	owedN := by["ISSUED"].n + by["ACKNOWLEDGED"].n
+	return &DebitNoteKPIStats{
+		TotalIssued: card(owedN, owed),
+		Draft:       card(by["DRAFT"].n, by["DRAFT"].amt),
+		Outstanding: card(owedN, owed),
+		Void:        card(by["VOID"].n, by["VOID"].amt),
+	}, nil
+}
+
+// ResolveDebitNoteLinks checks that the customer, shipment and invoice a
+// debit note points at belong to this company, and fills in their real
+// names and numbers instead of trusting what was typed.
+func (r *repository) ResolveDebitNoteLinks(ctx context.Context, orgID int64, in *CreateDebitNoteInput) error {
+	if in.InvoiceID != nil && *in.InvoiceID > 0 {
+		var inv struct {
+			Number     string         `db:"invoice_number"`
+			CustomerID sql.NullInt64  `db:"customer_id"`
+			Customer   sql.NullString `db:"customer_name"`
+			ShipmentID sql.NullInt64  `db:"shipment_id"`
+			Shipment   sql.NullString `db:"shipment_number"`
+			Currency   sql.NullString `db:"currency"`
+		}
+		err := r.db.GetContext(ctx, &inv, `SELECT invoice_number, customer_id, customer_name, shipment_id, shipment_number, currency
+			FROM customer_invoices WHERE id = ? AND org_id = ?`, *in.InvoiceID, orgID)
+		if err != nil {
+			return ErrLinkNotFound
+		}
+		in.InvoiceNumber = inv.Number
+		if in.CustomerID <= 0 && inv.CustomerID.Valid {
+			in.CustomerID = inv.CustomerID.Int64
+		}
+		if in.CustomerName == "" && inv.Customer.Valid {
+			in.CustomerName = inv.Customer.String
+		}
+		if in.ShipmentID == nil && inv.ShipmentID.Valid {
+			id := inv.ShipmentID.Int64
+			in.ShipmentID = &id
+		}
+		if in.ShipmentNumber == "" && inv.Shipment.Valid {
+			in.ShipmentNumber = inv.Shipment.String
+		}
+		if in.Currency == "" && inv.Currency.Valid {
+			in.Currency = inv.Currency.String
+		}
+	}
+	if in.CustomerID > 0 {
+		var c struct {
+			Name    string         `db:"name"`
+			Country sql.NullString `db:"country"`
+		}
+		if err := r.db.GetContext(ctx, &c, `SELECT name, country FROM customers WHERE id = ? AND org_id = ?`, in.CustomerID, orgID); err != nil {
+			return ErrLinkNotFound
+		}
+		in.CustomerName = c.Name
+		if c.Country.Valid && c.Country.String != "" {
+			in.CustomerCountry = c.Country.String
+		}
+	}
+	if in.ShipmentID != nil && *in.ShipmentID > 0 {
+		var n int
+		if err := r.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM shipments WHERE id = ? AND org_id = ?`, *in.ShipmentID, orgID); err != nil || n == 0 {
+			return ErrLinkNotFound
+		}
+	}
+	return nil
 }
 

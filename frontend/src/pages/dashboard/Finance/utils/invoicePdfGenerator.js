@@ -592,7 +592,7 @@ export function buildInvoicePdf(inv = {}) {
 
   // Subtle statutory line
   ops.push('q 1 0 0 1 51.02362 152.2047 cm q 0 0 0 rg BT /F1 10 Tf 12 TL ET');
-  ops.push('q 1 0 0 1 6 3 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F1 7 Tf 9 TL (Freel Global Logistics Operating System \x7f All freight forwarding transactions subject to standard FIATA trading terms.) Tj T* ET Q Q');
+  ops.push('q 1 0 0 1 6 3 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F1 7 Tf 9 TL (${escapePdfText(fitTextToWidth(`${ff.name} \x7f Commercial invoice`, 480, 7))}) Tj T* ET Q Q');
   ops.push('q 1 J 1 j .847059 .878431 .917647 RG .6 w n 0 19 m 493.2283 19 l S Q');
   ops.push('Q Q');
 

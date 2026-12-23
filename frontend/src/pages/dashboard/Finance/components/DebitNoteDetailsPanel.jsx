@@ -4,7 +4,7 @@ import {
   CheckCircle, AlertTriangle, Clock, Ban, Download, Printer,
   Building2, Hash, ArrowUpRight, HelpCircle,
 } from 'lucide-react';
-import { generateDebitNotePDF } from '../utils/debitNotePdfGenerator';
+import { generateDebitNotePDF, getForwarderProfile } from '../utils/debitNotePdfGenerator';
 import './DebitNoteDetailsPanel.css';
 
 const STATUS_CONFIG = {
@@ -50,13 +50,15 @@ export default function DebitNoteDetailsPanel({ debitNote: dn, onClose, onIssue,
     generateDebitNotePDF(dn, 'view');
   };
 
+  const issuer = getForwarderProfile(dn);
+
   // Ensure line items have at least one fallback row if empty so user sees full itemization
   const items = dn.line_items && dn.line_items.length > 0 ? dn.line_items : (
     dn.lineItems && dn.lineItems.length > 0 ? dn.lineItems : [
       {
         id: 'default-1',
-        description: dn.reason || 'Ancillary freight adjustment & demurrage/detention charge',
-        service_category: 'Ancillary Surcharge',
+        description: dn.reason || 'Charges as noted (no itemised breakdown saved)',
+        service_category: '',
         quantity: 1,
         unit_price: subtotalAmount,
         total_amount: subtotalAmount,
@@ -146,7 +148,7 @@ export default function DebitNoteDetailsPanel({ debitNote: dn, onClose, onIssue,
             <div className="dn-party-details">
               <div className="dn-party-meta-row">
                 <span className="dn-party-meta-key">Country:</span>
-                <span className="dn-party-country-badge">{dn.customer_country || 'Global Account'}</span>
+                <span className="dn-party-country-badge">{dn.customer_country || 'Country not set'}</span>
               </div>
               <div className="dn-party-meta-row">
                 <span className="dn-party-meta-key">Account Type:</span>
@@ -161,17 +163,17 @@ export default function DebitNoteDetailsPanel({ debitNote: dn, onClose, onIssue,
               <div className="dn-party-icon issuer"><Building2 size={15} /></div>
               <div>
                 <span className="dn-party-tag">ISSUED BY (FORWARDER)</span>
-                <div className="dn-party-name">Freel Global Logistics Pvt. Ltd.</div>
+                <div className="dn-party-name">{issuer.name}</div>
               </div>
             </div>
             <div className="dn-party-details">
               <div className="dn-party-meta-row">
-                <span className="dn-party-meta-key">Division:</span>
-                <span className="dn-party-meta-val">Freight Billing & Recovery</span>
+                <span className="dn-party-meta-key">Address:</span>
+                <span className="dn-party-meta-val">{issuer.address}</span>
               </div>
               <div className="dn-party-meta-row">
                 <span className="dn-party-meta-key">Tax ID / GST:</span>
-                <span className="dn-party-meta-val">27AABCF1234F1Z8</span>
+                <span className="dn-party-meta-val">{issuer.tax_id}</span>
               </div>
             </div>
           </div>
@@ -235,7 +237,7 @@ export default function DebitNoteDetailsPanel({ debitNote: dn, onClose, onIssue,
                       <div className="dn-item-desc">{item.description}</div>
                     </td>
                     <td className="td-cat">
-                      <span className="dn-cat-badge">{item.service_category || 'Ancillary'}</span>
+                      <span className="dn-cat-badge">{item.service_category || 'Charge'}</span>
                     </td>
                     <td className="td-qty text-center font-mono">
                       {item.quantity || 1}

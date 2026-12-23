@@ -15,6 +15,8 @@ import (
 var (
 	ErrInvoiceNotFound = errors.New("invoice not found")
 	ErrInvalidCustomer = errors.New("customer ID is required and must be valid")
+	// ErrLinkNotFound means a linked customer, shipment or invoice is not in this company.
+	ErrLinkNotFound = errors.New("one of the linked records was not found in your company")
 	ErrInvalidAmount   = errors.New("invoice amounts must be non-negative")
 )
 
@@ -602,8 +604,14 @@ func (s *service) ResolveUserName(ctx context.Context, userID int64) string {
 // ──────────────────────────────────────────────────────────────────
 
 func (s *service) CreateDebitNote(ctx context.Context, orgID int64, userID int64, input CreateDebitNoteInput) (*DebitNote, error) {
-	if input.CustomerID <= 0 && input.CustomerName == "" {
-		return nil, ErrInvalidCustomer
+	if err := s.repo.ResolveDebitNoteLinks(ctx, orgID, &input); err != nil {
+		return nil, err
+	}
+	if input.CustomerID <= 0 && strings.TrimSpace(input.CustomerName) == "" {
+		return nil, errors.New("choose the customer this debit note is for")
+	}
+	if err := validateDebitNoteInput(input); err != nil {
+		return nil, err
 	}
 
 	dnNum, err := s.repo.GenerateDebitNoteNumber(ctx, orgID)
@@ -638,14 +646,12 @@ func (s *service) CreateDebitNote(ctx context.Context, orgID int64, userID int64
 		dn.Notes = &input.Notes
 	}
 	if input.IssueDate != "" {
-		if t, err := time.Parse("2006-01-02", input.IssueDate); err == nil {
-			dn.IssueDate = &t
-		}
+		t, _ := time.Parse("2006-01-02", input.IssueDate)
+		dn.IssueDate = &t
 	}
 	if input.DueDate != "" {
-		if t, err := time.Parse("2006-01-02", input.DueDate); err == nil {
-			dn.DueDate = &t
-		}
+		t, _ := time.Parse("2006-01-02", input.DueDate)
+		dn.DueDate = &t
 	}
 
 	// Build line items and calculate totals
@@ -684,7 +690,55 @@ func (s *service) CreateDebitNote(ctx context.Context, orgID int64, userID int64
 }
 
 func (s *service) ListDebitNotes(ctx context.Context, orgID int64, params ListDebitNoteParams) ([]*DebitNote, int, error) {
-	return s.repo.ListDebitNotes(ctx, orgID, params)
+	list, total, err := s.repo.ListDebitNotes(ctx, orgID, params)
+	if list == nil {
+		list = []*DebitNote{}
+	}
+	return list, total, err
+}
+
+// validateDebitNoteInput rejects notes that would print nonsense: no charges,
+// zero or negative amounts, negative tax, unreadable or backwards dates.
+func validateDebitNoteInput(in CreateDebitNoteInput) error {
+	if len(in.LineItems) == 0 {
+		return errors.New("add at least one charge")
+	}
+	var total float64
+	for _, li := range in.LineItems {
+		if strings.TrimSpace(li.Description) == "" {
+			return errors.New("every charge needs a description")
+		}
+		if li.UnitPrice <= 0 || li.Quantity < 0 {
+			return errors.New("charge amounts must be greater than zero")
+		}
+		q := li.Quantity
+		if q == 0 {
+			q = 1
+		}
+		total += q * li.UnitPrice
+	}
+	if in.TaxAmount < 0 {
+		return errors.New("tax can't be negative")
+	}
+	if total <= 0 {
+		return errors.New("the debit note total must be greater than zero")
+	}
+	var issue, due time.Time
+	var err error
+	if in.IssueDate != "" {
+		if issue, err = time.Parse("2006-01-02", in.IssueDate); err != nil {
+			return errors.New("the issue date isn't a valid date")
+		}
+	}
+	if in.DueDate != "" {
+		if due, err = time.Parse("2006-01-02", in.DueDate); err != nil {
+			return errors.New("the due date isn't a valid date")
+		}
+	}
+	if !issue.IsZero() && !due.IsZero() && due.Before(issue) {
+		return errors.New("the due date can't be before the issue date")
+	}
+	return nil
 }
 
 func (s *service) GetDebitNote(ctx context.Context, orgID int64, id int64) (*DebitNote, error) {
@@ -701,7 +755,7 @@ func (s *service) IssueDebitNote(ctx context.Context, orgID int64, id int64) err
 		return errors.New("debit note not found")
 	}
 	if dn.Status != "DRAFT" {
-		return fmt.Errorf("debit note cannot be issued from status %q", dn.Status)
+		return errors.New("only draft debit notes can be issued")
 	}
 	return s.repo.UpdateDebitNoteStatus(ctx, orgID, id, "ISSUED")
 }

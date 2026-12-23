@@ -38,7 +38,7 @@ function KpiCard({ title, amount, count, Icon, variant = 'green' }) {
       <div className="cn-kpi-body">
         <span className="cn-kpi-title">{title}</span>
         <strong className="cn-kpi-amount">{amount || '$0.00'}</strong>
-        <span className="cn-kpi-count">{count} credit notes</span>
+        <span className="cn-kpi-count">{count} credit note{count === 1 ? '' : 's'}</span>
       </div>
     </div>
   );
@@ -50,6 +50,7 @@ export default function CreditNotesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [kpi, setKpi] = useState(null);
+  const [notAvailable, setNotAvailable] = useState(false);
 
   const [statusFilter, setStatusFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
@@ -69,7 +70,9 @@ export default function CreditNotesPage() {
       const res = await api.get('/api/v1/credit-notes/stats');
       const stats = res?.total_credit_notes !== undefined ? res : (res?.data || {});
       setKpi(stats);
-    } catch (_) {}
+    } catch (_) {
+      setKpi(null);
+    }
   }, []);
 
   const fetchCreditNotes = useCallback(async () => {
@@ -88,7 +91,12 @@ export default function CreditNotesPage() {
       setCreditNotes(rawNotes);
       setTotal(totalCount);
     } catch (err) {
-      setError('Failed to load credit notes.');
+      // The server has no credit notes yet (404): say so instead of an error.
+      if (err?.status === 404 || /not found/i.test(err?.message || '')) {
+        setNotAvailable(true);
+      } else {
+        setError('Credit notes could not be loaded. Please try again.');
+      }
       setCreditNotes([]);
     } finally {
       setLoading(false);
@@ -125,6 +133,19 @@ export default function CreditNotesPage() {
     }
     return true;
   });
+
+  // Cards come from the server's stats when it has them, otherwise from the
+  // loaded notes. Never fixed amounts.
+  const sumOf = (list) => list.reduce((acc, c) => acc + Number(c.total_amount || c.amount || 0), 0);
+  const ofStatus = (st) => creditNotes.filter((c) => c.status === st);
+  const byStatus = {
+    all: { count: kpi?.total_credit_notes ?? total, amount: kpi?.total_credit_amount ?? sumOf(creditNotes) },
+    ISSUED: { count: kpi?.total_issued ?? ofStatus('ISSUED').length, amount: kpi?.issued_amount ?? sumOf(ofStatus('ISSUED')) },
+    DRAFT: { count: kpi?.total_draft ?? ofStatus('DRAFT').length, amount: kpi?.draft_amount ?? sumOf(ofStatus('DRAFT')) },
+    VOID: { count: kpi?.total_void ?? ofStatus('VOID').length, amount: kpi?.void_amount ?? sumOf(ofStatus('VOID')) },
+  };
+  const currencies = [...new Set(creditNotes.map((c) => c.currency).filter(Boolean))];
+  const kpiCurrency = currencies.length === 1 && currencies[0] !== 'USD' ? `${currencies[0]} ` : '$';
 
   const formatMoney = (val) =>
     Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -165,33 +186,40 @@ export default function CreditNotesPage() {
         </div>
       </div>
 
-      {/* ── 4-Card KPI Overview Grid ── */}
+      {notAvailable && (
+        <div className="cn-not-available" role="status" data-testid="credit-notes-unavailable">
+          <strong>Credit notes aren't available yet.</strong>
+          <span> Your account can't create or store credit notes at the moment. To reduce what a customer owes, record the agreed amount as a payment on the invoice, or contact support.</span>
+        </div>
+      )}
+
+      {/* ── 4-Card KPI Overview Grid (real counts and amounts only) ── */}
       <div className="cn-kpi-grid">
         <KpiCard
           title="Total Credit Notes"
-          amount={`$${formatMoney(kpi?.total_credit_amount || 325)}`}
-          count={kpi?.total_credit_notes ?? total}
+          amount={`${kpiCurrency}${formatMoney(byStatus.all.amount)}`}
+          count={byStatus.all.count}
           Icon={DollarSign}
           variant="green"
         />
         <KpiCard
           title="Issued & Settled"
-          amount={`$${formatMoney(100.0)}`}
-          count={kpi?.total_issued ?? 1}
+          amount={`${kpiCurrency}${formatMoney(byStatus.ISSUED.amount)}`}
+          count={byStatus.ISSUED.count}
           Icon={CheckCircle2}
           variant="blue"
         />
         <KpiCard
           title="Pending Drafts"
-          amount={`$${formatMoney(150.0)}`}
-          count={kpi?.total_draft ?? 1}
+          amount={`${kpiCurrency}${formatMoney(byStatus.DRAFT.amount)}`}
+          count={byStatus.DRAFT.count}
           Icon={Clock}
           variant="amber"
         />
         <KpiCard
           title="Voided Adjustments"
-          amount={`$${formatMoney(75.0)}`}
-          count={kpi?.total_void ?? 1}
+          amount={`${kpiCurrency}${formatMoney(byStatus.VOID.amount)}`}
+          count={byStatus.VOID.count}
           Icon={Ban}
           variant="red"
         />

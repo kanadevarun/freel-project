@@ -28,7 +28,7 @@ export function generateCreditNotePDF(cn = {}, mode = 'download') {
   try {
     const blob = buildCreditNotePdfBlob(cn);
     const blobUrl = URL.createObjectURL(blob);
-    const docNumber = cn.credit_note_number || cn.document_number || cn.id || 'CN-2026';
+    const docNumber = cn.credit_note_number || cn.document_number || cn.id || 'Credit note';
     const filename = `CreditNote_${docNumber}.pdf`.replace(/[\s/\\:]+/g, '_');
 
     if (mode === 'view') {
