@@ -62,7 +62,7 @@ export const TI_SECTIONS = [
         path: '/knowledge/sea-freight',
         icon: '🚢',
         desc: 'FCL and LCL shipping explained, from booking to delivery.',
-        status: 'soon',
+        status: 'live',
       },
       {
         id: 'customs',
@@ -70,7 +70,7 @@ export const TI_SECTIONS = [
         path: '/knowledge/customs',
         icon: '🛡️',
         desc: 'Filing, duties and inspections at import and export.',
-        status: 'soon',
+        status: 'live',
       },
     ],
   },

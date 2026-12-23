@@ -121,6 +121,16 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://www.logisticshq.in/knowledge/sea-freight</loc>
+    <lastmod>2026-12-23</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://www.logisticshq.in/knowledge/customs</loc>
+    <lastmod>2026-12-23</lastmod>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://www.logisticshq.in/tools/cbm-calculator</loc>
     <lastmod>2026-12-23</lastmod>
     <priority>0.8</priority>

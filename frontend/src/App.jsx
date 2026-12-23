@@ -21,6 +21,8 @@ const IncotermsPage = lazyWithRetry(() => import('./pages/public/trade-intellige
 const AirFreightPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/guides/air-freight/Page'));
 const ImportExportBasicsPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/guides/import-export-basics/Page'));
 const DocumentationGuidePage = lazyWithRetry(() => import('./pages/public/trade-intelligence/guides/documentation-guide/Page'));
+const SeaFreightGuidePage = lazyWithRetry(() => import('./pages/public/trade-intelligence/guides/sea-freight/Page'));
+const CustomsClearanceGuidePage = lazyWithRetry(() => import('./pages/public/trade-intelligence/guides/customs-clearance/Page'));
 // Other Trade Intelligence routes map directly to ComingSoonPage with props.
 
 // Trade Intelligence - Coming Soon
@@ -509,8 +511,8 @@ export default function App() {
               <Route path="/knowledge" element={<Navigate to="/trade-intelligence" replace />} />
               <Route path="/knowledge/incoterms" element={<IncotermsPage />} />
               <Route path="/knowledge/air-freight" element={<AirFreightPage />} />
-              <Route path="/knowledge/sea-freight" element={<ComingSoonPage />} />
-              <Route path="/knowledge/customs" element={<ComingSoonPage />} />
+              <Route path="/knowledge/sea-freight" element={<SeaFreightGuidePage />} />
+              <Route path="/knowledge/customs" element={<CustomsClearanceGuidePage />} />
               <Route path="/knowledge/documentation" element={<DocumentationGuidePage />} />
               <Route path="/knowledge/import-export" element={<ImportExportBasicsPage />} />
 
