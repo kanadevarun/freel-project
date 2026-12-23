@@ -362,6 +362,7 @@ func (s *Service) Login(ctx context.Context, req LoginRequest) (*LoginResponseDa
 		JOIN organizations o ON om.org_id = o.id
 		JOIN roles r ON om.role_id = r.id
 		WHERE (u.email = ? OR u.cognito_sub = ?) AND om.status = 'ACTIVE'
+		ORDER BY om.org_id
 		LIMIT 1
 	`
 	err = s.db.GetContext(ctx, &dbInfo, query, req.Email, cognitoSub)
@@ -373,14 +374,14 @@ func (s *Service) Login(ctx context.Context, req LoginRequest) (*LoginResponseDa
 	var permissions []string
 	if roleName != "GUEST" {
 		permQuery := `
-			SELECT CONCAT(p.resource, ':', p.action)
+			SELECT DISTINCT CONCAT(p.resource, ':', p.action)
 			FROM role_permissions rp
 			JOIN permissions p ON rp.permission_id = p.id
 			JOIN roles r ON rp.role_id = r.id
 			JOIN org_members om ON r.id = om.role_id
-			WHERE om.user_id = ?
+			WHERE om.user_id = ? AND om.org_id = ? AND om.status = 'ACTIVE'
 		`
-		_ = s.db.SelectContext(ctx, &permissions, permQuery, dbInfo.UserID)
+		_ = s.db.SelectContext(ctx, &permissions, permQuery, dbInfo.UserID, dbInfo.OrgID)
 	}
 
 	displayRole := roleName
@@ -483,6 +484,7 @@ func (s *Service) GetMe(ctx context.Context, userID int64) (*CurrentUserResponse
 		JOIN organizations o ON om.org_id = o.id
 		JOIN roles r ON om.role_id = r.id
 		WHERE u.id = ? AND om.status = 'ACTIVE'
+		ORDER BY om.org_id
 		LIMIT 1
 	`
 	err := s.db.GetContext(ctx, &dbInfo, query, userID)
@@ -492,14 +494,14 @@ func (s *Service) GetMe(ctx context.Context, userID int64) (*CurrentUserResponse
 
 	var permissions []string
 	permQuery := `
-		SELECT CONCAT(p.resource, ':', p.action)
+		SELECT DISTINCT CONCAT(p.resource, ':', p.action)
 		FROM role_permissions rp
 		JOIN permissions p ON rp.permission_id = p.id
 		JOIN roles r ON rp.role_id = r.id
 		JOIN org_members om ON r.id = om.role_id
-		WHERE om.user_id = ?
+		WHERE om.user_id = ? AND om.org_id = ? AND om.status = 'ACTIVE'
 	`
-	_ = s.db.SelectContext(ctx, &permissions, permQuery, userID)
+	_ = s.db.SelectContext(ctx, &permissions, permQuery, userID, dbInfo.OrgID)
 
 	displayRole := dbInfo.RoleName
 	if displayRole == "SUPER_ADMIN" {

@@ -81,3 +81,45 @@ func TestRequireModule_LookupErrorIsServerError(t *testing.T) {
 		t.Fatalf("got %d ran=%v, want 500 and not run", code, ran)
 	}
 }
+
+func TestRequireModuleWrites(t *testing.T) {
+	perms := &fakePerms{granted: map[string]bool{"SETTINGS:UPDATE": true}}
+	mw := middleware.NewRBACMiddleware(perms).RequireModuleWrites("SETTINGS")
+	noPerms := middleware.NewRBACMiddleware(&fakePerms{granted: map[string]bool{}}).RequireModuleWrites("SETTINGS")
+
+	if code, ran := serve(t, noPerms, http.MethodGet, "SALES", true); code != http.StatusOK || !ran {
+		t.Fatalf("GET without permission: want 200 and run, got %d ran=%v", code, ran)
+	}
+	if code, ran := serve(t, noPerms, http.MethodGet, "SALES", false); code != http.StatusUnauthorized || ran {
+		t.Fatalf("GET signed out: want 401, got %d ran=%v", code, ran)
+	}
+	if code, ran := serve(t, noPerms, http.MethodPost, "SALES", true); code != http.StatusForbidden || ran {
+		t.Fatalf("POST without permission: want 403, got %d ran=%v", code, ran)
+	}
+	if code, ran := serve(t, mw, http.MethodPut, "HR", true); code != http.StatusOK || !ran {
+		t.Fatalf("PUT with SETTINGS:UPDATE: want 200, got %d ran=%v", code, ran)
+	}
+}
+
+func TestCanRead(t *testing.T) {
+	ctxFor := func(role string) context.Context {
+		return context.WithValue(context.Background(), middleware.UserContextKey, middleware.UserContext{UserID: 1, OrgID: 2, Role: role})
+	}
+	m := middleware.NewRBACMiddleware(&fakePerms{granted: map[string]bool{"LEADS:READ": true}})
+	if !m.CanRead(ctxFor("SALES"), "LEADS") {
+		t.Error("SALES should read LEADS")
+	}
+	if m.CanRead(ctxFor("SALES"), "FINANCE") {
+		t.Error("SALES should not read FINANCE")
+	}
+	if !m.CanRead(ctxFor("SUPER_ADMIN"), "FINANCE") {
+		t.Error("SUPER_ADMIN reads everything")
+	}
+	if m.CanRead(context.Background(), "LEADS") {
+		t.Error("no user means no access")
+	}
+	failing := middleware.NewRBACMiddleware(&fakePerms{err: errors.New("db down"), granted: map[string]bool{"LEADS:READ": true}})
+	if failing.CanRead(ctxFor("SALES"), "LEADS") {
+		t.Error("lookup errors must deny")
+	}
+}

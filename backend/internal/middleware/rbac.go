@@ -97,3 +97,39 @@ func actionsForMethod(method string) []string {
 		return []string{"CREATE", "UPDATE"}
 	}
 }
+
+// RequireModuleWrites lets reads (GET, HEAD, OPTIONS) through for any signed-in
+// user and applies RequireModule to everything else. Use it for areas whose
+// read endpoints feed shared dashboard widgets but whose changes are admin work.
+func (m *RBACMiddleware) RequireModuleWrites(resource string) func(http.Handler) http.Handler {
+	guard := m.RequireModule(resource)
+	return func(next http.Handler) http.Handler {
+		guarded := guard(next)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.Method {
+			case http.MethodGet, http.MethodHead, http.MethodOptions:
+				if _, ok := GetUserContext(r.Context()); !ok {
+					http.Error(w, "Unauthorized", http.StatusUnauthorized)
+					return
+				}
+				next.ServeHTTP(w, r)
+			default:
+				guarded.ServeHTTP(w, r)
+			}
+		})
+	}
+}
+
+// CanRead reports whether the signed-in user may read the resource. Lookup
+// errors count as "no", so callers can use it to filter results safely.
+func (m *RBACMiddleware) CanRead(ctx context.Context, resource string) bool {
+	userCtx, ok := GetUserContext(ctx)
+	if !ok {
+		return false
+	}
+	if userCtx.Role == "SUPER_ADMIN" {
+		return true
+	}
+	ok, err := m.rbacSvc.HasPermission(ctx, userCtx.Role, userCtx.OrgID, resource, "READ")
+	return err == nil && ok
+}

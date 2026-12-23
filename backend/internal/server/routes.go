@@ -92,87 +92,87 @@ func (s *Server) setupRoutes() {
 	// Logical /api/carriers route group (Auth + RBAC protected)
 	s.router.Route("/api/carriers", func(r chi.Router) {
 		r.Use(authGuard.RequireAuth)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/commercial-schedules/routes", s.carrierHandler.HandleGetPointToPointRoutesByCarrier)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/commercial-schedules/vessels", s.carrierHandler.HandleGetVesselSchedulesByCarrier)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/commercial-schedules/ports", s.carrierHandler.HandleGetPortSchedulesByCarrier)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/commercial-schedules/sync-status", s.carrierHandler.HandleGetScheduleSyncStatus)
 		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
 			Post("/{carrier}/commercial-schedules/sync", s.carrierHandler.HandleSyncCommercialSchedules)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/commercial-schedules/routes/persisted", s.carrierHandler.HandleListPersistedPointToPointRoutes)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/commercial-schedules/ports/persisted", s.carrierHandler.HandleListPersistedPortSchedules)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/commercial-schedules/vessels/persisted", s.carrierHandler.HandleListPersistedVesselSchedules)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/operational-vessel-schedules", s.carrierHandler.HandleGetOperationalVesselSchedulesByCarrier)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/operational-schedules", s.carrierHandler.HandleGetOperationalVesselSchedulesByCarrier)
 
 		// MSC DCSA Just-in-Time (JIT) APIs (Task 3)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/jit/events", s.carrierHandler.HandleGetJitEventsByCarrier)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/jit/ports/{unLocationCode}/latest", s.carrierHandler.HandleGetLatestJitEventsByPortByCarrier)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/jit/last/{unLocationCode}", s.carrierHandler.HandleGetLatestJitEventsByPortByCarrier)
 		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
 			Post("/{carrier}/jit/timestamps", s.carrierHandler.HandleSubmitJitTimestampByCarrier)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/jit/submissions", s.carrierHandler.HandleListJitSubmissions)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/jit/submissions/{submissionId}", s.carrierHandler.HandleGetJitSubmission)
 
 		// MSC Contract Rates APIs (Task 3)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Post("/{carrier}/contract-rates/search", s.carrierHandler.HandleSearchContractRatesByCarrier)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Get("/{carrier}/contract-rates", s.carrierHandler.HandleListContractRateOffers)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Get("/{carrier}/contract-rates/{offerId}", s.carrierHandler.HandleGetContractRateOffer)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Get("/{carrier}/contract-rates/offers/{offerReference}/versions", s.carrierHandler.HandleListContractRateOfferVersions)
 
 		// ONE Contract Rates APIs (Task 5)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Post("/{carrier}/contract-rates/one/search", s.carrierHandler.HandleSearchOneContractRatesByCarrier)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Post("/one/contract-rates/search", s.carrierHandler.HandleSearchOneContractRatesByCarrier)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Get("/{carrier}/contract-rates/one", s.carrierHandler.HandleListSavedOneContractRates)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Get("/one/contract-rates", s.carrierHandler.HandleListSavedOneContractRates)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Get("/{carrier}/contract-rates/one/{rateId}", s.carrierHandler.HandleGetSavedOneContractRateByID)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Get("/one/contract-rates/{rateId}", s.carrierHandler.HandleGetSavedOneContractRateByID)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Get("/{carrier}/contract-rates/one/inquiry/{inquiryId}", s.carrierHandler.HandleGetSavedOneContractRatesByInquiry)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceRFQs, rbac.ActionRead)).
 			Get("/one/contract-rates/inquiry/{inquiryId}", s.carrierHandler.HandleGetSavedOneContractRatesByInquiry)
 
 		// MSC Referential Master Data APIs (Task 3)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/referential/equipment-activities", s.carrierHandler.HandleListEquipmentActivityCodes)
 		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionCreate)).
 			Post("/{carrier}/referential/equipment-activities/sync", s.carrierHandler.HandleSyncEquipmentActivityCodes)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/referential/vessels", s.carrierHandler.HandleSearchVessels)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/referential/vessels/{vesselId}", s.carrierHandler.HandleGetVessel)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/referential/unlocationcodes", s.carrierHandler.HandleSearchUNLocationCodes)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/referential/unlocationcodes/{unLocode}", s.carrierHandler.HandleGetUNLocationCode)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/referential/hs-codes", s.carrierHandler.HandleSearchHarmonizedSystemCodes)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/referential/hs-codes/{hsCode}", s.carrierHandler.HandleGetHarmonizedSystemCode)
-		r.With(rbacGuard.RequirePermission(rbac.ResourceSettings, rbac.ActionRead)).
+		r.With(rbacGuard.RequirePermission(rbac.ResourceShipments, rbac.ActionRead)).
 			Get("/{carrier}/referential/sync-status", s.carrierHandler.HandleGetReferentialSyncStatus)
 
 		// Carrier API Consumption Reporting (Task 2)
@@ -188,6 +188,12 @@ func (s *Server) setupRoutes() {
 
 		// ── Communications Workspace (Task 2) ───────────────────────────
 		if s.communicationsHandler != nil {
+			s.communicationsHandler.SetRouteGuards(commTransport.RouteGuards{
+				Admin:           rbacGuard.RequireModule(rbac.ResourceSettings),
+				ShipmentsWrite:  rbacGuard.RequireModule(rbac.ResourceShipments),
+				RFQsWrite:       rbacGuard.RequireModule(rbac.ResourceRFQs),
+				QuotationsWrite: rbacGuard.RequireModule(rbac.ResourceOpportunities),
+			})
 			r.Route("/communications", func(cr chi.Router) {
 				s.communicationsHandler.RegisterRoutes(cr)
 			})
@@ -633,6 +639,7 @@ func (s *Server) setupRoutes() {
 		})
 
 		// Global Search Endpoint
+		s.searchHandler.SetReadChecker(rbacGuard.CanRead)
 		r.Get("/search", s.searchHandler.HandleGlobalSearch)
 
 		// Dashboard Endpoints — Mission Control
@@ -808,6 +815,7 @@ func (s *Server) setupRoutes() {
 		// AI Tasks & Workforce Monitoring Endpoints
 		if s.aiTasksHandler != nil {
 			r.Route("/ai/tasks", func(r chi.Router) {
+				r.Use(rbacGuard.RequireModuleWrites(rbac.ResourceSettings))
 				r.Get("/", s.aiTasksHandler.ListTasks)
 				r.Get("/stats", s.aiTasksHandler.GetTaskStats)
 				r.Get("/{id:[0-9]+}", s.aiTasksHandler.GetTaskByID)
@@ -844,17 +852,17 @@ func (s *Server) setupRoutes() {
 				r.Get("/{id:[0-9]+}/action-preview", s.recommendationsHandler.GetActionPreview)
 				r.Post("/{id:[0-9]+}/request-approval", s.recommendationsHandler.RequestApproval)
 				// Task 2.4 Shipment Exception & Operations Copilot evidence routes
-				r.Get("/shipments/{shipmentId:[0-9]+}/evidence", s.recommendationsHandler.GetShipmentEvidence)
-				r.Get("/milestones/{milestoneId:[0-9]+}/evidence", s.recommendationsHandler.GetMilestoneEvidence)
-				r.Get("/exceptions/{exceptionId:[0-9]+}/evidence", s.recommendationsHandler.GetExceptionEvidence)
+				r.With(rbacGuard.RequireModule(rbac.ResourceShipments)).Get("/shipments/{shipmentId:[0-9]+}/evidence", s.recommendationsHandler.GetShipmentEvidence)
+				r.With(rbacGuard.RequireModule(rbac.ResourceShipments)).Get("/milestones/{milestoneId:[0-9]+}/evidence", s.recommendationsHandler.GetMilestoneEvidence)
+				r.With(rbacGuard.RequireModule(rbac.ResourceShipments)).Get("/exceptions/{exceptionId:[0-9]+}/evidence", s.recommendationsHandler.GetExceptionEvidence)
 				// Task 2.5 Invoice & Collections Assistant routes
-				r.Get("/invoices/{invoiceId:[0-9]+}/evidence", s.recommendationsHandler.GetInvoiceEvidence)
-				r.Get("/customers/{customerId:[0-9]+}/collection-summary", s.recommendationsHandler.GetCustomerCollectionSummary)
+				r.With(rbacGuard.RequireModule(rbac.ResourceFinance)).Get("/invoices/{invoiceId:[0-9]+}/evidence", s.recommendationsHandler.GetInvoiceEvidence)
+				r.With(rbacGuard.RequireModule(rbac.ResourceFinance)).Get("/customers/{customerId:[0-9]+}/collection-summary", s.recommendationsHandler.GetCustomerCollectionSummary)
 				// Task 2.6 Contract, Document & Compliance Assistant routes
-				r.Get("/contracts/{contractId:[0-9]+}/evidence", s.recommendationsHandler.GetContractEvidence)
-				r.Get("/documents/{documentId}/evidence", s.recommendationsHandler.GetDocumentEvidence)
-				r.Get("/compliance/{complianceId:[0-9]+}/evidence", s.recommendationsHandler.GetComplianceEvidence)
-				r.Get("/contracts/compliance-summary", s.recommendationsHandler.GetContractComplianceSummary)
+				r.With(rbacGuard.RequireModule(rbac.ResourceDocuments)).Get("/contracts/{contractId:[0-9]+}/evidence", s.recommendationsHandler.GetContractEvidence)
+				r.With(rbacGuard.RequireModule(rbac.ResourceDocuments)).Get("/documents/{documentId}/evidence", s.recommendationsHandler.GetDocumentEvidence)
+				r.With(rbacGuard.RequireModule(rbac.ResourceDocuments)).Get("/compliance/{complianceId:[0-9]+}/evidence", s.recommendationsHandler.GetComplianceEvidence)
+				r.With(rbacGuard.RequireModule(rbac.ResourceDocuments)).Get("/contracts/compliance-summary", s.recommendationsHandler.GetContractComplianceSummary)
 			})
 
 			r.Route("/followups", func(r chi.Router) {
@@ -874,6 +882,7 @@ func (s *Server) setupRoutes() {
 		// Workflow Automation & Scheduled AI Jobs (Phase 2 Task 2.7)
 		if s.automationsHandler != nil {
 			r.Route("/automations", func(r chi.Router) {
+				r.Use(rbacGuard.RequireModule(rbac.ResourceSettings))
 				r.Get("/", s.automationsHandler.ListAutomations)
 				r.Post("/", s.automationsHandler.CreateAutomation)
 				r.Get("/supported-types", s.automationsHandler.GetSupportedTypes)
@@ -908,7 +917,7 @@ func (s *Server) setupRoutes() {
 		if s.memoryHandler != nil {
 			r.Route("/memory", func(r chi.Router) {
 				r.Get("/", s.memoryHandler.ListMemories)
-				r.Post("/", s.memoryHandler.CreateMemory)
+				r.With(rbacGuard.RequireModule(rbac.ResourceSettings)).Post("/", s.memoryHandler.CreateMemory)
 				r.Post("/propose", s.memoryHandler.ProposeMemory)
 				r.Get("/stats", s.memoryHandler.GetStats)
 				r.Get("/settings", s.memoryHandler.GetUserSettings)
@@ -919,34 +928,35 @@ func (s *Server) setupRoutes() {
 				r.Put("/preferences", s.memoryHandler.SetPreference)
 				r.Delete("/preferences/{key}", s.memoryHandler.DeletePreference)
 				r.Post("/runtime-context", s.memoryHandler.GetRuntimeContext)
-				r.Get("/audit", s.memoryHandler.ListAuditEvents)
+				r.With(rbacGuard.RequireModule(rbac.ResourceSettings)).Get("/audit", s.memoryHandler.ListAuditEvents)
 
 				r.Get("/{id:[0-9]+}", s.memoryHandler.GetMemory)
-				r.Put("/{id:[0-9]+}", s.memoryHandler.UpdateMemory)
-				r.Delete("/{id:[0-9]+}", s.memoryHandler.DeleteMemory)
-				r.Post("/{id:[0-9]+}/disable", s.memoryHandler.DisableMemory)
-				r.Post("/{id:[0-9]+}/enable", s.memoryHandler.EnableMemory)
+				r.With(rbacGuard.RequireModule(rbac.ResourceSettings)).Put("/{id:[0-9]+}", s.memoryHandler.UpdateMemory)
+				r.With(rbacGuard.RequireModule(rbac.ResourceSettings)).Delete("/{id:[0-9]+}", s.memoryHandler.DeleteMemory)
+				r.With(rbacGuard.RequireModule(rbac.ResourceSettings)).Post("/{id:[0-9]+}/disable", s.memoryHandler.DisableMemory)
+				r.With(rbacGuard.RequireModule(rbac.ResourceSettings)).Post("/{id:[0-9]+}/enable", s.memoryHandler.EnableMemory)
 			})
 		}
 
 		// AI Performance, Cost, and Quality Monitoring (Phase 2 Task 2.11)
 		if s.monitoringHandler != nil {
 			r.Route("/monitoring", func(r chi.Router) {
+				r.Use(rbacGuard.RequireModuleWrites(rbac.ResourceSettings))
 				s.monitoringHandler.RegisterRoutes(r)
 			})
 		}
 
 		// Unified Business Context & Read-Only Intelligence Endpoints (Task 1.1, 1.2, 1.3, 1.4, 1.5)
 		if s.contextHandler != nil {
-			r.Get("/customers/{id:[0-9]+}/intelligence", s.contextHandler.GetCustomerIntelligence)
-			r.Get("/rfqs/{id:[0-9]+}/intelligence", s.contextHandler.GetRFQIntelligence)
-			r.Get("/shipments/{id:[0-9]+}/intelligence", s.contextHandler.GetShipmentIntelligence)
-			r.Get("/shipments/operations-summary", s.contextHandler.GetOrgOperationsSummary)
-			r.Get("/invoices/{id:[0-9]+}/intelligence", s.contextHandler.GetInvoiceIntelligence)
-			r.Get("/invoices/finance-summary", s.contextHandler.GetOrgFinanceSummary)
-			r.Get("/contracts/{id:[0-9]+}/intelligence", s.contextHandler.GetContractIntelligence)
-			r.Get("/contracts/compliance-summary", s.contextHandler.GetOrgContractComplianceSummary)
-			r.Get("/contracts/coverage-check", s.contextHandler.GetContractCoverage)
+			r.With(rbacGuard.RequireModule(rbac.ResourceCompanies)).Get("/customers/{id:[0-9]+}/intelligence", s.contextHandler.GetCustomerIntelligence)
+			r.With(rbacGuard.RequireModule(rbac.ResourceRFQs)).Get("/rfqs/{id:[0-9]+}/intelligence", s.contextHandler.GetRFQIntelligence)
+			r.With(rbacGuard.RequireModule(rbac.ResourceShipments)).Get("/shipments/{id:[0-9]+}/intelligence", s.contextHandler.GetShipmentIntelligence)
+			r.With(rbacGuard.RequireModule(rbac.ResourceShipments)).Get("/shipments/operations-summary", s.contextHandler.GetOrgOperationsSummary)
+			r.With(rbacGuard.RequireModule(rbac.ResourceFinance)).Get("/invoices/{id:[0-9]+}/intelligence", s.contextHandler.GetInvoiceIntelligence)
+			r.With(rbacGuard.RequireModule(rbac.ResourceFinance)).Get("/invoices/finance-summary", s.contextHandler.GetOrgFinanceSummary)
+			r.With(rbacGuard.RequireModule(rbac.ResourceDocuments)).Get("/contracts/{id:[0-9]+}/intelligence", s.contextHandler.GetContractIntelligence)
+			r.With(rbacGuard.RequireModule(rbac.ResourceDocuments)).Get("/contracts/compliance-summary", s.contextHandler.GetOrgContractComplianceSummary)
+			r.With(rbacGuard.RequireModule(rbac.ResourceDocuments)).Get("/contracts/coverage-check", s.contextHandler.GetContractCoverage)
 			r.Get("/insights/cross-module", s.contextHandler.GetCrossModuleInsights)
 			r.Get("/insights/summary", s.contextHandler.GetOrgCrossModuleSummary)
 			r.Get("/context/{type}/{id:[0-9]+}", s.contextHandler.GetContext)
@@ -956,6 +966,7 @@ func (s *Server) setupRoutes() {
 		// Controlled AI Workflow Execution and Action Orchestration (Phase 3 Task 3.2)
 		if s.orchestrationHandler != nil {
 			r.Route("/orchestration", func(r chi.Router) {
+				r.Use(rbacGuard.RequireModule(rbac.ResourceSettings))
 				r.Post("/proposals", s.orchestrationHandler.GenerateProposal)
 				r.Get("/proposals", s.orchestrationHandler.ListProposals)
 				r.Get("/proposals/{id}", s.orchestrationHandler.GetProposal)

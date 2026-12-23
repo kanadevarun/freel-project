@@ -32,6 +32,33 @@ type CommunicationsHandler struct {
 	svc         service.Service
 	syncTrigger SyncTrigger
 	aiTriage    service.AITriageService
+	guards      RouteGuards
+}
+
+// RouteGuards are optional permission middlewares for the routes that go
+// beyond a user's own email. A nil guard lets the request through, so tests and
+// callers that don't set them keep working.
+type RouteGuards struct {
+	// Admin protects mailbox sync, AI processing settings, analytics and QA.
+	Admin func(http.Handler) http.Handler
+	// ShipmentsWrite protects approving or editing shipment changes found in email.
+	ShipmentsWrite func(http.Handler) http.Handler
+	// RFQsWrite protects creating RFQs from email insights.
+	RFQsWrite func(http.Handler) http.Handler
+	// QuotationsWrite protects preparing quotation drafts.
+	QuotationsWrite func(http.Handler) http.Handler
+}
+
+// SetRouteGuards installs permission middlewares; call before RegisterRoutes.
+func (h *CommunicationsHandler) SetRouteGuards(g RouteGuards) { h.guards = g }
+
+func pass(next http.Handler) http.Handler { return next }
+
+func orPass(mw func(http.Handler) http.Handler) func(http.Handler) http.Handler {
+	if mw == nil {
+		return pass
+	}
+	return mw
 }
 
 // NewCommunicationsHandler instantiates a new handler.
@@ -54,10 +81,10 @@ func (h *CommunicationsHandler) RegisterRoutes(r chi.Router) {
 	// Account Endpoints
 	r.Get("/accounts", h.HandleGetAccounts)
 	r.Get("/accounts/{id}", h.HandleGetAccountByID)
-	r.Post("/accounts/{id}/disconnect", h.HandleDisconnectAccount)
+	r.With(orPass(h.guards.Admin)).Post("/accounts/{id}/disconnect", h.HandleDisconnectAccount)
 	r.Get("/accounts/{id}/folders", h.HandleGetFolders)
-	r.Post("/accounts/{id}/sync-folders", h.HandleSyncFolders)
-	r.Post("/accounts/{id}/sync", h.HandleTriggerSync)
+	r.With(orPass(h.guards.Admin)).Post("/accounts/{id}/sync-folders", h.HandleSyncFolders)
+	r.With(orPass(h.guards.Admin)).Post("/accounts/{id}/sync", h.HandleTriggerSync)
 	r.Get("/accounts/{id}/messages", h.HandleGetAccountMessages)
 	r.Get("/accounts/{id}/messages/{messageId}", h.HandleGetAccountMessageDetail)
 	r.Get("/accounts/{id}/threads", h.HandleGetThreads)
@@ -106,35 +133,35 @@ func (h *CommunicationsHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/threads/{threadId}/insights", h.HandleGetThreadInsights)
 	r.Post("/threads/{threadId}/triage", h.HandleTriageThread)
 	r.Post("/insights/{id}/generate-clarification", h.HandleGenerateClarificationDraft)
-	r.Post("/insights/{id}/create-rfq", h.HandleCreateRFQFromInsight)
+	r.With(orPass(h.guards.RFQsWrite)).Post("/insights/{id}/create-rfq", h.HandleCreateRFQFromInsight)
 
 	// Email Settings & Configuration Management (Task 11)
-	r.Get("/settings", h.HandleGetEmailSettings)
-	r.Put("/settings", h.HandleUpdateEmailSettings)
-	r.Get("/settings/activity", h.HandleGetAIProcessingActivity)
-	r.Put("/accounts/{id}/configuration", h.HandleUpdateAccountConfiguration)
-	r.Post("/accounts/{id}/toggle-processing", h.HandleToggleAccountProcessing)
+	r.With(orPass(h.guards.Admin)).Get("/settings", h.HandleGetEmailSettings)
+	r.With(orPass(h.guards.Admin)).Put("/settings", h.HandleUpdateEmailSettings)
+	r.With(orPass(h.guards.Admin)).Get("/settings/activity", h.HandleGetAIProcessingActivity)
+	r.With(orPass(h.guards.Admin)).Put("/accounts/{id}/configuration", h.HandleUpdateAccountConfiguration)
+	r.With(orPass(h.guards.Admin)).Post("/accounts/{id}/toggle-processing", h.HandleToggleAccountProcessing)
 
 	// Shipment Change Detection & Review (Task 13 Phase 5 & Task 14)
 	r.Get("/threads/{threadId}/shipment-changes", h.HandleGetThreadShipmentChanges)
 	r.Get("/rfqs/{rfqId}/shipment-changes", h.HandleGetRFQShipmentChanges)
-	r.Post("/shipment-changes/{id}/approve", h.HandleApproveShipmentChange)
-	r.Post("/shipment-changes/{id}/reject", h.HandleRejectShipmentChange)
-	r.Put("/shipment-changes/{id}", h.HandleUpdateShipmentChange)
-	r.Post("/shipment-changes/bulk-approve", h.HandleBulkApproveShipmentChanges)
+	r.With(orPass(h.guards.ShipmentsWrite)).Post("/shipment-changes/{id}/approve", h.HandleApproveShipmentChange)
+	r.With(orPass(h.guards.ShipmentsWrite)).Post("/shipment-changes/{id}/reject", h.HandleRejectShipmentChange)
+	r.With(orPass(h.guards.ShipmentsWrite)).Put("/shipment-changes/{id}", h.HandleUpdateShipmentChange)
+	r.With(orPass(h.guards.ShipmentsWrite)).Post("/shipment-changes/bulk-approve", h.HandleBulkApproveShipmentChanges)
 
 	// RFQ Lifecycle & Quotation Communication (Task 14)
-	r.Post("/rfqs/{rfqId}/prepare-quotation-draft", h.HandlePrepareQuotationDraft)
+	r.With(orPass(h.guards.QuotationsWrite)).Post("/rfqs/{rfqId}/prepare-quotation-draft", h.HandlePrepareQuotationDraft)
 
 	// Operational Analytics & Monitoring (Task 17)
-	r.Get("/analytics/overview", h.HandleGetOperationalAnalytics)
-	r.Get("/analytics/events", h.HandleListWebhookEvents)
-	r.Get("/analytics/outbound", h.HandleListOutboundOperations)
+	r.With(orPass(h.guards.Admin)).Get("/analytics/overview", h.HandleGetOperationalAnalytics)
+	r.With(orPass(h.guards.Admin)).Get("/analytics/events", h.HandleListWebhookEvents)
+	r.With(orPass(h.guards.Admin)).Get("/analytics/outbound", h.HandleListOutboundOperations)
 
 	// QA Test Results & Production Verification Dashboard (Task 20)
-	r.Get("/qa-results/summary", h.HandleGetQASummary)
-	r.Get("/qa-results", h.HandleGetQAResults)
-	r.Get("/qa-results/runs", h.HandleGetQARunHistory)
+	r.With(orPass(h.guards.Admin)).Get("/qa-results/summary", h.HandleGetQASummary)
+	r.With(orPass(h.guards.Admin)).Get("/qa-results", h.HandleGetQAResults)
+	r.With(orPass(h.guards.Admin)).Get("/qa-results/runs", h.HandleGetQARunHistory)
 }
 
 // HandleGetAccounts returns all accessible connected accounts for the current user's org.

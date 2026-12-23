@@ -187,6 +187,7 @@ func (m *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 			JOIN org_members om ON u.id = om.user_id
 			JOIN roles r ON om.role_id = r.id
 			WHERE u.cognito_sub = ? AND om.status = 'ACTIVE'
+			ORDER BY om.org_id
 			LIMIT 1
 		`
 		err = m.db.GetContext(r.Context(), &dbUser, query, cognitoSub)
