@@ -9,6 +9,7 @@ import api from '../../../services/api';
 import { approvalsService } from '../../../services/approvalsService';
 import PageHeader from '../../../components/dashboard/PageHeader';
 import DocumentUploadModal from './DocumentUploadModal';
+import { statusGroup, statusLabel } from './documentStatus';
 import DocumentDetailsModal from './DocumentDetailsModal';
 import ShippingInstructionsModal from './components/ShippingInstructionsModal';
 import HouseBillOfLadingModal from './components/HouseBillOfLadingModal';
@@ -61,7 +62,7 @@ export default function DocumentsPage() {
       setError(null);
       const res = await api.get('/api/v1/documents');
       const docList = Array.isArray(res) ? res : (res?.data || []);
-      setDocuments(docList);
+      setDocuments([...docList]);
     } catch (err) {
       console.error('Failed to load documents:', err);
       setError('Unable to load document compliance center. Please try again.');
@@ -98,12 +99,8 @@ export default function DocumentsPage() {
       const totalBol = bolDocs.length;
       const hblCount = bolDocs.filter((d) => d.doc_type === 'HBL').length;
       const mblCount = bolDocs.filter((d) => d.doc_type === 'MBL').length;
-      const pendingBol = bolDocs.filter(
-        (d) => d.status === 'PENDING_VERIFICATION' || d.status === 'PENDING'
-      ).length;
-      const verifiedBol = bolDocs.filter(
-        (d) => !d.status || d.status === 'VERIFIED' || d.status === 'APPROVED'
-      ).length;
+      const pendingBol = bolDocs.filter((d) => statusGroup(d) === 'PENDING').length;
+      const verifiedBol = bolDocs.filter((d) => statusGroup(d) === 'VERIFIED').length;
 
       return {
         total: totalBol,
@@ -121,12 +118,8 @@ export default function DocumentsPage() {
       const totalCustoms = customsDocs.length;
       const invoiceCount = customsDocs.filter((d) => d.doc_type === 'COMMERCIAL_INVOICE' || d.doc_type === 'INVOICE').length;
       const packingCount = customsDocs.filter((d) => d.doc_type === 'PACKING_LIST').length;
-      const pendingCustoms = customsDocs.filter(
-        (d) => d.status === 'PENDING_VERIFICATION' || d.status === 'PENDING'
-      ).length;
-      const verifiedCustoms = customsDocs.filter(
-        (d) => !d.status || d.status === 'VERIFIED' || d.status === 'APPROVED'
-      ).length;
+      const pendingCustoms = customsDocs.filter((d) => statusGroup(d) === 'PENDING').length;
+      const verifiedCustoms = customsDocs.filter((d) => statusGroup(d) === 'VERIFIED').length;
 
       return {
         total: totalCustoms,
@@ -139,15 +132,9 @@ export default function DocumentsPage() {
 
     // Default All Documents KPIs
     const total = documents.length;
-    const pending = documents.filter(
-      (d) => d.status === 'PENDING_VERIFICATION' || d.status === 'PENDING'
-    ).length;
-    const verified = documents.filter(
-      (d) => !d.status || d.status === 'VERIFIED' || d.status === 'APPROVED'
-    ).length;
-    const attention = documents.filter(
-      (d) => d.status === 'REQUIRES_ATTENTION' || d.status === 'EXCEPTION' || (d.discrepancy_count && d.discrepancy_count > 0)
-    ).length;
+    const pending = documents.filter((d) => statusGroup(d) === 'PENDING').length;
+    const verified = documents.filter((d) => statusGroup(d) === 'VERIFIED').length;
+    const attention = documents.filter((d) => statusGroup(d) === 'ATTENTION').length;
 
     return { total, pending, verified, attention };
   }, [documents, tabFilter]);
@@ -173,10 +160,7 @@ export default function DocumentsPage() {
 
       // 2. Status Select Filter
       if (statusFilter !== 'ALL') {
-        const curStatus = d.status || 'VERIFIED';
-        if (statusFilter === 'VERIFIED' && curStatus !== 'VERIFIED' && curStatus !== 'APPROVED') return false;
-        if (statusFilter === 'PENDING' && curStatus !== 'PENDING_VERIFICATION' && curStatus !== 'PENDING') return false;
-        if (statusFilter === 'ATTENTION' && curStatus !== 'REQUIRES_ATTENTION' && curStatus !== 'EXCEPTION') return false;
+        if (statusGroup(d) !== statusFilter) return false;
       }
 
       // 3. Search Query Match
@@ -519,9 +503,9 @@ export default function DocumentsPage() {
             onChange={(e) => setStatusFilter(e.target.value)}
           >
             <option value="ALL">All Statuses</option>
-            <option value="VERIFIED">Verified / Approved</option>
-            <option value="PENDING">Pending Review</option>
-            <option value="ATTENTION">Requires Attention</option>
+            <option value="VERIFIED">Verified or issued</option>
+            <option value="PENDING">Waiting for review</option>
+            <option value="ATTENTION">Needs attention</option>
           </select>
         </div>
 
@@ -691,9 +675,9 @@ export default function DocumentsPage() {
                     )}
                   </td>
                   <td>
-                    <span className={`compliance-pill ${(d.status || 'VERIFIED').toLowerCase()}`}>
+                    <span className={`compliance-pill ${statusGroup(d).toLowerCase()}`}>
                       <CheckCircle2 size={12} />
-                      {d.status || 'VERIFIED'}
+                      {statusLabel(d.status)}
                     </span>
                   </td>
                   <td>{d.created_at ? new Date(d.created_at).toLocaleDateString() : '—'}</td>
@@ -780,7 +764,14 @@ export default function DocumentsPage() {
         onClose={() => setSelectedDocForDetails(null)}
         document={selectedDocForDetails}
         onDeleteSuccess={handleDeleteSuccess}
-        onEditSpecializedDoc={(doc) => {
+        onStatusChange={(updated) => {
+          setDocuments((prev) => prev.map((d) => (String(d.id) === String(updated.id) ? { ...d, ...updated } : d)));
+          setSelectedDocForDetails((cur) => (cur ? { ...cur, ...updated } : cur));
+        }}
+        onEditSpecializedDoc={(saved) => {
+          // Saved drafts keep their form in extracted_data; reopen the form with it.
+          const form = saved.extracted_data && typeof saved.extracted_data === 'object' ? saved.extracted_data : {};
+          const doc = { ...saved, ...form, id: saved.id, doc_type: saved.doc_type };
           if (doc.doc_type === 'SHIPPING_INSTRUCTIONS') {
             setSelectedSiData(doc);
             setIsSiModalOpen(true);

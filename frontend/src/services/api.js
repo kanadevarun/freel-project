@@ -227,6 +227,8 @@ async function request(path, opts = {}, isRetry = false) {
       ...(authHeader ? { Authorization: authHeader } : {}),
       ...opts.headers,
     };
+    // File uploads: the browser must set the multipart boundary itself.
+    if (isFormData(opts.body)) delete headers['Content-Type'];
 
     const response = await fetch(`${API_BASE_URL}${path}`, {
       ...opts,
@@ -317,6 +319,14 @@ async function request(path, opts = {}, isRetry = false) {
 
 // ── Public HTTP method helpers ────────────────────────────────────────────────
 
+const isFormData = (body) => typeof FormData !== 'undefined' && body instanceof FormData;
+
+// JSON bodies are encoded; FormData (file uploads) is sent as-is.
+function encodeBody(body) {
+  if (body == null) return undefined;
+  return isFormData(body) ? body : JSON.stringify(body);
+}
+
 const api = {
   /**
    * GET request.
@@ -333,7 +343,7 @@ const api = {
    * @param {RequestInit} [opts]
    */
   post: (path, body, opts = {}) =>
-    request(path, { ...opts, method: 'POST', body: body != null ? JSON.stringify(body) : undefined }),
+    request(path, { ...opts, method: 'POST', body: encodeBody(body) }),
 
   /**
    * PUT request.
@@ -342,7 +352,7 @@ const api = {
    * @param {RequestInit} [opts]
    */
   put: (path, body, opts = {}) =>
-    request(path, { ...opts, method: 'PUT', body: body != null ? JSON.stringify(body) : undefined }),
+    request(path, { ...opts, method: 'PUT', body: encodeBody(body) }),
 
   /**
    * PATCH request.
@@ -351,7 +361,7 @@ const api = {
    * @param {RequestInit} [opts]
    */
   patch: (path, body, opts = {}) =>
-    request(path, { ...opts, method: 'PATCH', body: body != null ? JSON.stringify(body) : undefined }),
+    request(path, { ...opts, method: 'PATCH', body: encodeBody(body) }),
 
   /**
    * DELETE request.

@@ -4,7 +4,7 @@ import {
   CheckCircle2, Info, ShieldAlert, Anchor, Truck, Package, Building, Copy
 } from 'lucide-react';
 import { generateLogisticsDocumentPdf } from '../utils/logisticsDocumentPdfGenerator';
-import api from '../../../../services/api';
+import { saveGeneratedDocument } from '../utils/saveGeneratedDocument';
 import './ShippingInstructionsModal.css';
 
 export default function ShippingInstructionsModal({
@@ -52,7 +52,7 @@ export default function ShippingInstructionsModal({
     if (isOpen) {
       setFormData({
         document_number: initialData.document_number !== undefined ? initialData.document_number : (initialData.reference || `SI-2026-${Math.floor(100 + Math.random() * 900)}`),
-        booking_reference: initialData.booking_reference !== undefined ? initialData.booking_reference : (initialData.carrier_booking_reference || initialData.booking_number || 'BKG-2026-001'),
+        booking_reference: initialData.booking_reference !== undefined ? initialData.booking_reference : (initialData.carrier_booking_reference || initialData.booking_number || ''),
         carrier_name: initialData.carrier_name !== undefined ? initialData.carrier_name : 'CMA CGM Group',
         vessel_name: initialData.vessel_name !== undefined ? initialData.vessel_name : 'CMA CGM Antoine de Saint Exupery',
         voyage_number: initialData.voyage_number !== undefined ? initialData.voyage_number : '082WFE',
@@ -60,7 +60,7 @@ export default function ShippingInstructionsModal({
         port_of_loading: initialData.port_of_loading !== undefined ? initialData.port_of_loading : 'Gothenburg (SEGOT)',
         port_of_discharge: initialData.port_of_discharge !== undefined ? initialData.port_of_discharge : 'Singapore (SGSIN)',
         place_of_delivery: initialData.place_of_delivery !== undefined ? initialData.place_of_delivery : 'Singapore Port Terminal',
-        shipper_name: initialData.shipper_name !== undefined ? initialData.shipper_name : (initialData.customer_name || 'ABC Exports Pvt. Ltd.'),
+        shipper_name: initialData.shipper_name !== undefined ? initialData.shipper_name : (initialData.customer_name || ''),
         shipper_address: initialData.shipper_address !== undefined ? initialData.shipper_address : 'Level 4, Industrial Tech Park, Pune, Maharashtra, India',
         shipper_contact: initialData.shipper_contact !== undefined ? initialData.shipper_contact : 'shipping@abcexports.com | +91 20 4890 1200',
         consignee_name: initialData.consignee_name !== undefined ? initialData.consignee_name : 'Global Imports GmbH',
@@ -68,8 +68,8 @@ export default function ShippingInstructionsModal({
         consignee_contact: initialData.consignee_contact !== undefined ? initialData.consignee_contact : 'import@globalimports.de | +49 40 8920 440',
         notify_party: initialData.notify_party !== undefined ? initialData.notify_party : 'Same as Consignee',
         notify_party_address: initialData.notify_party_address !== undefined ? initialData.notify_party_address : 'Am Sandtorkai 48, 20457 Hamburg, Germany',
-        packages_count: initialData.packages_count !== undefined ? initialData.packages_count : (initialData.total_packages || '12 cartons'),
-        cargo_description: initialData.cargo_description !== undefined ? initialData.cargo_description : (initialData.goods_description || 'Electronic components, micro-controllers & robotic accessories'),
+        packages_count: initialData.packages_count !== undefined ? initialData.packages_count : (initialData.total_packages || ''),
+        cargo_description: initialData.cargo_description !== undefined ? initialData.cargo_description : (initialData.goods_description || ''),
         hs_code: initialData.hs_code !== undefined ? initialData.hs_code : '8471.30',
         gross_weight: initialData.gross_weight !== undefined ? initialData.gross_weight : '942 kg',
         net_weight: initialData.net_weight !== undefined ? initialData.net_weight : '885 kg',
@@ -130,7 +130,7 @@ export default function ShippingInstructionsModal({
         updated_at: new Date().toISOString(),
       };
 
-      await api.post('/api/v1/documents', payload).catch(() => {});
+      await saveGeneratedDocument(payload);
 
       setFeedback({
         type: 'success',
@@ -189,7 +189,7 @@ export default function ShippingInstructionsModal({
         submitted_at: new Date().toISOString(),
       };
 
-      await api.post('/api/v1/documents', payload).catch(() => {});
+      await saveGeneratedDocument(payload);
 
       setFormData((prev) => ({
         ...prev,

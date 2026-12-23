@@ -2,6 +2,14 @@ import React, { useState, useEffect } from 'react';
 import { X, Upload, FileText, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import api from '../../../services/api';
 
+// Lists come back as an array or wrapped ({ data: [...] }, { data: { shipments: [...] } }, { shipments: [...] }).
+function listOf(res, key) {
+  for (const c of [res, res?.[key], res?.data, res?.data?.[key], res?.data?.data, res?.items, res?.data?.items]) {
+    if (Array.isArray(c)) return c;
+  }
+  return [];
+}
+
 export default function DocumentUploadModal({
   isOpen,
   onClose,
@@ -43,22 +51,22 @@ export default function DocumentUploadModal({
     try {
       // Fetch Shipments
       const shipmentsRes = await api.get('/api/v1/shipments').catch(() => []);
-      const sList = Array.isArray(shipmentsRes) ? shipmentsRes : (shipmentsRes?.data || shipmentsRes?.shipments || []);
+      const sList = listOf(shipmentsRes, 'shipments');
       setShipmentsOptions(sList);
 
       // Fetch Customers
       const customersRes = await api.get('/api/v1/customers').catch(() => []);
-      const cList = Array.isArray(customersRes) ? customersRes : (customersRes?.data?.customers || customersRes?.data || []);
+      const cList = listOf(customersRes, 'customers');
       setCustomersOptions(cList);
 
       // Fetch Leads
       const leadsRes = await api.get('/api/v1/leads').catch(() => []);
-      const lList = Array.isArray(leadsRes) ? leadsRes : (leadsRes?.data?.leads || leadsRes?.data || []);
+      const lList = listOf(leadsRes, 'leads');
       setLeadsOptions(lList);
 
       // Fetch Bookings/RFQs
       const bookingsRes = await api.get('/api/v1/rfqs').catch(() => []);
-      const bList = Array.isArray(bookingsRes) ? bookingsRes : (bookingsRes?.data || []);
+      const bList = listOf(bookingsRes, 'rfqs');
       setBookingsOptions(bList);
     } catch (err) {
       console.warn('Could not load relationship dropdown options:', err);

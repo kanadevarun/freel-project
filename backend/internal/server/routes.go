@@ -752,12 +752,14 @@ func (s *Server) setupRoutes() {
 		// Aggregate Document & Invoice routes
 		r.Group(func(r chi.Router) {
 			r.Use(rbacGuard.RequireModule(rbac.ResourceDocuments))
+			s.documentsHandler.SetDB(s.db)
 			r.Get("/documents", s.documentsHandler.ListAllDocuments)
 			r.Post("/documents", s.documentsHandler.UploadGeneralDocument)
 			r.Post("/documents/upload", s.documentsHandler.UploadGeneralDocument)
 			r.Get("/documents/{id}", s.documentsHandler.GetDocument)
 			r.Get("/documents/{id}/download", s.documentsHandler.DownloadDocument)
 			r.Delete("/documents/{id}", s.documentsHandler.DeleteDocument)
+			r.Put("/documents/{id}/status", s.documentsHandler.UpdateDocumentStatus)
 		})
 		// Invoices Module Endpoints
 		r.Route("/invoices", func(r chi.Router) {
@@ -1093,6 +1095,6 @@ func (s *Server) setupRoutes() {
 		}
 	})
 
-	// ── Serve uploads statically (for local dev visual review) ─────────────────
-	s.router.Mount("/uploads", http.StripPrefix("/uploads", http.FileServer(http.Dir("./uploads"))))
+	// ── Stored files: only the owning company's signed-in users; no folder listings ──
+	s.router.Mount("/uploads", http.StripPrefix("/uploads", uploadsHandler("./uploads", s.db, authGuard.RequireAuth)))
 }

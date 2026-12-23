@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { generateLogisticsDocumentPdf } from '../utils/logisticsDocumentPdfGenerator';
 import { useRBAC } from '../../../../context/RBACContext';
-import api from '../../../../services/api';
+import { saveGeneratedDocument } from '../utils/saveGeneratedDocument';
 
 export default function HouseBillOfLadingModal({
   isOpen,
@@ -56,31 +56,31 @@ export default function HouseBillOfLadingModal({
       const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
       setFormData({
         hbl_number: initialData.hbl_number || initialData.document_number || `HBL-2026-${Math.floor(100 + Math.random() * 900)}`,
-        related_mbl: initialData.related_mbl || initialData.mbl_number || initialData.carrier_mbl_ref || 'CMDU981044200',
-        booking_reference: initialData.booking_reference || initialData.carrier_booking_reference || 'BKG-2026-9810',
-        shipment_number: initialData.shipment_number || initialData.shipment_ref || 'SH-2026-9810',
-        customer_id: initialData.customer_id || 101,
-        customer_name: initialData.customer_name || 'Apex Global Logistics Corp',
-        shipper_name: initialData.shipper_name || 'ABC Exports Pvt. Ltd.',
-        shipper_address: initialData.shipper_address || 'Level 4, Industrial Tech Park, Pune, Maharashtra, India',
-        consignee_name: initialData.consignee_name || 'Global Imports GmbH',
-        consignee_address: initialData.consignee_address || 'Am Sandtorkai 48, 20457 Hamburg, Germany',
+        related_mbl: initialData.related_mbl || initialData.mbl_number || initialData.carrier_mbl_ref || '',
+        booking_reference: initialData.booking_reference || initialData.carrier_booking_reference || '',
+        shipment_number: initialData.shipment_number || initialData.shipment_ref || '',
+        customer_id: initialData.customer_id || null,
+        customer_name: initialData.customer_name || '',
+        shipper_name: initialData.shipper_name || '',
+        shipper_address: initialData.shipper_address || '',
+        consignee_name: initialData.consignee_name || '',
+        consignee_address: initialData.consignee_address || '',
         notify_party: initialData.notify_party || 'Same as Consignee',
-        notify_party_address: initialData.notify_party_address || 'Am Sandtorkai 48, 20457 Hamburg, Germany',
-        place_of_receipt: initialData.place_of_receipt || 'Gothenburg Quay Berth 6',
-        port_of_loading: initialData.port_of_loading || 'Gothenburg, Sweden',
-        port_of_discharge: initialData.port_of_discharge || 'Singapore Port Terminal',
-        place_of_delivery: initialData.place_of_delivery || 'Singapore Port Terminal',
-        vessel_name: initialData.vessel_name || 'CMA CGM Antoine de Saint Exupery',
-        voyage_number: initialData.voyage_number || '082WFE',
-        container_seal: initialData.container_seal || 'CMAU8219401 / SL-99201',
-        packages_count: initialData.packages_count || initialData.total_packages || '12 cartons',
-        goods_description: initialData.goods_description || 'Electronic components, robotics & industrial machinery parts',
-        gross_weight: initialData.gross_weight || '942 kg',
-        measurement: initialData.measurement || '3.85 CBM',
+        notify_party_address: initialData.notify_party_address || '',
+        place_of_receipt: initialData.place_of_receipt || '',
+        port_of_loading: initialData.port_of_loading || '',
+        port_of_discharge: initialData.port_of_discharge || '',
+        place_of_delivery: initialData.place_of_delivery || '',
+        vessel_name: initialData.vessel_name || '',
+        voyage_number: initialData.voyage_number || '',
+        container_seal: initialData.container_seal || '',
+        packages_count: initialData.packages_count || initialData.total_packages || '',
+        goods_description: initialData.goods_description || '',
+        gross_weight: initialData.gross_weight || '',
+        measurement: initialData.measurement || '',
         freight_terms: initialData.freight_terms || 'Prepaid',
         number_of_originals: initialData.number_of_originals || '3 (Three)',
-        issued_at: initialData.issued_at || 'Mumbai, India',
+        issued_at: initialData.issued_at || '',
         issue_date: initialData.issue_date || today,
         status: initialData.status || 'DRAFT',
       });
@@ -126,7 +126,7 @@ export default function HouseBillOfLadingModal({
         updated_at: new Date().toISOString(),
       };
 
-      await api.post('/api/v1/documents', payload).catch(() => {});
+      await saveGeneratedDocument(payload);
 
       setFeedback({
         type: 'success',
@@ -171,11 +171,10 @@ export default function HouseBillOfLadingModal({
         title: `House Bill of Lading - ${formData.hbl_number}`,
         file_name: `HBL_${formData.hbl_number}.pdf`,
         status: 'ISSUED',
-        issued_by: 'Varun Kanade (Licensed Freight Forwarder Operations)',
-        issued_at_timestamp: new Date().toISOString(),
+                issued_at_timestamp: new Date().toISOString(),
       };
 
-      await api.post('/api/v1/documents', payload).catch(() => {});
+      await saveGeneratedDocument(payload);
 
       setFormData((prev) => ({ ...prev, status: 'ISSUED' }));
 

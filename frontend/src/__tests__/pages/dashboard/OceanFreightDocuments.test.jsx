@@ -214,6 +214,8 @@ describe('Ocean Freight Document Workflows & CMA CGM Security', () => {
             onClose={vi.fn()}
             initialData={{
               document_number: 'DO-2026-001',
+              shipment_number: 'SH-2026-9810',
+              release_valid_until: '2026-12-31',
               port_terminal: 'Singapore Container Terminal Quay 4',
               container_number: 'CMAU8219401',
               consignee_name: 'Global Imports GmbH',
@@ -267,7 +269,7 @@ describe('Ocean Freight Document Workflows & CMA CGM Security', () => {
       const downloadBtn = screen.getByText('Download File');
       expect(downloadBtn).toBeDisabled();
 
-      const viewBtn = screen.getByText('View PDF');
+      const viewBtn = screen.getByText(/View file/);
       expect(viewBtn).toBeDisabled();
     });
 
@@ -292,7 +294,7 @@ describe('Ocean Freight Document Workflows & CMA CGM Security', () => {
       const downloadBtn = screen.getByText('Download File');
       expect(downloadBtn).not.toBeDisabled();
 
-      const viewBtn = screen.getByText('View PDF');
+      const viewBtn = screen.getByText(/View file/);
       expect(viewBtn).not.toBeDisabled();
     });
   });

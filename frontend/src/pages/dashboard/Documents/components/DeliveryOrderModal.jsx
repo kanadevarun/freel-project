@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { generateLogisticsDocumentPdf } from '../utils/logisticsDocumentPdfGenerator';
 import { useRBAC } from '../../../../context/RBACContext';
-import api from '../../../../services/api';
+import { saveGeneratedDocument } from '../utils/saveGeneratedDocument';
 
 export default function DeliveryOrderModal({
   isOpen,
@@ -30,7 +30,7 @@ export default function DeliveryOrderModal({
     goods_description: '',
     release_valid_until: '',
     release_status: 'PENDING_RELEASE', // PENDING_RELEASE, AUTHORIZED, CARGO_RELEASED, HOLD
-    authorized_issuer_name: 'Varun Kanade',
+    authorized_issuer_name: '',
     special_notes: 'Subject to customs clearance, terminal handling charges settlement, and ocean B/L endorsement.',
   });
 
@@ -46,20 +46,20 @@ export default function DeliveryOrderModal({
 
       setFormData({
         document_number: initialData.document_number || `DO-2026-${Math.floor(100 + Math.random() * 900)}`,
-        shipment_number: initialData.shipment_number || initialData.shipment_ref || 'SH-2026-9810',
-        mbl_reference: initialData.mbl_reference || initialData.mbl_number || 'CMDU981044200',
-        consignee_name: initialData.consignee_name || 'Global Imports GmbH',
-        consignee_address: initialData.consignee_address || 'Am Sandtorkai 48, 20457 Hamburg, Germany',
-        issued_by: initialData.issued_by || 'LogisticsHQ Global Operations (Authorized Port Agent)',
-        port_terminal: initialData.port_terminal || 'Singapore Container Terminal Quay 4',
-        container_number: initialData.container_number || 'CMAU8219401',
-        seal_number: initialData.seal_number || 'SL-99201',
-        packages_count: initialData.packages_count || initialData.total_packages || '12 cartons',
-        goods_description: initialData.goods_description || 'Electronic components & machinery accessories',
+        shipment_number: initialData.shipment_number || initialData.shipment_ref || '',
+        mbl_reference: initialData.mbl_reference || initialData.mbl_number || '',
+        consignee_name: initialData.consignee_name || '',
+        consignee_address: initialData.consignee_address || '',
+        issued_by: initialData.issued_by || '',
+        port_terminal: initialData.port_terminal || '',
+        container_number: initialData.container_number || '',
+        seal_number: initialData.seal_number || '',
+        packages_count: initialData.packages_count || initialData.total_packages || '',
+        goods_description: initialData.goods_description || '',
         release_valid_until: initialData.release_valid_until || expiryStr,
         release_status: initialData.release_status || initialData.status || 'PENDING_RELEASE',
-        authorized_issuer_name: initialData.authorized_issuer_name || 'Varun Kanade (Lead Cargo Superintendent)',
-        special_notes: initialData.special_notes || 'Cargo release authorized subject to terminal handling settlement, verified import declaration, and carrier release conditions.',
+        authorized_issuer_name: initialData.authorized_issuer_name || '',
+        special_notes: initialData.special_notes || '',
       });
       setErrors({});
       setFeedback(null);
@@ -116,7 +116,7 @@ export default function DeliveryOrderModal({
         authorized_at: targetStatus === 'AUTHORIZED' ? new Date().toISOString() : null,
       };
 
-      await api.post('/api/v1/documents', payload).catch(() => {});
+      await saveGeneratedDocument(payload);
 
       setFormData((prev) => ({ ...prev, release_status: targetStatus, status: targetStatus }));
 

@@ -4,7 +4,7 @@ import {
   Download, Printer, Save, Plus, Trash2, Anchor, DollarSign, Calendar
 } from 'lucide-react';
 import { generateLogisticsDocumentPdf } from '../utils/logisticsDocumentPdfGenerator';
-import api from '../../../../services/api';
+import { saveGeneratedDocument } from '../utils/saveGeneratedDocument';
 
 export default function ArrivalNoticeModal({
   isOpen,
@@ -41,18 +41,18 @@ export default function ArrivalNoticeModal({
     if (isOpen) {
       setFormData({
         document_number: initialData.document_number || `AN-2026-${Math.floor(100 + Math.random() * 900)}`,
-        shipment_number: initialData.shipment_number || initialData.shipment_ref || 'SH-2026-9810',
-        carrier_booking_ref: initialData.carrier_booking_ref || initialData.booking_reference || 'CMA-9810442-GOT',
-        mbl_reference: initialData.mbl_reference || initialData.mbl_number || 'CMDU981044200',
-        vessel_name: initialData.vessel_name || 'CMA CGM Antoine de Saint Exupery',
-        voyage_number: initialData.voyage_number || '082WFE',
-        port_of_discharge: initialData.port_of_discharge || 'Singapore Port Terminal (SGSIN)',
-        estimated_arrival: initialData.estimated_arrival || '2026-11-18 14:00',
+        shipment_number: initialData.shipment_number || initialData.shipment_ref || '',
+        carrier_booking_ref: initialData.carrier_booking_ref || initialData.booking_reference || '',
+        mbl_reference: initialData.mbl_reference || initialData.mbl_number || '',
+        vessel_name: initialData.vessel_name || '',
+        voyage_number: initialData.voyage_number || '',
+        port_of_discharge: initialData.port_of_discharge || '',
+        estimated_arrival: initialData.estimated_arrival || '',
         carrier_confirmed: initialData.carrier_confirmed !== undefined ? initialData.carrier_confirmed : true,
-        consignee_name: initialData.consignee_name || 'Global Imports GmbH',
-        consignee_address: initialData.consignee_address || 'Am Sandtorkai 48, 20457 Hamburg, Germany',
-        consignee_contact: initialData.consignee_contact || 'import@globalimports.de | +49 40 8920 440',
-        issued_by: initialData.issued_by || 'CMA CGM (Singapore) Agency Ltd.',
+        consignee_name: initialData.consignee_name || '',
+        consignee_address: initialData.consignee_address || '',
+        consignee_contact: initialData.consignee_contact || '',
+        issued_by: initialData.issued_by || '',
         status: initialData.status || 'ISSUED',
         destination_charges: initialData.destination_charges || [
           { description: 'Destination handling', currency: 'USD', amount: 280.00, payable_to: 'Terminal Operator' },
@@ -129,7 +129,7 @@ export default function ArrivalNoticeModal({
         created_at: new Date().toISOString(),
       };
 
-      await api.post('/api/v1/documents', payload).catch(() => {});
+      await saveGeneratedDocument(payload);
 
       setFormData((prev) => ({ ...prev, status: statusToSet }));
 

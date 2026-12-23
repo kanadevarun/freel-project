@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { API_BASE_URL } from '../../../utils/apiUrl';
 import {
   ChevronLeft,
   Edit2,
@@ -45,6 +44,8 @@ import {
 } from 'lucide-react';
 
 import customerService from '../../../services/customerService';
+import { openStoredFile } from '../../../services/fileAccess';
+import toast from 'react-hot-toast';
 import api from '../../../services/api';
 import CustomerModal from './CustomerModal';
 import DocumentUploadModal from '../Documents/DocumentUploadModal';
@@ -1883,15 +1884,14 @@ export default function CustomerDetailsPage() {
                           >
                             <FileText size={14} />
                           </button>
-                          <a
-                            href={d.file_path && d.file_path.startsWith('http') ? d.file_path : `${API_BASE_URL}/uploads/${d.s3_key || d.file_name}`}
-                            target="_blank"
-                            rel="noreferrer"
+                          <button
+                            type="button"
                             className="doc-action-btn"
-                            title="Download File"
+                            title="Open file"
+                            onClick={() => openStoredFile(`/api/v1/documents/${d.id}/download`, d.original_file_name || d.file_name || `document-${d.id}`, 'view').catch((err) => toast.error(err?.message || 'The file could not be opened.'))}
                           >
                             <ExternalLink size={14} />
-                          </a>
+                          </button>
                         </div>
                       </td>
                     </tr>

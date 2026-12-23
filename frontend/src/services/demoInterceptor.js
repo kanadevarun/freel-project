@@ -2962,7 +2962,8 @@ export function handleMockRequest(path, opts = {}) {
 
     // 1. Download Document as PDF: GET /api/v1/documents/:id/download
     if (isDownload) {
-      const doc = documentsStore.find((d) => d.id === docId || String(d.id) === String(docId)) || documentsStore[0];
+      const doc = documentsStore.find((d) => d.id === docId || String(d.id) === String(docId));
+      if (!doc) return { success: false, status: 404, error: { message: 'Document not found.' } };
       
       // Enforce CMA CGM & Carrier MBL access restrictions for customer/external roles
       const userRole = (opts?.headers?.['X-User-Role'] || opts?.userRole || DEMO_USER?.role?.name || '').toUpperCase();
@@ -2987,6 +2988,10 @@ export function handleMockRequest(path, opts = {}) {
       } catch {}
 
       const idx = documentsStore.findIndex((d) => d.id === docId || String(d.id) === String(docId));
+      if (idx === -1) return { success: false, status: 404, error: { message: 'Document not found.' } };
+      if (cleanPath.endsWith('/status') && !['VERIFIED', 'REQUIRES_ATTENTION', 'PENDING_VERIFICATION'].includes(String(payload.status || '').toUpperCase())) {
+        return { success: false, status: 400, error: { message: 'Status must be VERIFIED, REQUIRES_ATTENTION or PENDING_VERIFICATION.' } };
+      }
       if (idx !== -1) {
         documentsStore[idx] = {
           ...documentsStore[idx],
@@ -3006,13 +3011,25 @@ export function handleMockRequest(path, opts = {}) {
           try { payload = JSON.parse(opts.body); } catch {}
         } else if (opts.body instanceof FormData) {
           try {
+            const f = opts.body.get('file');
+            const num = (k) => (opts.body.get(k) ? parseInt(opts.body.get(k), 10) : null);
+            let formData = {};
+            try { formData = JSON.parse(opts.body.get('form_data') || '{}'); } catch { formData = {}; }
+            const st = String(opts.body.get('status') || '').toUpperCase();
             payload = {
-              title: opts.body.get('title'),
+              ...formData,
+              title: opts.body.get('title') || formData.title,
               doc_type: opts.body.get('doc_type'),
-              shipment_id: opts.body.get('shipment_id') ? parseInt(opts.body.get('shipment_id'), 10) : 101,
-              customer_id: opts.body.get('customer_id') ? parseInt(opts.body.get('customer_id'), 10) : 101,
-              lead_id: opts.body.get('lead_id') ? parseInt(opts.body.get('lead_id'), 10) : null,
-              booking_id: opts.body.get('booking_id') ? parseInt(opts.body.get('booking_id'), 10) : null,
+              status: st === 'DRAFT' || st === 'ISSUED' ? st : 'PENDING_VERIFICATION',
+              file_name: f?.name || formData.file_name,
+              original_file_name: f?.name || formData.file_name,
+              file_size: f?.size || null,
+              mime_type: f?.type || null,
+              extracted_data: formData,
+              shipment_id: num('shipment_id'),
+              customer_id: num('customer_id'),
+              lead_id: num('lead_id'),
+              booking_id: num('booking_id'),
             };
           } catch {}
         } else {
@@ -3055,7 +3072,7 @@ export function handleMockRequest(path, opts = {}) {
           ...documentsStore[existingIdx],
           ...payload,
           doc_type: type,
-          status: payload.status || documentsStore[existingIdx].status || 'VERIFIED',
+          status: payload.status || documentsStore[existingIdx].status || 'PENDING_VERIFICATION',
           updated_at: new Date().toISOString(),
         };
         saveStore('documents', documentsStore);
@@ -3071,13 +3088,9 @@ export function handleMockRequest(path, opts = {}) {
         doc_type: type,
         title: payload.title || payload.name || `${type} Document`,
         file_name: payload.file_name || `${type}_${docNum}.pdf`,
-        file_size_bytes: payload.file_size_bytes || 152000,
-        status: payload.status || 'VERIFIED',
-        shipment_id: payload.shipment_id || 101,
-        shipment_number: payload.shipment_number || 'SH-2026-9810',
-        customer_id: payload.customer_id || 101,
-        customer_name: payload.customer_name || 'Apex Global Logistics Corp',
-        uploaded_by: payload.uploaded_by || 'Varun Kanade',
+        status: payload.status || 'PENDING_VERIFICATION',
+        shipment_id: payload.shipment_id || null,
+        customer_id: payload.customer_id || null,
         created_at: payload.created_at || new Date().toISOString(),
       };
       documentsStore.unshift(newDoc);

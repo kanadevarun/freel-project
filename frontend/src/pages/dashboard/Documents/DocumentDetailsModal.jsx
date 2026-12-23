@@ -7,7 +7,8 @@ import {
 } from 'lucide-react';
 import api from '../../../services/api';
 import { approvalsService } from '../../../services/approvalsService';
-import { generateLogisticsDocumentPdf } from './utils/logisticsDocumentPdfGenerator';
+import { openStoredFile } from '../../../services/fileAccess';
+import { statusGroup, statusLabel } from './documentStatus';
 import { useRBAC } from '../../../context/RBACContext';
 
 export default function DocumentDetailsModal({
@@ -16,6 +17,7 @@ export default function DocumentDetailsModal({
   document: doc,
   onDeleteSuccess,
   onRequestApprovalSuccess,
+  onStatusChange,
   onEditSpecializedDoc
 }) {
   const [isDeleting, setIsDeleting] = useState(false);
@@ -24,6 +26,7 @@ export default function DocumentDetailsModal({
   const [approvalSuccessMsg, setApprovalSuccessMsg] = useState('');
   const [error, setError] = useState('');
   const [isDownloading, setIsDownloading] = useState(false);
+  const [savingStatus, setSavingStatus] = useState('');
   const navigate = useNavigate();
 
   const { roleName, hasAnyRole } = useRBAC();
@@ -32,6 +35,10 @@ export default function DocumentDetailsModal({
 
   if (!isOpen || !doc) return null;
 
+  const fileName = doc.original_file_name || doc.file_name || `document-${doc.id}`;
+  const group = statusGroup(doc);
+  const canReview = !['DRAFT', 'ISSUED'].includes(String(doc.status || '').toUpperCase());
+  const statusColor = group === 'VERIFIED' ? '#059669' : group === 'ATTENTION' ? '#DC2626' : '#D97706';
   const isMbl = doc.doc_type === 'MBL' || doc.file_name?.toLowerCase().includes('mbl') || doc.title?.toLowerCase().includes('master');
   const isMblRestricted = isMbl && isCustomerRole;
 
@@ -40,22 +47,37 @@ export default function DocumentDetailsModal({
     try {
       setIsDownloading(true);
       setError('');
-      generateLogisticsDocumentPdf(doc, 'download');
+      await openStoredFile(`/api/v1/documents/${doc.id}/download`, fileName, 'download');
     } catch (err) {
       console.error('Download failed:', err);
-      setError('Failed to download document. Please try again.');
+      setError(err?.message || 'The file could not be downloaded. Please try again.');
     } finally {
       setIsDownloading(false);
     }
   };
 
-  const handleView = () => {
+  const handleView = async () => {
     if (!doc || isMblRestricted) return;
     try {
-      generateLogisticsDocumentPdf(doc, 'view');
+      setError('');
+      await openStoredFile(`/api/v1/documents/${doc.id}/download`, fileName, 'view');
     } catch (err) {
-      console.error('View PDF failed:', err);
-      setError('Failed to preview document.');
+      console.error('View file failed:', err);
+      setError(err?.message || 'The file could not be opened. Please try again.');
+    }
+  };
+
+  const handleSetStatus = async (status) => {
+    try {
+      setSavingStatus(status);
+      setError('');
+      const res = await api.put(`/api/v1/documents/${doc.id}/status`, { status });
+      const updated = res?.data || res;
+      if (onStatusChange) onStatusChange({ ...doc, ...(updated && updated.id ? updated : {}), id: doc.id, status });
+    } catch (err) {
+      setError(err?.message || 'The status could not be saved. Please try again.');
+    } finally {
+      setSavingStatus('');
     }
   };
 
@@ -102,7 +124,7 @@ export default function DocumentDetailsModal({
         type: 'Document Approval',
         priority: 'HIGH',
         related_ref: `Document: ${docName}`,
-        customer_name: doc.customer_name || 'Associated Customer',
+        customer_name: doc.customer_name || '',
         document_id: parsedDocId,
         shipment_id: parsedShipmentId,
         customer_id: parsedCustomerId,
@@ -197,7 +219,7 @@ export default function DocumentDetailsModal({
               <FileCode size={16} style={{ color: '#64748B' }} />
               <div>
                 <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600 }}>Format / MIME</div>
-                <div style={{ fontSize: '0.84rem', fontWeight: 750, color: '#0F172A' }}>{doc.file_type || 'PDF'} ({doc.mime_type || 'application/pdf'})</div>
+                <div style={{ fontSize: '0.84rem', fontWeight: 750, color: '#0F172A' }}>{doc.file_type || '—'}{doc.mime_type ? ` (${doc.mime_type})` : ''}</div>
               </div>
             </div>
 
@@ -212,15 +234,43 @@ export default function DocumentDetailsModal({
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <ShieldCheck size={16} style={{ color: '#059669' }} />
+              <ShieldCheck size={16} style={{ color: statusColor }} />
               <div>
-                <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600 }}>Compliance Status</div>
-                <div style={{ fontSize: '0.84rem', fontWeight: 750, color: '#059669', display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <CheckCircle2 size={13} /> {doc.status || 'VERIFIED'}
+                <div style={{ fontSize: '0.72rem', color: '#64748B', fontWeight: 600 }}>Review status</div>
+                <div data-testid="doc-review-status" style={{ fontSize: '0.84rem', fontWeight: 750, color: statusColor, display: 'flex', alignItems: 'center', gap: 4 }}>
+                  {group === 'VERIFIED' ? <CheckCircle2 size={13} /> : group === 'ATTENTION' ? <AlertTriangle size={13} /> : <Clock size={13} />} {statusLabel(doc.status)}
                 </div>
               </div>
             </div>
           </div>
+
+          {canReview && (
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: '12px 16px' }}>
+              <div style={{ fontSize: '0.8rem', color: '#475569' }}>
+                Checked this file? Mark it verified, or flag a problem so the team can fix it.
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                {group !== 'VERIFIED' && (
+                  <button type="button" onClick={() => handleSetStatus('VERIFIED')} disabled={!!savingStatus}
+                    style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#047857', padding: '6px 12px', borderRadius: 8, fontSize: '0.78rem', fontWeight: 750, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <CheckCircle2 size={14} /> {savingStatus === 'VERIFIED' ? 'Saving...' : 'Mark verified'}
+                  </button>
+                )}
+                {group !== 'ATTENTION' && (
+                  <button type="button" onClick={() => handleSetStatus('REQUIRES_ATTENTION')} disabled={!!savingStatus}
+                    style={{ background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C', padding: '6px 12px', borderRadius: 8, fontSize: '0.78rem', fontWeight: 750, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <AlertTriangle size={14} /> {savingStatus === 'REQUIRES_ATTENTION' ? 'Saving...' : 'Flag a problem'}
+                  </button>
+                )}
+                {group !== 'PENDING' && (
+                  <button type="button" onClick={() => handleSetStatus('PENDING_VERIFICATION')} disabled={!!savingStatus}
+                    style={{ background: '#FFFFFF', border: '1px solid #CBD5E1', color: '#334155', padding: '6px 12px', borderRadius: 8, fontSize: '0.78rem', fontWeight: 700, cursor: 'pointer' }}>
+                    {savingStatus === 'PENDING_VERIFICATION' ? 'Saving...' : 'Back to review'}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           {/* Linked Business Relationships & Approval Trigger */}
           <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: 12, padding: 16 }}>
@@ -359,7 +409,7 @@ export default function DocumentDetailsModal({
                 gap: 6
               }}
             >
-              {isMblRestricted ? <Lock size={15} /> : <Printer size={15} />} View PDF
+              {isMblRestricted ? <Lock size={15} /> : <Printer size={15} />} View file
             </button>
 
             <button

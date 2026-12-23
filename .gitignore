@@ -130,3 +130,6 @@ test-results/
 test-artifacts/
 frontend/test-results/
 frontend/playwright-report/
+
+# Files uploaded through the app (customer documents); never commit them
+backend/uploads/

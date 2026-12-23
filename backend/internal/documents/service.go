@@ -46,7 +46,7 @@ func NewService(repo Repository, db *sqlx.DB, backendBaseURL string, filesSvc fi
 func (s *service) UploadGeneralDocument(ctx context.Context, orgID int64, doc *ShipmentDocument, fileReader io.Reader) (*ShipmentDocument, error) {
 	doc.OrgID = orgID
 	if doc.Status == "" {
-		doc.Status = "VERIFIED"
+		doc.Status = "PENDING_VERIFICATION"
 	}
 	if len(doc.ExtractedData) == 0 {
 		doc.ExtractedData = json.RawMessage("{}")
