@@ -20,6 +20,8 @@ type Repository interface {
 	UpdateQuotation(ctx context.Context, q *Quotation) error
 	ListQuotations(ctx context.Context, filters *QuotationListFilters) ([]*QuotationListItem, int, error)
 	GetQuotationSummary(ctx context.Context, orgID int64) (*QuotationSummary, error)
+	ExpireOverdueQuotations(ctx context.Context, orgID int64) (int, error)
+	GetRFQNumber(ctx context.Context, orgID, rfqID int64) (string, error)
 
 	// Quotation number generation (collision-safe within org)
 	GetLastQuotationNumber(ctx context.Context, orgID int64, year int) (int, error)
@@ -321,7 +323,13 @@ func (r *repository) ListQuotations(ctx context.Context, filters *QuotationListF
 	conditions := []string{"q.org_id = ?"}
 	args := []interface{}{filters.OrgID}
 
-	if filters.Status != "" && filters.Status != "ALL" {
+	switch {
+	case filters.Status == "" || filters.Status == "ALL":
+	case filters.Status == QuotationStatusDeclined || filters.Status == QuotationStatusRejected:
+		// REJECTED is the old name for DECLINED: both belong in the Declined tab.
+		conditions = append(conditions, "q.status IN (?, ?)")
+		args = append(args, QuotationStatusDeclined, QuotationStatusRejected)
+	default:
 		conditions = append(conditions, "q.status = ?")
 		args = append(args, filters.Status)
 	}
@@ -333,8 +341,9 @@ func (r *repository) ListQuotations(ctx context.Context, filters *QuotationListF
 
 	if filters.Search != "" {
 		like := "%" + filters.Search + "%"
-		conditions = append(conditions, "(q.quotation_number LIKE ? OR q.customer_name LIKE ? OR q.origin LIKE ? OR q.destination LIKE ?)")
-		args = append(args, like, like, like, like)
+		conditions = append(conditions, `(q.quotation_number LIKE ? OR q.customer_name LIKE ? OR q.rfq_number LIKE ?
+			OR q.origin LIKE ? OR q.origin_code LIKE ? OR q.destination LIKE ? OR q.destination_code LIKE ?)`)
+		args = append(args, like, like, like, like, like, like, like)
 	}
 
 	now := time.Now()
@@ -367,6 +376,7 @@ func (r *repository) ListQuotations(ctx context.Context, filters *QuotationListF
 		SELECT
 			q.id, q.quotation_number,
 			q.customer_id, COALESCE(q.customer_name, '') AS customer_name,
+			q.rfq_id, COALESCE(q.rfq_number, '') AS rfq_number,
 			COALESCE(q.origin, '') AS origin, COALESCE(q.origin_code, '') AS origin_code,
 			COALESCE(q.destination, '') AS destination, COALESCE(q.destination_code, '') AS destination_code,
 			COALESCE(q.service_type, '') AS service_type, COALESCE(q.transport_mode, '') AS transport_mode,
@@ -400,18 +410,69 @@ func (r *repository) GetQuotationSummary(ctx context.Context, orgID int64) (*Quo
 		SELECT
 			COUNT(*) AS total_quotations,
 			COALESCE(SUM(CASE WHEN status = 'DRAFT'    THEN 1 ELSE 0 END), 0) AS draft_count,
+			COALESCE(SUM(CASE WHEN status = 'READY_FOR_REVIEW'  THEN 1 ELSE 0 END), 0) AS ready_for_review_count,
+			COALESCE(SUM(CASE WHEN status = 'APPROVED'          THEN 1 ELSE 0 END), 0) AS approved_count,
+			COALESCE(SUM(CASE WHEN status = 'CHANGES_REQUESTED' THEN 1 ELSE 0 END), 0) AS changes_requested_count,
 			COALESCE(SUM(CASE WHEN status = 'SENT'     THEN 1 ELSE 0 END), 0) AS sent_count,
 			COALESCE(SUM(CASE WHEN status = 'VIEWED'   THEN 1 ELSE 0 END), 0) AS viewed_count,
 			COALESCE(SUM(CASE WHEN status = 'ACCEPTED' THEN 1 ELSE 0 END), 0) AS accepted_count,
 			COALESCE(SUM(CASE WHEN status = 'REJECTED' THEN 1 ELSE 0 END), 0) AS rejected_count,
-			COALESCE(SUM(CASE WHEN status = 'EXPIRED'  THEN 1 ELSE 0 END), 0) AS expired_count
+			COALESCE(SUM(CASE WHEN status IN ('DECLINED', 'REJECTED') THEN 1 ELSE 0 END), 0) AS declined_count,
+			COALESCE(SUM(CASE WHEN status = 'EXPIRED'  THEN 1 ELSE 0 END), 0) AS expired_count,
+			COALESCE(SUM(CASE WHEN status = 'CANCELLED' THEN 1 ELSE 0 END), 0) AS cancelled_count
 		FROM quotations
 		WHERE org_id = ?
 	`, orgID)
 	if err != nil {
-		return &QuotationSummary{}, nil
+		return nil, fmt.Errorf("quotation summary: %w", err)
 	}
 	return &s, nil
+}
+
+// GetRFQNumber returns the number of one of the company's own RFQs.
+func (r *repository) GetRFQNumber(ctx context.Context, orgID, rfqID int64) (string, error) {
+	var number string
+	err := r.db.GetContext(ctx, &number, `SELECT rfq_number FROM rfqs WHERE org_id = ? AND id = ?`, orgID, rfqID)
+	return number, err
+}
+
+// ExpireOverdueQuotations marks quotes that are with the customer (SENT or
+// VIEWED) as EXPIRED once their last valid day has passed, and records it in
+// each quote's activity. It returns how many were expired.
+func (r *repository) ExpireOverdueQuotations(ctx context.Context, orgID int64) (int, error) {
+	var overdue []struct {
+		ID     int64  `db:"id"`
+		Number string `db:"quotation_number"`
+	}
+	err := r.db.SelectContext(ctx, &overdue, `
+		SELECT id, quotation_number FROM quotations
+		WHERE org_id = ? AND status IN (?, ?) AND valid_until IS NOT NULL AND valid_until < CURDATE()
+	`, orgID, QuotationStatusSent, QuotationStatusViewed)
+	if err != nil {
+		return 0, fmt.Errorf("find overdue quotations: %w", err)
+	}
+	expired := 0
+	for _, q := range overdue {
+		res, err := r.db.ExecContext(ctx, `
+			UPDATE quotations SET status = ?, expired_at = NOW(), updated_at = NOW()
+			WHERE org_id = ? AND id = ? AND status IN (?, ?)
+		`, QuotationStatusExpired, orgID, q.ID, QuotationStatusSent, QuotationStatusViewed)
+		if err != nil {
+			return expired, fmt.Errorf("expire quotation %d: %w", q.ID, err)
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			continue
+		}
+		expired++
+		_ = r.CreateActivity(ctx, &QuotationActivity{
+			OrgID:        orgID,
+			QuotationID:  q.ID,
+			ActivityType: QuotationExpired,
+			Description:  fmt.Sprintf("Quotation %s expired: its validity date passed before the customer replied.", q.Number),
+			Actor:        "System",
+		})
+	}
+	return expired, nil
 }
 
 func (r *repository) GetLastQuotationNumber(ctx context.Context, orgID int64, year int) (int, error) {
@@ -1162,7 +1223,7 @@ func (r *repository) DeclineQuotation(ctx context.Context, orgID, quotationID in
 		SET status = ?, declined_at = NOW(), declined_reason = ?, rejected_at = NOW(), updated_at = NOW()
 		WHERE org_id = ? AND id = ?
 	`
-	_, err := r.db.ExecContext(ctx, query, QuotationStatusDeclined, orgID, quotationID)
+	_, err := r.db.ExecContext(ctx, query, QuotationStatusDeclined, reason, orgID, quotationID)
 	return err
 }
 

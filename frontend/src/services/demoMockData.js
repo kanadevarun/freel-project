@@ -580,6 +580,13 @@ export const DEMO_RFQS = [
   },
 ];
 
+// Open demo quotes stay valid relative to today, so the demo never shows
+// every quote as expired.
+function demoDateFromToday(days) {
+  const d = new Date(Date.now() + days * 86400000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export const DEMO_QUOTATIONS = [
   {
     id: 101,
@@ -647,7 +654,7 @@ export const DEMO_QUOTATIONS = [
     gross_profit: 870.0,
     gross_margin_pct: 27.62,
     valid_from: '2026-10-15',
-    valid_until: '2026-11-15',
+    valid_until: demoDateFromToday(10),
     conversion_status: 'PENDING_APPROVAL',
     carrier_name: 'MSC Mediterranean Shipping Co',
     carrier_scac: 'MSCU',
@@ -687,7 +694,7 @@ export const DEMO_QUOTATIONS = [
     gross_profit: 670.0,
     gross_margin_pct: 25.28,
     valid_from: '2026-10-20',
-    valid_until: '2026-11-20',
+    valid_until: demoDateFromToday(5),
     conversion_status: 'NOT_CONVERTED',
     carrier_name: 'CMA CGM',
     carrier_scac: 'CMDU',
@@ -726,7 +733,7 @@ export const DEMO_QUOTATIONS = [
     gross_profit: 1080.0,
     gross_margin_pct: 22.40,
     valid_from: '2026-10-22',
-    valid_until: '2026-12-05',
+    valid_until: demoDateFromToday(21),
     conversion_status: 'NOT_CONVERTED',
     carrier_name: 'Hapag-Lloyd',
     carrier_scac: 'HLCU',
@@ -765,7 +772,7 @@ export const DEMO_QUOTATIONS = [
     gross_profit: 1590.0,
     gross_margin_pct: 28.19,
     valid_from: '2026-10-23',
-    valid_until: '2026-11-08',
+    valid_until: demoDateFromToday(3),
     conversion_status: 'PENDING_APPROVAL',
     carrier_name: 'Singapore Airlines Cargo',
     carrier_scac: 'SQ',
@@ -882,7 +889,7 @@ export const DEMO_QUOTATIONS = [
     gross_profit: 1850.0,
     gross_margin_pct: 29.84,
     valid_from: '2026-10-18',
-    valid_until: '2026-11-18',
+    valid_until: demoDateFromToday(14),
     conversion_status: 'PENDING_APPROVAL',
     carrier_name: 'Wallenius Wilhelmsen',
     carrier_scac: 'WLWH',
@@ -904,7 +911,7 @@ export const DEMO_QUOTATIONS = [
     customer_name: 'Indo-Pacific Agro Commodities Ltd',
     rfq_id: 105,
     rfq_number: 'RFQ-2026-DEV-005',
-    status: 'DRAFT',
+    status: 'READY_FOR_REVIEW',
     origin: 'Mundra',
     origin_code: 'INMUN',
     destination: 'Hamburg',
@@ -921,7 +928,7 @@ export const DEMO_QUOTATIONS = [
     gross_profit: 710.0,
     gross_margin_pct: 21.85,
     valid_from: '2026-10-23',
-    valid_until: '2026-12-01',
+    valid_until: demoDateFromToday(30),
     conversion_status: 'NOT_CONVERTED',
     carrier_name: 'Hapag-Lloyd',
     carrier_scac: 'HLCU',
@@ -960,7 +967,7 @@ export const DEMO_QUOTATIONS = [
     gross_profit: 1000.0,
     gross_margin_pct: 24.39,
     valid_from: '2026-10-22',
-    valid_until: '2026-11-22',
+    valid_until: demoDateFromToday(12),
     conversion_status: 'PENDING_APPROVAL',
     carrier_name: 'MSC Mediterranean Shipping Co',
     carrier_scac: 'MSCU',

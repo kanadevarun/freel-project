@@ -95,6 +95,8 @@ type QuotationListItem struct {
 	QuotationNumber string     `db:"quotation_number" json:"quotation_number"`
 	CustomerID      *int64     `db:"customer_id"      json:"customer_id,omitempty"`
 	CustomerName    string     `db:"customer_name"    json:"customer_name"`
+	RFQID           *int64     `db:"rfq_id"           json:"rfq_id,omitempty"`
+	RFQNumber       string     `db:"rfq_number"       json:"rfq_number"`
 	Origin          string     `db:"origin"           json:"origin"`
 	OriginCode      string     `db:"origin_code"      json:"origin_code"`
 	Destination     string     `db:"destination"      json:"destination"`
@@ -435,11 +437,16 @@ type QuotationDetail struct {
 type QuotationSummary struct {
 	TotalQuotations int `db:"total_quotations" json:"total_quotations"`
 	DraftCount      int `db:"draft_count"      json:"draft_count"`
+	ReadyForReview  int `db:"ready_for_review_count"  json:"ready_for_review_count"`
+	ApprovedCount   int `db:"approved_count"          json:"approved_count"`
+	ChangesRequired int `db:"changes_requested_count" json:"changes_requested_count"`
 	SentCount       int `db:"sent_count"       json:"sent_count"`
 	ViewedCount     int `db:"viewed_count"     json:"viewed_count"`
 	AcceptedCount   int `db:"accepted_count"   json:"accepted_count"`
 	RejectedCount   int `db:"rejected_count"   json:"rejected_count"`
+	DeclinedCount   int `db:"declined_count"   json:"declined_count"` // DECLINED + legacy REJECTED
 	ExpiredCount    int `db:"expired_count"    json:"expired_count"`
+	CancelledCount  int `db:"cancelled_count"  json:"cancelled_count"`
 }
 
 // CreateQuotationRequest holds the fields required to create a new quotation.

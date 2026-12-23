@@ -36,6 +36,7 @@ import {
   DEMO_CARRIER_INTEGRATIONS,
 } from './demoMockData.js';
 import { buildQuotationPdfBlob } from '../pages/dashboard/Quotations/utils/quotationPdfGenerator.js';
+import { matchesQuotationStatus, quotationSummary, shouldAutoExpire } from '../pages/dashboard/Quotations/quotationStatus.js';
 import { buildLogisticsDocumentPdfBlob } from '../pages/dashboard/Documents/utils/logisticsDocumentPdfGenerator.js';
 import { applyRfqQuery } from '../pages/dashboard/RFQ/utils/rfqListModel';
 import { bookingKpis, matchesBookingFilter } from '../pages/dashboard/Bookings/bookingGroups';
@@ -73,7 +74,10 @@ function saveStore(key, data) {
 
 // Mutable store for interactive demo session (persisted in browser localStorage)
 let rfqsStore = loadStore('rfqs', DEMO_RFQS);
-let quotationsStore = loadStore('quotations', DEMO_QUOTATIONS);
+// v2: demo quotes now have validity dates relative to today; older saved
+// copies had fixed 2026 dates that would all show as expired.
+const QUOTATIONS_STORE_KEY = 'quotations_v2';
+let quotationsStore = loadStore(QUOTATIONS_STORE_KEY, DEMO_QUOTATIONS);
 let bookingsStore = loadStore('bookings', DEMO_BOOKINGS);
 let shipmentsStore = loadStore('shipments', DEMO_SHIPMENTS);
 let customersStore = loadStore('customers', DEMO_CUSTOMERS);
@@ -390,31 +394,29 @@ export function handleMockRequest(path, opts = {}) {
   }
 
   // ── Quotations Endpoints ────────────────────────────────────────────────────
+  if (cleanPath.startsWith('/api/v1/quotations')) {
+    // As on the server: a quote the customer never answered before its
+    // validity ended becomes Expired.
+    let expiredAny = false;
+    quotationsStore.forEach((q) => {
+      if (shouldAutoExpire(q)) {
+        q.status = 'EXPIRED';
+        q.expired_at = new Date().toISOString();
+        expiredAny = true;
+      }
+    });
+    if (expiredAny) saveStore(QUOTATIONS_STORE_KEY, quotationsStore);
+  }
+
   if (cleanPath === '/api/v1/quotations/summary') {
-    const totalCount = quotationsStore.length;
-    const draftCount = quotationsStore.filter((q) => q.status === 'DRAFT').length;
-    const sentCount = quotationsStore.filter((q) => q.status === 'SENT').length;
-    const viewedCount = quotationsStore.filter((q) => q.status === 'VIEWED').length;
-    const acceptedCount = quotationsStore.filter((q) => q.status === 'ACCEPTED').length;
-    const expiredCount = quotationsStore.filter((q) => q.status === 'EXPIRED').length;
+    const counts = quotationSummary(quotationsStore);
     return {
       success: true,
       data: {
-        total: totalCount,
-        total_quotations: totalCount,
-        draft: draftCount,
-        draft_count: draftCount,
-        sent: sentCount,
-        sent_count: sentCount,
-        viewed: viewedCount,
-        viewed_count: viewedCount,
-        accepted: acceptedCount,
-        accepted_count: acceptedCount,
-        expired: expiredCount,
-        expired_count: expiredCount,
-        pending: sentCount + viewedCount,
+        ...counts,
+        total: counts.total_quotations,
+        pending: counts.sent_count + counts.viewed_count,
         total_revenue: quotationsStore.reduce((acc, q) => acc + (q.total_amount || 0), 0),
-        avg_margin: 25.82,
       },
     };
   }
@@ -497,7 +499,7 @@ export function handleMockRequest(path, opts = {}) {
       };
 
       quotationsStore.unshift(newQuote);
-      saveStore('quotations', quotationsStore);
+      saveStore(QUOTATIONS_STORE_KEY, quotationsStore);
       return { success: true, data: newQuote, quotation: newQuote, ...newQuote };
     }
 
@@ -511,27 +513,30 @@ export function handleMockRequest(path, opts = {}) {
     let filtered = [...quotationsStore];
 
     if (statusParam && statusParam !== 'ALL') {
-      filtered = filtered.filter((q) => (q.status || '').toUpperCase() === statusParam.toUpperCase());
+      filtered = filtered.filter((q) => matchesQuotationStatus(q, statusParam));
     }
 
     if (searchParam) {
       const s = searchParam.toLowerCase();
       filtered = filtered.filter(
         (q) =>
-          (q.quotation_number || '').toLowerCase().includes(s) ||
-          (q.customer_name || '').toLowerCase().includes(s) ||
-          (q.origin || '').toLowerCase().includes(s) ||
-          (q.destination || '').toLowerCase().includes(s) ||
-          (q.transport_mode || '').toLowerCase().includes(s)
+          [q.quotation_number, q.customer_name, q.rfq_number, q.origin, q.origin_code,
+            q.destination, q.destination_code, q.transport_mode]
+            .some((v) => String(v || '').toLowerCase().includes(s))
       );
     }
 
     if (validityParam && validityParam !== 'ALL') {
-      const now = new Date();
+      const day = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const today = day(new Date());
+      const inWeek = day(new Date(Date.now() + 7 * 86400000));
+      const until = (q) => String(q.valid_until || '').slice(0, 10);
       if (validityParam === 'EXPIRED') {
-        filtered = filtered.filter((q) => q.valid_until && new Date(q.valid_until) < now);
+        filtered = filtered.filter((q) => q.valid_until && until(q) < today);
       } else if (validityParam === 'VALID') {
-        filtered = filtered.filter((q) => !q.valid_until || new Date(q.valid_until) >= now);
+        filtered = filtered.filter((q) => q.valid_until && until(q) >= today);
+      } else if (validityParam === 'EXPIRING_SOON') {
+        filtered = filtered.filter((q) => q.valid_until && until(q) >= today && until(q) <= inWeek);
       }
     }
 
@@ -557,87 +562,109 @@ export function handleMockRequest(path, opts = {}) {
     const quoteId = parseInt(parts[4], 10);
     const subRoute = parts[5];
     const qIdx = quotationsStore.findIndex((q) => q.id === quoteId || String(q.id) === String(parts[4]));
-    const quote = qIdx !== -1 ? quotationsStore[qIdx] : quotationsStore[0];
+    const quote = qIdx !== -1 ? quotationsStore[qIdx] : null;
+    if (!quote && parts[4] !== 'templates' && parts[4] !== 'analytics') {
+      return { success: false, status: 404, error: 'Quotation not found' };
+    }
 
     if (subRoute === 'pdf') {
       return buildQuotationPdfBlob(quote);
     }
 
-    if (subRoute === 'pricing' || subRoute === 'charges') {
+    if ((subRoute === 'pricing' || subRoute === 'charges') && method === 'GET') {
+      // Same shape as the server: charge lines plus a summary by category.
+      const CATEGORY = { FREIGHT: 'FREIGHT', SURCHARGE: 'SURCHARGE', ORIGIN: 'ORIGIN', DESTINATION: 'DESTINATION', DOCS: 'DOCUMENTATION', DOCUMENTATION: 'DOCUMENTATION', CUSTOMS: 'CUSTOMS', INSURANCE: 'INSURANCE' };
+      const lines = quote.charge_items || quote.charges || [];
+      const sellTotal = lines.reduce((acc, c) => acc + Number(c.total_sell ?? c.amount ?? 0), 0);
+      const costRatio = sellTotal > 0 && quote.total_cost ? quote.total_cost / sellTotal : 0;
+      const items = lines.map((c, i) => {
+        const sell = Number(c.total_sell ?? c.amount ?? 0);
+        const category = c.charge_category || CATEGORY[String(c.charge_type || '').toUpperCase()] || 'OTHER';
+        return {
+          id: c.id ?? i + 1,
+          charge_code: c.charge_code || category.slice(0, 3),
+          charge_name: c.charge_name,
+          charge_category: category,
+          calculation_basis: c.calculation_basis || 'FLAT',
+          quantity: c.quantity ?? 1,
+          unit_price: c.unit_price ?? sell,
+          cost_amount: c.cost_amount ?? Math.round(sell * costRatio * 100) / 100,
+          total_cost: c.total_cost ?? Math.round(sell * costRatio * 100) / 100,
+          total_sell: sell,
+          sell_amount: sell,
+          currency: c.currency || quote.currency,
+          discount_amount: 0,
+          tax_amount: 0,
+          is_optional: false,
+        };
+      });
+      const byCat = (cat) => items.filter((it) => it.charge_category === cat).reduce((a, it) => a + it.total_sell, 0);
+      const totalCost = items.reduce((a, it) => a + it.total_cost, 0);
+      const total = quote.total_amount ?? sellTotal;
       return {
         success: true,
         data: {
           quotation_id: quote.id,
-          subtotal: quote.subtotal,
-          surcharges: quote.surcharges,
-          total_amount: quote.total_amount,
-          gross_margin_pct: quote.gross_margin_pct,
-          charges: quote.charges || [],
+          currency: quote.currency,
+          charge_items: items,
+          summary: {
+            currency: quote.currency,
+            freight_amount: byCat('FREIGHT'),
+            origin_charges: byCat('ORIGIN'),
+            destination_charges: byCat('DESTINATION'),
+            surcharges: byCat('SURCHARGE'),
+            documentation_charges: byCat('DOCUMENTATION'),
+            customs_charges: byCat('CUSTOMS'),
+            insurance_charges: byCat('INSURANCE'),
+            other_charges: byCat('OTHER'),
+            discounts: 0,
+            subtotal: quote.subtotal ?? sellTotal,
+            taxes: quote.taxes ?? 0,
+            total_amount: total,
+            total_cost: totalCost,
+            gross_profit: total - totalCost,
+            gross_margin_percentage: total > 0 ? ((total - totalCost) / total) * 100 : 0,
+          },
         },
       };
     }
 
-    // Customer Acceptance (POST /api/v1/quotations/:id/accept)
-    if (subRoute === 'accept' && method === 'POST') {
+    // Status changes, following the server's allowed transitions.
+    const QUOTE_STEPS = {
+      'submit-review':   { to: 'READY_FOR_REVIEW',  from: ['DRAFT', 'CHANGES_REQUESTED'] },
+      approve:           { to: 'APPROVED',          from: ['READY_FOR_REVIEW', 'PENDING_APPROVAL'] },
+      'request-changes': { to: 'CHANGES_REQUESTED', from: ['READY_FOR_REVIEW', 'PENDING_APPROVAL'], reason: 'changes_requested_reason' },
+      send:              { to: 'SENT',              from: ['APPROVED', 'READY_FOR_REVIEW', 'PENDING_APPROVAL'] },
+      accept:            { to: 'ACCEPTED',          from: ['SENT', 'VIEWED'] },
+      decline:           { to: 'DECLINED',          from: ['SENT', 'VIEWED'], reason: 'declined_reason' },
+      cancel:            { to: 'CANCELLED',         from: ['DRAFT', 'READY_FOR_REVIEW', 'PENDING_APPROVAL', 'CHANGES_REQUESTED', 'APPROVED', 'SENT', 'VIEWED'], reason: 'cancelled_reason' },
+    };
+    const step = QUOTE_STEPS[subRoute];
+    if (step && method === 'POST') {
       let body = {};
       try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch {}
-
-      if (quote.status === 'CANCELLED' || quote.status === 'EXPIRED') {
-        return { success: false, error: `Cannot accept quotation in ${quote.status} status` };
+      if (!step.from.includes(quote.status)) {
+        return { success: false, status: 400, error: `A quotation that is ${String(quote.status).toLowerCase().replace(/_/g, ' ')} can't be changed this way.` };
       }
-
-      quote.status = 'ACCEPTED';
-      quote.accepted_at = new Date().toISOString();
-      quote.accepted_by = body.accepted_by || 'Customer Authorized Agent';
-      quote.acceptance_comments = body.comments || 'Accepted commercial terms and schedule.';
-      quote.updated_at = new Date().toISOString();
-
-      if (qIdx !== -1) quotationsStore[qIdx] = quote;
-      saveStore('quotations', quotationsStore);
-
-      return { success: true, data: quote, quotation: quote };
-    }
-
-    // Customer Decline (POST /api/v1/quotations/:id/decline)
-    if (subRoute === 'decline' && method === 'POST') {
-      let body = {};
-      try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch {}
-
-      quote.status = 'DECLINED';
-      quote.declined_at = new Date().toISOString();
-      quote.declined_reason = body.reason || 'Rates or routing not competitive';
-      quote.updated_at = new Date().toISOString();
-
-      if (qIdx !== -1) quotationsStore[qIdx] = quote;
-      saveStore('quotations', quotationsStore);
-
-      return { success: true, data: quote, quotation: quote };
-    }
-
-    // Cancel Quotation (POST /api/v1/quotations/:id/cancel)
-    if (subRoute === 'cancel' && method === 'POST') {
-      quote.status = 'CANCELLED';
-      quote.cancelled_at = new Date().toISOString();
-      quote.cancelled_by = 'Operator';
-      quote.updated_at = new Date().toISOString();
-
-      if (qIdx !== -1) quotationsStore[qIdx] = quote;
-      saveStore('quotations', quotationsStore);
-
-      return { success: true, data: quote, quotation: quote };
-    }
-
-    // Send Quotation (POST /api/v1/quotations/:id/send)
-    if (subRoute === 'send' && method === 'POST') {
-      quote.status = 'SENT';
-      quote.sent_at = new Date().toISOString();
-      quote.sent_by = 'Varun Kanade';
-      quote.updated_at = new Date().toISOString();
-
-      if (qIdx !== -1) quotationsStore[qIdx] = quote;
-      saveStore('quotations', quotationsStore);
-
-      return { success: true, data: quote, quotation: quote };
+      if (step.reason && !String(body.reason || '').trim()) {
+        return { success: false, status: 400, error: 'Please give a reason.' };
+      }
+      const nowIso = new Date().toISOString();
+      quote.status = step.to;
+      quote.updated_at = nowIso;
+      if (step.reason) quote[step.reason] = String(body.reason).trim();
+      if (step.to === 'SENT') { quote.sent_at = nowIso; quote.sent_by = 'You'; }
+      if (step.to === 'ACCEPTED') quote.accepted_at = nowIso;
+      if (step.to === 'DECLINED') quote.declined_at = nowIso;
+      if (step.to === 'CANCELLED') { quote.cancelled_at = nowIso; quote.cancelled_by = 'You'; }
+      if (step.to === 'APPROVED') quote.approved_at = nowIso;
+      quote.activity = [
+        { id: Date.now(), activity_type: `QUOTATION_${step.to}`, description: `Quotation ${quote.quotation_number} is now ${step.to.toLowerCase().replace(/_/g, ' ')}.`, actor: 'You', created_at: nowIso },
+        ...(quote.activity || []),
+      ];
+      quotationsStore[qIdx] = quote;
+      saveStore(QUOTATIONS_STORE_KEY, quotationsStore);
+      return { success: true, data: { quotation: quote }, quotation: quote };
     }
 
     // Conversion Readiness Preview (GET /api/v1/quotations/:id/conversion-preview)
@@ -810,7 +837,7 @@ export function handleMockRequest(path, opts = {}) {
       if (qIdx !== -1) quotationsStore[qIdx] = quote;
       bookingsStore = [newBooking, ...bookingsStore];
 
-      saveStore('quotations', quotationsStore);
+      saveStore(QUOTATIONS_STORE_KEY, quotationsStore);
       saveStore('bookings', bookingsStore);
 
       return {
@@ -838,7 +865,7 @@ export function handleMockRequest(path, opts = {}) {
       quote.updated_at = new Date().toISOString();
 
       if (qIdx !== -1) quotationsStore[qIdx] = quote;
-      saveStore('quotations', quotationsStore);
+      saveStore(QUOTATIONS_STORE_KEY, quotationsStore);
 
       return { success: true, data: quote, quotation: quote };
     }

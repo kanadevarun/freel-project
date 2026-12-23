@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
+	"math"
 	"os"
 	"strings"
 	"sync"
@@ -119,7 +121,6 @@ func NewService(repo Repository, rateSvc rates.Service) Service {
 	}
 }
 
-
 func (s *service) CreateQuotation(ctx context.Context, orgID, userID int64, req *CreateQuotationRequest) (*Quotation, error) {
 	actor := resolveActor(ctx)
 
@@ -166,8 +167,15 @@ func (s *service) CreateQuotation(ctx context.Context, orgID, userID int64, req 
 		}
 	}
 
-	if req.RFQID != nil {
-		q.RFQNumber = fmt.Sprintf("RFQ-%d", *req.RFQID)
+	if req.RFQID != nil && *req.RFQID > 0 {
+		// Only link the company's own RFQ, and store its real number.
+		number, err := s.repo.GetRFQNumber(ctx, orgID, *req.RFQID)
+		if err != nil {
+			return nil, svcerror.WrapServiceError(svcerror.ErrInvalidArgument, fmt.Errorf("RFQ not found"))
+		}
+		q.RFQNumber = number
+	} else {
+		q.RFQID = nil
 	}
 
 	if req.ValidFrom != nil && *req.ValidFrom != "" {
@@ -309,8 +317,9 @@ func (s *service) GetQuotation(ctx context.Context, orgID, quotationID int64) (*
 		return nil, err
 	}
 
-	// Auto-expire if past valid_until and still SENT/VIEWED
-	if q.ValidUntil != nil && q.ValidUntil.Before(time.Now()) &&
+	// Auto-expire once the last valid day has passed and it is still SENT/VIEWED.
+	// valid_until is a date: the quote stays valid for the whole of that day.
+	if q.ValidUntil != nil && isPastValidDay(*q.ValidUntil, time.Now()) &&
 		(q.Status == QuotationStatusSent || q.Status == QuotationStatusViewed) {
 		now := time.Now()
 		q.Status = QuotationStatusExpired
@@ -358,7 +367,23 @@ func (s *service) GetQuotation(ctx context.Context, orgID, quotationID int64) (*
 	return detail, nil
 }
 
+// isPastValidDay reports whether the calendar day validUntil has fully ended.
+func isPastValidDay(validUntil, now time.Time) bool {
+	y, m, d := validUntil.Date()
+	lastDayEnd := time.Date(y, m, d, 0, 0, 0, 0, validUntil.Location()).AddDate(0, 0, 1)
+	return !now.Before(lastDayEnd)
+}
+
+// expireOverdue keeps the list and the counts honest: a quote the customer
+// never answered before its validity ended shows as Expired, not Sent.
+func (s *service) expireOverdue(ctx context.Context, orgID int64) {
+	if _, err := s.repo.ExpireOverdueQuotations(ctx, orgID); err != nil {
+		log.Printf("quotations: expire overdue for org %d: %v", orgID, err)
+	}
+}
+
 func (s *service) ListQuotations(ctx context.Context, filters *QuotationListFilters) (*QuotationsListResponse, error) {
+	s.expireOverdue(ctx, filters.OrgID)
 	quotations, total, err := s.repo.ListQuotations(ctx, filters)
 	if err != nil {
 		return nil, err
@@ -372,6 +397,7 @@ func (s *service) ListQuotations(ctx context.Context, filters *QuotationListFilt
 }
 
 func (s *service) GetQuotationSummary(ctx context.Context, orgID int64) (*QuotationSummary, error) {
+	s.expireOverdue(ctx, orgID)
 	return s.repo.GetQuotationSummary(ctx, orgID)
 }
 
@@ -1360,10 +1386,13 @@ func (s *service) recalculate(ctx context.Context, orgID, quotationID int64) (*Q
 		return nil, fmt.Errorf("calculate pricing summary: %w", err)
 	}
 
+	// gross_margin_pct is DECIMAL(8,4): a cost entered far above the price
+	// (e.g. a total typed as a per-unit cost) must not stop the totals saving.
+	marginPct := math.Max(-9999.9999, math.Min(9999.9999, summary.GrossMarginPercentage))
 	if err := s.repo.UpdateQuotationTotals(
 		ctx, orgID, quotationID,
 		summary.Subtotal, summary.Surcharges, summary.Taxes,
-		summary.TotalAmount, summary.TotalCost, summary.GrossProfit, summary.GrossMarginPercentage,
+		summary.TotalAmount, summary.TotalCost, summary.GrossProfit, marginPct,
 	); err != nil {
 		return nil, fmt.Errorf("persist quotation totals: %w", err)
 	}
@@ -3279,10 +3308,3 @@ func (s *service) EvaluateQuotationRateRisksForOrg(ctx context.Context, orgID in
 
 	return totalRisksCreated, nil
 }
-
-
-
-
-
-
-

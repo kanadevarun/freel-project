@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import {
   Plus, Search, Filter, ChevronDown, X, Eye, Edit2, Send,
   Download, MoreHorizontal, ArrowRight, ArrowLeft, RefreshCw, FileText,
@@ -17,6 +18,10 @@ import quotationService from '../../../services/quotationService';
 import { generateQuotationPDF } from './utils/quotationPdfGenerator';
 import QuotationAnalyticsWorkspace from './QuotationAnalyticsWorkspace';
 import RateSelectionSection from './RateSelectionSection';
+import {
+  QUOTATION_TABS, statusLabel, nextActions, nextStepHint,
+  formatPaymentTerms, quotationErrorMessage,
+} from './quotationStatus';
 
 import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
 import SHCBadge, { detectSHCCode } from '../../../components/common/SHCBadge';
@@ -197,7 +202,9 @@ const getTransportModeMeta = (mode = '', service = '') => {
 const formatServiceLabel = (service) => {
   if (!service) return null;
   const s = String(service).replace(/_/g, ' ').toLowerCase();
-  return s.replace(/\b\w/g, c => c.toUpperCase());
+  return s
+    .replace(/\b\w/g, c => c.toUpperCase())
+    .replace(/\b(Fcl|Lcl|Ftl|Ltl)\b/g, w => w.toUpperCase());
 };
 
 const cleanPortDisplay = (portName, portCode) => {
@@ -238,7 +245,7 @@ function StatusBadge({ status, size = 'md' }) {
       style={{ background: cfg.bg, color: cfg.color, borderColor: cfg.dotColor ? `${cfg.dotColor}35` : '#e2e8f0' }}
     >
       <IconComp size={size === 'sm' ? 10 : 12} className="qt-status-badge-icon" />
-      <span>{cfg.label}</span>
+      <span>{statusLabel(status)}</span>
     </span>
   );
 }
@@ -246,16 +253,16 @@ function StatusBadge({ status, size = 'md' }) {
 function MarginBadge({ health, marginPct }) {
   let bg = '#DCFCE7';
   let color = '#15803D';
-  let label = 'HEALTHY';
+  let label = 'Healthy';
 
   if (health === 'NEGATIVE' || marginPct < 0) {
     bg = '#FEE2E2';
     color = '#DC2626';
-    label = 'NEGATIVE';
+    label = 'Loss';
   } else if (health === 'LOW' || (marginPct >= 0 && marginPct < 15)) {
     bg = '#FEF3C7';
     color = '#B45309';
-    label = 'LOW';
+    label = 'Low';
   }
 
   return (
@@ -1632,10 +1639,10 @@ function PricingChargesTab({ quotation, onPricingUpdated, onOpenApplyTemplate, o
       {/* Action Header */}
       <div className="qt-pricing-actions-header">
         <div className="qt-pricing-actions-left">
-          <h3 className="qt-section-heading">Commercial Charges & Pricing Engine</h3>
+          <h3 className="qt-section-heading">Charges</h3>
           {!isEditable && (
             <span className="qt-locked-pill">
-              🔒 Locked ({quotation?.status}) — charges can only be modified in DRAFT status
+              🔒 Locked — charges can only be changed while the quote is a draft or has changes requested
             </span>
           )}
         </div>
@@ -1752,7 +1759,7 @@ function PricingChargesTab({ quotation, onPricingUpdated, onOpenApplyTemplate, o
                           <div className="qt-charge-code">{item.charge_code} {item.notes ? `• ${item.notes}` : ''}</div>
                         </td>
                         <td>
-                          <span className="qt-basis-badge">{item.calculation_basis}</span>
+                          <span className="qt-basis-badge">{CALC_BASES.find(b => b.value === item.calculation_basis)?.label || item.calculation_basis}</span>
                         </td>
                         <td style={{ textAlign: 'right', fontWeight: 500 }}>
                           {item.quantity}
@@ -1817,7 +1824,7 @@ function PricingChargesTab({ quotation, onPricingUpdated, onOpenApplyTemplate, o
       {summary && (
         <div className="qt-pricing-summary-card">
           <div className="qt-summary-col">
-            <h4 className="qt-summary-title">Customer Commercial Pricing</h4>
+            <h4 className="qt-summary-title">What the customer pays</h4>
             <div className="qt-sum-row">
               <span>Freight Base</span>
               <span>{fmtAmount(summary.freight_amount, summary.currency)}</span>
@@ -1879,13 +1886,13 @@ function PricingChargesTab({ quotation, onPricingUpdated, onOpenApplyTemplate, o
               <span>{fmtAmount(summary.taxes, summary.currency)}</span>
             </div>
             <div className="qt-sum-row qt-sum-total">
-              <span>Total Quotation Amount</span>
+              <span>Quote total</span>
               <span>{fmtAmount(summary.total_amount, summary.currency)}</span>
             </div>
           </div>
 
           <div className="qt-summary-col qt-summary-col--internal">
-            <h4 className="qt-summary-title">Internal Commercial Margin</h4>
+            <h4 className="qt-summary-title">Your cost and margin (internal only)</h4>
             <div className="qt-sum-row">
               <span>Total Buy Cost</span>
               <span>{fmtAmount(summary.total_cost, summary.currency)}</span>
@@ -1901,7 +1908,7 @@ function PricingChargesTab({ quotation, onPricingUpdated, onOpenApplyTemplate, o
               </span>
             </div>
             <div className="qt-margin-health-row">
-              <span>Commercial Margin Health:</span>
+              <span>Margin:</span>
               <MarginBadge health={summary.margin_health} marginPct={summary.gross_margin_percentage} />
             </div>
           </div>
@@ -2143,7 +2150,10 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
 
   const [downloadingPDF, setDownloadingPDF] = useState(false);
   const [previewingPDF, setPreviewingPDF] = useState(false);
-  const [sendingQuotation, setSendingQuotation] = useState(false);
+  const [stepBusy, setStepBusy] = useState(null);
+  const [stepError, setStepError] = useState(null);
+  const [reasonFor, setReasonFor] = useState(null);
+  const [reasonText, setReasonText] = useState('');
 
   const fetchDetail = useCallback(() => {
     if (!quotationId) return;
@@ -2171,11 +2181,12 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
   if (!quotationId) return null;
 
   const q = detail?.quotation || (detail?.id ? detail : null);
-  const customer = detail?.customer || (detail?.customer_name ? { name: detail.customer_name } : null);
+  const customer = detail?.customer
+    || (detail?.customer_name ? { name: detail.customer_name } : null)
+    || (q?.customer_name ? { name: q.customer_name } : null);
   const activity = detail?.activity || [];
 
   const exp = q?.valid_until ? expiryLabel(q.valid_until) : null;
-  const isDraft = q?.status === 'DRAFT' || !q?.status;
 
   const handlePricingUpdated = (updatedPricing) => {
     setDetail(prev => ({
@@ -2240,20 +2251,53 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
     }
   };
 
-  const handleSendQuotation = async () => {
-    if (!window.confirm(`Mark quotation ${q?.quotation_number || quotationId} as SENT to customer?`)) return;
+  const runStep = async (action, reason) => {
+    setStepBusy(action.id);
+    setStepError(null);
     try {
-      setSendingQuotation(true);
-      await quotationService.sendQuotation(quotationId, {});
-      if (onQuotationUpdated) onQuotationUpdated();
+      switch (action.id) {
+        case 'submit':  await quotationService.submitForReview(quotationId, {}); break;
+        case 'approve': await quotationService.approveQuotation(quotationId, {}); break;
+        case 'changes': await quotationService.requestChanges(quotationId, { reason }); break;
+        case 'send':    await quotationService.sendQuotation(quotationId, {}); break;
+        case 'accept':  await quotationService.acceptQuotation(quotationId, {}); break;
+        case 'decline': await quotationService.declineQuotation(quotationId, { reason }); break;
+        case 'cancel':  await quotationService.cancelQuotation(quotationId, { reason }); break;
+        default: break;
+      }
+      setReasonFor(null);
+      setReasonText('');
       fetchDetail();
+      if (onQuotationUpdated) onQuotationUpdated();
     } catch (err) {
-      console.error('Send quotation error:', err);
-      window.alert('Failed to send quotation: ' + (err?.response?.data?.error?.message || err.message));
+      console.error(`Quotation step ${action.id} failed:`, err);
+      setStepError(quotationErrorMessage(err));
     } finally {
-      setSendingQuotation(false);
+      setStepBusy(null);
     }
   };
+
+  const handleStepClick = (action) => {
+    setStepError(null);
+    if (action.needsReason) {
+      setReasonFor(action);
+      setReasonText('');
+      return;
+    }
+    runStep(action);
+  };
+
+  const REASON_PROMPTS = {
+    changes: 'What should be changed?',
+    decline: 'Why did the customer decline?',
+    cancel: 'Why is this quote being cancelled?',
+  };
+  const stepActions = nextActions(q?.status);
+  const stepHint = nextStepHint(q?.status);
+  const stepReason = q?.status === 'CHANGES_REQUESTED' ? q?.changes_requested_reason
+    : (q?.status === 'DECLINED' || q?.status === 'REJECTED') ? q?.declined_reason
+    : q?.status === 'CANCELLED' ? q?.cancelled_reason
+    : null;
 
   return (
     <div className="qt-detail-panel">
@@ -2270,19 +2314,13 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
           </div>
           <div className="qt-detail-header-right">
             {q?.status && <StatusBadge status={q.status} />}
-            <SHCBadge item={q} size="sm" />
+            {q && detectSHCCode(q) !== 'GEN' && <SHCBadge item={q} size="sm" />}
             <button className="qt-detail-close" onClick={onClose}><X size={16} /></button>
           </div>
         </div>
 
         {/* Quick action bar */}
         <div className="qt-detail-actions-bar">
-          {isDraft && (
-            <button className="qt-action-btn qt-action-btn--highlight" onClick={() => setShowApplyTmplModal(true)}>
-              <Bookmark size={14} />
-              <span>Apply Template</span>
-            </button>
-          )}
           {q?.status === 'ACCEPTED' && !q?.converted_booking_id && (
             <button className="qt-action-btn qt-action-btn--highlight" style={{ background: '#15803D', color: '#FFF' }} onClick={() => setShowConvertModal(true)}>
               <Briefcase size={14} />
@@ -2297,37 +2335,91 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
             className="qt-action-btn"
             onClick={handleViewPDF}
             disabled={previewingPDF}
-            title="Preview Customer-Safe Quotation PDF in new tab"
+            title="Open the customer's PDF in a new tab"
           >
             <Eye size={14} />
             <span>{previewingPDF ? 'Loading...' : 'View PDF'}</span>
           </button>
           <button
-            className="qt-action-btn"
-            onClick={handleSendQuotation}
-            disabled={sendingQuotation || q?.status === 'SENT' || q?.status === 'ACCEPTED'}
-            title="Mark quotation as Sent to Customer"
-          >
-            <Send size={14} />
-            <span>{sendingQuotation ? 'Sending...' : 'Send'}</span>
-          </button>
-          <button
             className="qt-action-btn qt-action-btn--highlight"
             onClick={handleDownloadPDF}
             disabled={downloadingPDF}
-            title="Download Customer-Safe Quotation PDF"
+            title="Download the customer's PDF"
           >
             <Download size={14} />
             <span>{downloadingPDF ? 'Generating...' : 'Download PDF'}</span>
           </button>
         </div>
 
+        {/* Next step: what this quote needs now, with the buttons to do it */}
+        {q && !loading && (
+          <div className={`qt-next-step qt-next-step--${String(q.status || 'draft').toLowerCase()}`}>
+            <div className="qt-next-step-text">
+              <span className="qt-next-step-label">Next step</span>
+              <span className="qt-next-step-hint">{stepHint}</span>
+              {stepReason && <span className="qt-next-step-reason">Reason: {stepReason}</span>}
+            </div>
+            {q.status === 'ACCEPTED' && !q.converted_booking_id && (
+              <div className="qt-next-step-buttons">
+                <button className="qt-step-btn qt-step-btn--primary" onClick={() => setShowConvertModal(true)}>
+                  Create booking
+                </button>
+              </div>
+            )}
+            {q.status === 'ACCEPTED' && q.converted_booking_id && (
+              <span className="qt-next-step-hint">Booking created.</span>
+            )}
+            {stepActions.length > 0 && !reasonFor && (
+              <div className="qt-next-step-buttons">
+                {stepActions.map(a => (
+                  <button
+                    key={a.id}
+                    className={`qt-step-btn ${a.primary ? 'qt-step-btn--primary' : ''} ${a.danger ? 'qt-step-btn--danger' : ''}`}
+                    onClick={() => handleStepClick(a)}
+                    disabled={!!stepBusy}
+                  >
+                    {stepBusy === a.id ? 'Saving…' : a.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {reasonFor && (
+              <div className="qt-step-reason-box">
+                <label htmlFor="qt-step-reason">{REASON_PROMPTS[reasonFor.id] || 'Reason'}</label>
+                <textarea
+                  id="qt-step-reason"
+                  rows={2}
+                  value={reasonText}
+                  onChange={e => setReasonText(e.target.value)}
+                  placeholder="A short note for the team"
+                  autoFocus
+                />
+                <div className="qt-next-step-buttons">
+                  <button
+                    className={`qt-step-btn qt-step-btn--primary ${reasonFor.danger ? 'qt-step-btn--danger-solid' : ''}`}
+                    disabled={!reasonText.trim() || !!stepBusy}
+                    onClick={() => runStep(reasonFor, reasonText.trim())}
+                  >
+                    {stepBusy ? 'Saving…' : reasonFor.label}
+                  </button>
+                  <button className="qt-step-btn" onClick={() => setReasonFor(null)} disabled={!!stepBusy}>Back</button>
+                </div>
+              </div>
+            )}
+            {stepError && (
+              <div className="qt-step-error" role="alert">
+                <AlertCircle size={13} /> {stepError}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Tabs */}
         <div className="qt-detail-tabs">
           {[
-            { id: 'pricing',  label: 'Pricing & Charges' },
-            { id: 'terms',    label: 'Commercial Terms' },
-            { id: 'handover', label: q?.status === 'ACCEPTED' || q?.converted_booking_id ? 'Commercial Handover ⚡' : 'Handover' },
+            { id: 'pricing',  label: 'Charges' },
+            { id: 'terms',    label: 'Terms' },
+            { id: 'handover', label: 'Booking' },
             { id: 'overview', label: 'Overview' },
             { id: 'activity', label: 'Activity' },
           ].map(t => (
@@ -2400,7 +2492,7 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
               <div className="qt-detail-section">
                 <div className="qt-detail-section-title">
                   <MapPin size={14} />
-                  Route / Service
+                  Route
                 </div>
                 <div className="qt-detail-card">
                   <div className="qt-route-display">
@@ -2425,7 +2517,7 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
             <div className="qt-detail-section">
               <div className="qt-detail-section-title">
                 <DollarSign size={14} />
-                Quotation Summary
+                Price summary
               </div>
               <div className="qt-detail-card">
                 <div className="qt-summary-row">
@@ -2450,7 +2542,7 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
                     <MarginBadge health={q.gross_margin_pct < 15 ? 'LOW' : 'HEALTHY'} marginPct={q.gross_margin_pct} />
                   </div>
                 )}
-                <div className="qt-summary-currency">Currency: {q?.currency || 'USD'} • Payment: {q?.payment_terms || 'PREPAID'}</div>
+                <div className="qt-summary-currency">Currency: {q?.currency || 'Not set'} • Payment: {formatPaymentTerms(q?.payment_terms) || 'Not set'}</div>
               </div>
             </div>
 
@@ -2459,7 +2551,7 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
               <div className="qt-detail-section">
                 <div className="qt-detail-section-title">
                   <Clock size={14} />
-                  Status Timeline
+                  History
                 </div>
                 <div className="qt-timeline">
                   {activity.map((act, idx) => (
@@ -3209,6 +3301,7 @@ function ConversionSuccessModal({ result, onClose }) {
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
 export default function QuotationsPage() {
+  const navigate = useNavigate();
   const [summary, setSummary] = useState(null);
   const [quotations, setQuotations] = useState([]);
   const [total, setTotal] = useState(0);
@@ -3217,7 +3310,6 @@ export default function QuotationsPage() {
 
   const [activeTab, setActiveTab] = useState('All');
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
   const [validityFilter, setValidityFilter] = useState('ALL');
   const [page, setPage] = useState(1);
   const [limit, setLimit] = useState(10);
@@ -3258,21 +3350,10 @@ export default function QuotationsPage() {
 
   const searchRef = useRef(null);
 
-  const tabToStatus = useCallback((tab) => {
-    switch (tab) {
-      case 'Draft':             return 'DRAFT';
-      case 'Ready For Review':  return 'READY_FOR_REVIEW';
-      case 'Approved':          return 'APPROVED';
-      case 'Changes Requested': return 'CHANGES_REQUESTED';
-      case 'Sent':              return 'SENT';
-      case 'Viewed':            return 'VIEWED';
-      case 'Accepted':          return 'ACCEPTED';
-      case 'Declined':          return 'DECLINED';
-      case 'Expired':           return 'EXPIRED';
-      case 'Cancelled':         return 'CANCELLED';
-      default:                  return 'ALL';
-    }
-  }, []);
+  const tabToStatus = useCallback(
+    (tab) => QUOTATION_TABS.find(t => t.label === tab)?.status || 'ALL',
+    [],
+  );
 
   const fetchSummary = useCallback(async () => {
     try {
@@ -3286,7 +3367,7 @@ export default function QuotationsPage() {
   const fetchQuotations = useCallback(async () => {
     setLoading(true);
     setError(null);
-    const status = statusFilter !== 'ALL' ? statusFilter : tabToStatus(activeTab);
+    const status = tabToStatus(activeTab);
     quotationService.listQuotations({
       search, status, validity: validityFilter, page, limit,
     }).then(res => {
@@ -3297,7 +3378,7 @@ export default function QuotationsPage() {
       setError('Failed to load quotations. Please try again.');
       console.error(err);
     }).finally(() => setLoading(false));
-  }, [activeTab, statusFilter, search, validityFilter, page, limit, tabToStatus]);
+  }, [activeTab, search, validityFilter, page, limit, tabToStatus]);
 
   useEffect(() => {
     fetchSummary();
@@ -3339,8 +3420,19 @@ export default function QuotationsPage() {
 
   const handleTabChange = (tab) => {
     setActiveTab(tab);
-    setStatusFilter('ALL');
     setPage(1);
+  };
+
+  const hasFilters = activeTab !== 'All' || !!search || validityFilter !== 'ALL';
+  const clearFilters = () => {
+    setActiveTab('All');
+    setSearch('');
+    setValidityFilter('ALL');
+    setPage(1);
+  };
+  const KPI_TAB = {
+    total_quotations: 'All', draft_count: 'Draft', sent_count: 'Sent',
+    viewed_count: 'Viewed', accepted_count: 'Accepted', expired_count: 'Expired',
   };
 
   const getPageNumbers = () => {
@@ -3425,8 +3517,15 @@ export default function QuotationsPage() {
                 const totalQuotes = activeSummary ? (activeSummary.total_quotations ?? 0) : 0;
                 const pct = totalQuotes > 0 ? Math.round((val / totalQuotes) * 100) : 0;
 
+                const kpiTab = KPI_TAB[kpi.key];
                 return (
-                  <div key={kpi.key} className="qt-kpi-card">
+                  <button
+                    type="button"
+                    key={kpi.key}
+                    className={`qt-kpi-card ${activeTab === kpiTab ? 'qt-kpi-card--active' : ''}`}
+                    onClick={() => handleTabChange(kpiTab)}
+                    title={`Show ${kpi.label.toLowerCase()} quotations`}
+                  >
                     <div className="qt-kpi-top-row">
                       <div className="qt-kpi-icon" style={{ background: kpi.iconBg, color: kpi.iconColor }}>
                         <IconComp size={18} />
@@ -3440,25 +3539,29 @@ export default function QuotationsPage() {
                       <div className="qt-kpi-label">{kpi.label}</div>
                       <div className={`qt-kpi-trend ${kpi.negative && val > 0 ? 'negative' : ''}`}>
                         <span>{kpi.negative && val > 0 ? '↓' : '↑'} {totalQuotes > 0 ? `${pct}%` : '0'}</span>
-                        <span className="qt-kpi-trend-sub">{totalQuotes > 0 ? 'of total' : 'no active quotes'}</span>
+                        <span className="qt-kpi-trend-sub">{totalQuotes > 0 ? 'of total' : 'no quotes yet'}</span>
                       </div>
                     </div>
-                  </div>
+                  </button>
                 );
               })}
             </div>
 
         {/* Status Tabs */}
         <div className="qt-tabs">
-          {STATUS_TABS.map(tab => (
-            <button
-              key={tab}
-              className={`qt-tab ${activeTab === tab ? 'active' : ''}`}
-              onClick={() => handleTabChange(tab)}
-            >
-              {tab}
-            </button>
-          ))}
+          {QUOTATION_TABS.map(tab => {
+            const n = summary ? summary[tab.countKey] : undefined;
+            return (
+              <button
+                key={tab.label}
+                className={`qt-tab ${activeTab === tab.label ? 'active' : ''}`}
+                onClick={() => handleTabChange(tab.label)}
+              >
+                {tab.label}
+                {typeof n === 'number' && <span className="qt-tab-count">{n}</span>}
+              </button>
+            );
+          })}
         </div>
 
         {/* Search + Filters */}
@@ -3468,7 +3571,7 @@ export default function QuotationsPage() {
             <input
               ref={searchRef}
               className="qt-search-input"
-              placeholder="Search by quotation no., customer, route..."
+              placeholder="Search by quote number, customer, RFQ or port…"
               value={search}
               onChange={handleSearchChange}
             />
@@ -3476,39 +3579,26 @@ export default function QuotationsPage() {
 
           <div className="qt-filter-select-group">
             <div className="qt-filter-select">
-              <span className="qt-filter-label">Status</span>
-              <CustomSelect
-                value={statusFilter}
-                onChange={v => { setStatusFilter(v); setActiveTab('All'); setPage(1); }}
-                options={[
-                  { value: 'ALL', label: 'All Statuses' },
-                  ...Object.keys(STATUS_CONFIG).map(s => ({
-                    value: s,
-                    label: STATUS_CONFIG[s].label,
-                  }))
-                ]}
-                size="sm"
-              />
-            </div>
-            <div className="qt-filter-select">
               <span className="qt-filter-label">Valid Till</span>
               <CustomSelect
                 value={validityFilter}
                 onChange={v => { setValidityFilter(v); setPage(1); }}
                 options={[
-                  { value: 'ALL', label: 'All' },
-                  { value: 'VALID', label: 'Valid / Active' },
-                  { value: 'EXPIRING_SOON', label: 'Expiring Soon' },
-                  { value: 'EXPIRED', label: 'Expired' },
+                  { value: 'ALL', label: 'Any date' },
+                  { value: 'VALID', label: 'Still valid' },
+                  { value: 'EXPIRING_SOON', label: 'Ends within 7 days' },
+                  { value: 'EXPIRED', label: 'Date passed' },
                 ]}
                 size="sm"
               />
             </div>
           </div>
 
-          <button className="qt-filter-btn">
-            <Filter size={13} /> Filters
-          </button>
+          {hasFilters && (
+            <button className="qt-filter-btn" onClick={clearFilters}>
+              <X size={13} /> Clear filters
+            </button>
+          )}
         </div>
 
         {/* Error Banner */}
@@ -3525,43 +3615,43 @@ export default function QuotationsPage() {
             <table className="qt-table">
               <thead>
                 <tr>
-                  <th style={{ width: '190px', minWidth: '190px' }}>
+                  <th style={{ width: '14%', minWidth: '130px' }}>
                     <div className="qt-th-inner">
                       <FileText size={12} className="qt-th-icon" />
                       <span>QUOTATION</span>
                     </div>
                   </th>
-                  <th style={{ width: '200px', minWidth: '200px' }}>
+                  <th style={{ width: '18%', minWidth: '150px' }}>
                     <div className="qt-th-inner">
                       <User size={12} className="qt-th-icon" />
                       <span>CUSTOMER</span>
                     </div>
                   </th>
-                  <th style={{ width: '250px', minWidth: '250px' }}>
+                  <th style={{ width: '22%', minWidth: '190px' }}>
                     <div className="qt-th-inner">
                       <Compass size={12} className="qt-th-icon" />
-                      <span>ROUTE & SERVICE</span>
+                      <span>ROUTE</span>
                     </div>
                   </th>
-                  <th style={{ width: '150px', minWidth: '150px' }}>
+                  <th style={{ width: '13%', minWidth: '120px' }}>
                     <div className="qt-th-inner">
                       <DollarSign size={12} className="qt-th-icon" />
-                      <span>AMOUNT & MARGIN</span>
+                      <span>PRICE & MARGIN</span>
                     </div>
                   </th>
-                  <th style={{ width: '125px', minWidth: '125px' }}>
+                  <th style={{ width: '13%', minWidth: '120px' }}>
                     <div className="qt-th-inner">
                       <Sparkles size={12} className="qt-th-icon" />
                       <span>STATUS</span>
                     </div>
                   </th>
-                  <th style={{ width: '135px', minWidth: '135px' }}>
+                  <th style={{ width: '11%', minWidth: '110px' }}>
                     <div className="qt-th-inner">
                       <Calendar size={12} className="qt-th-icon" />
                       <span>VALID TILL</span>
                     </div>
                   </th>
-                  <th style={{ width: '130px', minWidth: '130px', textAlign: 'right' }}>
+                  <th style={{ width: '8%', minWidth: '90px', textAlign: 'right' }}>
                     <div className="qt-th-inner" style={{ justifyContent: 'flex-end' }}>
                       <span>ACTIONS</span>
                     </div>
@@ -3577,7 +3667,7 @@ export default function QuotationsPage() {
               </tbody>
             </table>
           </div>
-        ) : quotations.length === 0 && activeTab === 'All' && !search ? (
+        ) : quotations.length === 0 && !hasFilters && (summary?.total_quotations ?? 0) === 0 ? (
           <ModuleHeroEmptyState
             icon={<FileText size={28} />}
             badgeTheme="indigo"
@@ -3620,53 +3710,58 @@ export default function QuotationsPage() {
         ) : quotations.length === 0 ? (
           <div className="qt-empty-state">
             <div className="qt-empty-icon"><FileText size={48} /></div>
-            <h3>No quotations found</h3>
+            <h3>No quotations match</h3>
             <p>
-              Try adjusting your search or filter criteria.
+              Nothing here for these filters.
             </p>
+            {hasFilters && (
+              <button className="qt-btn qt-btn--ghost" onClick={clearFilters}>
+                Show all quotations
+              </button>
+            )}
           </div>
         ) : (
           <div className="qt-table-wrap">
             <table className="qt-table">
               <thead>
                 <tr>
-                  <th style={{ width: '190px', minWidth: '190px' }}>
+                  <th style={{ width: '14%', minWidth: '130px' }}>
                     <div className="qt-th-inner">
                       <FileText size={12} className="qt-th-icon" />
                       <span>QUOTATION</span>
                     </div>
                   </th>
-                  <th style={{ width: '200px', minWidth: '200px' }}>
+                  <th style={{ width: '18%', minWidth: '150px' }}>
                     <div className="qt-th-inner">
                       <User size={12} className="qt-th-icon" />
                       <span>CUSTOMER</span>
                     </div>
                   </th>
-                  <th style={{ width: '250px', minWidth: '250px' }}>
+                  <th style={{ width: '22%', minWidth: '190px' }}>
                     <div className="qt-th-inner">
                       <Compass size={12} className="qt-th-icon" />
-                      <span>ROUTE & SERVICE</span>
+                      <span>ROUTE</span>
                     </div>
                   </th>
-                  <th style={{ width: '150px', minWidth: '150px' }}>
+                  <th style={{ width: '13%', minWidth: '120px' }}>
                     <div className="qt-th-inner">
                       <DollarSign size={12} className="qt-th-icon" />
-                      <span>AMOUNT & MARGIN</span>
+                      <span>PRICE & MARGIN</span>
                     </div>
                   </th>
-                  <th style={{ width: '125px', minWidth: '125px' }}>
+                  <th style={{ width: '13%', minWidth: '120px' }}>
                     <div className="qt-th-inner">
                       <Sparkles size={12} className="qt-th-icon" />
                       <span>STATUS</span>
                     </div>
                   </th>
-                  <th style={{ width: '135px', minWidth: '135px' }}>
+                  <th style={{ width: '11%', minWidth: '110px' }}>
                     <div className="qt-th-inner">
                       <Calendar size={12} className="qt-th-icon" />
                       <span>VALID TILL</span>
                     </div>
                   </th>
-                  <th style={{ width: '130px', minWidth: '130px', textAlign: 'right' }}>
+                  <th style={{ width: '8%', minWidth: '90px', textAlign: 'right' }}>
                     <div className="qt-th-inner" style={{ justifyContent: 'flex-end' }}>
                       <span>ACTIONS</span>
                     </div>
@@ -3706,9 +3801,11 @@ export default function QuotationsPage() {
                               </button>
                             </div>
                             <div className="qt-id-meta-row">
-                              <span className="qt-term-badge">{q.payment_terms || 'PREPAID'}</span>
-                              {q.rfq_id && (
-                                <span className="qt-rfq-ref">RFQ #{q.rfq_id}</span>
+                              {q.payment_terms && (
+                                <span className="qt-term-badge">{formatPaymentTerms(q.payment_terms)}</span>
+                              )}
+                              {q.rfq_number && (
+                                <span className="qt-rfq-ref" title="Made from this RFQ">{q.rfq_number}</span>
                               )}
                             </div>
                           </div>
@@ -3726,11 +3823,8 @@ export default function QuotationsPage() {
                           </div>
                           <div className="qt-customer-info">
                             <span className="qt-customer-name" title={q.customer_name}>
-                              {q.customer_name || '—'}
+                              {q.customer_name || 'No customer linked'}
                             </span>
-                            {q.customer_id && (
-                              <span className="qt-customer-code">CUST-{String(q.customer_id).padStart(4, '0')}</span>
-                            )}
                           </div>
                         </div>
                       </td>
@@ -3757,12 +3851,12 @@ export default function QuotationsPage() {
                                   <span>{formatServiceLabel(q.transport_mode)}</span>
                                 </span>
                               )}
-                              {q.service_type && (
+                              {q.service_type && formatServiceLabel(q.service_type) !== formatServiceLabel(q.transport_mode) && (
                                 <span className="qt-service-chip">
                                   {formatServiceLabel(q.service_type)}
                                 </span>
                               )}
-                              <SHCBadge item={q} size="xs" variant="compact" />
+                              {detectSHCCode(q) !== 'GEN' && <SHCBadge item={q} size="xs" variant="compact" />}
                             </div>
                           </div>
                         ) : <span className="qt-cell-empty">—</span>}
@@ -3777,7 +3871,7 @@ export default function QuotationsPage() {
                               {Number(q.total_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </span>
                           </div>
-                          {q.gross_margin_pct !== undefined && q.gross_margin_pct !== null && (
+                          {Number(q.total_cost) > 0 && Number(q.total_amount) > 0 && (
                             <div className={`qt-margin-chip ${
                               q.gross_margin_pct >= 25 ? 'high' : q.gross_margin_pct >= 15 ? 'healthy' : q.gross_margin_pct >= 0 ? 'low' : 'negative'
                             }`}>
@@ -3825,15 +3919,15 @@ export default function QuotationsPage() {
                           <button
                             className="qt-view-details-btn"
                             onClick={() => handleRowClick(q.id)}
-                            title="Open Quotation Workspace Drawer"
+                            title="Open this quotation"
                           >
                             <Eye size={13} />
-                            <span>View Details</span>
+                            <span>Open</span>
                           </button>
                           <button
                             className="qt-quick-pdf-btn"
                             onClick={(e) => handleQuickDownloadPDF(e, q)}
-                            title="Quick Download PDF"
+                            title="Download the customer's PDF"
                             disabled={downloadingQuoteId === q.id}
                           >
                             {downloadingQuoteId === q.id ? (

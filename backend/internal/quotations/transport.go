@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -1134,11 +1135,14 @@ func encodeQuotationError(_ context.Context, err error, w http.ResponseWriter) {
 		return
 	}
 
+	// Unexpected errors can carry SQL or other internal details: log them and
+	// send the caller a plain message instead.
+	log.Printf("quotations: unexpected error: %v", err)
 	w.WriteHeader(http.StatusInternalServerError)
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
 		"error": map[string]interface{}{
 			"code":    svcerror.ErrInternal,
-			"message": err.Error(),
+			"message": "Something went wrong while saving this quotation. Please try again.",
 		},
 	})
 }
@@ -1280,9 +1284,3 @@ func decodeCommercialImpactRequest(_ context.Context, r *http.Request) (interfac
 
 	return req, nil
 }
-
-
-
-
-
-
