@@ -286,7 +286,10 @@ func (b *businessLogic) GetCampaignAudience(ctx context.Context, orgID, campaign
 }
 
 func (b *businessLogic) AddCampaignAudience(ctx context.Context, req spec.AddCampaignAudienceRequest) error {
-	err := b.dl.AddCampaignAudience(ctx, req.CampaignID, req.LeadIDs)
+	err := b.dl.AddCampaignAudience(ctx, req.OrgID, req.CampaignID, req.LeadIDs)
+	if errors.Is(err, sql.ErrNoRows) {
+		return svcerror.WrapServiceError(svcerror.ErrResourceNotFound, err)
+	}
 	if err != nil {
 		return svcerror.WrapServiceError(svcerror.ErrInternal, err)
 	}
@@ -294,7 +297,10 @@ func (b *businessLogic) AddCampaignAudience(ctx context.Context, req spec.AddCam
 }
 
 func (b *businessLogic) RemoveCampaignAudience(ctx context.Context, req spec.RemoveCampaignAudienceRequest) error {
-	err := b.dl.RemoveCampaignAudience(ctx, req.CampaignID, req.LeadID)
+	err := b.dl.RemoveCampaignAudience(ctx, req.OrgID, req.CampaignID, req.LeadID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return svcerror.WrapServiceError(svcerror.ErrResourceNotFound, err)
+	}
 	if err != nil {
 		return svcerror.WrapServiceError(svcerror.ErrInternal, err)
 	}
@@ -330,6 +336,9 @@ func (b *businessLogic) GetCampaignLeads(ctx context.Context, orgID, campaignID 
 
 func (b *businessLogic) GetCampaignInsights(ctx context.Context, orgID, campaignID int32) ([]spec.CampaignInsight, error) {
 	insights, err := b.dl.GetCampaignInsights(ctx, orgID, campaignID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, svcerror.WrapServiceError(svcerror.ErrResourceNotFound, err)
+	}
 	if err != nil {
 		return nil, svcerror.WrapServiceError(svcerror.ErrInternal, err)
 	}

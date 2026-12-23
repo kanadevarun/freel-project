@@ -379,16 +379,9 @@ func (h *EmailHandler) GetInteractions(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Fetch org_id from Cognito user context first, with query param fallback for local tests/CLI
-	orgID := int32(1)
-	if userCtx, ok := middleware.GetUserContext(r.Context()); ok {
-		orgID = int32(userCtx.OrgID)
-	} else {
-		orgIDStr := r.URL.Query().Get("org_id")
-		if orgIDStr != "" {
-			if parsed, err := strconv.Atoi(orgIDStr); err == nil {
-				orgID = int32(parsed)
-			}
-		}
+	orgID, ok := sessionOrgID(w, r)
+	if !ok {
+		return
 	}
 
 	list, err := h.leadsBL.ListInteractions(r.Context(), orgID, int32(leadID))
@@ -423,17 +416,21 @@ func (h *EmailHandler) CreateInteraction(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	orgIDStr := r.URL.Query().Get("org_id")
-	if orgIDStr == "" {
-		orgIDStr = "1"
+	orgID, ok := sessionOrgID(w, r)
+	if !ok {
+		return
 	}
-	orgID, _ := strconv.Atoi(orgIDStr)
+	// The lead must belong to the caller's company.
+	if _, err := h.leadsBL.GetLead(r.Context(), orgID, int32(leadID)); err != nil {
+		utils.Error(w, http.StatusNotFound, "Lead not found", "NOT_FOUND")
+		return
+	}
 
 	req.LeadID = leadID
 	req.Direction = "OUTBOUND" // manual entries from FFs are typically outbound notes
 	req.CreatedAt = time.Now()
 
-	err = h.leadsBL.LogInteraction(r.Context(), int32(orgID), &req)
+	err = h.leadsBL.LogInteraction(r.Context(), orgID, &req)
 	if err != nil {
 		utils.Error(w, http.StatusInternalServerError, "Failed to log interaction: "+err.Error(), "DB_ERROR")
 		return
@@ -468,16 +465,9 @@ func (h *EmailHandler) RetryClarificationEmail(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	orgID := int32(1)
-	if userCtx, ok := middleware.GetUserContext(r.Context()); ok {
-		orgID = int32(userCtx.OrgID)
-	} else {
-		orgIDStr := r.URL.Query().Get("org_id")
-		if orgIDStr != "" {
-			if parsed, err := strconv.Atoi(orgIDStr); err == nil {
-				orgID = int32(parsed)
-			}
-		}
+	orgID, ok := sessionOrgID(w, r)
+	if !ok {
+		return
 	}
 
 	// Fetch parent interaction to retrieve drafted reply and summary
@@ -667,16 +657,9 @@ func (h *EmailHandler) ReplyToInteraction(w http.ResponseWriter, r *http.Request
 	// Resolve the organization context to ensure organization isolation.
 	// 1. First, attempt to retrieve the logged-in user context populated by the Cognito auth middleware.
 	// 2. Fall back to reading the "org_id" query parameter (useful for local CLI testing or mock scripts).
-	orgID := int32(1)
-	if userCtx, ok := middleware.GetUserContext(r.Context()); ok {
-		orgID = int32(userCtx.OrgID)
-	} else {
-		orgIDStr := r.URL.Query().Get("org_id")
-		if orgIDStr != "" {
-			if parsed, err := strconv.Atoi(orgIDStr); err == nil {
-				orgID = int32(parsed)
-			}
-		}
+	orgID, ok := sessionOrgID(w, r)
+	if !ok {
+		return
 	}
 
 	// Delegate the core logic of selecting a mailbox, threading headers, logging PENDING state,
@@ -726,16 +709,9 @@ func (h *EmailHandler) RetryEmailInteraction(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	orgID := int32(1)
-	if userCtx, ok := middleware.GetUserContext(r.Context()); ok {
-		orgID = int32(userCtx.OrgID)
-	} else {
-		orgIDStr := r.URL.Query().Get("org_id")
-		if orgIDStr != "" {
-			if parsed, err := strconv.Atoi(orgIDStr); err == nil {
-				orgID = int32(parsed)
-			}
-		}
+	orgID, ok := sessionOrgID(w, r)
+	if !ok {
+		return
 	}
 
 	updatedInter, err := h.leadsBL.RetryEmailInteraction(
@@ -773,16 +749,9 @@ func (h *EmailHandler) GetDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orgID := int32(1)
-	if userCtx, ok := middleware.GetUserContext(r.Context()); ok {
-		orgID = int32(userCtx.OrgID)
-	} else {
-		orgIDStr := r.URL.Query().Get("org_id")
-		if orgIDStr != "" {
-			if parsed, err := strconv.Atoi(orgIDStr); err == nil {
-				orgID = int32(parsed)
-			}
-		}
+	orgID, ok := sessionOrgID(w, r)
+	if !ok {
+		return
 	}
 
 	draft, err := h.leadsBL.GetDraft(r.Context(), int64(orgID), leadID, interactionID)
@@ -837,16 +806,9 @@ func (h *EmailHandler) SaveDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orgID := int32(1)
-	if userCtx, ok := middleware.GetUserContext(r.Context()); ok {
-		orgID = int32(userCtx.OrgID)
-	} else {
-		orgIDStr := r.URL.Query().Get("org_id")
-		if orgIDStr != "" {
-			if parsed, err := strconv.Atoi(orgIDStr); err == nil {
-				orgID = int32(parsed)
-			}
-		}
+	orgID, ok := sessionOrgID(w, r)
+	if !ok {
+		return
 	}
 
 	draft := &LeadEmailDraft{
@@ -886,16 +848,9 @@ func (h *EmailHandler) DeleteDraft(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	orgID := int32(1)
-	if userCtx, ok := middleware.GetUserContext(r.Context()); ok {
-		orgID = int32(userCtx.OrgID)
-	} else {
-		orgIDStr := r.URL.Query().Get("org_id")
-		if orgIDStr != "" {
-			if parsed, err := strconv.Atoi(orgIDStr); err == nil {
-				orgID = int32(parsed)
-			}
-		}
+	orgID, ok := sessionOrgID(w, r)
+	if !ok {
+		return
 	}
 
 	err = h.leadsBL.DeleteDraft(r.Context(), int64(orgID), leadID, interactionID)
@@ -977,3 +932,13 @@ func MergeRFQContext(prev, new map[string]interface{}) map[string]interface{} {
 	return merged
 }
 
+// sessionOrgID returns the signed-in user's company. It never trusts a
+// company sent in the request, and writes 401 when there is no session.
+func sessionOrgID(w http.ResponseWriter, r *http.Request) (int32, bool) {
+	userCtx, ok := middleware.GetUserContext(r.Context())
+	if !ok || userCtx.OrgID <= 0 {
+		utils.Error(w, http.StatusUnauthorized, "Unauthorized", "AUTH_REQUIRED")
+		return 0, false
+	}
+	return int32(userCtx.OrgID), true
+}

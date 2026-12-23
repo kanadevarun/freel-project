@@ -27,8 +27,8 @@ type Datalayer interface {
 
 	// Audience Methods
 	GetCampaignAudience(ctx context.Context, orgID, campaignID int32) ([]*spec.AudienceLead, error)
-	AddCampaignAudience(ctx context.Context, campaignID int32, leadIDs []int32) error
-	RemoveCampaignAudience(ctx context.Context, campaignID, leadID int32) error
+	AddCampaignAudience(ctx context.Context, orgID, campaignID int32, leadIDs []int32) error
+	RemoveCampaignAudience(ctx context.Context, orgID, campaignID, leadID int32) error
 
 	// Analytics Methods
 	GetOutreachAnalytics(ctx context.Context, orgID int32) (*spec.OutreachDashboardResponse, error)
@@ -307,26 +307,39 @@ func (d *dataLayer) GetCampaignAudience(ctx context.Context, orgID, campaignID i
 	return leads, nil
 }
 
-func (d *dataLayer) AddCampaignAudience(ctx context.Context, campaignID int32, leadIDs []int32) error {
+// campaignBelongsToOrg returns sql.ErrNoRows unless the campaign is the company's.
+func campaignBelongsToOrg(ctx context.Context, q sqlx.QueryerContext, orgID, campaignID int32) error {
+	var n int
+	if err := sqlx.GetContext(ctx, q, &n, "SELECT COUNT(*) FROM outreach_campaigns WHERE id = ? AND org_id = ?", campaignID, orgID); err != nil {
+		return err
+	}
+	if n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
+func (d *dataLayer) AddCampaignAudience(ctx context.Context, orgID, campaignID int32, leadIDs []int32) error {
 	tx, err := d.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
-	query := `INSERT IGNORE INTO outreach_campaign_leads (campaign_id, lead_id, added_at) VALUES (?, ?, NOW())`
-	for _, leadID := range leadIDs {
-		_, err := tx.ExecContext(ctx, query, campaignID, leadID)
-		if err != nil {
-			return err
-		}
+	if err := campaignBelongsToOrg(ctx, tx, orgID, campaignID); err != nil {
+		return err
 	}
 
-	// Update campaign_id and source on leads
-	updateQuery := `UPDATE leads SET campaign_id = ?, source = CASE WHEN source IS NULL OR source = '' THEN 'OUTREACH' ELSE source END WHERE id = ?`
+	// Only the company's own leads are added; other IDs are ignored.
+	insert := `INSERT IGNORE INTO outreach_campaign_leads (campaign_id, lead_id, added_at)
+		SELECT ?, id, NOW() FROM leads WHERE id = ? AND org_id = ?`
+	update := `UPDATE leads SET campaign_id = ?, source = CASE WHEN source IS NULL OR source = '' THEN 'OUTREACH' ELSE source END
+		WHERE id = ? AND org_id = ?`
 	for _, leadID := range leadIDs {
-		_, err := tx.ExecContext(ctx, updateQuery, campaignID, leadID)
-		if err != nil {
+		if _, err := tx.ExecContext(ctx, insert, campaignID, leadID, orgID); err != nil {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, update, campaignID, leadID, orgID); err != nil {
 			return err
 		}
 	}
@@ -334,19 +347,23 @@ func (d *dataLayer) AddCampaignAudience(ctx context.Context, campaignID int32, l
 	return tx.Commit()
 }
 
-func (d *dataLayer) RemoveCampaignAudience(ctx context.Context, campaignID, leadID int32) error {
+func (d *dataLayer) RemoveCampaignAudience(ctx context.Context, orgID, campaignID, leadID int32) error {
 	tx, err := d.db.BeginTxx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
 
+	if err := campaignBelongsToOrg(ctx, tx, orgID, campaignID); err != nil {
+		return err
+	}
+
 	_, err = tx.ExecContext(ctx, "DELETE FROM outreach_campaign_leads WHERE campaign_id = ? AND lead_id = ?", campaignID, leadID)
 	if err != nil {
 		return err
 	}
 
-	_, err = tx.ExecContext(ctx, "UPDATE leads SET campaign_id = NULL WHERE id = ? AND campaign_id = ?", leadID, campaignID)
+	_, err = tx.ExecContext(ctx, "UPDATE leads SET campaign_id = NULL WHERE id = ? AND campaign_id = ? AND org_id = ?", leadID, campaignID, orgID)
 	if err != nil {
 		return err
 	}
@@ -531,6 +548,10 @@ func (d *dataLayer) GetCampaignLeads(ctx context.Context, orgID, campaignID int3
 
 func (d *dataLayer) GetCampaignInsights(ctx context.Context, orgID, campaignID int32) ([]spec.CampaignInsight, error) {
 	var insights []spec.CampaignInsight
+
+	if err := campaignBelongsToOrg(ctx, d.db, orgID, campaignID); err != nil {
+		return nil, err
+	}
 
 	// Check if sequence steps exist
 	var seqCount int
