@@ -1,13 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import LogisticsHQLogo from '../Brand/LogisticsHQLogo';
+import TradeIntelMenu from './TradeIntelMenu';
 import {
   Plane, Ship, Truck, Scroll, ShieldCheck, BookOpen,
   Globe, ClipboardList, Navigation, BarChart3, Shield,
   Blocks, LayoutDashboard, ArrowRight, Box
 } from 'lucide-react';
 import {
-  TI_HUB_PATH, TI_SECTIONS, isLive, liveItems, popularItems, sectionById,
+  TI_HUB_PATH, liveItems,
 } from '../../pages/public/trade-intelligence/catalog';
 import '../../pages/public/trade-intelligence/shared/knowledge.css';
 import './Navbar.css';
@@ -71,6 +72,13 @@ export default function Navbar() {
   const [servicesOpen, setServicesOpen] = useState(false);
   const [solutionsOpen, setSolutionsOpen] = useState(false);
   const location = useLocation();
+  const closeTimer = useRef(null);
+  const openTradeMenu = () => { clearTimeout(closeTimer.current); setMegaMenuOpen(true); };
+  const closeTradeMenuSoon = () => {
+    clearTimeout(closeTimer.current);
+    closeTimer.current = setTimeout(() => setMegaMenuOpen(false), 140);
+  };
+  useEffect(() => () => clearTimeout(closeTimer.current), []);
 
   const isLandingPage = location.pathname === '/' || location.pathname.includes('/services/air-freight') || location.pathname.includes('/services/sea-freight') || location.pathname.includes('/services/road-transport') || location.pathname.includes('/solutions/tracking');
 
@@ -319,138 +327,19 @@ export default function Navbar() {
 
           <Link to="/platform" className="nav-link">Platform</Link>
 
-          {/* Trade Intelligence Mega Menu (built from trade-intelligence/catalog.js) */}
-          <div 
+          {/* Trade Intelligence mega menu (built from trade-intelligence/catalog.js) */}
+          <div
             className="mega-dropdown-wrapper nav-dropdown-wrapper"
-            onMouseEnter={() => setMegaMenuOpen(true)}
-            onMouseLeave={() => setMegaMenuOpen(false)}
+            onMouseEnter={openTradeMenu}
+            onMouseLeave={closeTradeMenuSoon}
+            onFocus={openTradeMenu}
+            onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMegaMenuOpen(false); }}
+            onKeyDown={(e) => { if (e.key === 'Escape') setMegaMenuOpen(false); }}
           >
-            <Link to={TI_HUB_PATH} className="nav-link">
-              Trade Intelligence <span className="text-xs">▼</span>
+            <Link to={TI_HUB_PATH} className="nav-link" aria-expanded={megaMenuOpen}>
+              Trade Intelligence <span className={`text-xs nav-caret${megaMenuOpen ? ' is-open' : ''}`}>▼</span>
             </Link>
-            
-            <div 
-              className={`trade-intelligence-menu ${megaMenuOpen ? 'open' : ''}`}
-              onClick={() => setMegaMenuOpen(false)}
-            >
-              
-              {/* Subtle Map Background Pattern */}
-              <div className="ti-bg-layer" />
-
-              <div className="ti-main-layout">
-                {/* Hero Section */}
-                <div className="ti-hero-section">
-                  <div className="ti-hero-content">
-                    <h3>Trade Intelligence</h3>
-                    <p>Learn logistics through visual guides, interactive tools, calculators, and industry knowledge.</p>
-                    <Link to={TI_HUB_PATH} className="ti-hero-btn">Explore Knowledge Hub &rarr;</Link>
-                  </div>
-                  <div className="ti-hero-stats">
-                    {TI_SECTIONS.map((section) => {
-                      const live = section.items.filter(isLive).length;
-                      return (
-                        <div key={section.id} className="ti-stat">
-                          <strong>{live > 0 ? live : 'Soon'}</strong>
-                          <span>{live > 0 ? `${section.title} live` : section.title}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Right Columns Grid */}
-                <div className="ti-grid-columns">
-                  
-                  {/* Guides */}
-                  <div className="ti-col">
-                    <div className="ti-col-header">
-                      <span className="ti-icon-large">{sectionById('guides').icon}</span> Guides
-                    </div>
-                    
-                    {popularItems().length > 0 && (
-                      <>
-                        <div className="ti-popular-label">Most Popular</div>
-                        <div className="ti-popular-group">
-                          {popularItems().map((item) => (
-                            <Link key={item.id} to={item.path} className="ti-popular-item">⭐ {item.title}</Link>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                    {sectionById('guides').items.filter((item) => !item.popular).map((item) => (
-                      <Link key={item.id} to={item.path} className="ti-item">
-                        <span className="ti-item-icon">{item.icon}</span>
-                        <div className="ti-item-content">
-                          <div className="ti-item-title">{item.title} {!isLive(item) && <SoonPill />}</div>
-                          <div className="ti-item-desc">{item.desc}</div>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-
-                  {/* Calculators */}
-                  <div className="ti-col">
-                    <div className="ti-col-header">
-                      <span className="ti-icon-large">{sectionById('calculators').icon}</span> Calculators
-                    </div>
-                    {sectionById('calculators').items.map((item) => (
-                      <Link key={item.id} to={item.path} className="ti-item">
-                        <span className="ti-item-icon">{item.icon}</span>
-                        <div className="ti-item-content">
-                          <div className="ti-item-title">
-                            {item.title}{' '}
-                            {isLive(item)
-                              ? <span className="ti-pill-live"><span className="ti-pulse"></span>Live Tool</span>
-                              : <SoonPill />}
-                          </div>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-
-                  {/* References */}
-                  <div className="ti-col">
-                    <div className="ti-col-header">
-                      <span className="ti-icon-large">{sectionById('references').icon}</span> References
-                    </div>
-                    <div className="ti-ref-grid">
-                      {sectionById('references').items.map((item) => (
-                        <Link key={item.id} to={item.path} className="ti-ref-card">
-                          <div className="ti-ref-title">{item.shortTitle || item.title}</div>
-                          <div className="ti-ref-desc">{isLive(item) ? item.tag : `${item.tag} · Soon`}</div>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Insights */}
-                  <div className="ti-col">
-                    <div className="ti-col-header">
-                      <span className="ti-icon-large">{sectionById('insights').icon}</span> Insights
-                    </div>
-                    {sectionById('insights').items.map((item) => (
-                      <Link key={item.id} to={item.path} className="ti-item">
-                        <span className="ti-item-icon">{item.icon}</span>
-                        <div className="ti-item-content">
-                          <div className="ti-item-title">{item.title} {!isLive(item) && <SoonPill />}</div>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                  
-                </div>
-              </div>
-              
-              {/* Bottom CTA */}
-              <div className="ti-bottom-cta">
-                <div className="ti-bottom-content">
-                  <h3>Master Logistics Like A Pro</h3>
-                  <p>Access visual guides, calculators, trade references, and logistics insights used by modern supply chain teams.</p>
-                </div>
-                <Link to={TI_HUB_PATH} className="ti-bottom-btn">Start Learning &rarr;</Link>
-              </div>
-
-            </div>
+            <TradeIntelMenu open={megaMenuOpen} onNavigate={() => setMegaMenuOpen(false)} />
           </div>
 
           <Link to="/about" className="nav-link">About Us</Link>
