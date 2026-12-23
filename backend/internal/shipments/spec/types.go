@@ -76,13 +76,20 @@ type ShipmentKPIs struct {
 	Arrived        int64 `db:"arrived" json:"arrived"`
 	Delivered      int64 `db:"delivered" json:"delivered"`
 	Exceptions     int64 `db:"exceptions" json:"exceptions"`
+	ReadyToClose   int64 `db:"ready_for_closure" json:"ready_for_closure"`
 }
 
 type ShipmentListFilter struct {
 	Page   int     `json:"page"`
 	Limit  int     `json:"limit"`
-	Status *string `json:"status,omitempty"`
+	Status *string `json:"status,omitempty"` // one status, or several separated by commas
 	Search *string `json:"search,omitempty"`
+	// Carrier narrows the list to one carrier SCAC.
+	Carrier string `json:"carrier,omitempty"`
+	// UpdatedWithinDays keeps shipments updated in the last N days (0 = any time).
+	UpdatedWithinDays int `json:"updated_within_days,omitempty"`
+	// View is a quick filter: "needs_attention" or "ready_to_close".
+	View string `json:"view,omitempty"`
 }
 
 type ShipmentMilestone struct {

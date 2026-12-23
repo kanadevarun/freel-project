@@ -351,7 +351,7 @@ func (r *repository) GetShipmentByID(ctx context.Context, orgID int64, id int64)
 			s.created_at, s.updated_at, s.closure_status,
 			COALESCE(r.rfq_number, '') AS rfq_number,
 			COALESCE(NULLIF(c.name, ''), 'Direct Commercial Shipper') AS customer_name,
-			COALESCE(NULLIF(b.carrier_name, ''), 'Maersk Line') AS carrier_name
+			COALESCE(NULLIF(b.carrier_name, ''), (SELECT cr.name FROM carriers cr WHERE cr.scac = s.carrier_scac), s.carrier_scac, '') AS carrier_name
 		FROM shipments s
 		LEFT JOIN rfqs r ON s.rfq_id = r.id AND r.org_id = s.org_id
 		LEFT JOIN customers c ON r.customer_id = c.id
@@ -453,7 +453,7 @@ func (r *repository) ListShipments(ctx context.Context, orgID int64) ([]*spec.Sh
 			s.created_at, s.updated_at, s.closure_status,
 			COALESCE(r.rfq_number, '') AS rfq_number,
 			COALESCE(NULLIF(c.name, ''), 'Direct Commercial Shipper') AS customer_name,
-			COALESCE(NULLIF(b.carrier_name, ''), 'Maersk Line') AS carrier_name,
+			COALESCE(NULLIF(b.carrier_name, ''), (SELECT cr.name FROM carriers cr WHERE cr.scac = s.carrier_scac), s.carrier_scac, '') AS carrier_name,
 			COALESCE((SELECT COUNT(*) FROM shipment_exceptions WHERE shipment_id = s.id AND status NOT IN ('RESOLVED', 'DISMISSED')), 0) AS active_exceptions_count,
 			COALESCE((SELECT COUNT(*) FROM shipment_exceptions WHERE shipment_id = s.id AND status NOT IN ('RESOLVED', 'DISMISSED') AND severity IN ('HIGH', 'CRITICAL')), 0) AS high_exceptions_count
 		FROM shipments s
@@ -694,8 +694,9 @@ func (r *repository) GetShipmentsWorkspace(ctx context.Context, orgID int64, fil
 			COUNT(CASE WHEN status IN ('DEPARTED', 'IN_TRANSIT') THEN 1 END) AS in_transit,
 			COUNT(CASE WHEN status = 'ARRIVED' THEN 1 END) AS arrived,
 			COUNT(CASE WHEN status = 'DELIVERED' THEN 1 END) AS delivered,
-			COUNT(CASE WHEN (SELECT COUNT(*) FROM shipment_exceptions WHERE shipment_id = id AND status NOT IN ('RESOLVED', 'DISMISSED')) > 0 THEN 1 END) AS exceptions
-		FROM shipments
+			COUNT(CASE WHEN EXISTS (SELECT 1 FROM shipment_exceptions se WHERE se.shipment_id = s.id AND se.status NOT IN ('RESOLVED', 'DISMISSED')) THEN 1 END) AS exceptions,
+			COUNT(CASE WHEN closure_status = 'READY_FOR_CLOSURE' THEN 1 END) AS ready_for_closure
+		FROM shipments s
 		WHERE org_id = ?
 	`
 	_ = r.db.GetContext(ctx, &kpis, kpiQuery, orgID)
@@ -706,13 +707,41 @@ func (r *repository) GetShipmentsWorkspace(ctx context.Context, orgID int64, fil
 		LEFT JOIN rfqs r ON s.rfq_id = r.id AND r.org_id = s.org_id
 		LEFT JOIN customers c ON r.customer_id = c.id
 		LEFT JOIN bookings b ON s.booking_id = b.id AND b.org_id = s.org_id
+		LEFT JOIN carriers cr ON cr.scac = s.carrier_scac
 		WHERE s.org_id = ?
 	`
 	args := []interface{}{orgID}
 
 	if filter.Status != nil && *filter.Status != "" && *filter.Status != "ALL" {
-		baseQuery += " AND s.status = ?"
-		args = append(args, *filter.Status)
+		statuses := make([]string, 0, 4)
+		for _, st := range strings.Split(*filter.Status, ",") {
+			if st = strings.ToUpper(strings.TrimSpace(st)); st != "" && len(statuses) < 10 {
+				statuses = append(statuses, st)
+			}
+		}
+		if len(statuses) > 0 {
+			baseQuery += " AND s.status IN (?" + strings.Repeat(", ?", len(statuses)-1) + ")"
+			for _, st := range statuses {
+				args = append(args, st)
+			}
+		}
+	}
+
+	if filter.Carrier != "" {
+		baseQuery += " AND s.carrier_scac = ?"
+		args = append(args, filter.Carrier)
+	}
+
+	if filter.UpdatedWithinDays > 0 {
+		baseQuery += " AND s.updated_at >= DATE_SUB(NOW(), INTERVAL ? DAY)"
+		args = append(args, filter.UpdatedWithinDays)
+	}
+
+	switch filter.View {
+	case "needs_attention":
+		baseQuery += " AND EXISTS (SELECT 1 FROM shipment_exceptions se WHERE se.shipment_id = s.id AND se.status NOT IN ('RESOLVED', 'DISMISSED'))"
+	case "ready_to_close":
+		baseQuery += " AND s.closure_status = 'READY_FOR_CLOSURE'"
 	}
 
 	if filter.Search != nil && *filter.Search != "" {
@@ -724,9 +753,14 @@ func (r *repository) GetShipmentsWorkspace(ctx context.Context, orgID int64, fil
 			s.vessel_name LIKE ? OR
 			s.voyage_number LIKE ? OR
 			s.origin_port LIKE ? OR
-			s.destination_port LIKE ?
+			s.destination_port LIKE ? OR
+			s.mbl_number LIKE ? OR
+			s.hbl_number LIKE ? OR
+			s.container_numbers LIKE ? OR
+			CONCAT('SH-', s.id) = ?
 		)`
-		args = append(args, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern)
+		args = append(args, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern, searchPattern,
+			searchPattern, searchPattern, searchPattern, strings.ToUpper(strings.TrimSpace(*filter.Search)))
 	}
 
 	// Calculate total items matching filter
@@ -756,7 +790,7 @@ func (r *repository) GetShipmentsWorkspace(ctx context.Context, orgID int64, fil
 			s.created_at, s.updated_at, s.closure_status,
 			COALESCE(r.rfq_number, '') AS rfq_number,
 			COALESCE(NULLIF(c.name, ''), 'Direct Commercial Shipper') AS customer_name,
-			COALESCE(NULLIF(b.carrier_name, ''), 'Maersk Line') AS carrier_name,
+			COALESCE(NULLIF(b.carrier_name, ''), cr.name, s.carrier_scac, '') AS carrier_name,
 			(SELECT COUNT(*) FROM shipment_exceptions WHERE shipment_id = s.id AND status NOT IN ('RESOLVED', 'DISMISSED')) AS active_exceptions_count,
 			(SELECT COUNT(*) FROM shipment_exceptions WHERE shipment_id = s.id AND status NOT IN ('RESOLVED', 'DISMISSED') AND severity IN ('HIGH', 'CRITICAL')) AS high_exceptions_count
 	` + baseQuery + `

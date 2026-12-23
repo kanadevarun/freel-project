@@ -558,6 +558,14 @@ func decodeListShipmentsRequest(_ context.Context, r *http.Request) (interface{}
 	if search != "" {
 		req.Search = &search
 	}
+	req.Carrier = strings.ToUpper(strings.TrimSpace(r.URL.Query().Get("carrier")))
+	if days, err := strconv.Atoi(r.URL.Query().Get("updated_within_days")); err == nil && days > 0 && days <= 366 {
+		req.UpdatedWithinDays = days
+	}
+	switch view := r.URL.Query().Get("view"); view {
+	case "needs_attention", "ready_to_close":
+		req.View = view
+	}
 
 	return req, nil
 }

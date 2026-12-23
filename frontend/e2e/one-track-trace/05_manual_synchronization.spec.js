@@ -12,12 +12,12 @@ test.describe('ONE DCSA Track & Trace - 5. Manual Synchronization & Fault Tolera
     await expect(page.getByRole('heading', { name: 'Operational Milestones' })).toBeVisible();
     await expect(page.getByText(/2 of 4 Completed/i)).toBeVisible();
 
-    // 2. Locate Sync Tracking Button
-    const syncBtn = page.getByRole('button', { name: /Sync Tracking/i });
+    // 2. Locate Refresh tracking button
+    const syncBtn = page.getByRole('button', { name: /Refresh tracking/i });
     await expect(syncBtn).toBeVisible();
     await expect(syncBtn).toBeEnabled();
 
-    // 3. Click Sync Tracking and verify duplicate-click prevention
+    // 3. Click Refresh tracking and verify duplicate-click prevention
     await syncBtn.click();
 
     // 4. Verify Success Feedback Banner
@@ -66,7 +66,7 @@ test.describe('ONE DCSA Track & Trace - 5. Manual Synchronization & Fault Tolera
     await expect(gateInNode).toBeVisible();
 
     // Trigger sync tracking during carrier outage
-    const syncBtn = page.getByRole('button', { name: /Sync Tracking/i });
+    const syncBtn = page.getByRole('button', { name: /Refresh tracking/i });
     await syncBtn.click();
 
     // Verify graceful error banner appears

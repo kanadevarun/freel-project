@@ -10,6 +10,12 @@ type ListShipmentsRequest struct {
 	Status    *string
 	Search    *string
 	Workspace bool
+	// Carrier narrows the list to one carrier SCAC (e.g. MAEU).
+	Carrier string
+	// UpdatedWithinDays keeps shipments updated in the last N days (0 = any time).
+	UpdatedWithinDays int
+	// View is a quick filter: "needs_attention" (open problems) or "ready_to_close".
+	View string
 }
 
 // CarrierEmailRequest is the raw payload structure parsed from incoming carrier emails

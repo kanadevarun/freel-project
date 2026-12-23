@@ -180,14 +180,20 @@ func makeListShipmentsEP(svc Service) endpoint.Endpoint {
 		if limit <= 0 {
 			limit = 10
 		}
+		if limit > 500 {
+			limit = 500
+		}
 		page := req.Page
 		if page <= 0 {
 			page = 1
 		}
 
 		filter := spec.ShipmentListFilter{
-			Page:  page,
-			Limit: limit,
+			Page:              page,
+			Limit:             limit,
+			Carrier:           req.Carrier,
+			UpdatedWithinDays: req.UpdatedWithinDays,
+			View:              req.View,
 		}
 		if req.Status != nil {
 			filter.Status = req.Status

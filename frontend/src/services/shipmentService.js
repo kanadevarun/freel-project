@@ -15,6 +15,9 @@ export const shipmentService = {
     if (params.limit) query.append('limit', params.limit);
     if (params.status && params.status !== 'ALL') query.append('status', params.status);
     if (params.search) query.append('search', params.search);
+    if (params.carrier && params.carrier !== 'ALL') query.append('carrier', params.carrier);
+    if (params.updated_within_days) query.append('updated_within_days', params.updated_within_days);
+    if (params.view && params.view !== 'ALL') query.append('view', params.view);
     query.append('workspace', 'true'); // Flag to trigger workspace response on backend
 
     const queryString = query.toString();

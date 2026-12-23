@@ -438,7 +438,7 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
     }
     if (path.includes('/dashboard/leads')) return { title: 'Lead Management', subtitle: 'Inbound shipper inquiries & qualification pipeline' };
     if (path.includes('/dashboard/rfqs')) return { title: 'Request for Quotations (RFQs)', subtitle: 'Customer freight rate requests & spot pricing' };
-    if (path.includes('/dashboard/shipments')) return { title: 'Shipments & Movements', subtitle: 'Live freight execution, milestones & tracking' };
+    if (path.includes('/dashboard/shipments')) return { title: 'Shipments', subtitle: 'Where each shipment is, when it arrives and what needs attention' };
     if (path.includes('/dashboard/bookings')) return { title: 'Carrier Bookings', subtitle: 'Ocean, air & road transport allocations' };
     if (path.includes('/dashboard/tracking')) return { title: 'Shipment Tracking', subtitle: 'Real-time telemetry, AIS & vessel status' };
     if (path.includes('/dashboard/schedules') || path.includes('/dashboard/operational-schedules') || path.includes('/dashboard/jit-events') || path.includes('/dashboard/contract-rates') || path.includes('/dashboard/referential')) {

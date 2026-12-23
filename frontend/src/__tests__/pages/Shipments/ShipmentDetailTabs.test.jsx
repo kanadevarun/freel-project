@@ -136,14 +136,14 @@ describe('ShipmentDetail Workspace Tabs', () => {
     // Check all tab buttons exist
     expect(screen.getByRole('tab', { name: /overview/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /tracking & milestones/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /exceptions & diagnostics/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /documents & compliance/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /financials & billing/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^problems/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^documents/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /costs & billing/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /operations copilot & ai/i })).toBeInTheDocument();
 
     // Default active tab is Overview
-    expect(screen.getByText('Operational Milestones Snapshot')).toBeInTheDocument();
-    expect(screen.getByText('Cargo & Equipment Manifest')).toBeInTheDocument();
+    expect(screen.getByText('Next Milestone')).toBeInTheDocument();
+    expect(screen.getByText('Cargo & Containers')).toBeInTheDocument();
   });
 
   it('switches to Milestones tab when clicked', async () => {
@@ -169,7 +169,7 @@ describe('ShipmentDetail Workspace Tabs', () => {
       expect(screen.getByText('Transit Journey')).toBeInTheDocument();
     });
 
-    const exceptionsTab = screen.getByRole('tab', { name: /exceptions & diagnostics/i });
+    const exceptionsTab = screen.getByRole('tab', { name: /^problems/i });
     fireEvent.click(exceptionsTab);
 
     await waitFor(() => {
@@ -185,7 +185,7 @@ describe('ShipmentDetail Workspace Tabs', () => {
       expect(screen.getByText('Transit Journey')).toBeInTheDocument();
     });
 
-    const docsTab = screen.getByRole('tab', { name: /documents & compliance/i });
+    const docsTab = screen.getByRole('tab', { name: /^documents/i });
     fireEvent.click(docsTab);
 
     await waitFor(() => {
@@ -200,7 +200,7 @@ describe('ShipmentDetail Workspace Tabs', () => {
       expect(screen.getByText('Transit Journey')).toBeInTheDocument();
     });
 
-    const financeTab = screen.getByRole('tab', { name: /financials & billing/i });
+    const financeTab = screen.getByRole('tab', { name: /costs & billing/i });
     fireEvent.click(financeTab);
 
     await waitFor(() => {

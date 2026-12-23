@@ -34,6 +34,13 @@ import {
 } from 'lucide-react';
 import './Shipments.css';
 
+// Schedule delay in whole days, e.g. "273 days late" / "2 days early" / "On schedule".
+const delayText = (variance) => {
+  if (variance == null || Math.abs(variance) < 0.5) return 'On schedule';
+  const days = Math.round(Math.abs(variance));
+  return `${days} day${days === 1 ? '' : 's'} ${variance > 0 ? 'late' : 'early'}`;
+};
+
 export default function ShipmentDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -553,7 +560,7 @@ export default function ShipmentDetail() {
               title="Sync live tracking milestones from carrier integration"
             >
               <RefreshCw size={14} className={syncingTracking ? 'sd-spin' : ''} />
-              {syncingTracking ? 'Syncing...' : 'Sync Tracking'}
+              {syncingTracking ? 'Refreshing…' : 'Refresh tracking'}
             </button>
 
             <button
@@ -580,7 +587,7 @@ export default function ShipmentDetail() {
               disabled={runningDiagnostics}
             >
               <Zap size={14} className={runningDiagnostics ? 'sd-spin' : ''} />
-              {runningDiagnostics ? 'Evaluating...' : 'Run Diagnostics'}
+              {runningDiagnostics ? 'Checking…' : 'Check for problems'}
             </button>
 
             <div className="sd-actions-menu-wrap" ref={menuRef}>
@@ -686,7 +693,7 @@ export default function ShipmentDetail() {
               {/* Clean Structured Metadata Chips */}
               <div className="sd-hero-meta-chips">
                 <span className="sd-meta-chip">
-                  <Package size={12} /> {containerCount} Container{containerCount !== 1 ? 's' : ''}
+                  <Package size={12} /> {containerCount > 0 ? `${containerCount} container${containerCount !== 1 ? 's' : ''}` : 'No containers added yet'}
                 </span>
                 {shipment.customer_name && (
                   <span className="sd-meta-chip sd-chip-customer" title={shipment.customer_name}>
@@ -706,9 +713,6 @@ export default function ShipmentDetail() {
                     <Clock size={12} /> Updated: <strong>{formatDate(shipment.updated_at)}</strong>
                   </span>
                 )}
-                <span className="sd-meta-chip">
-                  <SHCBadge item={shipment} size="xs" variant="compact" />
-                </span>
               </div>
             </div>
           </div>
@@ -743,7 +747,7 @@ export default function ShipmentDetail() {
 
           {/* Clean Unified Route Corridor */}
           <div className="sd-sum-item sd-sum-route-item">
-            <span className="sd-sum-label">ROUTE CORRIDOR</span>
+            <span className="sd-sum-label">ROUTE</span>
             <div className="sd-sum-route-row">
               <div className="sd-sum-port-unit">
                 <span className="sd-sum-port-code origin">{originPort.code}</span>
@@ -797,10 +801,10 @@ export default function ShipmentDetail() {
             onClick={() => handleTabChange('exceptions')}
             title="View anomalies & exceptions"
           >
-            <span className="sd-sum-label">EXCEPTIONS</span>
+            <span className="sd-sum-label">PROBLEMS</span>
             {activeExceptionCount > 0 ? (
               <span className="sd-sum-val sd-sum-exc-active">
-                <AlertTriangle size={12} /> {activeExceptionCount} Active
+                <AlertTriangle size={12} /> {activeExceptionCount} open
                 {criticalExcCount > 0 && <span className="sd-sum-crit"> · {criticalExcCount} Critical</span>}
               </span>
             ) : (
@@ -812,13 +816,9 @@ export default function ShipmentDetail() {
             <>
               <div className="sd-sum-divider" />
               <div className="sd-sum-item">
-                <span className="sd-sum-label">VARIANCE</span>
+                <span className="sd-sum-label">DELAY</span>
                 <span className={`sd-sum-val ${trackingSummary.schedule_variance > 0 ? 'sd-sum-late' : trackingSummary.schedule_variance < 0 ? 'sd-sum-early' : 'sd-sum-ok'}`}>
-                  {trackingSummary.schedule_variance > 0
-                    ? `+${trackingSummary.schedule_variance.toFixed(1)}d late`
-                    : trackingSummary.schedule_variance < 0
-                      ? `${Math.abs(trackingSummary.schedule_variance).toFixed(1)}d early`
-                      : 'On Schedule'}
+                  {delayText(trackingSummary.schedule_variance)}
                 </span>
               </div>
             </>
@@ -883,7 +883,7 @@ export default function ShipmentDetail() {
           <div className="sd-lineage-body">
             <div className="sd-lineage-label">VESSEL & VOYAGE</div>
             <div className="sd-lineage-val">
-              <strong>{shipment.vessel_name || 'Unassigned'}</strong>
+              <strong>{shipment.vessel_name || 'Not assigned yet'}</strong>
               {shipment.voyage_number && <span className="sd-lineage-sub">Voy: {shipment.voyage_number}</span>}
             </div>
           </div>
@@ -908,9 +908,9 @@ export default function ShipmentDetail() {
         <div className="sd-exc-alert-banner">
           <div className="sd-exc-alert-icon">⚠️</div>
           <div className="sd-exc-alert-content">
-            <strong>{activeExceptionCount} Active Exception{activeExceptionCount !== 1 ? 's' : ''}</strong>
-            {criticalExcCount > 0 && <span className="sd-exc-alert-crit"> · {criticalExcCount} Critical</span>}
-            <p>Review and resolve exceptions in the panel below to unblock operations and ensure on-time delivery.</p>
+            <strong>{activeExceptionCount} open problem{activeExceptionCount !== 1 ? 's' : ''}</strong>
+            {criticalExcCount > 0 && <span className="sd-exc-alert-crit"> · {criticalExcCount} critical</span>}
+            <p>Sort these out so the shipment keeps moving and arrives on time.</p>
           </div>
           <button
             type="button"
@@ -918,7 +918,7 @@ export default function ShipmentDetail() {
             style={{ marginLeft: 'auto', background: '#ffffff', borderColor: '#fecaca', color: '#b91c1c' }}
             onClick={() => handleTabChange('exceptions')}
           >
-            Manage Exceptions ({activeExceptionCount}) →
+            Review problems ({activeExceptionCount}) →
           </button>
         </div>
       )}
@@ -956,7 +956,7 @@ export default function ShipmentDetail() {
             role="tab"
             aria-selected={activeTab === 'exceptions'}
           >
-            <AlertTriangle size={15} /> Exceptions & Diagnostics
+            <AlertTriangle size={15} /> Problems
             {activeExceptionCount > 0 && (
               <span className={`sd-nav-tab-badge ${criticalExcCount > 0 ? 'badge-danger' : 'badge-amber'}`}>
                 {activeExceptionCount}
@@ -970,7 +970,7 @@ export default function ShipmentDetail() {
             role="tab"
             aria-selected={activeTab === 'documents'}
           >
-            <FileText size={15} /> Documents & Compliance
+            <FileText size={15} /> Documents
           </button>
           <button
             className={`sd-nav-tab ${activeTab === 'finance' ? 'active' : ''}`}
@@ -979,7 +979,7 @@ export default function ShipmentDetail() {
             role="tab"
             aria-selected={activeTab === 'finance'}
           >
-            <DollarSign size={15} /> Financials & Billing
+            <DollarSign size={15} /> Costs & Billing
           </button>
         </div>
       </div>
@@ -996,7 +996,7 @@ export default function ShipmentDetail() {
                   {shipment.carrier_scac && <strong>{shipment.carrier_scac}</strong>}
                   {shipment.vessel_name && <> · {shipment.vessel_name}</>}
                   {shipment.voyage_number && <> (Voyage {shipment.voyage_number})</>}
-                  {' · Direct Ocean Route'}
+                  {shipment.transshipment_port && <> · via {shipment.transshipment_port}</>}
                 </p>
               </div>
               <div className="sd-journey-meta">
@@ -1043,7 +1043,7 @@ export default function ShipmentDetail() {
               <div className="sd-jcorridor-center">
                 <div className="sd-jcorridor-vessel">
                   <Ship size={14} className="sd-vessel-icon" />
-                  <span className="sd-vessel-text">{shipment.vessel_name || 'Vessel Assigned'}</span>
+                  <span className="sd-vessel-text">{shipment.vessel_name || 'Vessel not assigned yet'}</span>
                   {shipment.voyage_number && <span className="sd-voy-sub">· Voy {shipment.voyage_number}</span>}
                 </div>
 
@@ -1070,16 +1070,14 @@ export default function ShipmentDetail() {
                 </div>
 
                 <div className="sd-jcorridor-footer">
-                  <span>🌊 Direct Ocean Corridor</span>
-                  <span>·</span>
-                  <span>{progressPct >= 100 ? 'Port Discharged' : 'In Transit'}</span>
+                  <span>{progressPct >= 100 ? 'Discharged at destination' : 'On the way'}</span>
                   {trackingSummary?.schedule_variance != null && (
                     <>
                       <span>·</span>
                       <span className={trackingSummary.schedule_variance > 0 ? 'sd-var-late' : 'sd-var-ok'}>
                         {trackingSummary.schedule_variance > 0
-                          ? `+${trackingSummary.schedule_variance.toFixed(1)}d late`
-                          : 'On Schedule'}
+                          ? delayText(trackingSummary.schedule_variance)
+                          : 'On schedule'}
                       </span>
                     </>
                   )}
@@ -1122,7 +1120,7 @@ export default function ShipmentDetail() {
               <div className="sd-overview-card">
                 <div className="sd-overview-card-header">
                   <h3 className="sd-overview-card-title">
-                    <Calendar size={18} style={{ color: '#2563eb' }} /> Operational Milestones Snapshot
+                    <Calendar size={18} style={{ color: '#2563eb' }} /> Next Milestone
                   </h3>
                   <button
                     type="button"
@@ -1189,21 +1187,21 @@ export default function ShipmentDetail() {
               <div className="sd-overview-card">
                 <div className="sd-overview-card-header">
                   <h3 className="sd-overview-card-title">
-                    <Package size={18} style={{ color: '#2563eb' }} /> Cargo & Equipment Manifest
+                    <Package size={18} style={{ color: '#2563eb' }} /> Cargo & Containers
                   </h3>
                 </div>
                 <div className="sd-metadata-grid">
                   <div className="sd-meta-item">
-                    <div className="sd-meta-label">CARRIER SCAC</div>
+                    <div className="sd-meta-label">CARRIER</div>
                     <div className="sd-meta-val"><span className="sd-scac-tag">{shipment.carrier_scac || '—'}</span></div>
                   </div>
                   <div className="sd-meta-item">
-                    <div className="sd-meta-label">SPECIAL HANDLING (SHC)</div>
+                    <div className="sd-meta-label">SPECIAL HANDLING</div>
                     <div className="sd-meta-val"><SHCBadge item={shipment} size="sm" /></div>
                   </div>
                   <div className="sd-meta-item">
                     <div className="sd-meta-label">VESSEL</div>
-                    <div className="sd-meta-val">🚢 {shipment.vessel_name || 'Unassigned'}</div>
+                    <div className="sd-meta-val">🚢 {shipment.vessel_name || 'Not assigned yet'}</div>
                   </div>
                   <div className="sd-meta-item">
                     <div className="sd-meta-label">VOYAGE NUMBER</div>
@@ -1224,7 +1222,7 @@ export default function ShipmentDetail() {
                           <span key={c} className="sd-container-tag">📦 {c}</span>
                         ))
                       ) : (
-                        <span className="sd-meta-empty">No container equipment assigned yet.</span>
+                        <span className="sd-meta-empty">No containers added yet.</span>
                       )}
                     </div>
                   </div>
@@ -1238,7 +1236,7 @@ export default function ShipmentDetail() {
               <div className="sd-overview-card">
                 <div className="sd-overview-card-header">
                   <h3 className="sd-overview-card-title">
-                    <Activity size={18} style={{ color: '#2563eb' }} /> Tracking Telemetry
+                    <Activity size={18} style={{ color: '#2563eb' }} /> Tracking Dates
                   </h3>
                   <span
                     className="sd-track-state-badge"
@@ -1266,13 +1264,9 @@ export default function ShipmentDetail() {
                   </div>
                   {trackingSummary?.schedule_variance != null && (
                     <div className="sd-track-date-row sd-track-variance">
-                      <span className="sd-track-date-lbl">SCHEDULE VARIANCE</span>
+                      <span className="sd-track-date-lbl">DELAY</span>
                       <span className={`sd-track-date-val ${trackingSummary.schedule_variance > 0 ? 'sd-date-late' : 'sd-date-ok'}`}>
-                        {trackingSummary.schedule_variance > 0
-                          ? `+${trackingSummary.schedule_variance.toFixed(1)} days late`
-                          : trackingSummary.schedule_variance < 0
-                            ? `${Math.abs(trackingSummary.schedule_variance).toFixed(1)} days early`
-                            : 'On Schedule'}
+                        {delayText(trackingSummary.schedule_variance)}
                       </span>
                     </div>
                   )}
@@ -1284,14 +1278,14 @@ export default function ShipmentDetail() {
                 <div className="sd-overview-card-header">
                   <h3 className="sd-overview-card-title">
                     <AlertTriangle size={18} style={{ color: activeExceptionCount > 0 ? '#d97706' : '#16a34a' }} />
-                    Operational Exceptions
+                    Open Problems
                   </h3>
                   <button
                     type="button"
                     className="sd-overview-action-link"
                     onClick={() => handleTabChange('exceptions')}
                   >
-                    {activeExceptionCount > 0 ? `Manage (${activeExceptionCount}) →` : 'Exceptions Desk →'}
+                    {activeExceptionCount > 0 ? `Review (${activeExceptionCount}) →` : 'All problems →'}
                   </button>
                 </div>
                 {activeExceptionCount > 0 ? (
@@ -1504,7 +1498,7 @@ export default function ShipmentDetail() {
                 <div className="sd-panel sd-panel-tracking">
                   <div className="sd-panel-header">
                     <div className="sd-panel-title-row">
-                      <h3 className="sd-panel-title">Tracking Telemetry</h3>
+                      <h3 className="sd-panel-title">Tracking Dates</h3>
                       <span
                         className="sd-track-state-badge"
                         style={{ background: tsCfg.bg, color: tsCfg.fg, border: `1px solid ${tsCfg.border}` }}
@@ -1572,7 +1566,7 @@ export default function ShipmentDetail() {
 
                         {trackingSummary.schedule_variance != null && (
                           <div className="sd-track-date-row sd-track-variance">
-                            <span className="sd-track-date-lbl">SCHEDULE VARIANCE</span>
+                            <span className="sd-track-date-lbl">DELAY</span>
                             <span
                               className={`sd-track-date-val ${
                                 trackingSummary.schedule_variance > 0
@@ -1582,11 +1576,7 @@ export default function ShipmentDetail() {
                                     : 'sd-date-ok'
                               }`}
                             >
-                              {trackingSummary.schedule_variance > 0
-                                ? `+${trackingSummary.schedule_variance.toFixed(1)} days late`
-                                : trackingSummary.schedule_variance < 0
-                                  ? `${Math.abs(trackingSummary.schedule_variance).toFixed(1)} days early`
-                                  : 'On Schedule'}
+                              {delayText(trackingSummary.schedule_variance)}
                             </span>
                           </div>
                         )}
@@ -1695,13 +1685,13 @@ export default function ShipmentDetail() {
                   disabled={runningDiagnostics}
                 >
                   <Zap size={12} className={runningDiagnostics ? 'sd-spin' : ''} />
-                  {runningDiagnostics ? 'Checking...' : 'Run Diagnostics'}
+                  {runningDiagnostics ? 'Checking…' : 'Check for problems'}
                 </button>
               </div>
 
               <div className="sd-exc-pills">
                 {activeExceptionCount > 0 && (
-                  <span className="sd-exc-pill sd-pill-active">{activeExceptionCount} Active</span>
+                  <span className="sd-exc-pill sd-pill-active">{activeExceptionCount} open</span>
                 )}
                 {criticalExcCount > 0 && (
                   <span className="sd-exc-pill sd-pill-critical">{criticalExcCount} Critical</span>
@@ -1802,8 +1792,8 @@ export default function ShipmentDetail() {
             {exceptions.length === 0 ? (
               <div className="sd-exc-empty">
                 <span className="sd-exc-empty-icon">💚</span>
-                <div className="sd-empty-title">No Active Exceptions</div>
-                <p>Carrier tracking is operating normally for this shipment.</p>
+                <div className="sd-empty-title">No open problems</div>
+                <p>Nothing needs your attention on this shipment right now.</p>
               </div>
             ) : (
               <div className="sd-exc-list">

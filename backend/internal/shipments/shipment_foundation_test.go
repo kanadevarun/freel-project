@@ -2,6 +2,7 @@ package shipments_test
 
 import (
 	"context"
+	"fmt"
 	"testing"
 	"time"
 
@@ -229,6 +230,40 @@ func TestShipmentFoundationAndSync(t *testing.T) {
 		require.NoError(t, err)
 		assert.Len(t, listPage, 1)
 		assert.Equal(t, 1, totalPage)
+
+		// Several statuses at once (the "In transit" card asks for DEPARTED and IN_TRANSIT)
+		multi := "booked, DEPARTED ,IN_TRANSIT"
+		_, _, totalMulti, err := shipRepo.GetShipmentsWorkspace(ctx, 9991, shipmentspec.ShipmentListFilter{Page: 1, Limit: 5, Status: &multi})
+		require.NoError(t, err)
+		assert.Equal(t, 1, totalMulti)
+
+		// Carrier filter
+		_, _, totalMaersk, err := shipRepo.GetShipmentsWorkspace(ctx, 9991, shipmentspec.ShipmentListFilter{Page: 1, Limit: 5, Carrier: "MAEU"})
+		require.NoError(t, err)
+		assert.Equal(t, 1, totalMaersk)
+		_, _, totalMSC, err := shipRepo.GetShipmentsWorkspace(ctx, 9991, shipmentspec.ShipmentListFilter{Page: 1, Limit: 5, Carrier: "MSCU"})
+		require.NoError(t, err)
+		assert.Equal(t, 0, totalMSC)
+
+		// Recently updated
+		_, _, totalRecent, err := shipRepo.GetShipmentsWorkspace(ctx, 9991, shipmentspec.ShipmentListFilter{Page: 1, Limit: 5, UpdatedWithinDays: 1})
+		require.NoError(t, err)
+		assert.Equal(t, 1, totalRecent)
+
+		// Quick views: no open problems and nothing ready to close in this fixture
+		_, viewKpis, totalAttention, err := shipRepo.GetShipmentsWorkspace(ctx, 9991, shipmentspec.ShipmentListFilter{Page: 1, Limit: 5, View: "needs_attention"})
+		require.NoError(t, err)
+		assert.Equal(t, 0, totalAttention)
+		assert.Equal(t, viewKpis.Exceptions, int64(totalAttention))
+		_, _, totalClose, err := shipRepo.GetShipmentsWorkspace(ctx, 9991, shipmentspec.ShipmentListFilter{Page: 1, Limit: 5, View: "ready_to_close"})
+		require.NoError(t, err)
+		assert.Equal(t, int64(totalClose), viewKpis.ReadyToClose)
+
+		// Shipment number search, e.g. "SH-123"
+		shipNo := fmt.Sprintf("sh-%d", list[0].ID)
+		_, _, totalShipNo, err := shipRepo.GetShipmentsWorkspace(ctx, 9991, shipmentspec.ShipmentListFilter{Page: 1, Limit: 5, Search: &shipNo})
+		require.NoError(t, err)
+		assert.Equal(t, 1, totalShipNo)
 
 		// Tenant isolation test: Org B queries workspace -> should get 0 Org A shipments
 		listOrgB, kpisOrgB, totalOrgB, err := shipRepo.GetShipmentsWorkspace(ctx, 9992, filterSearch)

@@ -5504,3 +5504,20 @@
 
 
 
+
+/* ── Shipments list: plain-language additions ── */
+.sl-ref-line { display: flex; align-items: center; gap: 6px; }
+.sl-muted { color: #94a3b8; font-style: italic; }
+.sl-date-note { font-size: 0.72rem; color: #94a3b8; font-weight: 600; }
+.sl-tracking-cell .sl-track-pill { white-space: nowrap; align-self: flex-start; }
+.sl-tracking-cell .sl-prog-inline { flex-direction: column; align-items: flex-start; gap: 3px; }
+.sl-prog-inline .sl-prog-pct { width: auto; white-space: nowrap; }
+.sl-tracking-cell .sl-prog-track { flex: none; width: 70px; max-width: 70px; }
+.sl-btn-outline:disabled { opacity: 0.6; cursor: wait; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+@media (max-width: 640px) {
+  .sl-header-actions { flex-wrap: wrap; }
+}
