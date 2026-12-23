@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import CalculatorLayout from '../shared/CalculatorLayout';
 import { CalcInputs, Segmented, NumberField, SelectField, Results, Stat, Breakdown, PanelTitle } from '../shared/CalcUI';
 import { chargeableWeight, revenueTons, freightCost, num, fmt, fmtMoney } from '../shared/calc';
+import { Plane, Ship, Container, Scale } from 'lucide-react';
+import { ConceptGrid, FormulaFlow } from '../../references/shared/Explainers';
 
 const PATH = '/tools/freight-cost';
 
@@ -55,16 +57,27 @@ export default function FreightCostPage() {
       path={PATH}
       subtitle="Build up the full cost of a shipment from a carrier's rate and the surcharges and local charges that come with it."
       note="This estimator works from the rates you enter. It doesn't hold market rates, which change weekly by lane and carrier. For live rates, send an RFQ through LogisticsHQ."
+      explainerTitle="What makes up a freight quote"
+      explainerSubtitle="A base rate times the chargeable quantity, plus surcharges that scale with it, plus fixed charges at each end."
       explainer={
         <>
-          <p>A freight quote is rarely one number. It's a base rate multiplied by the chargeable quantity, plus surcharges that scale with the shipment and fixed charges at each end.</p>
-          <code className="calc-formula">Total = max(rate × quantity, minimum) + per-unit charges × quantity + flat charges</code>
-          <ul>
-            <li><strong>Air:</strong> quantity is the chargeable weight, the greater of actual and volumetric weight (1 CBM = 166.67 kg), rounded up to 0.5 kg.</li>
-            <li><strong>Sea LCL:</strong> quantity is revenue tons, the greater of CBM and tonnes, minimum 1.</li>
-            <li><strong>Sea FCL and road:</strong> quantity is the number of containers or trucks.</li>
-          </ul>
-          <p>Use it to compare quotes on a like-for-like basis: one carrier's low base rate can carry higher surcharges.</p>
+          <FormulaFlow
+            title="Worked example: 250 kg chargeable by air"
+            terms={[
+              { value: '$1,000', label: 'Base freight', sub: '$4.00 × 250 kg', tone: 'teal' },
+              { value: '$200', label: 'Surcharges', sub: 'Fuel + security, $0.80/kg', tone: 'blue' },
+              { value: '$150', label: 'Flat charges', sub: 'AWB, handling, docs', tone: 'violet' },
+            ]}
+            ops={['+', '+']}
+            result={{ value: '$1,350', label: 'Total', sub: '$5.40 per kg all-in' }}
+            caption="If the base freight comes out below the carrier’s minimum charge, the minimum is used instead."
+          />
+          <ConceptGrid columns={2} items={[
+            { icon: Plane, title: 'Air: chargeable weight', text: 'The greater of actual and volumetric weight (1 CBM = 166.67 kg), rounded up to 0.5 kg.' },
+            { icon: Ship, title: 'Sea LCL: revenue tons', text: 'The greater of CBM and tonnes, minimum 1.' },
+            { icon: Container, title: 'Sea FCL and road', text: 'Quantity is the number of containers or trucks.' },
+            { icon: Scale, title: 'Compare like for like', text: 'Compare the all-in cost per kg or per container. A low base rate can carry high surcharges.' },
+          ]} />
         </>
       }
       faqs={[

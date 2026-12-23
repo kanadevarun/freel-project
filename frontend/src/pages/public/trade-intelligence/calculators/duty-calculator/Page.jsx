@@ -2,6 +2,8 @@ import { useState } from 'react';
 import CalculatorLayout from '../shared/CalculatorLayout';
 import { CalcInputs, NumberField, SelectField, Checkbox, Results, Stat, Breakdown, PanelTitle } from '../shared/CalcUI';
 import { indiaImportDuty, DEFAULT_FREIGHT_PCT, DEFAULT_INSURANCE_PCT, num, fmt, fmtMoney } from '../shared/calc';
+import { Landmark, Percent, Receipt, Wheat, FileQuestion, RefreshCcw } from 'lucide-react';
+import { ConceptGrid, FormulaFlow, StepFlow } from '../../references/shared/Explainers';
 
 const PATH = '/tools/duty-calculator';
 const CURRENCIES = ['USD', 'EUR', 'GBP', 'CNY', 'JPY', 'AED', 'SGD', 'INR'];
@@ -34,18 +36,31 @@ export default function DutyCalculatorPage() {
       path={PATH}
       subtitle="Estimate Indian import duty and IGST on a shipment from its value and the duty rates for its HSN code."
       note={<>This is an estimate. Duty rates change with each Budget and through exemption notifications, and some goods carry anti-dumping or safeguard duty that isn't included here. Check the current rates for your HSN code in the Customs Tariff on the CBIC website or ICEGATE, and confirm with your customs broker before you import.</>}
+      explainerTitle="How Indian import duty is built"
+      explainerSubtitle="Duty is calculated in layers. Each layer is a percentage of the value before it."
       explainer={
         <>
-          <p>Indian customs works out duty in layers, each on the value before it:</p>
-          <ol>
-            <li><strong>Assessable value (AV)</strong>: the CIF value (cost + insurance + freight) converted to rupees at the customs exchange rate.</li>
-            <li><strong>Basic Customs Duty (BCD)</strong>: a percentage of AV, set by the HSN code.</li>
-            <li><strong>Agriculture Infrastructure and Development Cess (AIDC)</strong>: on AV, for some goods only.</li>
-            <li><strong>Social Welfare Surcharge (SWS)</strong>: usually 10% of BCD. Some goods are exempt.</li>
-            <li><strong>IGST</strong>: on AV + BCD + AIDC + SWS, at the GST rate for the goods. A compensation cess applies to a few goods on the same base.</li>
-          </ol>
-          <code className="calc-formula">IGST = (AV + BCD + AIDC + SWS) × IGST rate</code>
-          <p>If you don&apos;t know the actual freight or insurance, customs adds {DEFAULT_FREIGHT_PCT}% of FOB for freight and {DEFAULT_INSURANCE_PCT}% of FOB for insurance.</p>
+          <FormulaFlow
+            title="Worked example: assessable value ₹1,00,000, BCD 10%, IGST 18%"
+            terms={[
+              { value: '₹10,000', label: 'BCD', sub: '10% of AV', tone: 'teal' },
+              { value: '₹1,000', label: 'SWS', sub: '10% of BCD', tone: 'blue' },
+              { value: '₹19,980', label: 'IGST', sub: '18% of ₹1,11,000', tone: 'violet' },
+            ]}
+            ops={['+', '+']}
+            result={{ value: '₹30,980', label: 'Total duty', sub: '31% of the AV' }}
+            caption="IGST is charged on the assessable value plus BCD, AIDC and SWS, so it is a tax on the duties too."
+          />
+          <StepFlow steps={[
+            { icon: Landmark, title: 'Assessable value', text: 'The CIF value (cost + insurance + freight) converted to rupees at the customs exchange rate.' },
+            { icon: Percent, title: 'BCD, AIDC and SWS', text: 'Basic Customs Duty on AV by HSN code, AIDC on some goods, and a Social Welfare Surcharge of usually 10% of BCD.' },
+            { icon: Receipt, title: 'IGST and cess', text: 'IGST at the goods’ GST rate on AV + BCD + AIDC + SWS. A compensation cess applies to a few goods on the same base.' },
+          ]} />
+          <ConceptGrid columns={3} items={[
+            { icon: FileQuestion, title: 'Freight not known?', text: <>Customs adds {DEFAULT_FREIGHT_PCT}% of FOB for freight and {DEFAULT_INSURANCE_PCT}% of FOB for insurance.</> },
+            { icon: Wheat, title: 'AIDC', text: 'The Agriculture Infrastructure and Development Cess applies only to listed goods, often with BCD cut to match.' },
+            { icon: RefreshCcw, title: 'IGST credit', text: 'GST-registered importers can usually claim the IGST paid on import as input tax credit. BCD and SWS are a real cost.' },
+          ]} />
         </>
       }
       faqs={[

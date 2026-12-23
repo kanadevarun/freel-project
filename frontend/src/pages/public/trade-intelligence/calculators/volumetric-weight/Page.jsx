@@ -4,6 +4,8 @@ import CartonLines from '../shared/CartonLines';
 import { newCartonLine } from '../shared/cartonLine';
 import { CalcInputs, Segmented, NumberField, Results, Stat, PanelTitle } from '../shared/CalcUI';
 import { cartonTotals, chargeableWeight, revenueTons, VOLUMETRIC_DIVISORS, fmt, num } from '../shared/calc';
+import { Plane, Truck, Ship, Package } from 'lucide-react';
+import { CompareCards, ConceptGrid, FormulaFlow } from '../../references/shared/Explainers';
 
 const PATH = '/tools/volumetric-weight';
 
@@ -31,16 +33,31 @@ export default function VolumetricWeightPage() {
     <CalculatorLayout
       path={PATH}
       subtitle="Find the chargeable weight of a shipment: the greater of its actual weight and its volumetric (dimensional) weight."
+      explainerSubtitle="Carriers bill light, bulky cargo by the space it takes. They charge whichever is higher: actual or volumetric weight."
       explainer={
         <>
-          <p>Carriers charge light but bulky cargo by the space it takes up. They convert volume into a <strong>volumetric weight</strong> and bill whichever is higher: that or the actual gross weight.</p>
-          <code className="calc-formula">Volumetric kg = (L × W × H in cm) ÷ divisor</code>
-          <ul>
-            <li><strong>Air cargo:</strong> divisor 6,000 (the IATA standard), so 1 CBM = 166.67 kg. Chargeable weight is rounded up to the next 0.5 kg.</li>
-            <li><strong>Express and courier:</strong> usually divisor 5,000, so 1 CBM = 200 kg. Some services use other divisors; check your contract.</li>
-            <li><strong>Sea LCL:</strong> charged per revenue ton, the greater of the volume in CBM and the weight in tonnes (1 CBM ≈ 1,000 kg), minimum 1.</li>
-            <li><strong>Road:</strong> divisors vary by carrier, so use your carrier's figure as a custom divisor.</li>
-          </ul>
+          <FormulaFlow
+            title="Worked example: one 60 × 40 × 50 cm carton by air"
+            terms={[
+              { value: '120,000', label: 'cm³', sub: '60 × 40 × 50', tone: 'teal' },
+              { value: '6,000', label: 'Air divisor', sub: 'IATA standard', tone: 'blue' },
+            ]}
+            ops={['÷']}
+            result={{ value: '20 kg', label: 'Volumetric weight' }}
+          />
+          <CompareCards
+            vs="vs"
+            items={[
+              { kicker: 'On the scale', code: '12 kg', title: 'Actual gross weight', tone: 'teal', rows: [['Measured', 'Weighed with packing'], ['Billed?', 'No, it is lower']] },
+              { kicker: 'Space it takes', code: '20 kg', title: 'Volumetric weight', tone: 'violet', rows: [['Measured', 'L × W × H ÷ 6,000'], ['Billed?', 'Yes: 20 kg is charged']] },
+            ]}
+          />
+          <ConceptGrid columns={2} items={[
+            { icon: Plane, title: 'Air cargo: divisor 6,000', text: '1 CBM counts as 166.67 kg. Chargeable weight is rounded up to the next 0.5 kg.' },
+            { icon: Package, title: 'Express and courier: usually 5,000', text: '1 CBM counts as 200 kg. Some services use other divisors, so check your contract.' },
+            { icon: Ship, title: 'Sea LCL: revenue tons', text: 'The greater of the volume in CBM and the weight in tonnes, with a minimum of 1.' },
+            { icon: Truck, title: 'Road: varies by carrier', text: 'Use your carrier’s figure as a custom divisor in the calculator.' },
+          ]} />
         </>
       }
       faqs={[

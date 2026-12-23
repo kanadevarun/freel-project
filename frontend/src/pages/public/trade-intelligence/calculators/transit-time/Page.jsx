@@ -3,6 +3,8 @@ import CalculatorLayout from '../shared/CalculatorLayout';
 import { CalcInputs, Segmented, SelectField, Field, Results, Stat, PanelTitle } from '../shared/CalcUI';
 import { transitTimeline, fmtDate } from '../shared/calc';
 import { SEA_LANES } from '../shared/seaLanes';
+import { CalendarDays, PartyPopper, PencilLine } from 'lucide-react';
+import { ConceptGrid, FormulaFlow } from '../../references/shared/Explainers';
 
 const PATH = '/tools/transit-time';
 
@@ -72,11 +74,28 @@ export default function TransitTimePage() {
       path={PATH}
       subtitle="Plan a door-to-door timeline from cargo-ready date to delivery, with typical port-to-port days on major sea lanes from India."
       note="Lane times are indicative ranges for regular services from Nhava Sheva. Actual transit depends on the carrier, the service's port rotation, transhipment, weather and congestion. Check the carrier's schedule before you commit a delivery date."
+      explainerTitle="Where the days go"
+      explainerSubtitle="Port-to-port time is only part of the journey. Each stage adds its own shortest and longest time."
       explainer={
         <>
-          <p>Port-to-port time is only part of the journey. Each stage adds days: getting cargo to the port before the vessel cut-off, export clearance, the voyage, import clearance and the last mile.</p>
-          <p>The planner adds the shortest and longest time for each stage to your cargo-ready date, giving an earliest and a latest delivery date. Edit any stage to match your own experience on the lane.</p>
-          <p>Days are calendar days. Port and customs work may pause on weekends and public holidays, so add a buffer around them.</p>
+          <FormulaFlow
+            title="Example: factory near Mumbai to a warehouse near Rotterdam"
+            terms={[
+              { value: '2–4', label: 'To port', sub: 'incl. cut-off', tone: 'teal' },
+              { value: '1–2', label: 'Export', sub: 'customs', tone: 'blue' },
+              { value: '22–28', label: 'Voyage', sub: 'INNSA → NLRTM', tone: 'violet' },
+              { value: '2–4', label: 'Import', sub: 'customs', tone: 'amber' },
+              { value: '1–3', label: 'Last mile', tone: 'rose' },
+            ]}
+            ops={['+', '+', '+', '+']}
+            result={{ value: '28–41', label: 'Days door to door' }}
+            caption="The planner adds each stage to your cargo-ready date to give the earliest and latest delivery dates."
+          />
+          <ConceptGrid columns={3} items={[
+            { icon: CalendarDays, title: 'Calendar days', text: 'All times are calendar days, not working days.' },
+            { icon: PartyPopper, title: 'Holidays and weekends', text: 'Ports and customs may pause around public holidays. Add a buffer near Diwali, Christmas and Chinese New Year.' },
+            { icon: PencilLine, title: 'Make it yours', text: 'Edit any stage to match your own experience on the lane.' },
+          ]} />
         </>
       }
       faqs={[

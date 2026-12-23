@@ -133,3 +133,30 @@
   .ref-concept, .ref-flow-step { transition: none; }
   .ref-concept:hover, .ref-flow-step:hover { transform: none; }
 }
+
+/* ── Formula flow (calculators) ── */
+.ref-formula { margin: 0; padding: 34px 30px; border-radius: 28px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1); }
+.ref-formula-row { display: flex; flex-wrap: wrap; align-items: stretch; justify-content: center; gap: 14px 0; }
+.ref-formula-cell { display: flex; align-items: center; }
+.ref-formula-op { display: grid; place-items: center; width: 46px; color: #64748b; font-size: 2rem; font-weight: 300; }
+.ref-formula-term {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-width: 130px; padding: 18px 20px; border-radius: 20px; text-align: center;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--t1) 22%, transparent), color-mix(in srgb, var(--t1) 8%, transparent));
+  border: 1px solid color-mix(in srgb, var(--t1) 45%, transparent);
+  box-shadow: 0 16px 30px -20px var(--t1);
+  transition: transform 0.2s ease;
+}
+.ref-formula-term:hover { transform: translateY(-4px); }
+.ref-formula-term strong { color: #fff; font-size: 1.7rem; font-weight: 900; letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; }
+.ref-formula-term span { color: var(--t2); font-size: 0.9rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; }
+.ref-formula-term em { color: #94a3b8; font-size: 0.85rem; font-style: normal; }
+.ref-formula-result { background: linear-gradient(135deg, #14b8a6, #2563eb); border-color: transparent; box-shadow: 0 20px 40px -18px rgba(37, 99, 235, 0.9); }
+.ref-formula-result span { color: #ccfbf1; }
+.ref-formula-result em { color: #dbeafe; }
+@media (max-width: 760px) {
+  .ref-formula { padding: 22px 14px; }
+  .ref-formula-op { width: 30px; font-size: 1.5rem; }
+  .ref-formula-term { min-width: 104px; padding: 14px; }
+  .ref-formula-term strong { font-size: 1.3rem; }
+}

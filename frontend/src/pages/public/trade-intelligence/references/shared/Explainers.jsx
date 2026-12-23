@@ -127,3 +127,47 @@ export function StatStrip({ items }) {
 }
 
 StatStrip.propTypes = { items: PropTypes.arrayOf(PropTypes.shape({ value: PropTypes.node, label: PropTypes.string })).isRequired };
+
+/**
+ * A worked formula as coloured tiles joined by operators, e.g.
+ * [0.6 m Length] × [0.4 m Width] = [0.24 m² Area].
+ * terms: [{ value, label, sub, tone }]; ops: operator before each term after the first.
+ */
+export function FormulaFlow({ title, terms, ops, result, caption }) {
+  return (
+    <motion.figure className="ref-formula" {...reveal()}>
+      {title && <figcaption className="ref-anatomy-title">{title}</figcaption>}
+      <div className="ref-formula-row">
+        {terms.map((t, i) => (
+          <div key={`${t.label}-${i}`} className="ref-formula-cell">
+            {i > 0 && <span className="ref-formula-op" aria-hidden="true">{ops[i - 1]}</span>}
+            <div className={`ref-formula-term tone-${tone(t.tone, i)}`}>
+              <strong>{t.value}</strong>
+              <span>{t.label}</span>
+              {t.sub && <em>{t.sub}</em>}
+            </div>
+          </div>
+        ))}
+        {result && (
+          <div className="ref-formula-cell">
+            <span className="ref-formula-op" aria-hidden="true">=</span>
+            <div className="ref-formula-term ref-formula-result">
+              <strong>{result.value}</strong>
+              <span>{result.label}</span>
+              {result.sub && <em>{result.sub}</em>}
+            </div>
+          </div>
+        )}
+      </div>
+      {caption && <p className="ref-anatomy-caption">{caption}</p>}
+    </motion.figure>
+  );
+}
+
+FormulaFlow.propTypes = {
+  title: PropTypes.node,
+  terms: PropTypes.arrayOf(PropTypes.shape({ value: PropTypes.node.isRequired, label: PropTypes.string.isRequired, sub: PropTypes.string, tone: PropTypes.string })).isRequired,
+  ops: PropTypes.arrayOf(PropTypes.string).isRequired,
+  result: PropTypes.shape({ value: PropTypes.node.isRequired, label: PropTypes.string.isRequired, sub: PropTypes.string }),
+  caption: PropTypes.node,
+};

@@ -4,6 +4,8 @@ import CartonLines from '../shared/CartonLines';
 import { newCartonLine } from '../shared/cartonLine';
 import { CalcInputs, Segmented, Results, Stat, Breakdown, PanelTitle } from '../shared/CalcUI';
 import { cartonTotals, suggestContainer, fmt } from '../shared/calc';
+import { Ruler, Repeat, ArrowUpToLine } from 'lucide-react';
+import { ConceptGrid, FormulaFlow, StatStrip } from '../../references/shared/Explainers';
 
 const PATH = '/tools/cbm-calculator';
 
@@ -20,12 +22,32 @@ export default function CbmCalculatorPage() {
     <CalculatorLayout
       path={PATH}
       subtitle="Work out the volume of your shipment in cubic metres (CBM) and cubic feet, carton by carton, and see which container it needs."
+      explainerSubtitle="Volume of one carton, times the number of cartons. Here it is with real numbers."
       explainer={
         <>
-          <p>CBM is length × width × height, in metres, for one carton, multiplied by the number of cartons.</p>
-          <code className="calc-formula">CBM = (L × W × H in metres) × number of cartons</code>
-          <p>Enter dimensions in centimetres, millimetres, inches or feet and the calculator converts them. One cubic metre is about 35.31 cubic feet.</p>
-          <p>Measure the outside of the packed carton, including any bulge, and round up to the next centimetre. Carriers measure the same way.</p>
+          <FormulaFlow
+            title="Worked example: 40 cartons of 60 × 40 × 50 cm"
+            terms={[
+              { value: '0.6 m', label: 'Length', sub: '60 cm', tone: 'teal' },
+              { value: '0.4 m', label: 'Width', sub: '40 cm', tone: 'blue' },
+              { value: '0.5 m', label: 'Height', sub: '50 cm', tone: 'violet' },
+              { value: '40', label: 'Cartons', tone: 'amber' },
+            ]}
+            ops={['×', '×', '×']}
+            result={{ value: '4.8 CBM', label: 'Total volume', sub: '≈ 169.5 ft³' }}
+            caption="Convert every side to metres first: centimetres ÷ 100. One carton here is 0.12 CBM."
+          />
+          <StatStrip items={[
+            { value: '35.31', label: 'Cubic feet in 1 CBM' },
+            { value: '1,000 kg', label: '1 CBM equivalent, sea LCL' },
+            { value: '166.67 kg', label: '1 CBM equivalent, air cargo' },
+            { value: '≈28 CBM', label: 'Practical load, 20′ container' },
+          ]} />
+          <ConceptGrid columns={3} items={[
+            { icon: Ruler, title: 'Measure the outside', text: 'Measure the packed carton, including any bulge or pallet overhang. That is what carriers measure.' },
+            { icon: Repeat, title: 'Any unit works', text: 'Enter centimetres, millimetres, inches or feet. The calculator converts everything to metres for you.' },
+            { icon: ArrowUpToLine, title: 'Round up', text: 'Round each side up to the next centimetre. A few millimetres per carton adds up across a container.' },
+          ]} />
         </>
       }
       faqs={[

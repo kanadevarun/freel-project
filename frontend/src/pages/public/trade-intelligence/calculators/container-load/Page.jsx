@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import CalculatorLayout from '../shared/CalculatorLayout';
 import { CalcInputs, Segmented, NumberField, Checkbox, Results, Stat, PanelTitle } from '../shared/CalcUI';
 import { CONTAINERS, containerVolume, cartonsPerContainer, toMetres, toKg, num, fmt } from '../shared/calc';
+import { LayoutGrid, RotateCw, Scale, Boxes, Wind, ArrowUp } from 'lucide-react';
+import { ConceptGrid, StatStrip, StepFlow } from '../../references/shared/Explainers';
 
 const PATH = '/tools/container-load';
 
@@ -45,11 +47,26 @@ export default function ContainerLoadPage() {
       path={PATH}
       subtitle="See how many cartons of one size fit in a 20ft, 40ft or 40ft High Cube container, and how many containers your order needs."
       note="Container dimensions and payloads are typical figures for standard dry containers. They vary by manufacturer, and road weight limits at origin or destination can be lower than the container's payload."
+      explainerTitle="How the planner fills a container"
+      explainerSubtitle="Three steps run every time you change a number."
       explainer={
         <>
-          <p>The planner stacks your carton in a straight grid along the length, width and height of the container, tries each way of turning the carton, and keeps the arrangement that fits the most. It then checks the total weight against the container's typical payload.</p>
-          <p>Ticking <em>keep cartons upright</em> only lets the carton turn on its base, for goods marked &quot;this way up&quot;.</p>
-          <p>Real loads mix orientations to fill gaps, but also need room for dunnage, lashing and airflow. Treat the result as a ceiling and plan to fill about 85–90% of it.</p>
+          <StepFlow steps={[
+            { icon: LayoutGrid, title: 'Stack in a grid', text: 'Cartons are placed in straight rows along the length, width and height of the container.' },
+            { icon: RotateCw, title: 'Try every turn', text: 'All six ways of turning the carton are tried, and the arrangement that fits the most wins.' },
+            { icon: Scale, title: 'Check the payload', text: 'The total weight is checked against the container’s typical payload, so heavy cargo “weighs out” before it fills up.' },
+          ]} />
+          <StatStrip items={[
+            { value: '6', label: 'Orientations tried' },
+            { value: '2', label: 'With “keep upright” ticked' },
+            { value: '85–90%', label: 'Realistic share of the result' },
+            { value: '3', label: 'Container sizes compared' },
+          ]} />
+          <ConceptGrid columns={3} items={[
+            { icon: ArrowUp, title: 'This way up', text: <>Ticking <em>keep cartons upright</em> only lets a carton turn on its base, for goods marked “this way up”.</> },
+            { icon: Boxes, title: 'Mixed loads do better', text: 'Real loaders mix orientations to fill gaps, so a skilled stuffing can beat the simple grid.' },
+            { icon: Wind, title: 'Leave room', text: 'Dunnage, lashing and airflow take space. Plan to use about 85–90% of the result.' },
+          ]} />
         </>
       }
       faqs={[

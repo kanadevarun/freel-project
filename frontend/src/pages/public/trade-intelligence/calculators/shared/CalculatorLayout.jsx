@@ -8,6 +8,7 @@ import SectionHeader from '../../shared/SectionHeader';
 import { findItemByPath, sectionAnchor, sectionById } from '../../catalog';
 import { HERO_CONTENT } from './heroContent';
 import './calculator.css';
+import '../../references/shared/explainers.css';
 
 const DEFAULT_HERO_IMAGE = '/images/Massive_container_ship_crossing_the_202606052222.webp';
 
@@ -18,7 +19,9 @@ const DEFAULT_HERO_IMAGE = '/images/Massive_container_ship_crossing_the_20260605
  *
  * Children: <CalcInputs> followed by <Results> (from CalcUI).
  */
-export default function CalculatorLayout({ path, subtitle, children, explainer, faqs = [], note, cta }) {
+export default function CalculatorLayout({
+  path, subtitle, children, explainer, explainerTitle = 'The maths behind the numbers', explainerSubtitle, faqs = [], note, cta,
+}) {
   const item = findItemByPath(path);
   const section = sectionById('calculators');
   const hero = HERO_CONTENT[path] || { lead: item?.title, accent: '', facts: [], chips: [], tool: {} };
@@ -107,10 +110,10 @@ export default function CalculatorLayout({ path, subtitle, children, explainer, 
 
       {/* ── How it works ── */}
       {explainer && (
-        <section id="how-it-works" className="calc-section calc-section--learn">
-          <div className="calc-container calc-container--narrow">
-            <SectionHeader icon={BookOpen} pill="How it works" title="The maths behind the numbers" />
-            <div className="calc-explainer">{explainer}</div>
+        <section id="how-it-works" className="calc-section ref-dark">
+          <div className="calc-container">
+            <SectionHeader icon={BookOpen} pill="How it works" title={explainerTitle} subtitle={explainerSubtitle} />
+            <div className="ref-explained">{explainer}</div>
           </div>
         </section>
       )}
@@ -159,6 +162,8 @@ CalculatorLayout.propTypes = {
   subtitle: PropTypes.node,
   children: PropTypes.node.isRequired,
   explainer: PropTypes.node,
+  explainerTitle: PropTypes.string,
+  explainerSubtitle: PropTypes.string,
   faqs: PropTypes.arrayOf(PropTypes.shape({ q: PropTypes.string.isRequired, a: PropTypes.node.isRequired })),
   note: PropTypes.node,
   cta: PropTypes.object,
