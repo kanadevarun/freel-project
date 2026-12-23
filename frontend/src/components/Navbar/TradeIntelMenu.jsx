@@ -1,9 +1,9 @@
 import { Link } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import {
-  Anchor, ArrowRight, ArrowUpRight, BookOpen, Box, Calculator, Clock, Container, Earth,
-  FileText, Globe, Hash, Landmark, Library, Package, Plane, PlaneTakeoff, Receipt,
-  Ruler, Scale, ShieldCheck, Ship, Sparkles, Star, TriangleAlert,
+  Anchor, ArrowRight, BookOpen, Box, Calculator, Clock, Container, Earth, FileText, Globe,
+  Hash, Landmark, Library, Package, Plane, PlaneTakeoff, Receipt, Ruler, Scale, ShieldCheck,
+  Ship, Sparkles, Star, TriangleAlert,
 } from 'lucide-react';
 import { TI_HUB_PATH, isLive, sectionById } from '../../pages/public/trade-intelligence/catalog';
 import './TradeIntelMenu.css';
@@ -17,113 +17,71 @@ const ITEM_ICONS = {
   'dangerous-goods': TriangleAlert, 'trade-profiles': Earth,
 };
 
-// Insights is left out of the menu until its pages ship.
-const MENU_SECTIONS = [
+// Insights stays out of the menu until its pages ship.
+const COLUMNS = [
   { id: 'guides', icon: BookOpen, tone: 'teal' },
   { id: 'calculators', icon: Calculator, tone: 'blue' },
-  { id: 'references', icon: Library, tone: 'violet' },
+  { id: 'references', icon: Library, tone: 'purple' },
 ];
 
 const liveFirst = (items) => [...items].sort((a, b) => Number(isLive(b)) - Number(isLive(a)));
 
-function ColumnHead({ section, icon: Icon }) {
-  const live = section.items.filter(isLive).length;
-  return (
-    <div className="tim-col-head">
-      <span className="tim-col-icon"><Icon size={18} aria-hidden="true" /></span>
-      <span className="tim-col-title">{section.title}</span>
-      <span className="tim-col-count">{live} live</span>
-    </div>
-  );
-}
-
-ColumnHead.propTypes = { section: PropTypes.object.isRequired, icon: PropTypes.elementType.isRequired };
-
-function ListItem({ item }) {
+function MenuItem({ item, tone }) {
   const Icon = ITEM_ICONS[item.id] || BookOpen;
   const live = isLive(item);
   return (
-    <Link to={item.path} className={`tim-item${live ? '' : ' is-soon'}`}>
-      <span className="tim-item-icon"><Icon size={18} aria-hidden="true" /></span>
-      <span className="tim-item-text">
-        <span className="tim-item-title">
-          {item.title}
-          {item.popular && live && <Star className="tim-star" size={13} aria-label="Popular" />}
-          {!live && <span className="tim-tag tim-tag--soon">Soon</span>}
-        </span>
-        <span className="tim-item-desc">{item.desc}</span>
-      </span>
-      {live && <ArrowUpRight className="tim-item-arrow" size={16} aria-hidden="true" />}
+    <Link to={item.path} className={`mm-item ti-item${live ? '' : ' is-soon'}`}>
+      <span className={`mm-item-icon-box ti-icon ${tone}`}><Icon size={16} aria-hidden="true" /></span>
+      <span className="ti-item-title">{item.shortTitle || item.title}</span>
+      {item.popular && live && <Star className="ti-star" size={12} aria-label="Popular" />}
+      {!live && <span className="ti-soon">Soon</span>}
     </Link>
   );
 }
 
-ListItem.propTypes = { item: PropTypes.object.isRequired };
+MenuItem.propTypes = { item: PropTypes.object.isRequired, tone: PropTypes.string.isRequired };
 
 export default function TradeIntelMenu({ open, onNavigate }) {
-  const sections = MENU_SECTIONS.map((s) => ({ ...s, section: sectionById(s.id) }));
-  const [guides, calculators, references] = sections;
+  const columns = COLUMNS.map((c) => ({ ...c, section: sectionById(c.id) }));
 
   return (
-    <div className={`tim${open ? ' is-open' : ''}`} onClick={onNavigate} aria-hidden={!open}>
-      <div className="tim-body">
-        <aside className="tim-feature">
-          <span className="tim-eyebrow"><Sparkles size={14} aria-hidden="true" /> Free for every shipper</span>
-          <h3>Trade Intelligence</h3>
-          <p>Guides, calculators and reference data for Indian exporters and importers.</p>
-          <div className="tim-stats">
-            {sections.map(({ id, section }) => (
-              <div key={id} className="tim-stat">
+    <div className={`mega-menu-panel ti-menu${open ? ' open' : ''}`} onClick={onNavigate} aria-hidden={!open}>
+      <div className="mm-layout">
+        <div className="mm-hero-card trade">
+          <div className="mm-hero-img-bg" style={{ backgroundImage: "url('/images/trade-intelligence/world-trade-map.webp')" }} />
+          <div className="mm-hero-content">
+            <span className="ti-eyebrow"><Sparkles size={12} aria-hidden="true" /> Free for every shipper</span>
+            <h3>Trade Intelligence</h3>
+            <p>Guides, calculators and reference data for Indian exporters and importers.</p>
+            <Link to={TI_HUB_PATH} className="mm-hero-btn">Explore the hub <ArrowRight size={16} /></Link>
+          </div>
+          <div className="mm-hero-stats">
+            {columns.map(({ id, section }) => (
+              <div key={id} className="mm-stat">
                 <strong>{section.items.filter(isLive).length}</strong>
                 <span>{section.title}</span>
               </div>
             ))}
           </div>
-          <Link to={TI_HUB_PATH} className="tim-feature-btn">
-            Explore the hub <ArrowRight size={16} aria-hidden="true" />
-          </Link>
-        </aside>
-
-        <div className={`tim-col tone-${guides.tone}`}>
-          <ColumnHead section={guides.section} icon={guides.icon} />
-          <div className="tim-list">
-            {liveFirst(guides.section.items).map((item) => <ListItem key={item.id} item={item} />)}
-          </div>
         </div>
 
-        <div className={`tim-col tone-${calculators.tone}`}>
-          <ColumnHead section={calculators.section} icon={calculators.icon} />
-          <div className="tim-list">
-            {liveFirst(calculators.section.items).map((item) => <ListItem key={item.id} item={item} />)}
-          </div>
-        </div>
-
-        <div className={`tim-col tone-${references.tone}`}>
-          <ColumnHead section={references.section} icon={references.icon} />
-          <div className="tim-ref-grid">
-            {liveFirst(references.section.items).map((item) => {
-              const Icon = ITEM_ICONS[item.id] || Library;
-              const live = isLive(item);
-              return (
-                <Link key={item.id} to={item.path} className={`tim-ref${live ? '' : ' is-soon'}`}>
-                  <span className="tim-ref-icon"><Icon size={18} aria-hidden="true" /></span>
-                  <span className="tim-ref-title">{item.shortTitle || item.title}</span>
-                  <span className="tim-ref-tag">{live ? item.tag : 'Coming soon'}</span>
-                </Link>
-              );
-            })}
-          </div>
+        <div className="mm-columns">
+          {columns.map(({ id, icon: Icon, tone, section }) => (
+            <div key={id} className="mm-col">
+              <div className="mm-col-header">
+                <Icon size={16} className={`mm-col-icon ti-head-${tone}`} /> {section.title}
+              </div>
+              {liveFirst(section.items).map((item) => <MenuItem key={item.id} item={item} tone={tone} />)}
+            </div>
+          ))}
         </div>
       </div>
 
-      <div className="tim-foot">
-        <span className="tim-foot-text">
-          <span className="tim-foot-dot" aria-hidden="true" />
-          All tools are free to use, no sign-up needed.
-        </span>
-        <Link to={TI_HUB_PATH} className="tim-foot-link">
-          See everything in Trade Intelligence <ArrowRight size={15} aria-hidden="true" />
-        </Link>
+      <div className="mm-bottom-strip ti-strip">
+        <div className="mm-bottom-content">
+          <h4><span className="ti-dot" aria-hidden="true" /> All tools are free, no sign-up needed.</h4>
+        </div>
+        <Link to={TI_HUB_PATH} className="mm-bottom-btn">See everything <ArrowRight size={14} /></Link>
       </div>
     </div>
   );
