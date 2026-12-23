@@ -2,43 +2,39 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Ship,
-  MapPin,
   Search,
   CheckCircle2,
   Clock,
   AlertTriangle,
-  AlertCircle,
-  ArrowRight,
   ExternalLink,
   RotateCw,
   Plus,
   Star,
   Filter,
-  ChevronDown,
-  Check,
   Eye,
   FileText,
   Activity,
   ShieldCheck,
   Navigation,
   Anchor,
-  Layers,
   X,
-  Calendar,
   MoreVertical,
   Radio,
   Compass,
   ArrowUpRight,
   TrendingUp,
-  BarChart3,
   Sparkles,
 } from 'lucide-react';
-import api from '../../../services/api';
 import { shipmentService } from '../../../services/shipmentService';
 import CustomDropdown from '../Shipments/CustomDropdown';
 import TrackingAnalyticsWorkspace from './TrackingAnalyticsWorkspace';
 import SchedulesPage from '../Schedules/SchedulesPage';
 import JitEventsPage from '../Schedules/JitEventsPage';
+import {
+  HEALTH_CARDS, STATUS_OPTIONS, arrivalDate, arrivalNote, carrierOptions, departureDate, departureNote,
+  healthOf, matchesTracking, sourceLabel, statusSentence, trackingCounts, transitDays,
+} from './trackingModel';
+import { progressFor, statusLabel } from '../Shipments/shipmentListModel';
 import './TrackingPage.css';
 
 // ─── Port Directory ─────────────────────────────────────────────────────────
@@ -182,9 +178,8 @@ export default function TrackingPage() {
   // Filters & Search State
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [trackingStateFilter, setTrackingStateFilter] = useState('ALL');
+  const [healthFilter, setHealthFilter] = useState('ALL');
   const [carrierFilter, setCarrierFilter] = useState('ALL');
-  const [dateRangeFilter, setDateRangeFilter] = useState('ALL');
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'milestones' | 'events' | 'exceptions' | 'documents'
   const [workspaceView, setWorkspaceView] = useState(() => {
     const tab = searchParams.get('view') || searchParams.get('tab');
@@ -295,128 +290,40 @@ export default function TrackingPage() {
   };
 
   // ─── Filtered Shipments ───────────────────────────────────────────────────
-  const filteredShipments = useMemo(() => {
-    return shipments.filter((s) => {
-      // 1. Search Query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const matchRef = `sh-${s.id}`.includes(q) || String(s.id).includes(q);
-        const matchBk = s.booking_number && s.booking_number.toLowerCase().includes(q);
-        const matchCust = s.customer_name && s.customer_name.toLowerCase().includes(q);
-        const matchScac = s.carrier_scac && s.carrier_scac.toLowerCase().includes(q);
-        const matchVessel = s.vessel_name && s.vessel_name.toLowerCase().includes(q);
-        const matchVoy = s.voyage_number && s.voyage_number.toLowerCase().includes(q);
-        const matchOrigin = s.origin_port && s.origin_port.toLowerCase().includes(q);
-        const matchDest = s.destination_port && s.destination_port.toLowerCase().includes(q);
-        if (!matchRef && !matchBk && !matchCust && !matchScac && !matchVessel && !matchVoy && !matchOrigin && !matchDest) {
-          return false;
-        }
-      }
+  const filteredShipments = useMemo(
+    () => shipments.filter((s) => matchesTracking(s, {
+      search: searchQuery, status: statusFilter, health: healthFilter, carrier: carrierFilter,
+    })),
+    [shipments, searchQuery, statusFilter, healthFilter, carrierFilter],
+  );
 
-      // 2. Status Filter
-      if (statusFilter !== 'ALL' && s.status !== statusFilter) {
-        return false;
-      }
-
-      // 3. Tracking State Filter
-      if (trackingStateFilter !== 'ALL') {
-        const state = s.tracking_state || (s.status === 'DELIVERED' ? 'COMPLETED' : s.status === 'EXCEPTION' ? 'EXCEPTION' : 'ON_TRACK');
-        if (state !== trackingStateFilter) {
-          return false;
-        }
-      }
-
-      // 4. Carrier Filter
-      if (carrierFilter !== 'ALL' && s.carrier_scac !== carrierFilter) {
-        return false;
-      }
-
-      return true;
-    });
-  }, [shipments, searchQuery, statusFilter, trackingStateFilter, carrierFilter]);
-
-  // ─── Live Computed KPIs ───────────────────────────────────────────────────
-  const kpis = useMemo(() => {
-    const total = shipments.length;
-    let onTrack = 0;
-    let atRisk = 0;
-    let delayed = 0;
-    let activeExceptions = 0;
-    let completed = 0;
-
-    shipments.forEach((s) => {
-      const state = s.tracking_state || (s.status === 'DELIVERED' ? 'COMPLETED' : s.status === 'EXCEPTION' ? 'EXCEPTION' : 'ON_TRACK');
-      if (state === 'ON_TRACK') onTrack++;
-      if (state === 'AT_RISK') atRisk++;
-      if (state === 'DELAYED' || state === 'EXCEPTION') delayed++;
-      if (state === 'COMPLETED' || s.status === 'DELIVERED') completed++;
-      if (s.active_exceptions_count > 0 || s.status === 'EXCEPTION') activeExceptions++;
-    });
-
-    return { total, onTrack, atRisk, delayed, activeExceptions, completed };
-  }, [shipments]);
+  // One state per shipment, so the cards add up to the total.
+  const counts = useMemo(() => trackingCounts(shipments), [shipments]);
+  const carrierChoices = useMemo(() => carrierOptions(shipments), [shipments]);
+  const hasFilters = statusFilter !== 'ALL' || healthFilter !== 'ALL' || carrierFilter !== 'ALL' || Boolean(searchQuery);
+  const clearFilters = () => {
+    setStatusFilter('ALL');
+    setHealthFilter('ALL');
+    setCarrierFilter('ALL');
+    setSearchQuery('');
+    setCurrentPage(1);
+  };
 
   // Selected item references
   const selectedShipment = selectedDetail?.shipment || shipments.find((s) => s.id === selectedShipmentId) || null;
   const trackingSummary = selectedDetail?.tracking_summary || null;
   const milestones = selectedDetail?.milestones || [];
   const exceptions = selectedDetail?.exceptions || [];
-  const documents = selectedDetail?.documents || [];
 
-  const selectedOrigin = parsePort(selectedShipment?.origin_port || 'INNSA');
-  const selectedDest = parsePort(selectedShipment?.destination_port || 'NLRTM');
+  const selectedOrigin = parsePort(selectedShipment?.origin_port);
+  const selectedDest = parsePort(selectedShipment?.destination_port);
 
-  const progressPct =
-    trackingSummary?.progress_percentage ??
-    selectedShipment?.progress_percentage ??
-    (() => {
-      switch (selectedShipment?.status) {
-        case 'BOOKED':
-          return 30;
-        case 'DEPARTED':
-          return 50;
-        case 'IN_TRANSIT':
-          return 70;
-        case 'ARRIVED':
-          return 90;
-        case 'DELIVERED':
-          return 100;
-        default:
-          return 60;
-      }
-    })();
-
-  const trackingState =
-    trackingSummary?.tracking_state ||
-    selectedShipment?.tracking_state ||
-    (selectedShipment?.status === 'DELIVERED'
-      ? 'COMPLETED'
-      : selectedShipment?.status === 'EXCEPTION'
-        ? 'EXCEPTION'
-        : 'ON_TRACK');
-
-  // Robust Date Resolution
-  const displayEtd =
-    trackingSummary?.actual_etd ||
-    trackingSummary?.planned_etd ||
-    selectedShipment?.actual_departure ||
-    selectedShipment?.planned_etd ||
-    selectedShipment?.etd ||
-    selectedShipment?.estimated_departure ||
-    milestones.find((m) => m.milestone_code === 'DEPARTURE' || m.milestone_code === 'VESSEL_DEPARTURE')?.actual_date ||
-    milestones.find((m) => m.milestone_code === 'DEPARTURE' || m.milestone_code === 'VESSEL_DEPARTURE')?.planned_date ||
-    '2026-08-22';
-
-  const displayEta =
-    trackingSummary?.actual_arrival ||
-    trackingSummary?.planned_eta ||
-    selectedShipment?.actual_arrival ||
-    selectedShipment?.planned_eta ||
-    selectedShipment?.eta ||
-    selectedShipment?.estimated_arrival ||
-    milestones.find((m) => m.milestone_code === 'ARRIVAL' || m.milestone_code === 'VESSEL_ARRIVAL' || m.milestone_code === 'DISCHARGE')?.actual_date ||
-    milestones.find((m) => m.milestone_code === 'ARRIVAL' || m.milestone_code === 'VESSEL_ARRIVAL' || m.milestone_code === 'DISCHARGE')?.planned_date ||
-    '2026-08-28';
+  const progressPct = trackingSummary?.progress_percentage ?? progressFor(selectedShipment);
+  const selectedHealth = selectedShipment ? healthOf(selectedShipment) : null;
+  const displayEtd = trackingSummary?.actual_etd || trackingSummary?.planned_etd || departureDate(selectedShipment);
+  const displayEta = trackingSummary?.actual_arrival || trackingSummary?.planned_eta || arrivalDate(selectedShipment);
+  const selectedTransit = selectedShipment ? transitDays({ ...selectedShipment, etd: displayEtd, eta: displayEta }) : null;
+  const selectedSource = sourceLabel(selectedDetail?.tracking_summary?.provider_metadata || selectedDetail?.provider_metadata);
 
   // Pagination Slice
   const paginatedShipments = useMemo(() => {
@@ -456,9 +363,9 @@ export default function TrackingPage() {
       {/* ── Top Header ──────────────────────────────────────────────────────── */}
       <div className="trk-header-row">
         <div>
-          <h1 className="trk-header-title">Tracking & Live Fleet Intelligence</h1>
+          <h1 className="trk-header-title">Tracking</h1>
           <p className="trk-header-sub">
-            Real-time visibility into your shipments, carrier milestones, and global container movements.
+            Where each shipment is, whether it is on time, and what needs your attention.
           </p>
         </div>
         <div className="trk-header-actions">
@@ -468,25 +375,25 @@ export default function TrackingPage() {
               className={`trk-view-btn ${workspaceView === 'fleet' ? 'active' : ''}`}
               onClick={() => setWorkspaceView('fleet')}
             >
-              <Radio size={13} /> Fleet Monitor
+              <Radio size={13} /> Shipments
             </button>
             <button
               className={`trk-view-btn ${workspaceView === 'analytics' ? 'active' : ''}`}
               onClick={() => setWorkspaceView('analytics')}
             >
-              <TrendingUp size={13} /> Performance & Analytics
+              <TrendingUp size={13} /> Carrier performance
             </button>
             <button
               className={`trk-view-btn ${workspaceView === 'schedules' ? 'active' : ''}`}
               onClick={() => setWorkspaceView('schedules')}
             >
-              <Compass size={13} /> Carrier Schedules & Routes
+              <Compass size={13} /> Sailing schedules
             </button>
             <button
               className={`trk-view-btn ${workspaceView === 'jit' ? 'active' : ''}`}
               onClick={() => setWorkspaceView('jit')}
             >
-              <Clock size={13} /> Port Calls & JIT Events
+              <Clock size={13} /> Port arrivals
             </button>
           </div>
 
@@ -504,13 +411,13 @@ export default function TrackingPage() {
                 className={`trk-btn-secondary ${justRefreshed ? 'trk-btn-refreshed' : ''}`}
                 onClick={() => loadShipments(true)}
                 disabled={refreshing}
-                title="Refresh real-time tracking telemetry"
+                title="Load the latest tracking"
               >
                 <RotateCw size={13} className={refreshing ? 'trk-spin' : ''} />
                 <span>{refreshing ? 'Refreshing...' : justRefreshed ? '✓ Updated' : 'Refresh'}</span>
               </button>
               <button className="trk-btn-primary" onClick={() => setShowAddTrackModal(true)}>
-                <Plus size={14} /> Add / Track Shipment
+                <Plus size={14} /> Find a shipment
               </button>
             </>
           )}
@@ -529,145 +436,38 @@ export default function TrackingPage() {
         </div>
       ) : (
         <>
-          {/* ── KPI Summary Cards (6 Cards) ─────────────────────────────────────── */}
-          <div className="trk-kpi-grid">
-            <button
-              className={`trk-kpi-card ${trackingStateFilter === 'ALL' && statusFilter === 'ALL' ? 'active' : ''}`}
-              onClick={() => {
-                setTrackingStateFilter('ALL');
-                setStatusFilter('ALL');
-              }}
-            >
-              <div className="trk-kpi-top">
-                <span className="trk-kpi-label">TOTAL TRACKED</span>
-                <div className="trk-kpi-icon-wrap icon-blue">
-                  <Compass size={14} />
-                </div>
-              </div>
-              <div className="trk-kpi-val-row">
-                <span className="trk-kpi-val">{kpis.total}</span>
-                <span className="trk-kpi-sub">{kpis.total === 1 ? 'Active shipment' : 'Active shipments'}</span>
-              </div>
-              <div className="trk-kpi-footer">
-                <span className={kpis.total > 0 ? 'trk-trend-up' : 'trk-trend-neutral'}>
-                  {kpis.total > 0 ? '● Real-time telemetry' : 'No shipments tracked'}
-                </span>
-              </div>
-            </button>
-
-            <button
-              className={`trk-kpi-card ${trackingStateFilter === 'ON_TRACK' ? 'active' : ''}`}
-              onClick={() => setTrackingStateFilter(trackingStateFilter === 'ON_TRACK' ? 'ALL' : 'ON_TRACK')}
-            >
-              <div className="trk-kpi-top">
-                <span className="trk-kpi-label">ON TRACK</span>
-                <div className="trk-kpi-icon-wrap icon-green">
-                  <CheckCircle2 size={14} />
-                </div>
-              </div>
-              <div className="trk-kpi-val-row">
-                <span className="trk-kpi-val">{kpis.onTrack}</span>
-                <span className="trk-kpi-sub">
-                  {kpis.total > 0 ? `${Math.round((kpis.onTrack / kpis.total) * 100)}% of total` : '0% of total'}
-                </span>
-              </div>
-              <div className="trk-kpi-footer">
-                <span className={kpis.onTrack > 0 ? 'trk-trend-up' : 'trk-trend-neutral'}>
-                  {kpis.onTrack > 0 ? '✓ Normal progression' : '0 on-track loads'}
-                </span>
-              </div>
-            </button>
-
-            <button
-              className={`trk-kpi-card ${trackingStateFilter === 'AT_RISK' ? 'active' : ''}`}
-              onClick={() => setTrackingStateFilter(trackingStateFilter === 'AT_RISK' ? 'ALL' : 'AT_RISK')}
-            >
-              <div className="trk-kpi-top">
-                <span className="trk-kpi-label">AT RISK</span>
-                <div className="trk-kpi-icon-wrap icon-yellow">
-                  <Clock size={14} />
-                </div>
-              </div>
-              <div className="trk-kpi-val-row">
-                <span className="trk-kpi-val">{kpis.atRisk}</span>
-                <span className="trk-kpi-sub">
-                  {kpis.total > 0 ? `${Math.round((kpis.atRisk / kpis.total) * 100)}% of total` : '0% of total'}
-                </span>
-              </div>
-              <div className="trk-kpi-footer">
-                <span className={kpis.atRisk > 0 ? 'trk-trend-neutral' : 'trk-trend-up'}>
-                  {kpis.atRisk > 0 ? '⚠️ Requires monitoring' : '0 loads at risk'}
-                </span>
-              </div>
-            </button>
-
-            <button
-              className={`trk-kpi-card ${trackingStateFilter === 'DELAYED' ? 'active' : ''}`}
-              onClick={() => setTrackingStateFilter(trackingStateFilter === 'DELAYED' ? 'ALL' : 'DELAYED')}
-            >
-              <div className="trk-kpi-top">
-                <span className="trk-kpi-label">DELAYED</span>
-                <div className="trk-kpi-icon-wrap icon-red">
-                  <AlertCircle size={14} />
-                </div>
-              </div>
-              <div className="trk-kpi-val-row">
-                <span className="trk-kpi-val">{kpis.delayed}</span>
-                <span className="trk-kpi-sub">
-                  {kpis.total > 0 ? `${Math.round((kpis.delayed / kpis.total) * 100)}% of total` : '0% of total'}
-                </span>
-              </div>
-              <div className="trk-kpi-footer">
-                <span className={kpis.delayed > 0 ? 'trk-trend-down' : 'trk-trend-up'}>
-                  {kpis.delayed > 0 ? '🚨 ETA breached' : '0 delayed loads'}
-                </span>
-              </div>
-            </button>
-
-            <button
-              className={`trk-kpi-card ${statusFilter === 'EXCEPTION' ? 'active' : ''}`}
-              onClick={() => setStatusFilter(statusFilter === 'EXCEPTION' ? 'ALL' : 'EXCEPTION')}
-            >
-              <div className="trk-kpi-top">
-                <span className="trk-kpi-label">ACTIVE EXCEPTIONS</span>
-                <div className="trk-kpi-icon-wrap icon-purple">
-                  <AlertTriangle size={14} />
-                </div>
-              </div>
-              <div className="trk-kpi-val-row">
-                <span className="trk-kpi-val">{kpis.activeExceptions}</span>
-                <span className="trk-kpi-sub">Shipment holds</span>
-              </div>
-              <div className="trk-kpi-footer">
-                <span className={kpis.activeExceptions > 0 ? 'trk-trend-down' : 'trk-trend-up'}>
-                  {kpis.activeExceptions > 0 ? '⚡ Action required' : '0 active holds'}
-                </span>
-              </div>
-            </button>
-
-            <button
-              className={`trk-kpi-card ${trackingStateFilter === 'COMPLETED' || statusFilter === 'DELIVERED' ? 'active' : ''}`}
-              onClick={() => {
-                setTrackingStateFilter('COMPLETED');
-                setStatusFilter('DELIVERED');
-              }}
-            >
-              <div className="trk-kpi-top">
-                <span className="trk-kpi-label">COMPLETED</span>
-                <div className="trk-kpi-icon-wrap icon-cyan">
-                  <ShieldCheck size={14} />
-                </div>
-              </div>
-              <div className="trk-kpi-val-row">
-                <span className="trk-kpi-val">{kpis.completed}</span>
-                <span className="trk-kpi-sub">Delivered</span>
-              </div>
-              <div className="trk-kpi-footer">
-                <span className={kpis.completed > 0 ? 'trk-trend-up' : 'trk-trend-neutral'}>
-                  {kpis.completed > 0 ? '✓ Successfully closed' : '0 delivered'}
-                </span>
-              </div>
-            </button>
+          {/* ── Cards: one state per shipment, click to filter ── */}
+          <div className="trk-kpi-grid trk-kpi-grid-5">
+            {HEALTH_CARDS.map((card) => {
+              const n = counts[card.key] ?? 0;
+              const active = healthFilter === card.key && statusFilter === 'ALL';
+              return (
+                <button
+                  key={card.key}
+                  type="button"
+                  className={`trk-kpi-card trk-kpi-${card.key} ${active ? 'active' : ''}`}
+                  aria-pressed={active}
+                  onClick={() => {
+                    setStatusFilter('ALL');
+                    setHealthFilter(card.key === 'ALL' || healthFilter === card.key ? 'ALL' : card.key);
+                    setCurrentPage(1);
+                  }}
+                >
+                  <div className="trk-kpi-top">
+                    <span className="trk-kpi-label">{card.label}</span>
+                  </div>
+                  <div className="trk-kpi-val-row">
+                    <span className="trk-kpi-val">{n}</span>
+                    {card.key !== 'ALL' && counts.ALL > 0 && (
+                      <span className="trk-kpi-sub">{Math.round((n / counts.ALL) * 100)}%</span>
+                    )}
+                  </div>
+                  <div className="trk-kpi-footer">
+                    <span className="trk-trend-neutral">{card.hint}</span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
 
       {/* ── Search & Filter Controls ────────────────────────────────────────── */}
@@ -677,7 +477,7 @@ export default function TrackingPage() {
           <input
             type="text"
             className="trk-search-input"
-            placeholder="Search by shipment, booking, container, vessel, carrier..."
+            placeholder="Search shipment, booking, customer, container, vessel or port…"
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
@@ -699,32 +499,18 @@ export default function TrackingPage() {
               setStatusFilter(val);
               setCurrentPage(1);
             }}
-            options={[
-              { value: 'ALL', label: 'All Statuses' },
-              { value: 'BOOKED', label: 'Booked' },
-              { value: 'DEPARTED', label: 'Departed' },
-              { value: 'IN_TRANSIT', label: 'In Transit' },
-              { value: 'ARRIVED', label: 'Arrived' },
-              { value: 'DELIVERED', label: 'Delivered' },
-              { value: 'EXCEPTION', label: 'Exception' },
-            ]}
+            options={STATUS_OPTIONS}
             size="small"
           />
 
           <CustomDropdown
-            label="Tracking Health"
-            value={trackingStateFilter}
+            label="Health"
+            value={healthFilter}
             onChange={(val) => {
-              setTrackingStateFilter(val);
+              setHealthFilter(val);
               setCurrentPage(1);
             }}
-            options={[
-              { value: 'ALL', label: 'All States' },
-              { value: 'ON_TRACK', label: 'On Track' },
-              { value: 'AT_RISK', label: 'At Risk' },
-              { value: 'DELAYED', label: 'Delayed' },
-              { value: 'COMPLETED', label: 'Completed' },
-            ]}
+            options={HEALTH_CARDS.map((c) => ({ value: c.key, label: c.key === 'ALL' ? 'Any health' : c.label }))}
             size="small"
           />
 
@@ -735,26 +521,7 @@ export default function TrackingPage() {
               setCarrierFilter(val);
               setCurrentPage(1);
             }}
-            options={[
-              { value: 'ALL', label: 'All Carriers' },
-              { value: 'MAEU', label: 'MAEU (Maersk)' },
-              { value: 'COSCO', label: 'COSCO' },
-              { value: 'MSC', label: 'MSC' },
-              { value: 'HMM', label: 'HMM' },
-              { value: 'CMA-CGM', label: 'CMA CGM' },
-            ]}
-            size="small"
-          />
-
-          <CustomDropdown
-            label="Date Range"
-            value={dateRangeFilter}
-            onChange={setDateRangeFilter}
-            options={[
-              { value: 'ALL', label: 'All Time' },
-              { value: 'THIS_WEEK', label: 'Aug 9 - Aug 15, 2026' },
-              { value: 'THIS_MONTH', label: 'August 2026' },
-            ]}
+            options={carrierChoices}
             size="small"
           />
         </div>
@@ -839,18 +606,10 @@ export default function TrackingPage() {
           {/* Left Column: Tracked Shipments List Table */}
           <div className="trk-table-card">
             <div className="trk-table-header-row">
-              <h3 className="trk-table-title">Tracked Shipments ({filteredShipments.length})</h3>
+              <h3 className="trk-table-title">Shipments ({filteredShipments.length})</h3>
               <div className="trk-table-actions">
-                {(statusFilter !== 'ALL' || trackingStateFilter !== 'ALL' || carrierFilter !== 'ALL' || searchQuery) && (
-                  <button
-                    className="trk-btn-clear-filter"
-                    onClick={() => {
-                      setStatusFilter('ALL');
-                      setTrackingStateFilter('ALL');
-                      setCarrierFilter('ALL');
-                      setSearchQuery('');
-                    }}
-                  >
+                {hasFilters && (
+                  <button className="trk-btn-clear-filter" onClick={clearFilters}>
                     <Filter size={12} /> Clear Filters
                   </button>
                 )}
@@ -889,19 +648,10 @@ export default function TrackingPage() {
                       <td colSpan={10}>
                         <div className="trk-empty-box">
                           <Ship size={28} className="trk-empty-icon" />
-                          <h4>No shipments match criteria</h4>
-                          <p>Try clearing filters or search queries to view tracked shipments.</p>
-                          <button
-                            className="trk-btn-secondary"
-                            style={{ marginTop: 8 }}
-                            onClick={() => {
-                              setStatusFilter('ALL');
-                              setTrackingStateFilter('ALL');
-                              setCarrierFilter('ALL');
-                              setSearchQuery('');
-                            }}
-                          >
-                            Reset Filters
+                          <h4>No shipments match</h4>
+                          <p>Try another search, or clear the filters.</p>
+                          <button className="trk-btn-secondary" style={{ marginTop: 8 }} onClick={clearFilters}>
+                            Show all shipments
                           </button>
                         </div>
                       </td>
@@ -910,29 +660,13 @@ export default function TrackingPage() {
                     paginatedShipments.map((s) => {
                       const isSelected = selectedShipmentId === s.id;
                       const isStarred = starredIds.includes(s.id);
-                      const origin = parsePort(s.origin_port || 'INNSA');
-                      const dest = parsePort(s.destination_port || 'NLRTM');
-                      const itemProgress =
-                        s.progress_percentage ??
-                        (() => {
-                          switch (s.status) {
-                            case 'BOOKED':
-                              return 30;
-                            case 'DEPARTED':
-                              return 50;
-                            case 'IN_TRANSIT':
-                              return 70;
-                            case 'ARRIVED':
-                              return 90;
-                            case 'DELIVERED':
-                              return 100;
-                            default:
-                              return 60;
-                          }
-                        })();
-                      const itemState =
-                        s.tracking_state ||
-                        (s.status === 'DELIVERED' ? 'COMPLETED' : s.status === 'EXCEPTION' ? 'EXCEPTION' : 'ON_TRACK');
+                      const origin = parsePort(s.origin_port);
+                      const dest = parsePort(s.destination_port);
+                      const itemProgress = progressFor(s);
+                      const health = healthOf(s);
+                      const itemState = health.key.toUpperCase();
+                      const depNote = departureNote(s);
+                      const arrNote = arrivalNote(s);
 
                       return (
                         <tr
@@ -993,7 +727,7 @@ export default function TrackingPage() {
                               <div className="trk-prog-pct-row">
                                 <span className="trk-prog-pct">{itemProgress}%</span>
                                 <span className="trk-prog-sub">
-                                  {itemProgress >= 100 ? 'Delivered' : itemProgress >= 90 ? 'Arrived' : 'In Transit'}
+                                  {statusLabel(s.status)}
                                 </span>
                               </div>
                               <div className="trk-prog-track">
@@ -1016,26 +750,26 @@ export default function TrackingPage() {
                           {/* 6. ETD */}
                           <td>
                             <div className="trk-cell-date">
-                              <span className="trk-date-val">{formatDateOnly(s.actual_departure || s.planned_etd || s.etd || '2026-08-22')}</span>
-                              <span className="trk-date-sub actual">✓ Actual</span>
+                              <span className="trk-date-val">{departureDate(s) ? formatDateOnly(departureDate(s)) : 'Not set'}</span>
+                              {depNote && <span className={`trk-date-sub ${depNote === 'Departed' ? 'actual' : ''}`}>{depNote}</span>}
                             </div>
                           </td>
 
                           {/* 7. ETA */}
                           <td>
                             <div className="trk-cell-date">
-                              <span className="trk-date-val">{formatDateOnly(s.actual_arrival || s.planned_eta || s.eta || '2026-08-28')}</span>
-                              <span className={`trk-date-sub ${itemState === 'DELAYED' ? 'delayed' : 'ontime'}`}>
-                                {itemState === 'DELAYED' ? '+3 days' : '+0.1d late'}
-                              </span>
+                              <span className="trk-date-val">{arrivalDate(s) ? formatDateOnly(arrivalDate(s)) : 'Not set'}</span>
+                              {arrNote && (
+                                <span className={`trk-date-sub ${/late/.test(arrNote) ? 'delayed' : 'ontime'}`}>{arrNote}</span>
+                              )}
                             </div>
                           </td>
 
                           {/* 8. Health Pill */}
                           <td>
                             <div className="trk-cell-health-wrap">
-                              <span className={`trk-health-pill trk-health-${itemState.toLowerCase()}`}>
-                                {itemState.replace('_', ' ')}
+                              <span className={`trk-health-pill trk-health-${health.key}`}>
+                                {health.label}
                               </span>
                             </div>
                           </td>
@@ -1131,13 +865,13 @@ export default function TrackingPage() {
                   <div>
                     <span className="trk-dh-label">SELECTED SHIPMENT</span>
                     <div className="trk-dh-title-row">
-                      <h2 className="trk-dh-title">SH-{selectedShipment.id}</h2>
-                      <span className={`trk-health-pill trk-health-${trackingState.toLowerCase()}`}>
-                        {trackingState.replace('_', ' ')}
-                      </span>
+                      <h2 className="trk-dh-title">{selectedShipment.shipment_number || `SH-${selectedShipment.id}`}</h2>
+                      {selectedHealth && (
+                        <span className={`trk-health-pill trk-health-${selectedHealth.key}`}>{selectedHealth.label}</span>
+                      )}
                     </div>
                     <div className="trk-dh-sub">
-                      Booking: <strong>{selectedShipment.booking_number || `BK-QA-${selectedShipment.id}78784`}</strong>
+                      Booking: <strong>{selectedShipment.booking_number || 'Not set'}</strong>
                     </div>
                     <div className="trk-dh-meta-line">
                       <span>{selectedShipment.carrier_scac || 'MAEU'}</span>
@@ -1196,11 +930,11 @@ export default function TrackingPage() {
                     <div className="trk-route-viz-header">
                       <div className="trk-rv-port left">
                         <span className="trk-rv-code">{selectedOrigin.code}</span>
-                        <span className="trk-rv-name">{selectedOrigin.name || 'Nhava Sheva, India'}</span>
+                        <span className="trk-rv-name">{selectedOrigin.name ? `${selectedOrigin.name}, ${selectedOrigin.country}` : ''}</span>
                       </div>
                       <div className="trk-rv-port right">
                         <span className="trk-rv-code">{selectedDest.code}</span>
-                        <span className="trk-rv-name">{selectedDest.name || 'Rotterdam, Netherlands'}</span>
+                        <span className="trk-rv-name">{selectedDest.name ? `${selectedDest.name}, ${selectedDest.country}` : ''}</span>
                       </div>
                     </div>
 
@@ -1218,18 +952,28 @@ export default function TrackingPage() {
                     <div className="trk-rv-dates-grid">
                       <div className="trk-rv-date-unit">
                         <span className="trk-rv-date-lbl">ETD</span>
-                        <span className="trk-rv-date-val">{formatDateOnly(displayEtd)}</span>
-                        <span className="trk-rv-date-tag actual">Actual</span>
+                        <span className="trk-rv-date-val">{displayEtd ? formatDateOnly(displayEtd) : 'Not set'}</span>
+                        {departureNote(selectedShipment) && (
+                          <span className="trk-rv-date-tag actual">{departureNote(selectedShipment)}</span>
+                        )}
                       </div>
                       <div className="trk-rv-date-unit center">
                         <span className="trk-rv-date-lbl">ETA</span>
-                        <span className="trk-rv-date-val">{formatDateOnly(displayEta)}</span>
-                        <span className="trk-rv-date-tag late">+0.1 day</span>
+                        <span className="trk-rv-date-val">{displayEta ? formatDateOnly(displayEta) : 'Not set'}</span>
+                        {arrivalNote(selectedShipment) && (
+                          <span className={`trk-rv-date-tag ${/late/.test(arrivalNote(selectedShipment)) ? 'late' : 'actual'}`}>
+                            {arrivalNote(selectedShipment)}
+                          </span>
+                        )}
                       </div>
                       <div className="trk-rv-date-unit right">
-                        <span className="trk-rv-date-lbl">Transit Time</span>
-                        <span className="trk-rv-date-val">6 days</span>
-                        <span className="trk-rv-date-tag ocean">Direct Ocean</span>
+                        <span className="trk-rv-date-lbl">Transit time</span>
+                        <span className="trk-rv-date-val">
+                          {selectedTransit === null ? 'Not set' : `${selectedTransit} day${selectedTransit === 1 ? '' : 's'}`}
+                        </span>
+                        {selectedShipment.transport_mode && (
+                          <span className="trk-rv-date-tag ocean">{statusLabel(selectedShipment.transport_mode)}</span>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -1252,28 +996,25 @@ export default function TrackingPage() {
                         <span className="trk-pc-item-lbl">Current Status</span>
                         <div className="trk-pc-item-val">
                           <span className="trk-live-dot" />
-                          <strong>
-                            {progressPct >= 100
-                              ? 'Delivered'
-                              : progressPct >= 90
-                                ? 'Arrived at POD'
-                                : 'In Transit'}
-                          </strong>
+                          <strong>{statusLabel(selectedShipment.status)}</strong>
                         </div>
-                        <span className="trk-pc-sub-desc">
-                          {progressPct >= 100
-                            ? 'Cargo handed over to consignee'
-                            : 'Vessel arrived at destination port of discharge'}
-                        </span>
+                        <span className="trk-pc-sub-desc">{statusSentence(selectedShipment.status)}</span>
+                        {selectedHealth && selectedHealth.key !== 'on_track' && selectedHealth.key !== 'completed' && (
+                          <span className={`trk-health-pill trk-health-${selectedHealth.key}`} style={{ marginTop: 6 }}>
+                            {selectedHealth.label}
+                          </span>
+                        )}
                       </div>
 
-                      <div className="trk-pc-status-item" style={{ marginTop: 10 }}>
-                        <span className="trk-pc-item-lbl">Telemetry Source</span>
-                        <div className="trk-pc-loc-val">
-                          <span className="trk-compact-source-badge">◐ DEMO SIMULATION</span>
+                      {selectedSource && (
+                        <div className="trk-pc-status-item" style={{ marginTop: 10 }}>
+                          <span className="trk-pc-item-lbl">Tracking source</span>
+                          <div className="trk-pc-loc-val">
+                            <span className={`trk-compact-source-badge trk-source-${selectedSource.tone}`}>{selectedSource.text}</span>
+                          </div>
+                          {selectedSource.detail && <span className="trk-pc-sub-desc">{selectedSource.detail}</span>}
                         </div>
-                        <span className="trk-pc-sub-desc">Simulated AIS Corridor (Development Mode)</span>
-                      </div>
+                      )}
                     </div>
                   </div>
 
@@ -1481,7 +1222,7 @@ export default function TrackingPage() {
                 <label>Shipment Reference / Booking # / Container #</label>
                 <input
                   type="text"
-                  placeholder="e.g. SH-26 or BK-QA-178740980"
+                  placeholder="e.g. SH-101 or a booking or container number"
                   value={trackModalInput}
                   onChange={(e) => {
                     setTrackModalInput(e.target.value);

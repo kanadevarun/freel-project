@@ -37,6 +37,8 @@ func setupTrackingTest(t *testing.T) (*sqlx.DB, shipments.Service, carrierSvcPkg
 }
 
 func TestCarrierTrackingIntegrationFlow(t *testing.T) {
+	// The tracking simulator only runs in development or test; production falls back to stored data.
+	t.Setenv("APP_ENV", "test")
 	db, shipmentsSvc, carrierSvc := setupTrackingTest(t)
 	defer db.Close()
 

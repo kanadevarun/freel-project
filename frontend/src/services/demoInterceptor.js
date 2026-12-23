@@ -1242,7 +1242,8 @@ export function handleMockRequest(path, opts = {}) {
     const parts = cleanPath.split('/');
     const shipmentId = parseInt(parts[4], 10);
     const subRoute = parts[5];
-    const shipment = shipmentsStore.find((s) => s.id === shipmentId) || shipmentsStore[0];
+    const shipment = shipmentsStore.find((s) => s.id === shipmentId);
+    if (!shipment) return { success: false, status: 404, error: 'Shipment not found' };
 
     const defaultMilestones = (shipment.milestones || [
       { id: 1, milestone_code: 'BOOKED', name: 'Booking Confirmed with Carrier', description: 'Carrier booking confirmed', status: 'COMPLETED', location: shipment.origin, planned_date: '2026-10-18T10:00:00Z', actual_date: '2026-10-18T10:00:00Z', timestamp: '2026-10-18T10:00:00Z' },
@@ -1325,13 +1326,21 @@ export function handleMockRequest(path, opts = {}) {
         return { success: true, data: [] };
       }
       if (subSub === 'monitoring') {
+        // Same fields as the backend's monitoring summary.
+        const openExc = (shipment.exceptions || []).filter((e) => e.status === 'OPEN' || e.status === 'ACTIVE');
         return {
           success: true,
           data: {
-            monitoring_state: 'ACTIVE',
-            last_checked: new Date().toISOString(),
-            polling_interval_minutes: 30,
-            provider: 'MarineTraffic & Carrier EDI Direct',
+            shipment_id: shipment.id,
+            open_alerts: openExc.length,
+            critical_alerts: openExc.filter((e) => e.severity === 'CRITICAL' || e.severity === 'HIGH').length,
+            acknowledged_alerts: 0,
+            suppressed_alerts: 0,
+            resolved_alerts: (shipment.exceptions || []).filter((e) => e.status === 'RESOLVED').length,
+            automatic_refresh_enabled: false,
+            tracking_provider: 'Sample tracking',
+            is_live_tracking: false,
+            next_recommended_action: openExc.length ? 'Look at the open problem on this shipment.' : '',
           },
         };
       }
@@ -1339,7 +1348,7 @@ export function handleMockRequest(path, opts = {}) {
         return {
           success: true,
           data: {
-            message: 'Carrier tracking updated successfully from AIS & EDI 315 network',
+            message: 'This is sample data. Connect carrier tracking to see real updates.',
             success: true,
             used_fallback: false,
           },
@@ -1354,14 +1363,43 @@ export function handleMockRequest(path, opts = {}) {
         };
       }
       if (subSub === 'intelligence') {
+        // Same shape as the backend, built from this sample shipment's own steps.
+        const STEP_LABELS = {
+          BOOKED: 'Booking confirmed', GATE_IN: 'Container at origin port', DEPARTED: 'Departed',
+          IN_TRANSIT: 'At sea', ARRIVED: 'Arrived at destination port', DELIVERED: 'Delivered',
+        };
+        const byCode = Object.fromEntries(defaultMilestones.map((m) => [m.milestone_code, m]));
+        let currentFound = false;
+        const steps = Object.keys(STEP_LABELS).map((code) => {
+          const m = byCode[code];
+          const done = m?.status === 'COMPLETED' || shipment.status === 'DELIVERED';
+          const step = {
+            code, label: STEP_LABELS[code], planned_date: m?.planned_date || null, actual_date: done ? m?.actual_date || null : null,
+            location: m?.location || '', is_completed: done, state: done ? 'COMPLETED' : 'UPCOMING',
+          };
+          if (!done && !currentFound) { currentFound = true; step.state = 'CURRENT'; step.is_current = true; }
+          return step;
+        });
         return {
           success: true,
           data: {
-            predicted_eta: shipment.eta || '2026-11-15T18:00:00Z',
-            confidence_score: 94,
-            weather_risk: 'LOW',
-            congestion_risk: 'MEDIUM',
-            delay_risk_minutes: 0,
+            shipment_id: shipment.id,
+            shipment_number: shipment.shipment_number,
+            shipment_status: shipment.status,
+            tracking_state: shipment.tracking_state,
+            progress_percentage: shipment.progress_percentage ?? shipment.progress_pct,
+            tracking_source: 'Sample tracking',
+            is_live_tracking: false,
+            provider_metadata: { provider_name: 'Sample tracking', provider_type: 'DEMO', is_live: false },
+            journey: {
+              milestones: steps,
+              total_milestones: steps.length,
+              completed_milestones: steps.filter((x) => x.is_completed).length,
+              current_milestone_code: steps.find((x) => x.is_current)?.code || 'DELIVERED',
+            },
+            schedule: { planned_etd: shipment.etd || null, planned_eta: shipment.eta || null },
+            alerts: [],
+            events: [],
           },
         };
       }

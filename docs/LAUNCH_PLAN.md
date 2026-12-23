@@ -77,7 +77,7 @@ These were failing before this plan started. Task 19 fixes them.
 
 | # | Section | Notes |
 |---|---|---|
-| T1 | Tracking | Next to Shipments; check the tracking events are real, not invented |
+| T1 | Tracking | **Done.** Production no longer falls back to the tracking simulator; the journey uses the shipment's real status and dates; list cards and filters work in both modes; the detail page reads real responses and no longer invents ports, vessels, containers, positions, delays or notes. Demo mode returns the backend's shapes. 7 unit tests + Tracking added to the browser suite. |
 | T2 | Rate Management | Carrier rates and contract rates |
 | T3 | Leads | Includes the lead email and notes fixes from the company-separation work |
 | T4 | Customers | |

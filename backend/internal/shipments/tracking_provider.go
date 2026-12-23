@@ -3,9 +3,11 @@ package shipments
 import (
 	"context"
 	"fmt"
+	"log"
 	"math"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/freel/backend/internal/shipments/spec"
@@ -620,7 +622,12 @@ func getEnvironmentMode() string {
 	return mode
 }
 
-// ResolveTrackingProvider returns the active tracking provider based on TRACKING_PROVIDER environment variable
+// ResolveTrackingProvider returns the active tracking provider based on TRACKING_PROVIDER.
+//
+// The simulator (made-up positions, events and alerts) is only ever used when
+// APP_ENV is development or test. Anywhere else an unset or "demo" value falls
+// back to the database provider, so customers only see tracking data that was
+// actually received.
 func ResolveTrackingProvider() TrackingProvider {
 	providerType := strings.ToLower(strings.TrimSpace(os.Getenv("TRACKING_PROVIDER")))
 	switch providerType {
@@ -630,11 +637,23 @@ func ResolveTrackingProvider() TrackingProvider {
 		return NewAISTrackingProvider()
 	case "database", "prod", "production":
 		return NewDatabaseTrackingProvider()
-	case "demo", "":
-		fallthrough
-	default:
+	}
+	if simulatorAllowed() {
 		return NewDemoTrackingProvider()
 	}
+	if providerType != "" {
+		warnSimulatorRefused.Do(func() {
+			log.Printf("tracking: TRACKING_PROVIDER=%q is not allowed outside development/test; using stored tracking data only", providerType)
+		})
+	}
+	return NewDatabaseTrackingProvider()
+}
+
+var warnSimulatorRefused sync.Once
+
+func simulatorAllowed() bool {
+	env := strings.ToLower(strings.TrimSpace(os.Getenv("APP_ENV")))
+	return env == "development" || env == "test"
 }
 
 // NormalizeCarrierEvents converts persisted carrier tracking events into normalized events

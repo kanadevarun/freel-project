@@ -2,6 +2,7 @@ package shipments
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/freel/backend/internal/shipments/spec"
@@ -167,21 +168,30 @@ func BuildTrackingJourney(
 			}
 		}
 
-		// Fallback locations
+		// No recorded step: use what the shipment itself says.
+		if !exists || m == nil {
+			if jm.PlannedDate == nil {
+				switch def.Code {
+				case spec.DEPARTED:
+					jm.PlannedDate = sh.ETD
+				case spec.ARRIVED:
+					jm.PlannedDate = sh.ETA
+				}
+			}
+			if stepReachedByStatus(sh.Status, def.Code) {
+				jm.IsCompleted = true
+				jm.State = "COMPLETED"
+				completedCount++
+			}
+		}
+
+		// Locations we actually know; nothing is invented for the others.
 		if jm.Location == "" {
 			switch def.Code {
-			case spec.BOOKED:
-				jm.Location = "Carrier Network"
-			case "GATE_IN":
+			case "GATE_IN", spec.DEPARTED:
 				jm.Location = sh.OriginPort
-			case spec.DEPARTED:
-				jm.Location = sh.OriginPort
-			case spec.IN_TRANSIT:
-				jm.Location = "Oceanic Corridor"
 			case spec.ARRIVED:
 				jm.Location = sh.DestinationPort
-			case spec.DELIVERED:
-				jm.Location = "Consignee Facility"
 			}
 		}
 
@@ -226,6 +236,18 @@ func BuildTrackingJourney(
 		CompletedMilestones:   completedCount,
 		CriticalPathDelayDays: criticalDelay,
 	}
+}
+
+// stepReachedByStatus reports whether a shipment in this status has already
+// passed the given journey step. EXCEPTION and unknown statuses say nothing.
+func stepReachedByStatus(status, step string) bool {
+	rank := map[string]int{
+		spec.BOOKED: 1, "GATE_IN": 2, spec.DEPARTED: 3, spec.IN_TRANSIT: 4, spec.ARRIVED: 5, spec.DELIVERED: 6,
+	}
+	reached := map[string]int{
+		"BOOKED": 1, "DEPARTED": 3, "IN_TRANSIT": 3, "ARRIVED": 5, "DELIVERED": 6,
+	}[strings.ToUpper(status)]
+	return reached > 0 && rank[step] > 0 && rank[step] <= reached
 }
 
 // GenerateTrackingAlerts generates read-only operational alerts from existing shipment conditions.

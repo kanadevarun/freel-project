@@ -3735,3 +3735,18 @@
 .trkd-source-badge.src-terminal { background: #faf5ff; color: #7c3aed; }
 .trkd-source-badge.src-system { background: #f8fafc; color: #475569; }
 .trkd-source-badge.src-operator { background: #fff7ed; color: #ea580c; }
+
+.trkd-more-on-shipment {
+  margin: 16px 0;
+  padding: 12px 16px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 10px;
+  color: #475569;
+  font-size: 0.85rem;
+  background: #f8fafc;
+}
+.trkd-more-on-shipment a { color: #2563eb; font-weight: 600; }
+
+@media (max-width: 768px) {
+  .trkd-header-actions { flex-wrap: wrap; gap: 8px; }
+}

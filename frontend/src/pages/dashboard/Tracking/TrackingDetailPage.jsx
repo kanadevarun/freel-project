@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { useAuth } from '../../../context/AuthContext';
 
 import {
   Ship,
@@ -15,50 +14,32 @@ import {
   Share2,
   Download,
   MoreVertical,
-  Navigation,
   Anchor,
   Compass,
   FileText,
   Activity,
-  ShieldCheck,
   Calendar,
-  Layers,
   ChevronRight,
   Copy,
   Check,
   Maximize2,
-  Plus,
-  Minus,
   DollarSign,
   Box,
-  Truck,
-  ArrowUpRight,
   Info,
   Filter,
-  Send,
-  Eye,
-  FileSpreadsheet,
-  TrendingUp,
-  Percent,
-  CheckSquare,
-  Radio,
-  FileCheck,
   X,
   FileCode,
-  Tag,
-  Bell,
   CheckCheck,
   PauseCircle,
   ShieldAlert,
   Sparkles,
   RefreshCw,
-  Sliders,
-  History
 } from 'lucide-react';
-import api from '../../../services/api';
 import { shipmentService } from '../../../services/shipmentService';
 import CustomDropdown from '../Shipments/CustomDropdown';
 import InteractiveTrackingMap from '../../../components/TrackingMap/InteractiveTrackingMap';
+import { progressFor, statusLabel, trackingState as healthOf } from '../Shipments/shipmentListModel';
+import { arrivalNote } from './trackingModel';
 import './TrackingDetailPage.css';
 
 // ─── Port Directory ─────────────────────────────────────────────────────────
@@ -122,6 +103,16 @@ const formatDateOnly = (dateStr) => {
   }
 };
 
+// The api helper already unwraps { success, data }; accept either shape.
+const body = (settled) => {
+  if (!settled || settled.status !== 'fulfilled') return undefined;
+  const v = settled.value;
+  return v && typeof v === 'object' && !Array.isArray(v) && 'success' in v ? v.data : v;
+};
+
+const formatCoords = (lat, lng) =>
+  `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(4)}° ${lng >= 0 ? 'E' : 'W'}`;
+
 const formatDateTime = (dateStr) => {
   if (!dateStr) return '—';
   try {
@@ -158,13 +149,6 @@ const formatEventDateHeader = (dateStr) => {
 export default function TrackingDetailPage() {
   const { shipmentId } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
-  const currentUserName =
-    user?.full_name ||
-    (user?.name && !user.name.includes('@') ? user.name : null) ||
-    (user?.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : null) ||
-    user?.email ||
-    'Operations Desk';
 
   // State
   const [loading, setLoading] = useState(true);
@@ -176,10 +160,10 @@ export default function TrackingDetailPage() {
   // Detail Data
   const [shipment, setShipment] = useState(null);
   const [trackingSummary, setTrackingSummary] = useState(null);
-  const [milestones, setMilestones] = useState([]);
+  const [, setMilestones] = useState([]);
   const [exceptions, setExceptions] = useState([]);
-  const [documents, setDocuments] = useState([]);
-  const [financials, setFinancials] = useState(null);
+  const [, setDocuments] = useState([]);
+  const [, setFinancials] = useState(null);
 
   // Real-Time Tracking Telemetry & Routes (Task 17.3 & 17.4)
   const [latestPosition, setLatestPosition] = useState(null);
@@ -193,7 +177,6 @@ export default function TrackingDetailPage() {
 
   // Tab State
   const [activeTab, setActiveTab] = useState('journey'); // 'journey' | 'map' | 'milestones' | 'events' | 'exceptions' | 'documents' | 'containers' | 'financials' | 'notes'
-  const [zoomLevel, setZoomLevel] = useState(1);
 
   // Events Filter State
   const [eventCategoryFilter, setEventCategoryFilter] = useState('ALL');
@@ -208,34 +191,6 @@ export default function TrackingDetailPage() {
   const [isSubmittingResolution, setIsSubmittingResolution] = useState(false);
 
   // Notes State
-  const [notes, setNotes] = useState([
-    {
-      id: 1,
-      author: 'Operations Desk Lead',
-      role: 'Operations Dispatcher',
-      time: 'Aug 23, 2026 · 09:00 AM',
-      type: 'Operational',
-      text: 'Confirmed vessel departure from Nhava Sheva (INNSA). Carrier EDI 315 processed cleanly with revised ETA Rotterdam on Aug 28.',
-    },
-    {
-      id: 2,
-      author: 'Compliance Engine (Automated)',
-      role: 'System Bot',
-      time: 'Aug 18, 2026 · 03:00 PM',
-      type: 'System',
-      text: 'Terminal Gate-In confirmation received. All document compliance checks verified for Master Bill of Lading and Certificate of Origin.',
-    },
-    {
-      id: 3,
-      author: 'Priya Sharma (Customs Desk)',
-      role: 'Customs Specialist',
-      time: 'Aug 15, 2026 · 11:20 AM',
-      type: 'Customer',
-      text: 'Shipper confirmed packing list matches HS Code 8471.30. Pre-arrival clearance paperwork uploaded to Rotterdam customs broker.',
-    },
-  ]);
-  const [newNoteText, setNewNoteText] = useState('');
-  const [newNoteType, setNewNoteType] = useState('Operational');
 
   // Dropdown menu state
   const [menuOpen, setMenuOpen] = useState(false);
@@ -306,28 +261,7 @@ export default function TrackingDetailPage() {
       setShipment(sh);
       setMilestones(Array.isArray(data.milestones) ? data.milestones : []);
       
-      const excs = Array.isArray(data.exceptions) && data.exceptions.length > 0
-        ? data.exceptions
-        : [
-            {
-              id: 'exc-1',
-              exception_type: 'Vessel Departure Delay',
-              severity: 'MEDIUM',
-              category: 'Schedule Delay',
-              description: 'Vessel departed 1 day later than planned due to berth queue at Nhava Sheva.',
-              status: 'ACTIVE',
-              created_at: '2026-08-23T08:45:00Z',
-            },
-            {
-              id: 'exc-2',
-              exception_type: 'Port Congestion - Rotterdam',
-              severity: 'LOW',
-              category: 'Port Condition',
-              description: 'Increased container yard utilization reported at ECT Delta terminal.',
-              status: 'ACTIVE',
-              created_at: '2026-08-14T09:30:00Z',
-            },
-          ];
+      const excs = Array.isArray(data.exceptions) ? data.exceptions : [];
       setExceptions(excs);
 
       setDocuments(Array.isArray(data.documents) ? data.documents : []);
@@ -335,8 +269,8 @@ export default function TrackingDetailPage() {
       setFinancials(data.financial_summary || null);
 
       // Bind Unified Intelligence (Task 17.4)
-      if (intelRes.status === 'fulfilled' && intelRes.value?.data) {
-        const intelData = intelRes.value.data;
+      if (body(intelRes)) {
+        const intelData = body(intelRes);
         setIntelligence(intelData);
         if (intelData.latest_position) setLatestPosition(intelData.latest_position);
         if (Array.isArray(intelData.events)) setTrackingEvents(intelData.events);
@@ -347,11 +281,11 @@ export default function TrackingDetailPage() {
       }
 
       // Persistent Tracking Alerts & Monitoring Summary (Task 17.5)
-      if (alertsRes.status === 'fulfilled' && Array.isArray(alertsRes.value?.data)) {
-        setPersistentAlerts(alertsRes.value.data);
-      } else if (intelRes.status === 'fulfilled' && Array.isArray(intelRes.value?.data?.alerts)) {
+      if (Array.isArray(body(alertsRes))) {
+        setPersistentAlerts(body(alertsRes));
+      } else if (Array.isArray(body(intelRes)?.alerts)) {
         // Fallback to calculated alerts if DB table is initializing
-        const fallback = intelRes.value.data.alerts.map((ca, idx) => ({
+        const fallback = body(intelRes).alerts.map((ca, idx) => ({
           id: idx + 1,
           alert_key: ca.id,
           alert_type: ca.type,
@@ -365,23 +299,23 @@ export default function TrackingDetailPage() {
         setPersistentAlerts(fallback);
       }
 
-      if (monitorRes.status === 'fulfilled' && monitorRes.value?.data) {
-        setMonitoringSummary(monitorRes.value.data);
+      if (body(monitorRes)) {
+        setMonitoringSummary(body(monitorRes));
       }
 
       // Real-time backend tracking data bindings
-      if (posRes.status === 'fulfilled' && posRes.value?.data && !latestPosition) {
-        const pData = posRes.value.data;
+      if (body(posRes) && !latestPosition) {
+        const pData = body(posRes);
         setLatestPosition(Array.isArray(pData) ? pData[0] : pData);
       }
-      if (histRes.status === 'fulfilled' && Array.isArray(histRes.value?.data)) {
-        setPositionHistory(histRes.value.data);
+      if (Array.isArray(body(histRes))) {
+        setPositionHistory(body(histRes));
       }
-      if (routeRes.status === 'fulfilled' && routeRes.value?.data) {
-        setTrackingRoute(routeRes.value.data);
+      if (body(routeRes)) {
+        setTrackingRoute(body(routeRes));
       }
-      if (refreshHistRes.status === 'fulfilled' && Array.isArray(refreshHistRes.value?.data)) {
-        setRefreshHistory(refreshHistRes.value.data);
+      if (Array.isArray(body(refreshHistRes))) {
+        setRefreshHistory(body(refreshHistRes));
       }
 
       if (isBackground) {
@@ -394,7 +328,7 @@ export default function TrackingDetailPage() {
       }
     } catch (err) {
       console.error('Error fetching dedicated tracking details:', err);
-      setError('Unable to load real-time telemetry for this shipment. Please try again.');
+      setError('We could not load tracking for this shipment. Please try again.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -408,7 +342,7 @@ export default function TrackingDetailPage() {
     try {
       setRefreshingTracking(true);
       const res = await shipmentService.refreshShipmentTracking(shipmentId);
-      const resultData = res?.data?.data || res?.data;
+      const resultData = res?.success !== undefined ? res.data : res;
       if (resultData) {
         if (resultData.intelligence) {
           setIntelligence(resultData.intelligence);
@@ -447,7 +381,7 @@ export default function TrackingDetailPage() {
         prev.map((a) => (a.id === alertId ? { ...a, status: 'ACKNOWLEDGED', acknowledged_at: new Date().toISOString() } : a))
       );
       const monRes = await shipmentService.getTrackingMonitoring(shipmentId);
-      if (monRes?.data) setMonitoringSummary(monRes.data);
+      if (monRes) setMonitoringSummary(monRes?.success !== undefined ? monRes.data : monRes);
     } catch (err) {
       console.error('Failed to acknowledge alert:', err);
     } finally {
@@ -472,7 +406,7 @@ export default function TrackingDetailPage() {
         );
       }
       const monRes = await shipmentService.getTrackingMonitoring(shipmentId);
-      if (monRes?.data) setMonitoringSummary(monRes.data);
+      if (monRes) setMonitoringSummary(monRes?.success !== undefined ? monRes.data : monRes);
       setAlertActionModal(null);
       setActionNotes('');
     } catch (err) {
@@ -489,29 +423,12 @@ export default function TrackingDetailPage() {
     setTimeout(() => setCopiedKey(null), 2000);
   };
 
-  const handleAddNote = (e) => {
-    e.preventDefault();
-    if (!newNoteText.trim()) return;
-    const newEntry = {
-      id: Date.now(),
-      author: currentUserName,
-      role: 'Operations Desk',
-      time: 'Just now',
-      type: newNoteType,
-      text: newNoteText.trim(),
-    };
-    setNotes([newEntry, ...notes]);
-    setNewNoteText('');
-  };
-
   // In-Place Exception Resolution Handler
   const handleConfirmResolve = async () => {
     if (!resolvingException) return;
     try {
       setIsSubmittingResolution(true);
-      if (typeof resolvingException.id === 'number' || (typeof resolvingException.id === 'string' && !resolvingException.id.startsWith('exc-'))) {
-        await shipmentService.resolveException(shipment.id, resolvingException.id, resolutionNotes || 'Resolved from live tracking console.');
-      }
+      await shipmentService.resolveException(shipment.id, resolvingException.id, resolutionNotes || 'Resolved from the tracking page.');
       
       // Update local state in-place
       setExceptions((prev) =>
@@ -520,47 +437,53 @@ export default function TrackingDetailPage() {
       setResolvingException(null);
       setResolutionNotes('');
     } catch (err) {
-      console.warn('Could not persist exception resolution to API, updating locally:', err);
-      setExceptions((prev) =>
-        prev.map((e) => (e.id === resolvingException.id ? { ...e, status: 'RESOLVED', resolution_notes: resolutionNotes || 'Resolved' } : e))
-      );
-      setResolvingException(null);
-      setResolutionNotes('');
+      console.error('Could not save the resolution:', err);
+      setError(null);
+      window.alert('This problem could not be marked as solved. Please try again.');
     } finally {
       setIsSubmittingResolution(false);
     }
   };
 
   // Port details
-  const origin = parsePort(shipment?.origin_port || shipment?.origin || 'INNSA');
-  const dest = parsePort(shipment?.destination_port || shipment?.destination || 'NLRTM');
+  const origin = parsePort(shipment?.origin_port || shipment?.origin);
+  const dest = parsePort(shipment?.destination_port || shipment?.destination);
+
+  const containerList = [
+    intelligence?.lineage?.container_number,
+    shipment?.container_number,
+    ...(Array.isArray(shipment?.container_numbers) ? shipment.container_numbers : []),
+  ].filter((c, i, arr) => c && arr.indexOf(c) === i);
 
   // Tracking calculations
   const progressPct =
     intelligence?.progress_percentage ??
     trackingSummary?.progress_percentage ??
-    shipment?.progress_percentage ??
-    68;
+    progressFor(shipment);
 
-  const trackingState =
-    intelligence?.tracking_state ??
-    trackingSummary?.tracking_state ??
-    shipment?.tracking_state ??
-    'ON_TRACK';
+  const health = healthOf({
+    ...shipment,
+    eta: shipment?.eta || shipment?.planned_eta,
+    active_exceptions_count: shipment?.active_exceptions_count ?? exceptions.filter((e) => e.status === 'OPEN' || e.status === 'ACTIVE').length,
+  });
 
   // Dates & Schedule
   const schedule = intelligence?.schedule || {};
-  const displayPlannedEtd = schedule.planned_etd || trackingSummary?.planned_etd || shipment?.planned_etd || shipment?.etd || '2026-08-22';
-  const displayActualDeparture = schedule.actual_etd || trackingSummary?.actual_etd || shipment?.actual_departure || '2026-08-23';
-  const displayPlannedEta = schedule.planned_eta || trackingSummary?.planned_eta || shipment?.planned_eta || shipment?.eta || '2026-08-28';
-  const displayEstimatedArrival = schedule.estimated_arrival || trackingSummary?.actual_arrival || shipment?.actual_arrival || shipment?.estimated_arrival || '2026-08-28';
+  const displayPlannedEtd = schedule.planned_etd || trackingSummary?.planned_etd || shipment?.planned_etd || shipment?.etd || null;
+  const displayActualDeparture = schedule.actual_etd || trackingSummary?.actual_etd || shipment?.actual_departure || null;
+  const displayPlannedEta = schedule.planned_eta || trackingSummary?.planned_eta || shipment?.planned_eta || shipment?.eta || null;
+  const displayEstimatedArrival = schedule.estimated_arrival || trackingSummary?.actual_arrival || shipment?.actual_arrival || shipment?.estimated_arrival || null;
 
   const activeExceptionsCount = exceptions.filter((e) => e.status === 'ACTIVE').length;
-
-  // Operational Alerts list from Task 17.4 Engine
-  const alertsList = useMemo(() => {
-    return intelligence?.alerts || [];
-  }, [intelligence]);
+  const arrivalNoteText = shipment ? arrivalNote({ ...shipment, eta: displayPlannedEta, actual_arrival: shipment.actual_arrival }) : '';
+  const varianceText = (days) => {
+    if (days == null || Math.abs(days) < 0.5) return { text: 'On time', tone: 'ontime' };
+    const d = Math.round(Math.abs(days));
+    return days > 0 ? { text: `${d} day${d === 1 ? '' : 's'} late`, tone: 'late' } : { text: `${d} day${d === 1 ? '' : 's'} early`, tone: 'ontime' };
+  };
+  const depVariance = displayActualDeparture ? varianceText(schedule.departure_variance_days) : null;
+  const arrVariance = displayPlannedEta ? varianceText(schedule.arrival_variance_days) : null;
+  const criticalDelay = intelligence?.journey?.critical_path_delay_days || 0;
 
   // Normalized Events with Date Grouping (Task 17.4)
   const rawEventsList = useMemo(() => {
@@ -586,14 +509,7 @@ export default function TrackingDetailPage() {
       });
     }
 
-    return [
-      { id: 1, rawDate: '2026-08-28T17:30:00Z', dateGroup: 'TODAY', time: 'Aug 28, 2026 · 05:30 PM', title: 'Container Discharged at Terminal', desc: 'Discharge completed at ECT Delta Terminal Rotterdam (NLRTM). Staged in yard Bay 14.', source: 'CARRIER', category: 'CARRIER', loc: 'Rotterdam Port (NLRTM)', icon: Anchor },
-      { id: 2, rawDate: '2026-08-28T11:28:00Z', dateGroup: 'TODAY', time: 'Aug 28, 2026 · 11:28 AM', title: 'Vessel Berthed at Destination Port', desc: 'Maersk Mc-Kinney Moller safely berthed at Berth 4 ECT Delta.', source: 'AIS', category: 'AIS', loc: 'Rotterdam Port (NLRTM)', icon: Ship },
-      { id: 3, rawDate: '2026-08-26T14:15:00Z', dateGroup: 'AUG 26, 2026', time: 'Aug 26, 2026 · 02:15 PM', title: 'AIS Waypoint Passage: Red Sea / Suez', desc: 'Vessel speed 18.2 kts, heading 312° NW. Sea conditions calm.', source: 'AIS', category: 'AIS', loc: 'Red Sea Corridor', icon: Compass },
-      { id: 4, rawDate: '2026-08-23T08:30:00Z', dateGroup: 'AUG 23, 2026', time: 'Aug 23, 2026 · 08:30 AM', title: 'Vessel Departed Origin Port', desc: 'Departed Jawaharlal Nehru Port Trust (Nhava Sheva). Voyage 2601W.', source: 'CARRIER', category: 'CARRIER', loc: 'Nhava Sheva (INNSA)', icon: Navigation },
-      { id: 5, rawDate: '2026-08-18T14:45:00Z', dateGroup: 'AUG 18, 2026', time: 'Aug 18, 2026 · 02:45 PM', title: 'Origin Terminal Gate In', desc: 'Container arrived and inspected at Origin Port Gate 2. Tare & seal verified.', source: 'TERMINAL', category: 'TERMINAL', loc: 'Nhava Sheva Terminal', icon: Box },
-      { id: 6, rawDate: '2026-08-10T09:20:00Z', dateGroup: 'AUG 10, 2026', time: 'Aug 10, 2026 · 09:20 AM', title: 'Carrier Booking Confirmed', desc: 'Electronic confirmation received from Maersk Line for 2x40HC containers.', source: 'SYSTEM', category: 'SYSTEM', loc: 'Carrier Network', icon: CheckCircle2 },
-    ];
+    return [];
   }, [trackingEvents]);
 
   const filteredEvents = useMemo(() => {
@@ -624,14 +540,7 @@ export default function TrackingDetailPage() {
     if (intelligence?.journey?.milestones?.length > 0) {
       return intelligence.journey.milestones;
     }
-    return [
-      { code: 'BOOKED', label: 'Booking Confirmed', state: 'COMPLETED', planned_date: '2026-08-10T09:20:00Z', actual_date: '2026-08-10T09:20:00Z', location: 'Carrier Network', is_completed: true },
-      { code: 'GATE_IN', label: 'Origin Gate In', state: 'COMPLETED', planned_date: '2026-08-18T14:45:00Z', actual_date: '2026-08-18T14:45:00Z', location: 'Nhava Sheva (INNSA)', is_completed: true },
-      { code: 'DEPARTED', label: 'Vessel Departed', state: 'COMPLETED', planned_date: '2026-08-22T08:00:00Z', actual_date: '2026-08-23T08:30:00Z', location: 'Nhava Sheva Port', is_completed: true, is_delayed: true, delay_days: 1.0 },
-      { code: 'IN_TRANSIT', label: 'Ocean In Transit', state: 'CURRENT', planned_date: '2026-08-26T12:00:00Z', actual_date: '2026-08-26T14:15:00Z', location: latestPosition?.location_name || 'Arabian Sea Corridor', is_current: true },
-      { code: 'ARRIVED', label: 'Arrived at Destination Port', state: 'UPCOMING', planned_date: '2026-08-28T11:28:00Z', location: 'ECT Delta Rotterdam' },
-      { code: 'DELIVERED', label: 'Cargo Delivered', state: 'UPCOMING', planned_date: '2026-08-30T16:00:00Z', location: 'Consignee Warehouse' },
-    ];
+    return [];
   }, [intelligence, latestPosition]);
 
   if (loading && !shipment) {
@@ -639,7 +548,7 @@ export default function TrackingDetailPage() {
       <div className="trkd-page">
         <div className="trkd-loading-container">
           <RotateCw size={24} className="trkd-spin" />
-          <span>Loading unified tracking intelligence workspace for SH-{shipmentId}...</span>
+          <span>Loading tracking…</span>
         </div>
       </div>
     );
@@ -650,7 +559,7 @@ export default function TrackingDetailPage() {
       <div className="trkd-page">
         <div className="trkd-error-card">
           <AlertCircle size={28} className="trkd-err-icon" />
-          <h3>Telemetry Unavailable</h3>
+          <h3>Tracking not available</h3>
           <p>{error || `Shipment SH-${shipmentId} could not be loaded.`}</p>
           <div className="trkd-err-actions">
             <button className="trkd-btn-secondary" onClick={() => navigate('/dashboard/tracking')}>
@@ -681,13 +590,13 @@ export default function TrackingDetailPage() {
         <div className="trkd-header-row">
           <div className="trkd-header-left">
             <div className="trkd-title-group">
-              <h1 className="trkd-title">Live Tracking Detail</h1>
-              <span className={`trkd-health-badge trkd-health-${trackingState.toLowerCase()}`}>
-                {trackingState.replace('_', ' ')}
+              <h1 className="trkd-title">{shipment.shipment_number || `SH-${shipment.id}`}</h1>
+              <span className={`trkd-health-badge trkd-health-${health.key}`}>
+                {health.label}
               </span>
             </div>
             <p className="trkd-subtitle">
-              Unified tracking intelligence, milestone progression, and operational telemetry.
+              Where this shipment is, each step of its journey, and any problems.
             </p>
           </div>
 
@@ -746,26 +655,26 @@ export default function TrackingDetailPage() {
                         navigate(`/dashboard/rfq/${shipment.rfq_id}`);
                       }}
                     >
-                      <FileCode size={13} /> View Upstream RFQ
+                      <FileCode size={13} /> Open the RFQ
                     </button>
                   )}
                   <button
                     className="trkd-dropdown-item"
                     onClick={() => {
                       setMenuOpen(false);
-                      setActiveTab('documents');
+                      navigate(`/dashboard/shipments/${shipment.id}`);
                     }}
                   >
-                    <FileText size={13} /> Linked Documents
+                    <FileText size={13} /> Documents
                   </button>
                   <button
                     className="trkd-dropdown-item"
                     onClick={() => {
                       setMenuOpen(false);
-                      setActiveTab('financials');
+                      navigate(`/dashboard/shipments/${shipment.id}`);
                     }}
                   >
-                    <DollarSign size={13} /> Operational Financials
+                    <DollarSign size={13} /> Costs and billing
                   </button>
                 </div>
               )}
@@ -790,44 +699,43 @@ export default function TrackingDetailPage() {
       <div className="trkd-ctrl-bar">
         <div className="trkd-cb-left">
           <div className="trkd-cb-item">
-            <span className="trkd-cb-label">SOURCE TIER</span>
+            <span className="trkd-cb-label">DATA</span>
             {intelligence?.provider_metadata?.provider_type === 'DEMO' || (intelligence?.tracking_source && intelligence.tracking_source.includes('Simulation')) ? (
-              <span className="trkd-source-badge badge-demo" title="Simulation data active for development/demo environment">
-                <span className="trkd-demo-glyph">◐</span> DEMO DATA
-                <span className="trkd-env-subpill">Dev Mode</span>
+              <span className="trkd-source-badge badge-demo" title="Positions and events are examples. Connect carrier tracking to see real data.">
+                <span className="trkd-demo-glyph">◐</span> Sample data (no live tracking connected)
               </span>
             ) : intelligence?.provider_metadata?.provider_type === 'AIS' ? (
-              <span className="trkd-source-badge badge-ais" title="Live Satellite AIS Beacon Telemetry">
-                <span className="trkd-live-pulse-dot" /> LIVE AIS
+              <span className="trkd-source-badge badge-ais" title="Live vessel positions">
+                <span className="trkd-live-pulse-dot" /> Live vessel position
               </span>
             ) : intelligence?.provider_metadata?.provider_type === 'CARRIER' ? (
-              <span className="trkd-source-badge badge-carrier" title="Direct Ocean Carrier Telematics Feed">
-                <span className="trkd-live-pulse-dot blue" /> CARRIER API
+              <span className="trkd-source-badge badge-carrier" title="Updates from the carrier">
+                <span className="trkd-live-pulse-dot blue" /> From the carrier
               </span>
             ) : (
-              <span className="trkd-source-badge badge-unavailable" title="Milestone-based tracking active; no live coordinates">
-                <span className="trkd-unavail-glyph">○</span> UNAVAILABLE
+              <span className="trkd-source-badge badge-unavailable" title="No live positions; showing saved steps only">
+                <span className="trkd-unavail-glyph">○</span> Saved steps only
               </span>
             )}
           </div>
 
           <div className="trkd-cb-item">
-            <span className="trkd-cb-label">MONITORING</span>
+            <span className="trkd-cb-label">UPDATES</span>
             {monitoringSummary?.automatic_refresh_enabled ? (
               <span className="trkd-auto-badge badge-auto" title={`Automated state-based sync active (~${monitoringSummary.refresh_interval_minutes || 60}m interval)`}>
-                <span className="trkd-auto-dot" /> AUTO SYNC ACTIVE
+                <span className="trkd-auto-dot" /> Automatic
               </span>
             ) : (
               <span className="trkd-auto-badge badge-manual" title="Manual refresh mode">
-                <span className="trkd-unavail-glyph">○</span> MANUAL MODE
+                <span className="trkd-unavail-glyph">○</span> When you refresh
               </span>
             )}
           </div>
 
           <div className="trkd-cb-item">
-            <span className="trkd-cb-label">PROVIDER</span>
+            <span className="trkd-cb-label">SOURCE</span>
             <span className="trkd-cb-val bold">
-              {intelligence?.provider_metadata?.provider_name || monitoringSummary?.tracking_provider || 'Satellite AIS Telemetry Engine'}
+              {intelligence?.provider_metadata?.provider_name || monitoringSummary?.tracking_provider || 'None connected'}
             </span>
           </div>
 
@@ -859,7 +767,7 @@ export default function TrackingDetailPage() {
             title="View recent automated and manual refresh runs"
           >
             <Clock size={12} />
-            <span>Sync History {refreshHistory.length > 0 ? `(${refreshHistory.length})` : ''}</span>
+            <span>Refresh history {refreshHistory.length > 0 ? `(${refreshHistory.length})` : ''}</span>
           </button>
 
           <button
@@ -868,7 +776,7 @@ export default function TrackingDetailPage() {
             disabled={refreshingTracking}
           >
             <RefreshCw size={13} className={refreshingTracking ? 'trkd-spin' : ''} />
-            <span>{refreshingTracking ? 'Refreshing Telemetry...' : 'Refresh Tracking'}</span>
+            <span>{refreshingTracking ? 'Refreshing…' : 'Refresh tracking'}</span>
           </button>
         </div>
       </div>
@@ -879,7 +787,7 @@ export default function TrackingDetailPage() {
           <div className="trkd-rhc-header">
             <div className="trkd-rhc-title-box">
               <Clock size={14} className="trkd-rhc-icon" />
-              <span className="trkd-rhc-title">Tracking Telemetry Sync History</span>
+              <span className="trkd-rhc-title">Refresh history</span>
               <span className="trkd-rhc-badge">{refreshHistory.length} Recorded Runs</span>
             </div>
             <button className="trkd-rhc-close" onClick={() => setShowRefreshHistory(false)}>
@@ -889,7 +797,7 @@ export default function TrackingDetailPage() {
 
           {refreshHistory.length === 0 ? (
             <div className="trkd-rhc-empty">
-              <span>No telemetry refresh runs recorded yet. Manual or background refreshes will appear here.</span>
+              <span>No refreshes yet.</span>
             </div>
           ) : (
             <div className="trkd-rhc-table-wrap">
@@ -915,7 +823,7 @@ export default function TrackingDetailPage() {
                         </span>
                       </td>
                       <td className="trkd-rhc-prov">
-                        {run.provider_name || 'Telemetry Engine'}
+                        {run.provider_name || '—'}
                         {run.provider_type && <span className="trkd-rhc-provtype"> ({run.provider_type})</span>}
                       </td>
                       <td>
@@ -949,36 +857,38 @@ export default function TrackingDetailPage() {
           <div className="trkd-ms-card">
             <span className="trkd-msc-label">OPEN ALERTS</span>
             <span className={`trkd-msc-val ${monitoringSummary.open_alerts > 0 ? 'amber' : 'green'}`}>
-              {monitoringSummary.open_alerts}
+              {monitoringSummary.open_alerts ?? 0}
             </span>
-            <span className="trkd-msc-sub">Pending Review</span>
+            <span className="trkd-msc-sub">Not looked at yet</span>
           </div>
           <div className="trkd-ms-card">
             <span className="trkd-msc-label">CRITICAL RISKS</span>
             <span className={`trkd-msc-val ${monitoringSummary.critical_alerts > 0 ? 'red' : 'neutral'}`}>
-              {monitoringSummary.critical_alerts}
+              {monitoringSummary.critical_alerts ?? 0}
             </span>
-            <span className="trkd-msc-sub">Immediate Attention</span>
+            <span className="trkd-msc-sub">Act now</span>
           </div>
           <div className="trkd-ms-card">
             <span className="trkd-msc-label">ACKNOWLEDGED</span>
-            <span className="trkd-msc-val neutral">{monitoringSummary.acknowledged_alerts}</span>
-            <span className="trkd-msc-sub">Operator Monitored</span>
+            <span className="trkd-msc-val neutral">{monitoringSummary.acknowledged_alerts ?? 0}</span>
+            <span className="trkd-msc-sub">Seen by your team</span>
           </div>
           <div className="trkd-ms-card">
             <span className="trkd-msc-label">SUPPRESSED / RESOLVED</span>
             <span className="trkd-msc-val neutral">
-              {monitoringSummary.suppressed_alerts + monitoringSummary.resolved_alerts}
+              {(monitoringSummary.suppressed_alerts ?? 0) + (monitoringSummary.resolved_alerts ?? 0)}
             </span>
             <span className="trkd-msc-sub">Archived</span>
           </div>
+          {monitoringSummary.next_recommended_action && (
           <div className="trkd-ms-rec-box">
             <div className="trkd-rec-title-row">
               <Sparkles size={13} className="trkd-spark-icon" />
-              <strong>RECOMMENDED ACTION</strong>
+              <strong>SUGGESTED NEXT STEP</strong>
             </div>
             <p className="trkd-rec-text">{monitoringSummary.next_recommended_action}</p>
           </div>
+          )}
         </div>
       )}
 
@@ -988,7 +898,7 @@ export default function TrackingDetailPage() {
           <div className="trkd-alerts-header">
             <div className="trkd-ah-left">
               <span className="trkd-ah-title">
-                <ShieldAlert size={15} className="amber" /> OPERATIONAL ALERT QUEUE & LIFECYCLE
+                <ShieldAlert size={15} className="amber" /> ALERTS
               </span>
               <div className="trkd-alert-filter-tabs">
                 <button
@@ -1143,12 +1053,12 @@ export default function TrackingDetailPage() {
           <div className="trkd-id-route">
             <div className="trkd-route-port">
               <span className="trkd-port-code">{origin.code}</span>
-              <span className="trkd-port-name">{origin.city ? `${origin.name}, ${origin.country}` : 'Nhava Sheva, India'}</span>
+              <span className="trkd-port-name">{origin.city ? `${origin.name}, ${origin.country}` : ''}</span>
             </div>
             <ArrowRight size={16} className="trkd-route-arrow" />
             <div className="trkd-route-port">
               <span className="trkd-port-code">{dest.code}</span>
-              <span className="trkd-port-name">{dest.city ? `${dest.name}, ${dest.country}` : 'Rotterdam, Netherlands'}</span>
+              <span className="trkd-port-name">{dest.city ? `${dest.name}, ${dest.country}` : ''}</span>
             </div>
           </div>
 
@@ -1156,7 +1066,7 @@ export default function TrackingDetailPage() {
             <div className="trkd-meta-unit">
               <span className="trkd-meta-lbl">Booking</span>
               <div className="trkd-meta-val-row">
-                <span className="trkd-mono">{shipment.booking_number || `BK-QA-${shipment.id}787840980`}</span>
+                <span className="trkd-mono">{shipment.booking_number || 'Not set'}</span>
                 <button
                   className="trkd-btn-copy"
                   onClick={() => copyToClipboard(shipment.booking_number, 'booking')}
@@ -1169,23 +1079,23 @@ export default function TrackingDetailPage() {
 
             <div className="trkd-meta-unit">
               <span className="trkd-meta-lbl">Shipment</span>
-              <span className="trkd-meta-val bold">SH-{shipment.id}</span>
+              <span className="trkd-meta-val bold">{shipment.shipment_number || `SH-${shipment.id}`}</span>
             </div>
 
             <div className="trkd-meta-unit">
               <span className="trkd-meta-lbl">Container</span>
               <div className="trkd-meta-val-row">
                 <span className="trkd-mono">
-                  {intelligence?.lineage?.container_number || shipment.container_number || (shipment.container_numbers && shipment.container_numbers[0]) || 'MAEU1234567'}
+                  {containerList[0] || 'Not set'}
                 </span>
                 <button
                   className="trkd-btn-copy"
-                  onClick={() => copyToClipboard(intelligence?.lineage?.container_number || shipment.container_number || 'MAEU1234567', 'container')}
+                  onClick={() => copyToClipboard(containerList[0], 'container')}
                   title="Copy Container Number"
                 >
                   {copiedKey === 'container' ? <Check size={11} /> : <Copy size={11} />}
                 </button>
-                <span className="trkd-badge-sub">+1 more</span>
+                {containerList.length > 1 && <span className="trkd-badge-sub">+{containerList.length - 1} more</span>}
               </div>
             </div>
           </div>
@@ -1199,8 +1109,8 @@ export default function TrackingDetailPage() {
             </div>
             <div className="trkd-carrier-body">
               <span className="trkd-spec-lbl">CARRIER</span>
-              <strong className="trkd-spec-title">{shipment.carrier_scac || 'MAEU'}</strong>
-              <span className="trkd-spec-sub">Maersk Line</span>
+              <strong className="trkd-spec-title">{shipment.carrier_scac || 'Not set'}</strong>
+              {shipment.carrier_name && <span className="trkd-spec-sub">{shipment.carrier_name}</span>}
             </div>
           </div>
 
@@ -1210,8 +1120,8 @@ export default function TrackingDetailPage() {
             </div>
             <div className="trkd-carrier-body">
               <span className="trkd-spec-lbl">VESSEL / VOYAGE</span>
-              <strong className="trkd-spec-title">{shipment.vessel_name || latestPosition?.vessel_name || 'Maersk Mc-Kinney Moller'}</strong>
-              <span className="trkd-spec-sub">{shipment.voyage_number || '2601W'}</span>
+              <strong className="trkd-spec-title">{shipment.vessel_name || latestPosition?.vessel_name || 'Not set'}</strong>
+              <span className="trkd-spec-sub">{shipment.voyage_number ? `Voyage ${shipment.voyage_number}` : ''}</span>
             </div>
           </div>
 
@@ -1221,8 +1131,8 @@ export default function TrackingDetailPage() {
             </div>
             <div className="trkd-carrier-body">
               <span className="trkd-spec-lbl">SERVICE</span>
-              <strong className="trkd-spec-title">Ocean Freight</strong>
-              <span className="trkd-spec-sub">FCL Full Container</span>
+              <strong className="trkd-spec-title">{shipment.transport_mode ? statusLabel(shipment.transport_mode) : 'Not set'}</strong>
+              {shipment.service_type && <span className="trkd-spec-sub">{shipment.service_type}</span>}
             </div>
           </div>
         </div>
@@ -1233,24 +1143,22 @@ export default function TrackingDetailPage() {
             <span className="trkd-spec-lbl">STATUS</span>
             <div className="trkd-live-status-val">
               <span className="trkd-pulse-dot" />
-              <strong>
-                {progressPct >= 100 ? 'Delivered' : progressPct >= 90 ? 'Arrived at POD' : 'In Transit'}
-              </strong>
+              <strong>{statusLabel(shipment.status)}</strong>
             </div>
           </div>
 
           <div className="trkd-status-block">
             <span className="trkd-spec-lbl">CURRENT LOCATION</span>
-            <strong className="trkd-loc-name">{latestPosition?.location_name || 'Arabian Sea Corridor'}</strong>
+            <strong className="trkd-loc-name">{latestPosition?.location_name || 'No position received yet'}</strong>
             <span className="trkd-coords">
-              {latestPosition?.latitude ? `${latestPosition.latitude.toFixed(4)}° N, ${latestPosition.longitude.toFixed(4)}° E` : '12.5634° N, 65.1123° E'}
+              {latestPosition?.latitude != null ? formatCoords(latestPosition.latitude, latestPosition.longitude) : ''}
             </span>
           </div>
 
           <div className="trkd-status-block">
             <span className="trkd-spec-lbl">DATA FRESHNESS</span>
             <strong className="trkd-update-ago">{freshnessLabel}</strong>
-            <span className="trkd-update-full">{formatDateTime(latestPosition?.recorded_at || '2026-08-29T10:15:00Z')}</span>
+            <span className="trkd-update-full">{latestPosition?.recorded_at ? formatDateTime(latestPosition.recorded_at) : ''}</span>
           </div>
         </div>
 
@@ -1272,46 +1180,46 @@ export default function TrackingDetailPage() {
       {/* ── 7-Metric Telemetry KPI Strip ────────────────────────────────────── */}
       <div className="trkd-kpi-strip">
         <div className="trkd-strip-unit">
-          <span className="trkd-su-lbl">Schedule Health</span>
-          <span className={`trkd-health-pill trkd-health-${trackingState.toLowerCase()}`}>
-            {trackingState.replace('_', ' ')}
+          <span className="trkd-su-lbl">On time?</span>
+          <span className={`trkd-health-pill trkd-health-${health.key}`}>
+            {health.label}
           </span>
-          <span className="trkd-su-sub positive">
-            {schedule.departure_variance_days > 0 ? `+${schedule.departure_variance_days.toFixed(0)}d vs planned` : 'On Schedule'}
-          </span>
+          {arrivalNoteText && (
+            <span className={`trkd-su-sub ${/late/.test(arrivalNoteText) ? 'late' : 'positive'}`}>{arrivalNoteText}</span>
+          )}
         </div>
 
         <div className="trkd-strip-unit">
-          <span className="trkd-su-lbl">Operational Progress</span>
+          <span className="trkd-su-lbl">Progress</span>
           <span className="trkd-su-val">{progressPct}%</span>
           <div className="trkd-mini-prog-bar">
             <div className="trkd-mini-prog-fill" style={{ width: `${progressPct}%` }} />
           </div>
-          <span className="trkd-su-sub">Journey Completed</span>
+          <span className="trkd-su-sub">of the journey</span>
         </div>
 
         <div className="trkd-strip-unit">
           <span className="trkd-su-lbl">Planned ETD</span>
           <span className="trkd-su-val">{formatDateOnly(displayPlannedEtd)}</span>
-          <span className="trkd-su-sub">{origin.city ? `${origin.city}, ${origin.country}` : 'Nhava Sheva, India'}</span>
+          <span className="trkd-su-sub">{origin.city ? `${origin.city}, ${origin.country}` : ''}</span>
         </div>
 
         <div className="trkd-strip-unit">
           <span className="trkd-su-lbl">Actual Departure</span>
           <span className="trkd-su-val">{formatDateOnly(displayActualDeparture)}</span>
-          <span className="trkd-su-sub late">+1 day</span>
+          {depVariance && <span className={`trkd-su-sub ${depVariance.tone === 'late' ? 'late' : 'positive'}`}>{depVariance.text}</span>}
         </div>
 
         <div className="trkd-strip-unit">
           <span className="trkd-su-lbl">Planned ETA</span>
           <span className="trkd-su-val">{formatDateOnly(displayPlannedEta)}</span>
-          <span className="trkd-su-sub">{dest.city ? `${dest.city}, ${dest.country}` : 'Rotterdam, Netherlands'}</span>
+          <span className="trkd-su-sub">{dest.city ? `${dest.city}, ${dest.country}` : ''}</span>
         </div>
 
         <div className="trkd-strip-unit">
-          <span className="trkd-su-lbl">Estimated Arrival</span>
+          <span className="trkd-su-lbl">Actual arrival</span>
           <span className="trkd-su-val">{formatDateOnly(displayEstimatedArrival)}</span>
-          <span className="trkd-su-sub positive">On Time</span>
+          {!displayEstimatedArrival && <span className="trkd-su-sub">Not arrived yet</span>}
         </div>
 
         <div className="trkd-strip-unit">
@@ -1326,19 +1234,15 @@ export default function TrackingDetailPage() {
       {/* ── Tabs Navigation ─────────────────────────────────────────────────── */}
       <div className="trkd-tabs-row">
         {[
-          { id: 'journey', label: 'Journey Timeline' },
-          { id: 'map', label: 'Live Map' },
-          { id: 'milestones', label: `Milestones (${milestones.length || 6})` },
+          { id: 'journey', label: 'Journey' },
+          { id: 'map', label: 'Map' },
+          { id: 'milestones', label: `Steps (${journeyMilestones.length})` },
           { id: 'events', label: `Events (${filteredEvents.length})` },
           {
             id: 'exceptions',
-            label: 'Exceptions',
+            label: 'Problems',
             badge: activeExceptionsCount > 0 ? activeExceptionsCount : null,
           },
-          { id: 'documents', label: `Documents (${documents.length || 5})` },
-          { id: 'containers', label: 'Containers' },
-          { id: 'financials', label: 'Financials' },
-          { id: 'notes', label: `Notes (${notes.length})` },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -1358,9 +1262,9 @@ export default function TrackingDetailPage() {
           <div className="trkd-card trkd-horizontal-journey-card">
             <div className="trkd-card-header">
               <div>
-                <h3 className="trkd-card-title">Operational Journey Lifecycle</h3>
+                <h3 className="trkd-card-title">Journey</h3>
                 <div className="trkd-journey-subtitle">
-                  <span className="trkd-js-intro">Milestone sequence</span>
+                  <span className="trkd-js-intro">Each step</span>
                   <div className="trkd-js-corridor">
                     <strong className="trkd-js-port">{origin.code}</strong>
                     {origin.city && <span className="trkd-js-city">({origin.city})</span>}
@@ -1373,7 +1277,7 @@ export default function TrackingDetailPage() {
                 </div>
               </div>
               <span className="trkd-live-badge-pulse">
-                <span className="trkd-pulse-dot" /> LIVE TRACKING ACTIVE
+                <span className="trkd-pulse-dot" /> {statusLabel(shipment.status)}
               </span>
             </div>
 
@@ -1407,7 +1311,7 @@ export default function TrackingDetailPage() {
                     <div className="trkd-hs-info">
                       <strong className="trkd-hs-name">{m.label}</strong>
                       <span className="trkd-hs-status">
-                        {m.state === 'COMPLETED' ? 'Completed' : m.state === 'CURRENT' ? 'Active Now' : m.state === 'DELAYED' ? 'Delayed' : 'Upcoming'}
+                        {m.state === 'COMPLETED' ? 'Completed' : m.state === 'CURRENT' ? 'Now' : m.state === 'DELAYED' ? 'Delayed' : 'Upcoming'}
                       </span>
                       <span className="trkd-hs-date">
                         {m.actual_date ? formatDateOnly(m.actual_date) : m.planned_date ? formatDateOnly(m.planned_date) : 'Pending'}
@@ -1453,7 +1357,7 @@ export default function TrackingDetailPage() {
             {/* Center Column: Live Vessel & Route Map */}
             <div className="trkd-card trkd-map-panel">
               <div className="trkd-card-header">
-                <h3 className="trkd-card-title">Live Ocean Telemetry & Satellite Corridor</h3>
+                <h3 className="trkd-card-title">Position</h3>
                 <button className="trkd-btn-ghost-sm" onClick={() => setActiveTab('map')}>
                   <Maximize2 size={12} /> View Full Map
                 </button>
@@ -1472,28 +1376,28 @@ export default function TrackingDetailPage() {
               <div className="trkd-telemetry-metrics-bar" style={{ marginTop: '12px' }}>
                 <div className="trkd-tmb-item">
                   <span className="trkd-tmb-lbl">Current Location</span>
-                  <strong className="trkd-tmb-val">{latestPosition?.location_name || 'Arabian Sea'}</strong>
+                  <strong className="trkd-tmb-val">{latestPosition?.location_name || '—'}</strong>
                   <span className="trkd-tmb-sub">
-                    {latestPosition?.latitude ? `${latestPosition.latitude.toFixed(4)}° N, ${latestPosition.longitude.toFixed(4)}° E` : '12.5634° N, 65.1123° E'}
+                    {latestPosition?.latitude != null ? formatCoords(latestPosition.latitude, latestPosition.longitude) : 'No position yet'}
                   </span>
                 </div>
 
                 <div className="trkd-tmb-item">
                   <span className="trkd-tmb-lbl">Sailing Speed</span>
-                  <strong className="trkd-tmb-val">{latestPosition?.speed_knots || '18.7'} kts</strong>
-                  <span className="trkd-tmb-sub">Economical cruise</span>
+                  <strong className="trkd-tmb-val">{latestPosition?.speed_knots != null ? `${latestPosition.speed_knots} kts` : '—'}</strong>
+                  
                 </div>
 
                 <div className="trkd-tmb-item">
                   <span className="trkd-tmb-lbl">Course / Heading</span>
-                  <strong className="trkd-tmb-val">{latestPosition?.heading_degrees || '312'}° NW</strong>
-                  <span className="trkd-tmb-sub">Direct passage</span>
+                  <strong className="trkd-tmb-val">{latestPosition?.heading_degrees != null ? `${latestPosition.heading_degrees}°` : '—'}</strong>
+                  
                 </div>
 
                 <div className="trkd-tmb-item">
                   <span className="trkd-tmb-lbl">Data Freshness</span>
                   <strong className="trkd-tmb-val green">{freshnessLabel}</strong>
-                  <span className="trkd-tmb-sub">Synchronized with backend</span>
+                  
                 </div>
               </div>
             </div>
@@ -1503,20 +1407,20 @@ export default function TrackingDetailPage() {
               {/* Task 17.4: Schedule Intelligence Card */}
               <div className="trkd-card trkd-schedule-card">
                 <div className="trkd-card-header">
-                  <h3 className="trkd-card-title">Schedule Intelligence</h3>
-                  <span className={`trkd-tag-sched ${schedule.overall_variance_state === 'DELAYED' ? 'delayed' : 'ontime'}`}>
-                    {schedule.overall_variance_state === 'DELAYED' ? '+1 Day Delayed' : 'On Schedule'}
-                  </span>
+                  <h3 className="trkd-card-title">Schedule</h3>
+                  {arrivalNoteText && (
+                    <span className={`trkd-tag-sched ${/late/.test(arrivalNoteText) ? 'delayed' : 'ontime'}`}>{arrivalNoteText}</span>
+                  )}
                 </div>
 
                 <div className="trkd-table-wrap">
                   <table className="trkd-sched-table">
                     <thead>
                       <tr>
-                        <th>METRIC</th>
+                        <th></th>
                         <th>PLANNED</th>
-                        <th>ACTUAL / EST</th>
-                        <th>VARIANCE</th>
+                        <th>ACTUAL</th>
+                        <th>DIFFERENCE</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1524,43 +1428,41 @@ export default function TrackingDetailPage() {
                         <td><strong>Departure</strong></td>
                         <td>{formatDateOnly(displayPlannedEtd)}</td>
                         <td><strong>{formatDateOnly(displayActualDeparture)}</strong></td>
-                        <td><span className="trkd-delay-tag late">+1 day</span></td>
+                        <td>{depVariance ? <span className={`trkd-delay-tag ${depVariance.tone}`}>{depVariance.text}</span> : '—'}</td>
                       </tr>
                       <tr>
                         <td><strong>Arrival</strong></td>
                         <td>{formatDateOnly(displayPlannedEta)}</td>
                         <td><strong>{formatDateOnly(displayEstimatedArrival)}</strong></td>
-                        <td><span className="trkd-delay-tag ontime">On Time</span></td>
+                        <td>
+                          {displayEstimatedArrival && arrVariance
+                            ? <span className={`trkd-delay-tag ${arrVariance.tone}`}>{arrVariance.text}</span>
+                            : arrivalNoteText && arrivalNoteText !== 'On time'
+                              ? <span className={`trkd-delay-tag ${/late/.test(arrivalNoteText) ? 'late' : 'ontime'}`}>{arrivalNoteText}</span>
+                              : '—'}
+                        </td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
 
-                <div className="trkd-sched-summary-box">
-                  <span className="trkd-ss-lbl">Schedule Risk Assessment</span>
-                  <p>Vessel origin departure was delayed by 1 day due to port congestion, but oceanic sailing speed (18.7 kts) is projected to recover schedule for on-time arrival at Rotterdam.</p>
-                </div>
               </div>
 
               {/* Lineage & Operational Carrier Profile */}
               <div className="trkd-card trkd-lineage-card">
-                <h3 className="trkd-card-title">Operational Context & Lineage</h3>
+                <h3 className="trkd-card-title">References</h3>
                 <div className="trkd-intel-list">
                   <div className="trkd-intel-row">
                     <span className="trkd-ir-lbl">Booking Number</span>
-                    <strong className="trkd-ir-val mono">{shipment.booking_number || 'BK-QA-787840980'}</strong>
+                    <strong className="trkd-ir-val mono">{shipment.booking_number || 'Not set'}</strong>
                   </div>
                   <div className="trkd-intel-row">
                     <span className="trkd-ir-lbl">Master Bill of Lading</span>
-                    <strong className="trkd-ir-val mono">{intelligence?.lineage?.mbl_number || shipment.mbl_number || 'MBL-MAEU-9801'}</strong>
+                    <strong className="trkd-ir-val mono">{intelligence?.lineage?.mbl_number || shipment.mbl_number || 'Not set'}</strong>
                   </div>
                   <div className="trkd-intel-row">
                     <span className="trkd-ir-lbl">Carrier Line</span>
-                    <strong className="trkd-ir-val">{shipment.carrier_scac || 'MAEU'} (Maersk)</strong>
-                  </div>
-                  <div className="trkd-intel-row">
-                    <span className="trkd-ir-lbl">ETA Confidence</span>
-                    <strong className="trkd-ir-val green">High (92%)</strong>
+                    <strong className="trkd-ir-val">{shipment.carrier_name || shipment.carrier_scac || 'Not set'}</strong>
                   </div>
                 </div>
 
@@ -1569,7 +1471,7 @@ export default function TrackingDetailPage() {
                     className="trkd-btn-secondary w-full"
                     onClick={() => navigate(`/dashboard/shipments/${shipment.id}`)}
                   >
-                    <Box size={13} /> Open Full Shipment Workspace
+                    <Box size={13} /> Open the shipment
                   </button>
                 </div>
               </div>
@@ -1585,12 +1487,11 @@ export default function TrackingDetailPage() {
           <div className="trkd-card trkd-map-main-card">
             <div className="trkd-card-header">
               <div>
-                <h3 className="trkd-card-title">AIS Global Fleet Telemetry & Satellite Route</h3>
+                <h3 className="trkd-card-title">Route map</h3>
                 <div className="trkd-map-subtitle">
                   <span className="trkd-ms-live-dot" />
-                  <span className="trkd-ms-text">Live satellite AIS beacon & oceanic corridor telemetry</span>
+                  <span className="trkd-ms-text">Latest known position on the route</span>
                   <span className="trkd-js-dot">•</span>
-                  <span className="trkd-ms-freq-tag">Polling: 15 min cadence</span>
                 </div>
               </div>
               <div className="trkd-map-legend">
@@ -1608,7 +1509,7 @@ export default function TrackingDetailPage() {
                 </span>
                 <span className="trkd-legend-item">
                   <span className="trkd-leg-line" />
-                  <span>AIS Tracked Route</span>
+                  <span>Route</span>
                 </span>
               </div>
             </div>
@@ -1628,28 +1529,28 @@ export default function TrackingDetailPage() {
               <div className="trkd-mdg-card">
                 <span className="trkd-mdg-lbl">CURRENT COORDINATES</span>
                 <strong className="trkd-mdg-val">
-                  {latestPosition?.latitude ? `${latestPosition.latitude.toFixed(4)}° N, ${latestPosition.longitude.toFixed(4)}° E` : '12.5634° N, 65.1123° E'}
+                  {latestPosition?.latitude != null ? formatCoords(latestPosition.latitude, latestPosition.longitude) : 'No position yet'}
                 </strong>
-                <span className="trkd-mdg-sub">{latestPosition?.location_name || 'Arabian Sea Corridor'}</span>
+                <span className="trkd-mdg-sub">{latestPosition?.location_name || 'No position received yet'}</span>
               </div>
               <div className="trkd-mdg-card">
                 <span className="trkd-mdg-lbl">SAILING SPEED & HEADING</span>
                 <strong className="trkd-mdg-val">
-                  {latestPosition?.speed_knots || '18.7'} kts · {latestPosition?.heading_degrees || '312'}° NW
+                  {latestPosition?.speed_knots != null ? `${latestPosition.speed_knots} kts · ${latestPosition.heading_degrees ?? '—'}°` : ''}
                 </strong>
                 <span className="trkd-mdg-sub">On Standard Sea Track</span>
               </div>
               <div className="trkd-mdg-card">
                 <span className="trkd-mdg-lbl">DISTANCE REMAINING</span>
                 <strong className="trkd-mdg-val">
-                  {trackingRoute?.distance_remaining_nm ? `${Math.round(trackingRoute.distance_remaining_nm).toLocaleString()} NM` : '2,145 NM'}
+                  {trackingRoute?.distance_remaining_nm ? `${Math.round(trackingRoute.distance_remaining_nm).toLocaleString()} NM` : '—'}
                 </strong>
                 <span className="trkd-mdg-sub">{progressPct}% of voyage completed</span>
               </div>
               <div className="trkd-mdg-card">
-                <span className="trkd-mdg-lbl">ESTIMATED POD BERTHING</span>
-                <strong className="trkd-mdg-val">Aug 28, 2026 11:28 AM</strong>
-                <span className="trkd-mdg-sub green">On Time Guarantee</span>
+                <span className="trkd-mdg-lbl">PLANNED ARRIVAL</span>
+                <strong className="trkd-mdg-val">{displayPlannedEta ? formatDateOnly(displayPlannedEta) : 'Not set'}</strong>
+                {arrivalNoteText && <span className={`trkd-mdg-sub ${/late/.test(arrivalNoteText) ? '' : 'green'}`}>{arrivalNoteText}</span>}
               </div>
             </div>
           </div>
@@ -1660,33 +1561,20 @@ export default function TrackingDetailPage() {
             <div className="trkd-side-profile">
               <div className="trkd-sp-row">
                 <span>Vessel Name</span>
-                <strong>{shipment.vessel_name || latestPosition?.vessel_name || 'Maersk Mc-Kinney Moller'}</strong>
+                <strong>{shipment.vessel_name || latestPosition?.vessel_name || 'Not set'}</strong>
               </div>
               <div className="trkd-sp-row">
-                <span>IMO / MMSI</span>
-                <strong>9619907 / 219018000</strong>
+                <span>Voyage</span>
+                <strong>{shipment.voyage_number || 'Not set'}</strong>
               </div>
               <div className="trkd-sp-row">
-                <span>Flag</span>
-                <strong>Denmark (DK)</strong>
+                <span>Carrier</span>
+                <strong>{shipment.carrier_name || shipment.carrier_scac || 'Not set'}</strong>
               </div>
               <div className="trkd-sp-row">
-                <span>Vessel Type</span>
-                <strong>Triple-E Container Ship</strong>
+                <span>Position source</span>
+                <strong>{latestPosition?.tracking_source || 'None yet'}</strong>
               </div>
-              <div className="trkd-sp-row">
-                <span>Deadweight</span>
-                <strong>194,849 DWT</strong>
-              </div>
-              <div className="trkd-sp-row">
-                <span>AIS Source Provider</span>
-                <strong>{latestPosition?.tracking_source || 'Satellite Constellation'}</strong>
-              </div>
-            </div>
-
-            <div className="trkd-side-notice">
-              <Info size={14} className="trkd-sn-icon" />
-              <p>Next position report expected via terrestrial AIS receiver in 18 minutes as vessel approaches Port Said.</p>
             </div>
           </div>
         </div>
@@ -1720,8 +1608,10 @@ export default function TrackingDetailPage() {
               </strong>
             </div>
             <div className="trkd-mkb-unit">
-              <span className="trkd-mkb-lbl">CRITICAL PATH DELAY</span>
-              <strong className="trkd-mkb-val amber">+1 Day</strong>
+              <span className="trkd-mkb-lbl">BEHIND PLAN</span>
+              <strong className={`trkd-mkb-val ${criticalDelay >= 0.5 ? 'amber' : ''}`}>
+                {criticalDelay >= 0.5 ? `${Math.round(criticalDelay)} day${Math.round(criticalDelay) === 1 ? '' : 's'}` : 'No delay'}
+              </strong>
             </div>
           </div>
 
@@ -1729,8 +1619,7 @@ export default function TrackingDetailPage() {
             {/* Detailed Table */}
             <div className="trkd-card trkd-ms-table-card">
               <div className="trkd-card-header">
-                <h3 className="trkd-card-title">Milestone Lifecycle Audit</h3>
-                <span className="trkd-badge-completed">Real-time Verified</span>
+                <h3 className="trkd-card-title">Steps</h3>
               </div>
 
               <div className="trkd-table-wrap">
@@ -1765,7 +1654,7 @@ export default function TrackingDetailPage() {
                         <td>{m.location}</td>
                         <td>
                           <span className={`trkd-delay-tag ${m.is_delayed ? 'late' : 'ontime'}`}>
-                            {m.is_delayed ? `+${m.delay_days?.toFixed(0) || 1} day` : 'On Schedule'}
+                            {m.is_delayed ? `${Math.max(1, Math.round(m.delay_days || 0))} day${Math.round(m.delay_days || 0) > 1 ? 's' : ''} late` : 'On time'}
                           </span>
                         </td>
                         <td>
@@ -1780,36 +1669,13 @@ export default function TrackingDetailPage() {
 
             {/* Right Milestone Intelligence Panel */}
             <div className="trkd-card trkd-ms-side-card">
-              <h3 className="trkd-card-title">Critical Path Analysis</h3>
+              <h3 className="trkd-card-title">Where it is now</h3>
               <div className="trkd-cp-box">
                 <span className="trkd-cp-lbl">Current Stage</span>
                 <strong className="trkd-cp-stage">{activeMilestone?.label}</strong>
-                <p className="trkd-cp-desc">Location: {activeMilestone?.location}. Progressing along oceanic maritime corridor.</p>
+                {activeMilestone?.location && <p className="trkd-cp-desc">Location: {activeMilestone.location}</p>}
               </div>
 
-              <div className="trkd-cp-timeline">
-                <div className="trkd-cpt-step done">
-                  <span className="trkd-cpt-dot" />
-                  <div>
-                    <strong>Origin Export Clearance</strong>
-                    <span>Completed Aug 18</span>
-                  </div>
-                </div>
-                <div className="trkd-cpt-step done">
-                  <span className="trkd-cpt-dot" />
-                  <div>
-                    <strong>Ocean Passage Transit</strong>
-                    <span>In Progress</span>
-                  </div>
-                </div>
-                <div className="trkd-cpt-step active">
-                  <span className="trkd-cpt-dot" />
-                  <div>
-                    <strong>Final Consignee Delivery</strong>
-                    <span>Scheduled on Arrival</span>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -1881,28 +1747,6 @@ export default function TrackingDetailPage() {
               </div>
             </div>
 
-            {/* Right Telemetry Stream Stats */}
-            <div className="trkd-card trkd-events-side-card">
-              <h3 className="trkd-card-title">Telemetry Stream Health</h3>
-              <div className="trkd-esh-grid">
-                <div className="trkd-esh-item">
-                  <span>EDI 315 Pings</span>
-                  <strong>14 Received</strong>
-                </div>
-                <div className="trkd-esh-item">
-                  <span>AIS Transponder Hits</span>
-                  <strong>128 Packets</strong>
-                </div>
-                <div className="trkd-esh-item">
-                  <span>Polling Interval</span>
-                  <strong>Every 15 mins</strong>
-                </div>
-                <div className="trkd-esh-item">
-                  <span>Carrier API Health</span>
-                  <strong className="green">100% Operational</strong>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       )}
@@ -1993,7 +1837,7 @@ export default function TrackingDetailPage() {
                             {exc.severity}
                           </span>
                         </td>
-                        <td>{exc.category || 'Schedule Delay'}</td>
+                        <td>{exc.category || '—'}</td>
                         <td>{formatDateTime(exc.created_at)}</td>
                         <td>{exc.description}</td>
                         <td>
@@ -2023,370 +1867,15 @@ export default function TrackingDetailPage() {
               </div>
             </div>
 
-            {/* Right Mitigation & Automated Resolution Panel */}
-            <div className="trkd-card trkd-exc-side-card">
-              <h3 className="trkd-card-title">Automated Risk Mitigation</h3>
-              <div className="trkd-arm-card">
-                <ShieldCheck size={20} className="trkd-arm-icon" />
-                <div>
-                  <strong>Schedule Buffer Applied</strong>
-                  <p>A +1 day contingency buffer was automatically integrated into customer ETA notifications.</p>
-                </div>
-              </div>
-              <div className="trkd-arm-card">
-                <CheckSquare size={20} className="trkd-arm-icon" />
-                <div>
-                  <strong>Priority Terminal Discharge</strong>
-                  <p>Expedited terminal discharge request dispatched to ECT Delta handling team.</p>
-                </div>
-              </div>
-            </div>
           </div>
         </div>
       )}
 
-      {/* ── Tab Content: 6. Documents ───────────────────────────────────────── */}
-      {activeTab === 'documents' && (
-        <div className="trkd-docs-workspace">
-          {/* Document Compliance Header Strip */}
-          <div className="trkd-doc-kpi-bar">
-            <div className="trkd-dkb-unit">
-              <span className="trkd-dkb-lbl">TOTAL DOCUMENTS</span>
-              <strong className="trkd-dkb-val">5</strong>
-            </div>
-            <div className="trkd-dkb-unit green">
-              <span className="trkd-dkb-lbl">COMPLIANT / VERIFIED</span>
-              <strong className="trkd-dkb-val">5</strong>
-            </div>
-            <div className="trkd-dkb-unit blue">
-              <span className="trkd-dkb-lbl">PENDING CUSTOMS</span>
-              <strong className="trkd-dkb-val">0</strong>
-            </div>
-            <div className="trkd-dkb-unit">
-              <span className="trkd-dkb-lbl">COMPLIANCE SCORE</span>
-              <strong className="trkd-dkb-val green">100%</strong>
-            </div>
-          </div>
-
-          <div className="trkd-docs-main-grid">
-            {/* Documents List Card */}
-            <div className="trkd-card trkd-docs-main-card">
-              <div className="trkd-card-header">
-                <h3 className="trkd-card-title">Linked Transport & Customs Documents</h3>
-                <button
-                  className="trkd-btn-primary"
-                  onClick={() => navigate(`/dashboard/shipments/${shipment.id}`)}
-                >
-                  Open Full Document Workspace →
-                </button>
-              </div>
-
-              <div className="trkd-docs-grid">
-                {[
-                  { name: 'Master Bill of Lading (MBL)', code: 'MBL-MAEU-9801', status: 'VERIFIED', type: 'Transport Document', date: 'Aug 20, 2026', size: '2.4 MB' },
-                  { name: 'Commercial Invoice', code: 'INV-2026-0881', status: 'VERIFIED', type: 'Commercial Invoice', date: 'Aug 18, 2026', size: '840 KB' },
-                  { name: 'Packing List', code: 'PKL-2026-0881', status: 'VERIFIED', type: 'Customs Declaration', date: 'Aug 18, 2026', size: '620 KB' },
-                  { name: 'Certificate of Origin (COO)', code: 'COO-IN-2026-784', status: 'VERIFIED', type: 'Preferential Origin', date: 'Aug 17, 2026', size: '1.1 MB' },
-                  { name: 'Delivery Order (DO)', code: 'DO-RTM-4410', status: 'APPROVED', type: 'Release Document', date: 'Aug 28, 2026', size: '490 KB' },
-                ].map((doc, idx) => (
-                  <div key={idx} className="trkd-doc-item-card">
-                    <div className="trkd-dic-left">
-                      <div className="trkd-dic-icon">
-                        <FileText size={18} />
-                      </div>
-                      <div className="trkd-dic-info">
-                        <strong>{doc.name}</strong>
-                        <span className="trkd-dic-code">{doc.code}</span>
-                        <span className="trkd-dic-meta">{doc.type} · {doc.size} · Uploaded {doc.date}</span>
-                      </div>
-                    </div>
-                    <div className="trkd-dic-right">
-                      <span className="trkd-doc-status-badge">{doc.status}</span>
-                      <button className="trkd-btn-ghost-sm" onClick={() => copyToClipboard(doc.code, `doc-${idx}`)}>
-                        {copiedKey === `doc-${idx}` ? 'Copied' : 'Copy Ref'}
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Right Compliance Checklist */}
-            <div className="trkd-card trkd-docs-side-card">
-              <h3 className="trkd-card-title">Compliance Engine Audit</h3>
-              <div className="trkd-dsa-list">
-                <div className="trkd-dsa-item done">
-                  <CheckCircle2 size={14} className="green" />
-                  <div>
-                    <strong>MBL Consignee Verification</strong>
-                    <span>Matches KYC Entity in Netherlands</span>
-                  </div>
-                </div>
-                <div className="trkd-dsa-item done">
-                  <CheckCircle2 size={14} className="green" />
-                  <div>
-                    <strong>Commercial Invoice Valuation</strong>
-                    <span>Cross-referenced with customs bond</span>
-                  </div>
-                </div>
-                <div className="trkd-dsa-item done">
-                  <CheckCircle2 size={14} className="green" />
-                  <div>
-                    <strong>Origin Chamber Endorsement</strong>
-                    <span>Digital seal authenticated</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Tab Content: 7. Containers ──────────────────────────────────────── */}
-      {activeTab === 'containers' && (
-        <div className="trkd-containers-workspace">
-          {/* Container KPI Strip */}
-          <div className="trkd-cnt-kpi-bar">
-            <div className="trkd-ckb-unit">
-              <span className="trkd-ckb-lbl">TOTAL ALLOCATED</span>
-              <strong className="trkd-ckb-val">2 Containers</strong>
-            </div>
-            <div className="trkd-ckb-unit blue">
-              <span className="trkd-ckb-lbl">CONTAINER TYPE</span>
-              <strong className="trkd-ckb-val">40' High Cube (40HC)</strong>
-            </div>
-            <div className="trkd-ckb-unit">
-              <span className="trkd-ckb-lbl">TOTAL GROSS WEIGHT</span>
-              <strong className="trkd-ckb-val">46,600 KG</strong>
-            </div>
-            <div className="trkd-ckb-unit green">
-              <span className="trkd-ckb-lbl">ALL SEALS VERIFIED</span>
-              <strong className="trkd-ckb-val green">100% Intact</strong>
-            </div>
-          </div>
-
-          <div className="trkd-card">
-            <h3 className="trkd-card-title">Container Allocation & Equipment Status</h3>
-            <div className="trkd-table-wrap">
-              <table className="trkd-table">
-                <thead>
-                  <tr>
-                    <th>CONTAINER NUMBER</th>
-                    <th>TYPE</th>
-                    <th>SEAL NUMBER</th>
-                    <th>TARE WEIGHT</th>
-                    <th>GROSS WEIGHT</th>
-                    <th>LAST EVENT</th>
-                    <th>LOCATION</th>
-                    <th>STATUS</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><strong className="trkd-mono">MAEU1234567</strong></td>
-                    <td>40' High Cube (40HC)</td>
-                    <td>ML-SEAL-8991</td>
-                    <td>3,820 KG</td>
-                    <td>24,500 KG</td>
-                    <td>Terminal Discharge</td>
-                    <td>ECT Delta Rotterdam</td>
-                    <td><span className="trkd-status-pill completed">ON VESSEL</span></td>
-                  </tr>
-                  <tr>
-                    <td><strong className="trkd-mono">MAEU7654321</strong></td>
-                    <td>40' High Cube (40HC)</td>
-                    <td>ML-SEAL-8992</td>
-                    <td>3,820 KG</td>
-                    <td>22,100 KG</td>
-                    <td>Terminal Discharge</td>
-                    <td>ECT Delta Rotterdam</td>
-                    <td><span className="trkd-status-pill completed">ON VESSEL</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Tab Content: 8. Financials ──────────────────────────────────────── */}
-      {activeTab === 'financials' && (
-        <div className="trkd-fin-workspace">
-          {/* Financial Summary Top Cards */}
-          <div className="trkd-fin-grid">
-            <div className="trkd-fin-card">
-              <span className="trkd-fc-lbl">TOTAL REVENUE (INVOICED)</span>
-              <strong className="trkd-fc-val">$4,850.00</strong>
-              <span className="trkd-fc-sub">USD · Paid in Full</span>
-            </div>
-            <div className="trkd-fin-card">
-              <span className="trkd-fc-lbl">CARRIER OCEAN FREIGHT</span>
-              <strong className="trkd-fc-val">$3,200.00</strong>
-              <span className="trkd-fc-sub">Maersk Line Base Ocean Rate</span>
-            </div>
-            <div className="trkd-fin-card">
-              <span className="trkd-fc-lbl">PORT & TERMINAL CHARGES</span>
-              <strong className="trkd-fc-val">$450.00</strong>
-              <span className="trkd-fc-sub">THC & Origin Port Dues</span>
-            </div>
-            <div className="trkd-fin-card highlight">
-              <span className="trkd-fc-lbl">NET OPERATIONAL PROFIT</span>
-              <strong className="trkd-fc-val green">$1,200.00</strong>
-              <span className="trkd-fc-sub green">24.7% Margin</span>
-            </div>
-          </div>
-
-          <div className="trkd-fin-main-grid">
-            {/* Cost Breakdown Table */}
-            <div className="trkd-card trkd-fin-table-card">
-              <div className="trkd-card-header">
-                <h3 className="trkd-card-title">Operational Cost Breakdown</h3>
-                <button
-                  className="trkd-btn-primary"
-                  onClick={() => navigate(`/dashboard/shipments/${shipment.id}`)}
-                >
-                  Open Financial Ledger →
-                </button>
-              </div>
-
-              <div className="trkd-table-wrap">
-                <table className="trkd-table">
-                  <thead>
-                    <tr>
-                      <th>LINE ITEM</th>
-                      <th>CATEGORY</th>
-                      <th>CURRENCY</th>
-                      <th>COST (USD)</th>
-                      <th>REVENUE (USD)</th>
-                      <th>STATUS</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td><strong>Ocean Freight (2x40HC)</strong></td>
-                      <td>Carrier Freight</td>
-                      <td>USD</td>
-                      <td>$3,200.00</td>
-                      <td>$4,100.00</td>
-                      <td><span className="trkd-status-pill completed">BILLED</span></td>
-                    </tr>
-                    <tr>
-                      <td><strong>Terminal Handling Charges (THC)</strong></td>
-                      <td>Port Dues</td>
-                      <td>USD</td>
-                      <td>$350.00</td>
-                      <td>$500.00</td>
-                      <td><span className="trkd-status-pill completed">BILLED</span></td>
-                    </tr>
-                    <tr>
-                      <td><strong>Documentation & Compliance Fee</strong></td>
-                      <td>Operational</td>
-                      <td>USD</td>
-                      <td>$100.00</td>
-                      <td>$250.00</td>
-                      <td><span className="trkd-status-pill completed">BILLED</span></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Right Financial Intelligence Card */}
-            <div className="trkd-card trkd-fin-side-card">
-              <h3 className="trkd-card-title">Margin Intelligence</h3>
-              <div className="trkd-fsi-unit">
-                <span>Freight Cost Ratio</span>
-                <strong>66.0%</strong>
-              </div>
-              <div className="trkd-fsi-unit">
-                <span>Demurrage / Detention Risk</span>
-                <strong className="green">$0.00 (Free time: 7 days)</strong>
-              </div>
-              <div className="trkd-fsi-unit">
-                <span>Customer Payment Status</span>
-                <strong className="green">Fully Settled</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Tab Content: 9. Notes ───────────────────────────────────────────── */}
-      {activeTab === 'notes' && (
-        <div className="trkd-notes-workspace">
-          <div className="trkd-notes-main-grid">
-            {/* Notes List & Creation Card */}
-            <div className="trkd-card trkd-notes-main-card">
-              <h3 className="trkd-card-title">Operational Communications & Handover Notes</h3>
-
-              {/* Note Creator Form */}
-              <form onSubmit={handleAddNote} className="trkd-note-form">
-                <div className="trkd-nf-top">
-                  <span className="trkd-nf-lbl">Add Note:</span>
-                  <div className="trkd-nf-types">
-                    {['Operational', 'Customer', 'Internal', 'System'].map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        className={`trkd-nft-btn ${newNoteType === t ? 'active' : ''}`}
-                        onClick={() => setNewNoteType(t)}
-                      >
-                        {t}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <textarea
-                  className="trkd-nf-textarea"
-                  placeholder="Type an operational note, dispatcher handover, or customer communication log..."
-                  value={newNoteText}
-                  onChange={(e) => setNewNoteText(e.target.value)}
-                  rows={3}
-                />
-                <div className="trkd-nf-actions">
-                  <button type="submit" className="trkd-btn-primary" disabled={!newNoteText.trim()}>
-                    <Send size={13} /> Post Note
-                  </button>
-                </div>
-              </form>
-
-              {/* Notes Stream */}
-              <div className="trkd-notes-list">
-                {notes.map((n) => (
-                  <div key={n.id} className="trkd-note-card">
-                    <div className="trkd-nc-head">
-                      <div className="trkd-nc-author">
-                        <strong>{n.author}</strong>
-                        <span className="trkd-nc-role">{n.role}</span>
-                      </div>
-                      <div className="trkd-nc-meta">
-                        <span className={`trkd-nc-tag tag-${n.type.toLowerCase()}`}>{n.type}</span>
-                        <span className="trkd-nc-time">{n.time}</span>
-                      </div>
-                    </div>
-                    <p className="trkd-nc-body">{n.text}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Right Handover Protocol Card */}
-            <div className="trkd-card trkd-notes-side-card">
-              <h3 className="trkd-card-title">Shift Handover Protocol</h3>
-              <div className="trkd-shp-box">
-                <strong>Next Shift Action Required:</strong>
-                <p>Monitor ECT Delta berth dispatch and confirm container delivery confirmation with European consignee warehouse.</p>
-              </div>
-              <div className="trkd-shp-info">
-                <span>Desk Lead:</span> <strong>{currentUserName}</strong>
-              </div>
-              <div className="trkd-shp-info">
-                <span>Carrier Contact:</span> <strong>Maersk Rotterdam Ops Desk</strong>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Documents, containers and costs live on the shipment page, with real data. */}
+      <div className="trkd-more-on-shipment">
+        Documents, containers and costs for this shipment are on the{' '}
+        <Link to={`/dashboard/shipments/${shipment.id}`}>shipment page</Link>.
+      </div>
 
       {/* ── In-Place Exception Resolution Modal ─────────────────────────────── */}
       {resolvingException && (
@@ -2414,7 +1903,7 @@ export default function TrackingDetailPage() {
                     <span className={`trkd-sev-badge sev-${resolvingException.severity?.toLowerCase()}`}>
                       {resolvingException.severity}
                     </span>
-                    <span className="trkd-emd-cat"> · {resolvingException.category || 'Schedule Delay'}</span>
+                    <span className="trkd-emd-cat"> · {resolvingException.category || '—'}</span>
                   </div>
                 </div>
                 <div className="trkd-emd-desc-box">
@@ -2506,7 +1995,7 @@ export default function TrackingDetailPage() {
               <div className="trkd-quick-chips">
                 {(alertActionModal.type === 'RESOLVE'
                   ? [
-                      'Issue verified cleared on vessel AIS',
+                      'Cleared with the carrier',
                       'Contingency transit adjustment applied',
                       'Carrier schedule normalized',
                       'Manual milestone confirmation received',

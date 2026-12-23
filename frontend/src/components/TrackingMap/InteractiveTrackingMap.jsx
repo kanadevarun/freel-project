@@ -126,22 +126,22 @@ export default function InteractiveTrackingMap({
     };
   };
 
-  const vesselLat = currentPosition?.latitude ?? currentPosition?.lat ?? 17.5;
-  const vesselLng = currentPosition?.longitude ?? currentPosition?.lng ?? 68.2;
+  const hasPosition = (currentPosition?.latitude ?? currentPosition?.lat) != null;
+  const vesselLat = currentPosition?.latitude ?? currentPosition?.lat ?? 0;
+  const vesselLng = currentPosition?.longitude ?? currentPosition?.lng ?? 0;
   const vesselSvgPos = latLngToSvg(vesselLat, vesselLng);
 
+  // Without a known route, draw a straight line between the two ports we know; never a made-up path.
+  const endpoint = (coords, prop) => {
+    const lat = coords?.latitude ?? prop?.lat;
+    const lng = coords?.longitude ?? prop?.lng;
+    return lat != null && lng != null ? { name: coords?.name || prop?.name || prop?.code || '', latitude: lat, longitude: lng } : null;
+  };
   const rawWaypoints = (route?.waypoints && route.waypoints.length > 0)
     ? route.waypoints
-    : [
-        { name: 'INNSA (Nhava Sheva)', latitude: 18.9499, longitude: 72.9515, sequence: 1 },
-        { name: 'Arabian Sea Corridor', latitude: 17.5, longitude: 68.2, sequence: 2 },
-        { name: 'Red Sea Transit Lane', latitude: 20.0, longitude: 38.5, sequence: 3 },
-        { name: 'Suez Canal Southern Entry', latitude: 27.8, longitude: 34.2, sequence: 4 },
-        { name: 'Mediterranean Passage', latitude: 34.5, longitude: 22.0, sequence: 5 },
-        { name: 'Strait of Gibraltar', latitude: 35.96, longitude: -5.6, sequence: 6 },
-        { name: 'English Channel Passage', latitude: 49.5, longitude: -3.5, sequence: 7 },
-        { name: 'NLRTM (Rotterdam)', latitude: 51.9244, longitude: 4.4777, sequence: 8 },
-      ];
+    : [endpoint(route?.origin_coordinates, origin), endpoint(route?.destination_coordinates, destination)]
+      .filter(Boolean)
+      .map((wp, i) => ({ ...wp, sequence: i + 1 }));
 
   const waypoints = rawWaypoints.map((wp) => ({
     ...wp,
@@ -267,7 +267,8 @@ export default function InteractiveTrackingMap({
               );
             })}
 
-            {/* Active Vessel Marker with Live Pulse & Heading */}
+            {/* Vessel marker, only when a position was actually received */}
+            {hasPosition && (
             <g transform={`translate(${vesselSvgPos.x}, ${vesselSvgPos.y})`}>
               <circle cx="0" cy="0" r="11" fill="#3b82f6" />
               <circle cx="0" cy="0" r="24" fill="#3b82f6" opacity="0.25">
@@ -279,10 +280,11 @@ export default function InteractiveTrackingMap({
                   repeatCount="indefinite"
                 />
               </circle>
-              <g transform={`rotate(${currentPosition?.heading_degrees || 312})`}>
+              <g transform={`rotate(${currentPosition?.heading_degrees || 0})`}>
                 <Navigation x="-6" y="-6" width="12" height="12" color="#ffffff" />
               </g>
             </g>
+            )}
           </svg>
         </div>
       )}
@@ -292,8 +294,8 @@ export default function InteractiveTrackingMap({
         <span className={`itm-freshness-dot ${dataFreshness.toLowerCase()}`} />
         <span>
           {mapService.isConfigured() && googleMapLoaded
-            ? 'Google Maps Telemetry Active'
-            : 'Satellite AIS Telemetry Engine'}
+            ? 'Map'
+            : 'Route sketch'}
         </span>
         <span className="itm-fresh-tag">{dataFreshness}</span>
       </div>
@@ -316,19 +318,21 @@ export default function InteractiveTrackingMap({
         <div className="itm-os-item">
           <span className="itm-os-lbl">CURRENT COORDINATES</span>
           <strong className="itm-os-val">
-            {currentPosition?.latitude ? `${currentPosition.latitude.toFixed(4)}° N, ${currentPosition.longitude.toFixed(4)}° E` : '12.5634° N, 65.1123° E'}
+            {currentPosition?.latitude != null
+              ? `${Math.abs(currentPosition.latitude).toFixed(4)}° ${currentPosition.latitude >= 0 ? 'N' : 'S'}, ${Math.abs(currentPosition.longitude).toFixed(4)}° ${currentPosition.longitude >= 0 ? 'E' : 'W'}`
+              : 'No position yet'}
           </strong>
         </div>
         <div className="itm-os-item">
           <span className="itm-os-lbl">SPEED / HEADING</span>
           <strong className="itm-os-val">
-            {currentPosition?.speed_knots || '18.7'} kts · {currentPosition?.heading_degrees || '312'}° NW
+            {currentPosition?.speed_knots != null ? `${currentPosition.speed_knots} kts · ${currentPosition.heading_degrees ?? '—'}°` : '—'}
           </strong>
         </div>
         <div className="itm-os-item">
           <span className="itm-os-lbl">DISTANCE REMAINING</span>
           <strong className="itm-os-val">
-            {route?.distance_remaining_nm ? `${Math.round(route.distance_remaining_nm).toLocaleString()} NM` : '2,145 NM'}
+            {route?.distance_remaining_nm ? `${Math.round(route.distance_remaining_nm).toLocaleString()} NM` : '—'}
           </strong>
         </div>
       </div>

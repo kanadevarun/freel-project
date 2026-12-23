@@ -58,6 +58,21 @@ const SECTIONS = [
       await expect(page.locator('.qt-detail-panel')).toBeVisible();
     },
   },
+  {
+    name: 'Tracking',
+    path: '/dashboard/tracking',
+    tab: '.trk-kpi-card',
+    tabCount: '.trk-kpi-val',
+    row: 'tr.trk-row',
+    search: 'input[placeholder^="Search shipment, booking"]',
+    partition: true, // On track + Late + Needs attention + Delivered = All
+    open: async (page) => {
+      await page.locator('tr.trk-row').first().click();
+      await page.getByRole('button', { name: /full tracking|open tracking|view tracking/i }).first().click();
+      await expect(page).toHaveURL(/\/dashboard\/tracking\/\d+$/);
+      await expect(page.locator('main')).not.toContainText(/NaN|undefined|Satellite AIS/);
+    },
+  },
 ];
 
 // Smallest page size used by these lists: a tab with this many or fewer items shows all of them.

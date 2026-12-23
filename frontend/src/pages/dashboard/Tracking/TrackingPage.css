@@ -2022,3 +2022,30 @@
   font-size: 0.68rem;
   color: #64748b;
 }
+
+/* ── Five health cards (one state per shipment) ── */
+.trk-kpi-grid.trk-kpi-grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.trk-kpi-card .trk-kpi-label { text-transform: none; letter-spacing: 0; font-size: 0.78rem; }
+.trk-kpi-card.active { outline: 2px solid #2563eb; outline-offset: -2px; }
+.trk-kpi-delayed .trk-kpi-val, .trk-kpi-exception .trk-kpi-val { color: #dc2626; }
+.trk-kpi-on_track .trk-kpi-val, .trk-kpi-completed .trk-kpi-val { color: #059669; }
+@media (max-width: 1100px) { .trk-kpi-grid.trk-kpi-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 768px) {
+  .trk-kpi-grid.trk-kpi-grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trk-header-row { flex-direction: column; align-items: stretch; gap: 12px; }
+  .trk-header-actions { flex-wrap: wrap; }
+  .trk-view-switcher { overflow-x: auto; max-width: 100%; }
+  .trk-view-btn { white-space: nowrap; }
+}
+
+/* Where tracking data comes from */
+.trk-compact-source-badge.trk-source-sample { color: #b45309; background: #fef3c7; border-color: #fde68a; }
+.trk-compact-source-badge.trk-source-live { color: #047857; background: #d1fae5; border-color: #a7f3d0; }
+.trk-compact-source-badge.trk-source-stored { color: #334155; background: #f1f5f9; border-color: #e2e8f0; }
+.trk-compact-source-badge { font-size: 0.68rem; padding: 2px 6px; }
+.trk-header-actions { flex-wrap: wrap; }
+.trk-view-btn, .trk-btn-secondary, .trk-btn-primary { white-space: nowrap; }
+@media (max-width: 1400px) {
+  .trk-header-row { flex-direction: column; align-items: flex-start; }
+}
+.trk-pc-status-item .trk-health-pill { align-self: flex-start; display: inline-block; width: auto; }
