@@ -68,7 +68,7 @@ test.describe('ONE Contract Rates - 8. Responsive Viewports & Regression Safety'
 
     // Verify MSC Module Active
     await expect(page.getByRole('heading', { name: 'MSC Contract Rate Explorer' })).toBeVisible();
-    await expect(page.getByText('MSC MEDITERRANEAN SHIPPING COMPANY')).toBeVisible();
+    await expect(page.getByText('MSC · Mediterranean Shipping Company')).toBeVisible();
     await expect(page.getByText('RATE INTEGRATION API V1.0')).toBeVisible();
 
     // Verify MSC search form is active

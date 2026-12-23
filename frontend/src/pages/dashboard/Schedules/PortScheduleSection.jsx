@@ -8,6 +8,8 @@ import mscCommercialSchedulesService from '../../../services/mscCommercialSchedu
 import commercialSchedulesService from '../../../services/commercialSchedulesService';
 import CursorPagination from './CursorPagination';
 import IndicativeScheduleDisclaimer from './IndicativeScheduleDisclaimer';
+import ScheduleErrorNotice from './ScheduleErrorNotice';
+import { friendlyScheduleError } from './scheduleErrors';
 import { resolvePort, isValidUNLocationCode, COMMON_HUB_PORTS } from './portDirectory';
 
 function formatDateTime(isoStr) {
@@ -91,7 +93,7 @@ export default function PortScheduleSection({ carrier = 'msc' }) {
       setSearched(true);
     } catch (err) {
       console.error('Failed to query port schedules:', err);
-      setApiError(err?.message || `Failed to retrieve port schedules from ${isOne ? 'ONE' : 'MSC'}.`);
+      setApiError(friendlyScheduleError(err, carrier));
       setEvents([]);
       setPortResult(null);
     } finally {
@@ -258,15 +260,7 @@ export default function PortScheduleSection({ carrier = 'msc' }) {
       </form>
 
       {/* Error state */}
-      {apiError && (
-        <div className="results-alert-box error" role="alert">
-          <AlertCircle size={18} />
-          <div className="msg-content">
-            <strong>Port Schedule Query Error:</strong>
-            <p>{apiError}</p>
-          </div>
-        </div>
-      )}
+      <ScheduleErrorNotice error={apiError} />
 
       {/* Loading state */}
       {isLoading && (

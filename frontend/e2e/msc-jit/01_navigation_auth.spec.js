@@ -81,7 +81,7 @@ test.describe('MSC DCSA JIT - 1. Authentication & Navigation', () => {
     await expect(commLink).toBeVisible();
     await commLink.click();
     await page.waitForURL('**/dashboard/schedules', { timeout: 10000 });
-    await expect(page.getByRole('heading', { name: /Commercial Schedules/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /sailing schedules/i })).toBeVisible();
 
     // 3. From Commercial Schedules, click switcher link to JIT Port Calls
     const jitFromComm = page.getByTestId('link-to-jit-events');

@@ -2273,3 +2273,165 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* ── Header layout: title row, then a full-width tool bar ── */
+.schedules-page-header {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.sph-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.sph-left .sph-carrier-badge {
+  display: inline-block;
+  margin-bottom: 8px;
+}
+
+.sph-title {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.sph-subtitle {
+  font-size: 14px;
+}
+
+.sph-carrier-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.sph-carrier-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748B;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.sph-carrier-picker .carrier-switch-group {
+  margin-right: 0;
+  padding: 3px;
+  border-radius: 8px;
+}
+
+.sph-carrier-picker .carrier-pill-btn {
+  padding: 7px 16px;
+  font-size: 0.82rem;
+  border-radius: 6px;
+}
+
+.sph-header-switcher {
+  width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.sph-header-switcher::-webkit-scrollbar {
+  display: none;
+}
+
+.sph-header-switcher .switcher-btn {
+  flex: 1 0 auto;
+  justify-content: center;
+  border: none;
+  background: transparent;
+  padding: 9px 14px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* Status bar: neutral badge when there is no stored sync yet */
+.stb-badge.unknown {
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+/* Error notice actions */
+.schedule-error-notice svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.sen-actions {
+  margin-top: 10px;
+}
+
+.sen-link,
+.sen-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  border: 1px solid #FCA5A5;
+  background: #FFFFFF;
+  color: #991B1B;
+}
+
+.sen-link:hover,
+.sen-retry:hover {
+  background: #FEE2E2;
+}
+
+@media (max-width: 840px) {
+  .sph-top-row {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .sph-header-switcher .switcher-btn {
+    flex: 0 0 auto;
+  }
+}
+
+.schedules-sync-telemetry-bar .stb-badge {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 640px) {
+  .schedules-sync-telemetry-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .stb-right,
+  .stb-sync-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .schedules-tabs-bar {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: none;
+  }
+
+  .schedules-tabs-bar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .schedules-tab-btn {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}

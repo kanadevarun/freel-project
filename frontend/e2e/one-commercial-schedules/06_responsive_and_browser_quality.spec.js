@@ -22,7 +22,7 @@ test.describe('ONE Commercial Schedules - 6. Responsive Viewports & Browser Qual
     await page.goto('/dashboard/schedules?carrier=one');
     await page.waitForLoadState('domcontentloaded');
 
-    await expect(page.getByRole('heading', { name: 'ONE Commercial Schedules' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'ONE sailing schedules' })).toBeVisible();
     await expect(page.locator('.schedules-search-form')).toBeVisible();
 
     // Verify zero horizontal overflow
@@ -42,7 +42,7 @@ test.describe('ONE Commercial Schedules - 6. Responsive Viewports & Browser Qual
     await page.goto('/dashboard/schedules?carrier=one');
     await page.waitForLoadState('domcontentloaded');
 
-    await expect(page.getByRole('heading', { name: 'ONE Commercial Schedules' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'ONE sailing schedules' })).toBeVisible();
     await expect(page.getByTestId('schedules-sync-bar')).toBeVisible();
 
     // Trigger search to verify card reflow
@@ -65,7 +65,7 @@ test.describe('ONE Commercial Schedules - 6. Responsive Viewports & Browser Qual
     await page.goto('/dashboard/schedules?carrier=one');
     await page.waitForLoadState('domcontentloaded');
 
-    await expect(page.getByRole('heading', { name: 'ONE Commercial Schedules' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'ONE sailing schedules' })).toBeVisible();
 
     // Verify submit button is clickable and responsive
     const submitBtn = page.getByRole('button', { name: /Find Routes/i });

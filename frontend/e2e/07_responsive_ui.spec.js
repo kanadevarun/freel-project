@@ -18,7 +18,7 @@ test.describe('7. Responsive UI & Accessibility Tests', () => {
       await page.waitForLoadState('domcontentloaded');
 
       // Verify header and tab buttons are visible
-      await expect(page.getByRole('heading', { name: /Commercial Schedules/i })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /sailing schedules/i })).toBeVisible();
 
       // Check horizontal overflow (no unexpected window horizontal scroll)
       const hasHorizontalOverflow = await page.evaluate(() => {

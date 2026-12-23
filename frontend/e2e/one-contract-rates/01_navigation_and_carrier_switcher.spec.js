@@ -27,7 +27,7 @@ test.describe('ONE Contract Rates - 1. Navigation & Carrier Switcher', () => {
 
     // 1. Verify Module Title and ONE Branding
     await expect(page.getByRole('heading', { name: 'ONE Contract Rate Explorer' })).toBeVisible();
-    await expect(page.getByText('OCEAN NETWORK EXPRESS (ONE)')).toBeVisible();
+    await expect(page.getByText('ONE · Ocean Network Express')).toBeVisible();
     await expect(page.getByText('CONTRACT RATE API V1.3.0')).toBeVisible();
     await expect(page.getByText('Live Adapter Connected')).toBeVisible();
 
@@ -53,7 +53,7 @@ test.describe('ONE Contract Rates - 1. Navigation & Carrier Switcher', () => {
 
     // Starts in MSC mode
     await expect(page.getByRole('heading', { name: 'MSC Contract Rate Explorer' })).toBeVisible();
-    await expect(page.getByText('MSC MEDITERRANEAN SHIPPING COMPANY')).toBeVisible();
+    await expect(page.getByText('MSC · Mediterranean Shipping Company')).toBeVisible();
     await expect(page.getByText('RATE INTEGRATION API V1.0')).toBeVisible();
 
     // Click ONE button
@@ -63,7 +63,7 @@ test.describe('ONE Contract Rates - 1. Navigation & Carrier Switcher', () => {
 
     // Switches to ONE mode
     await expect(page.getByRole('heading', { name: 'ONE Contract Rate Explorer' })).toBeVisible();
-    await expect(page.getByText('OCEAN NETWORK EXPRESS (ONE)')).toBeVisible();
+    await expect(page.getByText('ONE · Ocean Network Express')).toBeVisible();
     await expect(page.getByText('CONTRACT RATE API V1.3.0')).toBeVisible();
     await expect(page.getByTestId('one-contract-rates-search-form')).toBeVisible();
 

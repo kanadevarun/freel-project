@@ -443,9 +443,8 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
     if (path.includes('/dashboard/tracking')) return { title: 'Shipment Tracking', subtitle: 'Real-time telemetry, AIS & vessel status' };
     if (path.includes('/dashboard/schedules') || path.includes('/dashboard/operational-schedules') || path.includes('/dashboard/jit-events') || path.includes('/dashboard/contract-rates') || path.includes('/dashboard/referential')) {
       return {
-        title: 'Carrier Schedules & Ocean Intelligence',
-        subtitle: 'Commercial sailings, operational vessel voyages, JIT port calls & contracted carrier tariffs',
-        badge: 'LIVE DCSA'
+        title: 'Schedules',
+        subtitle: 'Sailings, vessel voyages, port call times and contract rates',
       };
     }
     if (path.includes('/dashboard/quotations')) return { title: 'Commercial Quotations', subtitle: 'Customer rate proposals & margin calculations' };

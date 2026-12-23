@@ -146,8 +146,8 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
         <div className="sfh-title-group">
           <span className="sfh-icon-wrap"><Search size={16} /></span>
           <div>
-            <h3 className="sfh-title">Search Point-to-Point Commercial Routes</h3>
-            <p className="sfh-subtitle">Query MSC global ocean corridors, transit durations, vessel voyages, and transshipment legs</p>
+            <h3 className="sfh-title">Find a sailing</h3>
+            <p className="sfh-subtitle">Enter the loading and discharge ports (UN/LOCODE, e.g. INNSA) and optional dates. You can send any result straight into a new RFQ.</p>
           </div>
         </div>
       </div>
@@ -187,7 +187,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
 
           {/* Quick Hub Chips */}
           <div className="quick-hub-row">
-            <span className="quick-label">Hubs:</span>
+            <span className="quick-label">Popular:</span>
             {COMMON_HUB_PORTS.slice(0, 4).map((p) => (
               <button
                 type="button"
@@ -231,7 +231,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
 
           {/* Quick Hub Chips */}
           <div className="quick-hub-row">
-            <span className="quick-label">Hubs:</span>
+            <span className="quick-label">Popular:</span>
             {COMMON_HUB_PORTS.slice(4, 8).map((p) => (
               <button
                 type="button"
@@ -249,7 +249,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
       {/* Date Filter Selection */}
       <div className="date-filter-section">
         <div className="date-type-tabs">
-          <span className="date-filter-heading">Date Filter Mode:</span>
+          <span className="date-filter-heading">Search by:</span>
           <button
             type="button"
             className={`date-tab-btn ${formData.dateFilterType === 'departure' ? 'selected' : ''}`}
@@ -259,7 +259,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
               handleInputChange('arrivalEndDate', '');
             }}
           >
-            Filter by Departure Window
+            Departure date
           </button>
           <button
             type="button"
@@ -270,7 +270,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
               handleInputChange('departureEndDate', '');
             }}
           >
-            Filter by Arrival Window
+            Arrival date
           </button>
           <button
             type="button"
@@ -283,14 +283,14 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
               handleInputChange('arrivalEndDate', '');
             }}
           >
-            All Available Dates
+            Any date
           </button>
         </div>
 
         {formData.dateFilterType === 'departure' && (
           <div className="date-inputs-row">
             <div className="form-group flex-1">
-              <label htmlFor="dep-start-date" className="form-label">Departure From (ETD Start)</label>
+              <label htmlFor="dep-start-date" className="form-label">Departing from (ETD)</label>
               <div className="input-with-icon">
                 <Calendar size={15} className="field-icon" />
                 <input
@@ -303,7 +303,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
               </div>
             </div>
             <div className="form-group flex-1">
-              <label htmlFor="dep-end-date" className="form-label">Departure To (ETD End)</label>
+              <label htmlFor="dep-end-date" className="form-label">Departing until (ETD)</label>
               <div className="input-with-icon">
                 <Calendar size={15} className="field-icon" />
                 <input
@@ -324,7 +324,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
         {formData.dateFilterType === 'arrival' && (
           <div className="date-inputs-row">
             <div className="form-group flex-1">
-              <label htmlFor="arr-start-date" className="form-label">Arrival From (ETA Start)</label>
+              <label htmlFor="arr-start-date" className="form-label">Arriving from (ETA)</label>
               <div className="input-with-icon">
                 <Calendar size={15} className="field-icon" />
                 <input
@@ -337,7 +337,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
               </div>
             </div>
             <div className="form-group flex-1">
-              <label htmlFor="arr-end-date" className="form-label">Arrival To (ETA End)</label>
+              <label htmlFor="arr-end-date" className="form-label">Arriving until (ETA)</label>
               <div className="input-with-icon">
                 <Calendar size={15} className="field-icon" />
                 <input
@@ -364,7 +364,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
           onClick={() => setShowAdvanced(!showAdvanced)}
         >
           <Filter size={14} />
-          <span>Operational Parameters (Receipt/Delivery, Transshipment, Cargo Type)</span>
+          <span>More search options (service type, cargo type, transshipment)</span>
           {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
       </div>
@@ -373,7 +373,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
         <div className="advanced-filters-panel">
           <div className="advanced-grid">
             <div className="form-group">
-              <label htmlFor="receipt-type" className="form-label">Receipt Type at Origin</label>
+              <label htmlFor="receipt-type" className="form-label">Pick-up at origin</label>
               <select
                 id="receipt-type"
                 className="select-input"
@@ -387,7 +387,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
             </div>
 
             <div className="form-group">
-              <label htmlFor="delivery-type" className="form-label">Delivery Type at Destination</label>
+              <label htmlFor="delivery-type" className="form-label">Delivery at destination</label>
               <select
                 id="delivery-type"
                 className="select-input"
@@ -414,7 +414,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
             </div>
 
             <div className="form-group">
-              <label htmlFor="max-transshipment" className="form-label">Max Transshipments</label>
+              <label htmlFor="max-transshipment" className="form-label">Transshipment</label>
               <select
                 id="max-transshipment"
                 className="select-input"
@@ -430,7 +430,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
             </div>
 
             <div className="form-group">
-              <label htmlFor="limit-size" className="form-label">Page Size</label>
+              <label htmlFor="limit-size" className="form-label">Results per page</label>
               <select
                 id="limit-size"
                 className="select-input"
@@ -467,7 +467,7 @@ export default function RouteSearchForm({ onSearch, isLoading, initialValues = {
           {isLoading ? (
             <>
               <span className="spinner-icon" />
-              <span>Querying MSC Schedules...</span>
+              <span>Searching…</span>
             </>
           ) : (
             <>

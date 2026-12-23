@@ -182,16 +182,16 @@ describe('ONE Commercial Schedules — Frontend React Implementation (Task 5)', 
   it('renders ONE header, ONE branding badges, DCSA v1.0.0 spec tag, and sync telemetry', async () => {
     renderWithRouter();
 
-    expect(screen.getByText('ONE Commercial Schedules')).toBeInTheDocument();
-    expect(screen.getByText(/OCEAN NETWORK EXPRESS \(ONE\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/DCSA COMMERCIAL SCHEDULES V1.0.0/i)).toBeInTheDocument();
-    expect(screen.getByText(/Live Adapter Connected/i)).toBeInTheDocument();
+    expect(screen.getByText('ONE sailing schedules')).toBeInTheDocument();
+    expect(screen.getByText(/ONE · Ocean Network Express/i)).toBeInTheDocument();
+    expect(screen.queryByText(/DCSA COMMERCIAL SCHEDULES/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Live Adapter Connected/i)).not.toBeInTheDocument();
 
     // Verify sync telemetry bar
     await waitFor(() => {
       expect(screen.getByTestId('schedules-sync-bar')).toBeInTheDocument();
-      expect(screen.getByText(/ONE \(ONEY\)/i)).toBeInTheDocument();
-      expect(screen.getByText(/FRESH/i)).toBeInTheDocument();
+      expect(screen.getByText(/Refresh from ONE/i)).toBeInTheDocument();
+      expect(screen.getByText(/Up to date/i)).toBeInTheDocument();
       expect(screen.getByTestId('sync-now-button')).toBeInTheDocument();
     });
   });
@@ -200,15 +200,15 @@ describe('ONE Commercial Schedules — Frontend React Implementation (Task 5)', 
     renderWithRouter(['/dashboard/schedules?carrier=msc']);
 
     // Starts as MSC
-    expect(screen.getByText('MSC Commercial Schedules')).toBeInTheDocument();
+    expect(screen.getByText('MSC sailing schedules')).toBeInTheDocument();
 
     // Click ONE button
     const onePill = screen.getByTestId('carrier-select-one');
     fireEvent.click(onePill);
 
     // Switches to ONE
-    expect(screen.getByText('ONE Commercial Schedules')).toBeInTheDocument();
-    expect(screen.getByText(/OCEAN NETWORK EXPRESS \(ONE\)/i)).toBeInTheDocument();
+    expect(screen.getByText('ONE sailing schedules')).toBeInTheDocument();
+    expect(screen.getByText(/ONE · Ocean Network Express/i)).toBeInTheDocument();
   });
 
   it('triggers on-demand sync via Sync Now button and handles success', async () => {
@@ -277,7 +277,7 @@ describe('ONE Commercial Schedules — Frontend React Implementation (Task 5)', 
 
     // Check results rendered
     await waitFor(() => {
-      expect(screen.getByText(/Route Option/i)).toBeInTheDocument();
+      expect(document.querySelector('.count-txt')).toHaveTextContent(/Found \d+ sailing options?/i);
       expect(screen.getByText('ONE APUS')).toBeInTheDocument();
       expect(screen.getByText('IMO 9792682')).toBeInTheDocument();
       expect(screen.getByText(/14 Days/i)).toBeInTheDocument();
@@ -298,7 +298,7 @@ describe('ONE Commercial Schedules — Frontend React Implementation (Task 5)', 
 
     await waitFor(() => {
       expect(screen.getByTestId('routes-empty')).toBeInTheDocument();
-      expect(screen.getByText(/No Commercial Routes Available/i)).toBeInTheDocument();
+      expect(screen.getByText(/No sailings found/i)).toBeInTheDocument();
     });
   });
 
@@ -312,7 +312,7 @@ describe('ONE Commercial Schedules — Frontend React Implementation (Task 5)', 
     fireEvent.click(submitBtn);
 
     await waitFor(() => {
-      expect(screen.getByText(/ONE DCSA Commercial Schedules upstream gateway timeout/i)).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't reach ONE/i);
     });
   });
 

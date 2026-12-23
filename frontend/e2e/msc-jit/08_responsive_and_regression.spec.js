@@ -46,7 +46,7 @@ test.describe('MSC DCSA JIT - 8. Responsive Viewports & Cross-Module Regression'
     await page.waitForLoadState('domcontentloaded');
 
     // Heading exists
-    await expect(page.getByRole('heading', { name: /Commercial Schedules/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /sailing schedules/i })).toBeVisible();
 
     // Verify presence of switcher link to JIT Port Calls
     const jitLink = page.getByTestId('link-to-jit-events');

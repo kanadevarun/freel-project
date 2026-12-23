@@ -121,7 +121,7 @@ test.describe('ONE Commercial Schedules - 2. Point-to-Point Routes User Journey'
 
     const alertBox = page.locator('.results-alert-box.error, [role="alert"]');
     await expect(alertBox).toBeVisible();
-    await expect(alertBox).toContainText(/ONE DCSA Commercial Schedules upstream gateway timeout/i);
+    await expect(alertBox).toContainText(/Couldn't reach ONE/i);
 
     await captureScreenshot(page, 'one_cs_02_upstream_gateway_error');
   });
@@ -137,8 +137,8 @@ test.describe('ONE Commercial Schedules - 2. Point-to-Point Routes User Journey'
 
     const emptyState = page.getByTestId('routes-empty');
     await expect(emptyState).toBeVisible();
-    await expect(emptyState).toContainText(/No Commercial Routes Available/i);
-    await expect(emptyState).toContainText(/ONE reported no available sailings/i);
+    await expect(emptyState).toContainText(/No sailings found/i);
+    await expect(emptyState).toContainText(/ONE has no sailings for these ports and dates/i);
 
     await captureScreenshot(page, 'one_cs_02_empty_state');
   });

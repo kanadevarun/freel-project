@@ -10,7 +10,7 @@ test.describe('2. Point-to-Point Routes Browser Tests', () => {
   });
 
   test('Test 1: Initial page layout and form elements', async ({ page }) => {
-    await expect(page.getByRole('heading', { name: /Commercial Schedules/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /sailing schedules/i })).toBeVisible();
     await expect(page.locator('#route-origin-input')).toBeVisible();
     await expect(page.locator('#route-dest-input')).toBeVisible();
     await expect(page.getByRole('button', { name: /Find Routes/i })).toBeVisible();
@@ -39,11 +39,11 @@ test.describe('2. Point-to-Point Routes Browser Tests', () => {
     await page.locator('#route-dest-input').fill('NLRTM');
 
     // Click departure mode tab and fill dates
-    await page.getByRole('button', { name: /Filter by Departure Window/i }).click();
+    await page.getByRole('button', { name: /^Departure date$/i }).click();
     await page.locator('#dep-start-date').fill('2026-11-01');
 
     // Select arrival mode tab and fill dates
-    await page.getByRole('button', { name: /Filter by Arrival Window/i }).click();
+    await page.getByRole('button', { name: /^Arrival date$/i }).click();
     await page.locator('#arr-start-date').fill('2026-11-20');
 
     await captureScreenshot(page, '11_validation_errors');
@@ -55,7 +55,7 @@ test.describe('2. Point-to-Point Routes Browser Tests', () => {
     await page.locator('#route-dest-input').fill('NLRTM');
 
     // Select "All Available Dates" to keep search clean
-    await page.getByRole('button', { name: /All Available Dates/i }).click();
+    await page.getByRole('button', { name: /^Any date$/i }).click();
 
     // Wait for the response from the real Go backend API
     const responsePromise = page.waitForResponse(resp =>
@@ -120,7 +120,7 @@ test.describe('2. Point-to-Point Routes Browser Tests', () => {
     // Search corridor with no sailings (BEANR)
     await page.locator('#route-origin-input').fill('INNSA');
     await page.locator('#route-dest-input').fill('BEANR');
-    await page.getByRole('button', { name: /All Available Dates/i }).click();
+    await page.getByRole('button', { name: /^Any date$/i }).click();
 
     const responsePromise = page.waitForResponse(resp =>
       resp.url().includes('placeOfDelivery=BEANR') && resp.status() === 200
@@ -133,7 +133,7 @@ test.describe('2. Point-to-Point Routes Browser Tests', () => {
     // Verify empty state container and description
     const emptyState = page.locator('[data-testid="routes-empty"], .schedules-empty-state').first();
     await expect(emptyState).toBeVisible();
-    await expect(emptyState).toContainText(/No Commercial Routes Available/i);
+    await expect(emptyState).toContainText(/No sailings found/i);
 
     await captureScreenshot(page, '12_empty_results');
   });

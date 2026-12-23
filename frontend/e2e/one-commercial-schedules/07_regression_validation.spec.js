@@ -15,9 +15,8 @@ test.describe('ONE Commercial Schedules - 7. Carrier Regression & Multi-Carrier 
     await page.waitForLoadState('domcontentloaded');
 
     // 1. Verify MSC Header & Branding
-    await expect(page.getByRole('heading', { name: 'MSC Commercial Schedules' })).toBeVisible();
-    await expect(page.getByText('MSC MEDITERRANEAN SHIPPING COMPANY')).toBeVisible();
-    await expect(page.getByText('DCSA COMMERCIAL SCHEDULES V1.0.3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'MSC sailing schedules' })).toBeVisible();
+    await expect(page.getByText('MSC · Mediterranean Shipping Company')).toBeVisible();
 
     // 2. Verify MSC Default Corridor (INNSA -> NLRTM)
     await expect(page.locator('#route-origin-input')).toHaveValue('INNSA');

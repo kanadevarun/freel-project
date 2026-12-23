@@ -44,7 +44,7 @@ export default function IndicativeScheduleDisclaimer({ variant = 'banner', class
       <div className="disclaimer-banner-content">
         <Info size={16} className="disclaimer-banner-icon" />
         <div className="disclaimer-banner-text">
-          <span className="disclaimer-bold">Notice to Freight Forwarders:</span> Published commercial schedules are indicative and subject to carrier operational adjustments. They do not constitute guaranteed vessel capacity, container space reservation, or spot rate commitments.
+          <span className="disclaimer-bold">Good to know:</span> These are the carrier's planned sailings. They can change, and they don't reserve space or fix a rate until you book.
         </div>
       </div>
     </div>

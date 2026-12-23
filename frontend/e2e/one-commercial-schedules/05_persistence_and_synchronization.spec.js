@@ -18,9 +18,9 @@ test.describe('ONE Commercial Schedules - 5. Persistence, Synchronization & Conc
 
     const syncBar = page.getByTestId('schedules-sync-bar');
     await expect(syncBar).toBeVisible();
-    await expect(syncBar).toContainText('ONE (ONEY)');
-    await expect(syncBar).toContainText('FRESH');
-    await expect(syncBar).toContainText(/Verified \(Relational Persistence\)|Last Synced/i);
+    await expect(syncBar).toContainText('Refresh from ONE');
+    await expect(syncBar).toContainText('Up to date');
+    await expect(syncBar).toContainText(/Last updated/i);
 
     await captureScreenshot(page, 'one_cs_05_fresh_sync_status');
   });
@@ -54,7 +54,7 @@ test.describe('ONE Commercial Schedules - 5. Persistence, Synchronization & Conc
     await expect(syncBtn).toBeVisible();
     await syncBtn.click();
 
-    await expect(page.getByText(/Commercial schedules synchronized for ONE/i)).toBeVisible();
+    await expect(page.getByText(/Schedules updated from ONE/i)).toBeVisible();
     expect(syncEndpointCalled).toBe(true);
 
     await captureScreenshot(page, 'one_cs_05_sync_success_toast');
@@ -89,7 +89,7 @@ test.describe('ONE Commercial Schedules - 5. Persistence, Synchronization & Conc
     await syncBtn.click();
 
     // 4. Verify toast error appears, BUT previously rendered routes remain intact
-    await expect(page.getByText(/Upstream ONE gateway timeout/i)).toBeVisible();
+    await expect(page.getByText(/Couldn't reach ONE/i)).toBeVisible();
     await expect(page.locator('.route-result-card')).toBeVisible();
     await expect(page.locator('.route-result-card')).toContainText('ONE APUS');
 
@@ -119,7 +119,7 @@ test.describe('ONE Commercial Schedules - 5. Persistence, Synchronization & Conc
     await syncBtn.click();
 
     await expect(
-      page.getByText(/A synchronization operation for ONE commercial schedules is already in progress/i)
+      page.getByText(/ONE schedules are already updating/i)
     ).toBeVisible();
 
     await captureScreenshot(page, 'one_cs_05_concurrency_lockout');

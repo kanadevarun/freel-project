@@ -1,20 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import { useNavigate, useSearchParams, Link } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import {
   Compass,
   Ship,
-  MapPin,
   Anchor,
   Clock,
-  Layers,
-  Search,
-  Filter,
-  CheckCircle2,
-  AlertCircle,
-  FilePlus,
-  ArrowRight,
-  ExternalLink,
   Receipt,
   RotateCw,
   BookOpen,
@@ -33,7 +24,36 @@ import JitEventsPage from './JitEventsPage';
 import MscContractRatesPage from '../ContractRates/MscContractRatesPage';
 import MscReferentialPage from '../Referential/MscReferentialPage';
 import { resolvePort } from './portDirectory';
+import ScheduleErrorNotice from './ScheduleErrorNotice';
+import { friendlyScheduleError } from './scheduleErrors';
 import './SchedulesPage.css';
+
+const MODULES = [
+  { id: 'commercial', label: 'Sailing Schedules', Icon: Compass, testId: 'link-to-commercial-schedules',
+    hint: 'Find sailings between two ports and turn one into a quote request.' },
+  { id: 'operational', label: 'Vessel Voyages', Icon: Anchor, testId: 'link-to-operational-schedules',
+    hint: 'Look up a vessel by name or IMO number and see every port on its route.' },
+  { id: 'jit', label: 'Port Call Times', Icon: Clock, testId: 'link-to-jit-events',
+    hint: 'Live arrival, berthing and departure times reported for each port call.' },
+  { id: 'contract_rates', label: 'Contract Rates', Icon: Receipt, testId: 'link-to-contract-rates',
+    hint: 'Your agreed rates with the carrier, by route and container size.' },
+  { id: 'referential', label: 'Reference Data', Icon: BookOpen, testId: 'link-to-referential',
+    hint: 'Look up port codes, vessels, container event codes and HS codes.' },
+];
+
+const SYNC_STATUS_TEXT = {
+  FRESH: 'Up to date',
+  STALE: 'Out of date',
+  SYNCING: 'Updating…',
+  FAILED: 'Last update failed',
+};
+
+function formatSyncTime(value) {
+  if (!value) return null;
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return null;
+  return d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
 
 export default function SchedulesPage({ defaultModule, defaultCarrier }) {
   const navigate = useNavigate();
@@ -109,7 +129,7 @@ export default function SchedulesPage({ defaultModule, defaultCarrier }) {
         if (mounted && meta) {
           setSyncMetadata(meta);
         }
-      } catch (err) {
+      } catch {
         if (mounted) setSyncMetadata(null);
       }
     };
@@ -131,13 +151,14 @@ export default function SchedulesPage({ defaultModule, defaultCarrier }) {
       };
       const scheduleType = typeMap[activeTab] || 'POINT_TO_POINT_ROUTES';
       const res = await commercialSchedulesService.triggerSync(carrier, { scheduleType });
-      toast.success(`Commercial schedules synchronized for ${carrier.toUpperCase()}`);
+      toast.success(`Schedules updated from ${carrier.toUpperCase()}`);
       if (res) setSyncMetadata(res);
       if (activeTab === 'routes' && routesSearchCriteria) {
         executeRouteSearch(routesSearchCriteria);
       }
     } catch (err) {
-      toast.error(err?.response?.data?.message || err?.message || 'Sync failed');
+      const e = friendlyScheduleError(err, carrier);
+      toast.error(`${e.title}. ${e.message}`);
     } finally {
       setIsSyncing(false);
     }
@@ -164,7 +185,7 @@ export default function SchedulesPage({ defaultModule, defaultCarrier }) {
       setRoutesSearched(true);
     } catch (err) {
       console.error('Failed to search routes:', err);
-      setRoutesError(err?.message || 'Carrier server rejected route search. Please review UN/LOCODEs and date filters.');
+      setRoutesError(friendlyScheduleError(err, carrier, 'Check the port codes and dates, then try again.'));
       setRoutes([]);
     } finally {
       setIsRoutesLoading(false);
@@ -239,38 +260,18 @@ export default function SchedulesPage({ defaultModule, defaultCarrier }) {
     navigate(`/dashboard/rfqs?${rfqParams.toString()}`);
   };
 
-  // Module metadata for clean dynamic headers
-  const moduleMeta = {
-    commercial: {
-      tag: 'COMMERCIAL SCHEDULES',
-      title: isOne ? 'ONE Commercial Schedules' : 'MSC Commercial Schedules',
-      subtitle: isOne
-        ? 'Query verified point-to-point routes, vessel voyage rotations, transshipment hubs, and port calls via direct ONE DCSA integration.'
-        : 'Query verified point-to-point routes, vessel voyage rotations, transshipment hubs, and port calls via direct carrier integration.',
-    },
-    operational: {
-      tag: 'OPERATIONAL SCHEDULES',
-      title: `${isOne ? 'ONE' : 'MSC'} Operational Vessel Schedules`,
-      subtitle: 'Monitor carrier-published vessel rotations, live voyaging itineraries, and port calls by IMO number or Universal Service Reference.',
-    },
-    jit: {
-      tag: 'JIT PORT CALL OPERATIONS',
-      title: `${isOne ? 'ONE' : 'MSC'} Just-in-Time (JIT) Port Calls`,
-      subtitle: 'Track real-time port call timestamps, nautical event milestones (pilotage, berth, cargo ops), and terminal coordination.',
-    },
-    contract_rates: {
-      tag: 'CONTRACT RATES',
-      title: `${isOne ? 'ONE' : 'MSC'} Contract Rate Explorer`,
-      subtitle: isOne
-        ? 'Query and simulate live ONE ocean freight rates across container sizes (20GP, 40GP, 40HC), verify corridor terms, and audit itemized accessorial surcharges.'
-        : 'Retrieve and inspect MSC contract rates, evaluate trade lane applicability, verify container weight thresholds, and audit itemized accessorial surcharges.',
-    },
-    referential: {
-      tag: 'MASTER DATA & REFERENTIAL',
-      title: 'MSC Referential Master Data Explorer',
-      subtitle: 'Search, inspect, and verify official reference datasets including DCSA equipment activity milestones, vessel fleet registries, UN/LOCODE port codes, and HS codes.',
-    },
+  // Page title and one-line explanation for the selected tool
+  const carrierName = isOne ? 'ONE' : 'MSC';
+  const moduleTitles = {
+    commercial: `${carrierName} sailing schedules`,
+    operational: `${carrierName} vessel voyages`,
+    jit: `${carrierName} port call times`,
+    contract_rates: `${carrierName} contract rates`,
+    referential: 'Reference data',
   };
+  const moduleMeta = Object.fromEntries(
+    MODULES.map((m) => [m.id, { title: moduleTitles[m.id], subtitle: m.hint }]),
+  );
 
   const currentMeta = moduleMeta[activeModule] || moduleMeta.commercial;
 
@@ -278,105 +279,58 @@ export default function SchedulesPage({ defaultModule, defaultCarrier }) {
     <div className="schedules-page-container">
       {/* ── 1. Page Header ── */}
       <div className="schedules-page-header">
-        <div className="sph-left">
-          <div className="sph-badge-row">
-            <span className="sph-tag">{currentMeta.tag}</span>
+        <div className="sph-top-row">
+          <div className="sph-left">
             <span className={`sph-carrier-badge ${isOne ? 'one-carrier-badge' : ''}`}>
-              {isOne ? 'OCEAN NETWORK EXPRESS (ONE)' : 'MSC MEDITERRANEAN SHIPPING COMPANY'}
+              {isOne ? 'ONE · Ocean Network Express' : 'MSC · Mediterranean Shipping Company'}
             </span>
-            <span className="sph-spec-tag">
-              {isOne ? 'DCSA COMMERCIAL SCHEDULES V1.0.0' : 'DCSA COMMERCIAL SCHEDULES V1.0.3'}
-            </span>
-            <span className="sph-live-indicator">
-              <span className="sph-pulse" /> Live Adapter Connected
-            </span>
-          </div>
-          <h1 className="sph-title">{currentMeta.title}</h1>
-          <p className="sph-subtitle">{currentMeta.subtitle}</p>
-        </div>
-
-        <div className="sph-header-switcher">
-          {/* Carrier Switcher Tabs */}
-          <div className="carrier-switch-group" role="group" aria-label="Carrier Switcher">
-            <button
-              type="button"
-              className={`carrier-pill-btn ${!isOne ? 'active' : ''}`}
-              onClick={() => handleCarrierChange('msc')}
-              data-testid="carrier-select-msc"
-            >
-              MSC
-            </button>
-            <button
-              type="button"
-              className={`carrier-pill-btn one-btn ${isOne ? 'active' : ''}`}
-              onClick={() => handleCarrierChange('one')}
-              data-testid="carrier-select-one"
-            >
-              ONE
-            </button>
+            <h1 className="sph-title">{currentMeta.title}</h1>
+            <p className="sph-subtitle">{currentMeta.subtitle}</p>
           </div>
 
-          <button
-            type="button"
-            className={`switcher-btn ${activeModule === 'commercial' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveModule('commercial');
-              setSearchParams(prev => { const n = new URLSearchParams(prev); n.set('module', 'commercial'); return n; });
-            }}
-            data-testid="link-to-commercial-schedules"
-          >
-            <Compass size={15} />
-            <span>Commercial Schedules</span>
-          </button>
-          <button
-            type="button"
-            className={`switcher-btn ${activeModule === 'operational' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveModule('operational');
-              setSearchParams(prev => { const n = new URLSearchParams(prev); n.set('module', 'operational'); return n; });
-            }}
-            data-testid="link-to-operational-schedules"
-          >
-            <Anchor size={15} />
-            <span>Operational Schedules</span>
-          </button>
-          <button
-            type="button"
-            className={`switcher-btn ${activeModule === 'jit' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveModule('jit');
-              setSearchParams(prev => { const n = new URLSearchParams(prev); n.set('module', 'jit'); return n; });
-            }}
-            data-testid="link-to-jit-events"
-          >
-            <Clock size={15} />
-            <span>JIT Port Calls</span>
-          </button>
-          <button
-            type="button"
-            className={`switcher-btn ${activeModule === 'contract_rates' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveModule('contract_rates');
-              setSearchParams(prev => { const n = new URLSearchParams(prev); n.set('module', 'contract_rates'); return n; });
-            }}
-            data-testid="link-to-contract-rates"
-          >
-            <Receipt size={15} />
-            <span>Contract Rates</span>
-          </button>
-          <button
-            type="button"
-            className={`switcher-btn ${activeModule === 'referential' ? 'active' : ''}`}
-            onClick={() => {
-              setActiveModule('referential');
-              setSearchParams(prev => { const n = new URLSearchParams(prev); n.set('module', 'referential'); return n; });
-            }}
-            data-testid="link-to-referential"
-          >
-            <BookOpen size={15} />
-            <span>Referential</span>
-          </button>
+          <div className="sph-carrier-picker">
+            <span className="sph-carrier-label">Carrier</span>
+            <div className="carrier-switch-group" role="group" aria-label="Choose carrier">
+              <button
+                type="button"
+                className={`carrier-pill-btn ${!isOne ? 'active' : ''}`}
+                onClick={() => handleCarrierChange('msc')}
+                aria-pressed={!isOne}
+                data-testid="carrier-select-msc"
+              >
+                MSC
+              </button>
+              <button
+                type="button"
+                className={`carrier-pill-btn one-btn ${isOne ? 'active' : ''}`}
+                onClick={() => handleCarrierChange('one')}
+                aria-pressed={isOne}
+                data-testid="carrier-select-one"
+              >
+                ONE
+              </button>
+            </div>
+          </div>
         </div>
+
+        <nav className="sph-header-switcher" aria-label="Schedule tools">
+          {MODULES.map(({ id, label, Icon, testId }) => (
+            <button
+              key={id}
+              type="button"
+              className={`switcher-btn ${activeModule === id ? 'active' : ''}`}
+              aria-current={activeModule === id ? 'page' : undefined}
+              onClick={() => {
+                setActiveModule(id);
+                setSearchParams((prev) => { const n = new URLSearchParams(prev); n.set('module', id); return n; });
+              }}
+              data-testid={testId}
+            >
+              <Icon size={15} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
       </div>
 
       {/* ── Operational Schedules Module ── */}
@@ -410,35 +364,38 @@ export default function SchedulesPage({ defaultModule, defaultCarrier }) {
       {/* ── Commercial Schedules Module ── */}
       {activeModule === 'commercial' && (
         <>
-          {/* ── 2. Sync Telemetry & Freshness Bar ── */}
+          {/* ── 2. Schedule data status ── */}
           <div className="schedules-sync-telemetry-bar" data-testid="schedules-sync-bar">
-        <div className="stb-left">
-          <span className="stb-label">Carrier:</span>
-          <span className={`stb-carrier-tag ${isOne ? 'one' : 'msc'}`}>{isOne ? 'ONE (ONEY)' : 'MSC (MSCU)'}</span>
-          <span className="stb-sep">•</span>
-          <span className="stb-label">Status:</span>
-          <span className={`stb-badge ${syncMetadata?.sync_status?.toLowerCase() || 'fresh'}`}>
-            {syncMetadata?.sync_status || 'FRESH'}
-          </span>
-          <span className="stb-sep">•</span>
-          <span className="stb-meta">
-            Last Synced: {syncMetadata?.fetched_at ? new Date(syncMetadata.fetched_at).toLocaleTimeString() : 'Verified (Relational Persistence)'}
-          </span>
-        </div>
-        <div className="stb-right">
-          <button
-            type="button"
-            className="stb-sync-btn"
-            onClick={handleTriggerSync}
-            disabled={isSyncing}
-            data-testid="sync-now-button"
-            title="Trigger an on-demand commercial schedules synchronization"
-          >
-            <RotateCw size={13} className={isSyncing ? 'spinning' : ''} />
-            <span>{isSyncing ? 'Synchronizing...' : 'Sync Now'}</span>
-          </button>
-        </div>
-      </div>
+            <div className="stb-left">
+              <span className="stb-label">Schedule data:</span>
+              {syncMetadata?.sync_status ? (
+                <span className={`stb-badge ${syncMetadata.sync_status.toLowerCase()}`}>
+                  {SYNC_STATUS_TEXT[syncMetadata.sync_status.toUpperCase()] || syncMetadata.sync_status}
+                </span>
+              ) : (
+                <span className="stb-badge unknown">Fetched live when you search</span>
+              )}
+              {formatSyncTime(syncMetadata?.fetched_at) && (
+                <>
+                  <span className="stb-sep">•</span>
+                  <span className="stb-meta">Last updated {formatSyncTime(syncMetadata.fetched_at)}</span>
+                </>
+              )}
+            </div>
+            <div className="stb-right">
+              <button
+                type="button"
+                className="stb-sync-btn"
+                onClick={handleTriggerSync}
+                disabled={isSyncing}
+                data-testid="sync-now-button"
+                title={`Get the latest schedules from ${carrierName}`}
+              >
+                <RotateCw size={13} className={isSyncing ? 'spinning' : ''} />
+                <span>{isSyncing ? 'Updating…' : `Refresh from ${carrierName}`}</span>
+              </button>
+            </div>
+          </div>
 
       {/* ── 3. Top Navigation Tabs ── */}
       <div className="schedules-tabs-bar" role="tablist">
@@ -491,23 +448,17 @@ export default function SchedulesPage({ defaultModule, defaultCarrier }) {
             carrier={carrier}
           />
 
-          {/* API Error Box */}
-          {routesError && (
-            <div className="results-alert-box error" role="alert">
-              <AlertCircle size={18} />
-              <div className="msg-content">
-                <strong>Schedule Query Notice:</strong>
-                <p>{routesError}</p>
-              </div>
-            </div>
-          )}
+          <ScheduleErrorNotice
+            error={routesError}
+            onRetry={routesSearchCriteria ? () => executeRouteSearch(routesSearchCriteria) : undefined}
+          />
 
           {/* Loading State */}
           {isRoutesLoading && (
             <div className="schedules-loading-state" data-testid="routes-loading">
               <div className="loading-spinner-lg" />
-              <p className="loading-title">Querying {isOne ? 'ONE' : 'MSC'} Point-to-Point Routes</p>
-              <span className="loading-subtitle">Inspecting commercial corridors, transshipment hubs, and cut-off deadlines...</span>
+              <p className="loading-title">Searching {carrierName} sailings…</p>
+              <span className="loading-subtitle">Checking routes, transshipment ports and cut-off dates.</span>
             </div>
           )}
 
@@ -515,9 +466,9 @@ export default function SchedulesPage({ defaultModule, defaultCarrier }) {
           {!isRoutesLoading && routesSearched && routes.length === 0 && !routesError && (
             <div className="schedules-empty-state" data-testid="routes-empty">
               <Compass size={36} className="empty-icon" />
-              <h4 className="empty-heading">No Commercial Routes Available</h4>
+              <h4 className="empty-heading">No sailings found</h4>
               <p className="empty-desc">
-                {isOne ? 'ONE' : 'MSC'} reported no available sailings matching the selected corridor and date parameters. Try broadening your departure date window or adjusting transshipment options.
+                {carrierName} has no sailings for these ports and dates. Try a wider date range, or allow transshipment under More search options.
               </p>
             </div>
           )}
@@ -527,9 +478,9 @@ export default function SchedulesPage({ defaultModule, defaultCarrier }) {
             <div className="route-results-list" data-testid="routes-results">
               <div className="results-header-bar">
                 <span className="count-txt">
-                  Found <strong>{routes.length}</strong> Route Option{routes.length > 1 ? 's' : ''}
+                  Found <strong>{routes.length}</strong> sailing option{routes.length > 1 ? 's' : ''}
                 </span>
-                <span className="carrier-stamp">Validated {isOne ? 'ONE' : 'MSC'} DCSA Routes</span>
+                <span className="carrier-stamp">Live from {carrierName}</span>
               </div>
 
               {routes.map((solution, idx) => (
@@ -554,7 +505,7 @@ export default function SchedulesPage({ defaultModule, defaultCarrier }) {
                   onPrevPage={handleRoutePrevPage}
                   isLoading={isRoutesLoading}
                   totalItems={routes.length}
-                  itemLabel="route solutions"
+                  itemLabel="sailing options"
                 />
               )}
             </div>

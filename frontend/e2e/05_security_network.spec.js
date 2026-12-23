@@ -27,7 +27,7 @@ test.describe('5. Security, Network Inspection & Multi-Tenant Isolation Tests', 
     // Run route search
     await page.locator('#route-origin-input').fill('INNSA');
     await page.locator('#route-dest-input').fill('NLRTM');
-    await page.getByRole('button', { name: /All Available Dates/i }).click();
+    await page.getByRole('button', { name: /^Any date$/i }).click();
 
     const responsePromise = page.waitForResponse(resp =>
       resp.url().includes('/commercial-schedules/routes') && resp.status() === 200
@@ -58,7 +58,7 @@ test.describe('5. Security, Network Inspection & Multi-Tenant Isolation Tests', 
 
     await page.locator('#route-origin-input').fill('INNSA');
     await page.locator('#route-dest-input').fill('NLRTM');
-    await page.getByRole('button', { name: /All Available Dates/i }).click();
+    await page.getByRole('button', { name: /^Any date$/i }).click();
 
     const responsePromise = page.waitForResponse(resp =>
       resp.url().includes('/commercial-schedules/routes')

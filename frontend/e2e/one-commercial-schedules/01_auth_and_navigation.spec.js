@@ -27,16 +27,14 @@ test.describe('ONE Commercial Schedules - 1. Authentication & Multi-Carrier Navi
     await page.waitForLoadState('domcontentloaded');
 
     // 1. Verify Module Title and ONE Branding
-    await expect(page.getByRole('heading', { name: 'ONE Commercial Schedules' })).toBeVisible();
-    await expect(page.getByText('OCEAN NETWORK EXPRESS (ONE)')).toBeVisible();
-    await expect(page.getByText('DCSA COMMERCIAL SCHEDULES V1.0.0')).toBeVisible();
-    await expect(page.getByText('Live Adapter Connected')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'ONE sailing schedules' })).toBeVisible();
+    await expect(page.getByText('ONE · Ocean Network Express')).toBeVisible();
 
     // 2. Verify Sync Telemetry Bar
     const syncBar = page.getByTestId('schedules-sync-bar');
     await expect(syncBar).toBeVisible();
-    await expect(syncBar).toContainText('ONE (ONEY)');
-    await expect(syncBar).toContainText('FRESH');
+    await expect(syncBar).toContainText('Refresh from ONE');
+    await expect(syncBar).toContainText('Up to date');
     await expect(page.getByTestId('sync-now-button')).toBeVisible();
 
     await captureScreenshot(page, 'one_cs_01_landing');
@@ -50,9 +48,8 @@ test.describe('ONE Commercial Schedules - 1. Authentication & Multi-Carrier Navi
     await page.waitForLoadState('domcontentloaded');
 
     // Starts in MSC mode
-    await expect(page.getByRole('heading', { name: 'MSC Commercial Schedules' })).toBeVisible();
-    await expect(page.getByText('MSC MEDITERRANEAN SHIPPING COMPANY')).toBeVisible();
-    await expect(page.getByText('DCSA COMMERCIAL SCHEDULES V1.0.3')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'MSC sailing schedules' })).toBeVisible();
+    await expect(page.getByText('MSC · Mediterranean Shipping Company')).toBeVisible();
 
     // Click ONE button
     const oneBtn = page.getByTestId('carrier-select-one');
@@ -60,10 +57,9 @@ test.describe('ONE Commercial Schedules - 1. Authentication & Multi-Carrier Navi
     await oneBtn.click();
 
     // Dynamically transforms to ONE mode
-    await expect(page.getByRole('heading', { name: 'ONE Commercial Schedules' })).toBeVisible();
-    await expect(page.getByText('OCEAN NETWORK EXPRESS (ONE)')).toBeVisible();
-    await expect(page.getByText('DCSA COMMERCIAL SCHEDULES V1.0.0')).toBeVisible();
-    await expect(page.getByTestId('schedules-sync-bar')).toContainText('ONE (ONEY)');
+    await expect(page.getByRole('heading', { name: 'ONE sailing schedules' })).toBeVisible();
+    await expect(page.getByText('ONE · Ocean Network Express')).toBeVisible();
+    await expect(page.getByTestId('schedules-sync-bar')).toContainText('Refresh from ONE');
 
     await captureScreenshot(page, 'one_cs_01_carrier_switch');
   });

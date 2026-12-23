@@ -42,7 +42,7 @@ test.describe('1. Authentication & Navigation Tests', () => {
 
     // Verify navigated to schedules module
     await expect(page).toHaveURL(/.*dashboard\/schedules/);
-    await expect(page.getByRole('heading', { name: /Commercial Schedules/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /sailing schedules/i })).toBeVisible();
     await captureScreenshot(page, '03_schedules_landing_page');
 
     // Verify three primary tabs

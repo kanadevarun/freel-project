@@ -156,9 +156,10 @@ describe('TASK 4: MSC Commercial Schedules — Frontend React Implementation', (
   it('renders module title, compliance tags, and three primary section tabs', () => {
     renderWithRouter();
 
-    expect(screen.getByText('MSC Commercial Schedules')).toBeInTheDocument();
-    expect(screen.getByText(/MSC MEDITERRANEAN SHIPPING COMPANY/i)).toBeInTheDocument();
-    expect(screen.getByText(/DCSA COMMERCIAL SCHEDULES V1.0.3/i)).toBeInTheDocument();
+    expect(screen.getByText('MSC sailing schedules')).toBeInTheDocument();
+    expect(screen.getByText(/MSC · Mediterranean Shipping Company/i)).toBeInTheDocument();
+    // Technical spec tags are no longer shown to customers
+    expect(screen.queryByText(/DCSA COMMERCIAL SCHEDULES/i)).not.toBeInTheDocument();
 
     // Verify all 3 primary tabs
     expect(screen.getByRole('tab', { name: /Point-to-Point Routes/i })).toBeInTheDocument();
@@ -166,14 +167,14 @@ describe('TASK 4: MSC Commercial Schedules — Frontend React Implementation', (
     expect(screen.getByRole('tab', { name: /Port Schedules/i })).toBeInTheDocument();
 
     // Verify Indicative disclaimer is displayed
-    expect(screen.getByText(/Published commercial schedules are indicative/i)).toBeInTheDocument();
+    expect(screen.getByText(/These are the carrier's planned sailings/i)).toBeInTheDocument();
   });
 
   it('switches between Routes, Vessels, and Ports tabs accurately', async () => {
     renderWithRouter();
 
     // Default tab is Point-to-Point Routes
-    expect(screen.getByText('Search Point-to-Point Commercial Routes')).toBeInTheDocument();
+    expect(screen.getByText('Find a sailing')).toBeInTheDocument();
 
     // Switch to Vessel Schedules
     fireEvent.click(screen.getByRole('tab', { name: /Vessel Schedules/i }));
@@ -208,18 +209,18 @@ describe('TASK 4: MSC Commercial Schedules — Frontend React Implementation', (
     renderWithRouter();
 
     // Fill departure dates
-    const depStartInput = screen.getByLabelText(/Departure From/i);
+    const depStartInput = screen.getByLabelText(/Departing from/i);
     fireEvent.change(depStartInput, { target: { value: '2026-11-01' } });
 
     // Switch date mode to arrival and fill arrival dates
-    const arrivalModeBtn = screen.getByRole('button', { name: /Filter by Arrival Window/i });
+    const arrivalModeBtn = screen.getByRole('button', { name: /^Arrival date$/i });
     fireEvent.click(arrivalModeBtn);
 
-    const arrStartInput = screen.getByLabelText(/Arrival From/i);
+    const arrStartInput = screen.getByLabelText(/Arriving from/i);
     fireEvent.change(arrStartInput, { target: { value: '2026-11-20' } });
 
     // Try invalid date range (End before Start)
-    const arrEndInput = screen.getByLabelText(/Arrival To/i);
+    const arrEndInput = screen.getByLabelText(/Arriving until/i);
     fireEvent.change(arrEndInput, { target: { value: '2026-11-10' } });
 
     const submitBtn = screen.getByRole('button', { name: /Find Routes/i });
@@ -249,7 +250,7 @@ describe('TASK 4: MSC Commercial Schedules — Frontend React Implementation', (
 
     // Check results rendered
     await waitFor(() => {
-      expect(screen.getByText(/Route Option/i)).toBeInTheDocument();
+      expect(document.querySelector('.count-txt')).toHaveTextContent(/Found \d+ sailing options?/i);
       expect(screen.getByText(/18 Days/i)).toBeInTheDocument();
       expect(screen.getByText('MSC GULSUN')).toBeInTheDocument();
       expect(screen.getByText(/IMO 9811000/i)).toBeInTheDocument();
@@ -421,8 +422,9 @@ describe('TASK 4: MSC Commercial Schedules — Frontend React Implementation', (
     fireEvent.click(screen.getByRole('button', { name: /Find Routes/i }));
 
     await waitFor(() => {
-      expect(screen.getByText(/MSC Commercial Schedules upstream gateway timeout/i)).toBeInTheDocument();
-      expect(screen.getByText(/Schedule Query Notice:/i)).toBeInTheDocument();
+      // Technical errors are shown as a plain message with a retry
+      expect(screen.getByRole('alert')).toHaveTextContent(/Couldn't reach MSC/i);
+      expect(screen.getByRole('button', { name: /Try again/i })).toBeInTheDocument();
     });
   });
 });

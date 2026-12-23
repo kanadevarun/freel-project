@@ -534,7 +534,7 @@ describe('TASK 4: MSC DCSA Just-in-Time (JIT) Frontend React Implementation', ()
       </MemoryRouter>
     );
 
-    expect(screen.getByText('MSC Commercial Schedules')).toBeDefined();
+    expect(screen.getByText('MSC sailing schedules')).toBeDefined();
     expect(screen.getByTestId('link-to-jit-events')).toBeDefined();
 
     unmount();

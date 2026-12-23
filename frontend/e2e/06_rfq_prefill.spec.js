@@ -11,7 +11,7 @@ test.describe('6. RFQ Prefill Workflow Browser Tests', () => {
     // Search valid route
     await page.locator('#route-origin-input').fill('INNSA');
     await page.locator('#route-dest-input').fill('NLRTM');
-    await page.getByRole('button', { name: /All Available Dates/i }).click();
+    await page.getByRole('button', { name: /^Any date$/i }).click();
 
     const responsePromise = page.waitForResponse(resp =>
       resp.url().includes('/commercial-schedules/routes') && resp.status() === 200
