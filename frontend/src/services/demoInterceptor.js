@@ -37,6 +37,7 @@ import {
 } from './demoMockData.js';
 import { buildQuotationPdfBlob } from '../pages/dashboard/Quotations/utils/quotationPdfGenerator.js';
 import { buildLogisticsDocumentPdfBlob } from '../pages/dashboard/Documents/utils/logisticsDocumentPdfGenerator.js';
+import { applyRfqQuery } from '../pages/dashboard/RFQ/utils/rfqListModel';
 
 function loadStore(key, fallback) {
   try {
@@ -282,11 +283,14 @@ export function handleMockRequest(path, opts = {}) {
       saveStore('rfqs', rfqsStore);
       return { success: true, data: newRfq, ...newRfq };
     }
+    // Filter, count and page like the real server does.
+    const params = Object.fromEntries(new URLSearchParams(path.split('?')[1] || ''));
+    const page = applyRfqQuery(rfqsStore, params);
     return {
       success: true,
-      data: rfqsStore,
-      rfqs: rfqsStore,
-      total: rfqsStore.length,
+      ...page,
+      rfqs: page.data,
+      total: page.total_count,
     };
   }
 

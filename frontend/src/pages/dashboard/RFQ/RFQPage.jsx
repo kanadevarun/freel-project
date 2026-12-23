@@ -6,7 +6,7 @@ import { rfqService } from '../../../services/rfqService';
 import RFQList from './RFQList';
 import RFQBuilder from './RFQBuilder';
 import RFQStatusLegend from './components/RFQStatusLegend';
-import { RFQ_TABS, buildRfqQuery, normalizeStage, rfqsToCsv } from './utils/rfqListModel';
+import { RFQ_TABS, applyRfqQuery, buildRfqQuery, rfqsToCsv } from './utils/rfqListModel';
 import RfqPricingOptimizationDrawer from '../../../components/autonomy/RfqPricingOptimizationDrawer';
 import './RFQPage.css';
 
@@ -48,23 +48,19 @@ export default function RFQPage() {
     setLoadError(false);
     try {
       const res = await rfqService.listRFQs(query);
-      const items = Array.isArray(res) ? res : (res?.data || res?.rfqs || []);
-      setRfqs(items);
-      setTotalResults(typeof res?.total_count === 'number' ? res.total_count : items.length);
-      if (res?.stage_counts) {
-        setStageCounts(res.stage_counts);
-      } else {
-        // Older servers / demo data: count what we have.
-        const counts = { all: items.length, new: 0, quoting: 0, won: 0, lost: 0 };
-        items.forEach((r) => {
-          const st = normalizeStage(r.stage);
-          if (st === 'STAGE_RFQ_CREATED') counts.new += 1;
-          else if (st === 'STAGE_WON' || st === 'STAGE_SHIPMENT_CREATED') counts.won += 1;
-          else if (st === 'STAGE_LOST') counts.lost += 1;
-          else counts.quoting += 1;
-        });
-        setStageCounts(counts);
+      let items = Array.isArray(res) ? res : (res?.data || res?.rfqs || []);
+      let total = typeof res?.total_count === 'number' ? res.total_count : items.length;
+      let counts = res?.stage_counts;
+      if (!counts) {
+        // The server sent everything without filtering: filter and page here.
+        const local = applyRfqQuery(items, query);
+        items = local.data;
+        total = local.total_count;
+        counts = local.stage_counts;
       }
+      setRfqs(items);
+      setTotalResults(total);
+      setStageCounts(counts);
     } catch (error) {
       console.error('Failed to fetch RFQs:', error);
       setLoadError(true);

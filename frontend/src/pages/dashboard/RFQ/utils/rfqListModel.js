@@ -106,3 +106,47 @@ const INCOTERM_NAMES = {
 export function incotermName(code) {
   return INCOTERM_NAMES[String(code || '').trim().toUpperCase()] || '';
 }
+
+// Which list tab an RFQ belongs to (matches the server's stage groups).
+export function stageGroupOf(stage) {
+  const s = normalizeStage(stage);
+  if (s === 'STAGE_RFQ_CREATED') return 'new';
+  if (s === 'STAGE_WON' || s === 'STAGE_SHIPMENT_CREATED') return 'won';
+  if (s === 'STAGE_LOST') return 'lost';
+  return 'quoting';
+}
+
+export function countStages(rfqs) {
+  const counts = { all: 0, new: 0, quoting: 0, won: 0, lost: 0 };
+  (rfqs || []).forEach((r) => {
+    counts.all += 1;
+    counts[stageGroupOf(r.stage)] += 1;
+  });
+  return counts;
+}
+
+// Applies the list query (stage, search, incoterm, limit, offset) to RFQs held
+// in the browser: demo data, or a server that returned everything unfiltered.
+export function applyRfqQuery(all, params = {}) {
+  const list = Array.isArray(all) ? all : [];
+  const stage = String(params.stage || '').toLowerCase();
+  const incoterm = String(params.incoterm || '').trim().toUpperCase();
+  const search = String(params.search || '').trim().toLowerCase();
+  const filtered = list.filter((r) => {
+    if (stage && stage !== 'all' && stageGroupOf(r.stage) !== stage) return false;
+    if (incoterm && incoterm !== 'ALL' && String(r.incoterms || '').toUpperCase() !== incoterm) return false;
+    if (search) {
+      const hay = [r.rfq_number, r.customer_name, r.customer_email, r.origin, r.destination, r.incoterms]
+        .filter(Boolean).join(' ').toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+  const limit = Math.max(1, Number(params.limit) || 50);
+  const offset = Math.max(0, Number(params.offset) || 0);
+  return {
+    data: filtered.slice(offset, offset + limit),
+    total_count: filtered.length,
+    stage_counts: countStages(list),
+  };
+}
