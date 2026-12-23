@@ -1,0 +1,108 @@
+// Helpers for the RFQ list: stage names, tab groups and the CSV export.
+
+// Older data used short stage names ("WON", "QUOTE_SENT"); the app uses STAGE_* codes.
+const LEGACY_STAGES = {
+  DRAFT: 'STAGE_RFQ_CREATED',
+  NEW: 'STAGE_RFQ_CREATED',
+  RFQ_CREATED: 'STAGE_RFQ_CREATED',
+  SUBMITTED: 'STAGE_RFQ_CREATED',
+  PRICING_ASSIGNED: 'STAGE_PRICING_ASSIGNED',
+  IN_REVIEW: 'STAGE_PRICING_ASSIGNED',
+  QUOTE_GENERATED: 'STAGE_QUOTE_GENERATED',
+  QUOTED: 'STAGE_QUOTE_GENERATED',
+  QUOTE_SENT: 'STAGE_QUOTE_SENT',
+  NEGOTIATION: 'STAGE_NEGOTIATION',
+  WON: 'STAGE_WON',
+  LOST: 'STAGE_LOST',
+  CLOSED: 'STAGE_LOST',
+  SHIPMENT_CREATED: 'STAGE_SHIPMENT_CREATED',
+};
+
+export function normalizeStage(stage) {
+  const s = String(stage || '').trim().toUpperCase();
+  if (!s) return 'STAGE_RFQ_CREATED';
+  if (s.startsWith('STAGE_')) return s;
+  return LEGACY_STAGES[s] || s;
+}
+
+// Tabs on the list page; ids match the server's ?stage= groups.
+export const RFQ_TABS = [
+  { id: 'ALL', label: 'All RFQs' },
+  { id: 'new', label: 'New' },
+  { id: 'quoting', label: 'Quoting' },
+  { id: 'won', label: 'Won' },
+  { id: 'lost', label: 'Lost' },
+];
+
+const STAGE_LABELS = {
+  STAGE_RFQ_CREATED: 'New',
+  STAGE_PRICING_ASSIGNED: 'Pricing',
+  STAGE_QUOTE_GENERATED: 'Quote ready',
+  STAGE_QUOTE_SENT: 'Quote sent',
+  STAGE_NEGOTIATION: 'Negotiating',
+  STAGE_WON: 'Won',
+  STAGE_LOST: 'Lost',
+  STAGE_SHIPMENT_CREATED: 'Shipment created',
+};
+
+export function stageLabel(stage) {
+  const s = normalizeStage(stage);
+  return STAGE_LABELS[s] || s.replace(/^STAGE_/, '').replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+}
+
+// Query for GET /api/v1/rfqs from the page's filter state.
+export function buildRfqQuery({ page, pageSize, tab, search, incoterm }) {
+  const params = { limit: pageSize, offset: Math.max(0, (page - 1) * pageSize) };
+  if (tab && tab !== 'ALL') params.stage = tab;
+  if (search && search.trim()) params.search = search.trim();
+  if (incoterm && incoterm !== 'ALL') params.incoterm = incoterm;
+  return params;
+}
+
+function csvCell(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+const day = (v) => {
+  if (!v) return '';
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? '' : d.toISOString().slice(0, 10);
+};
+
+export function rfqsToCsv(rfqs) {
+  const header = ['RFQ', 'Customer', 'Customer email', 'Origin', 'Destination', 'Incoterm', 'Stage',
+    'Cargo ready', 'Cargo lines', 'Weight (kg)', 'Volume (cbm)', 'Created', 'Updated'];
+  const rows = rfqs.map((r) => [
+    r.rfq_number, r.customer_name, r.customer_email, r.origin, r.destination, r.incoterms, stageLabel(r.stage),
+    day(r.target_date), r.items_count ?? '', r.total_weight_kg ?? '', r.total_volume_cbm ?? '', day(r.created_at), day(r.updated_at),
+  ]);
+  return [header, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+}
+
+// "INNSA" → { code: 'IN', name: 'India', flag: '🇮🇳' }. UN/LOCODEs start with the country code.
+export function portCountry(code) {
+  const cc = String(code || '').trim().toUpperCase().slice(0, 2);
+  if (!/^[A-Z]{2}$/.test(cc)) return null;
+  let name = cc;
+  try {
+    name = new Intl.DisplayNames(['en'], { type: 'region' }).of(cc) || cc;
+  } catch {
+    // Older browsers: keep the code.
+  }
+  if (name === cc) return null; // not a real country code
+  const flag = String.fromCodePoint(...[...cc].map((c) => 0x1f1e6 + c.charCodeAt(0) - 65));
+  return { code: cc, name, flag };
+}
+
+const INCOTERM_NAMES = {
+  EXW: 'Ex Works', FCA: 'Free Carrier', FAS: 'Free Alongside Ship', FOB: 'Free On Board',
+  CFR: 'Cost and Freight', CIF: 'Cost, Insurance and Freight', CPT: 'Carriage Paid To',
+  CIP: 'Carriage and Insurance Paid To', DAP: 'Delivered at Place', DPU: 'Delivered at Place Unloaded',
+  DDP: 'Delivered Duty Paid',
+};
+
+export function incotermName(code) {
+  return INCOTERM_NAMES[String(code || '').trim().toUpperCase()] || '';
+}

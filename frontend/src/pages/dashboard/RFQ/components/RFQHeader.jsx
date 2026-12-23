@@ -12,8 +12,6 @@ import {
   Building2,
   MapPin,
   ArrowRight,
-  Ship,
-  Plane,
   Tag,
   Calendar,
   Sparkles,
@@ -133,7 +131,7 @@ export default function RFQHeader({ rfq, completeness, requirements, onTabChange
 
   const targetDateStr = rfq?.target_date
     ? new Date(rfq.target_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-    : 'Sep 20, 2026';
+    : 'Not set';
 
   // Format Origin & Destination
   const formatPort = (val) => {
@@ -150,14 +148,8 @@ export default function RFQHeader({ rfq, completeness, requirements, onTabChange
 
   const originPort = formatPort(rfq?.origin);
   const destPort = formatPort(rfq?.destination);
-  const customerName = rfq?.customer_name || (rfq?.customer_id ? `Customer #${rfq.customer_id}` : 'Inbound Customer');
+  const customerName = rfq?.customer_name || (rfq?.customer_id ? `Customer #${rfq.customer_id}` : 'No customer linked');
 
-  // Derive mode
-  const originUpper = (rfq?.origin || '').toUpperCase();
-  const destUpper = (rfq?.destination || '').toUpperCase();
-  const isAir = originUpper.includes('AIRPORT') || destUpper.includes('AIRPORT') || originUpper.startsWith('AIR');
-  const ModeIcon = isAir ? Plane : Ship;
-  const modeText = isAir ? 'Air Freight' : 'Ocean Freight';
 
   return (
     <div className="bg-white border-b border-slate-200 shadow-2xs">
@@ -447,14 +439,9 @@ export default function RFQHeader({ rfq, completeness, requirements, onTabChange
 
             {/* Trade Attributes & Target Date */}
             <div className="flex items-center gap-2.5 flex-wrap pt-0.5 text-xs">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-50 text-blue-700 font-bold rounded-md border border-blue-200 text-[11px]">
-                <ModeIcon className="w-3 h-3 text-blue-600" />
-                <span>{modeText}</span>
-              </span>
-
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 text-amber-700 font-extrabold rounded-md border border-amber-200 text-[11px]">
                 <Tag className="w-3 h-3 text-amber-600" />
-                <span>{rfq?.incoterms || 'FOB'}</span>
+                <span>{rfq?.incoterms || 'Incoterm not set'}</span>
               </span>
 
               {/* Special Handling Code (SHC) Badge */}
@@ -465,7 +452,7 @@ export default function RFQHeader({ rfq, completeness, requirements, onTabChange
 
               <span className="inline-flex items-center gap-1.5 text-slate-500 font-semibold text-[11.5px]">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />
-                <span>Target Departure: <strong className="text-slate-800">{targetDateStr}</strong></span>
+                <span>Cargo ready: <strong className="text-slate-800">{targetDateStr}</strong></span>
               </span>
             </div>
           </div>
@@ -489,22 +476,22 @@ export default function RFQHeader({ rfq, completeness, requirements, onTabChange
             {/* Health & Source Line */}
             <div className="grid grid-cols-2 gap-3 text-xs items-center">
               <div>
-                <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block mb-1">RFQ Health</span>
+                <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Details</span>
                 <div className="flex items-center gap-1.5">
                   {isHealthy ? (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[11px] font-bold rounded-md border border-emerald-200">
-                      <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Healthy
+                      <CheckCircle2 className="w-3 h-3 text-emerald-600" /> All filled in
                     </span>
                   ) : (
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-amber-50 text-amber-700 text-[11px] font-bold rounded-md border border-amber-200">
-                      <AlertTriangle className="w-3 h-3 text-amber-600" /> Action Required
+                      <AlertTriangle className="w-3 h-3 text-amber-600" /> {completeness?.completedCount ?? 0} of 7 filled in
                     </span>
                   )}
                 </div>
               </div>
 
               <div>
-                <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Source Lineage</span>
+                <span className="text-[10.5px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Source</span>
                 {leadId ? (
                   <button
                     onClick={handleNavigateLead}
@@ -514,7 +501,7 @@ export default function RFQHeader({ rfq, completeness, requirements, onTabChange
                     <ExternalLink className="w-3 h-3" />
                   </button>
                 ) : (
-                  <span className="text-slate-500 font-medium text-xs">Direct Manual Entry</span>
+                  <span className="text-slate-500 font-medium text-xs">Added directly</span>
                 )}
               </div>
             </div>

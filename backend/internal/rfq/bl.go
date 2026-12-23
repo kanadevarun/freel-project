@@ -255,7 +255,19 @@ func (b *businessLogic) ListRFQs(ctx context.Context, req spec.ListRFQsRequest) 
 	if req.Limit <= 0 {
 		req.Limit = 50
 	}
-	rfqs, total, err := b.dl.ListRFQs(ctx, req.OrgID, req.Limit, req.Offset)
+	if req.Limit > 500 {
+		req.Limit = 500
+	}
+	if req.Offset < 0 {
+		req.Offset = 0
+	}
+	rfqs, total, counts, err := b.dl.ListRFQs(ctx, req.OrgID, spec.RFQListFilter{
+		Limit:    req.Limit,
+		Offset:   req.Offset,
+		Search:   req.Search,
+		Stage:    req.Stage,
+		Incoterm: req.Incoterm,
+	})
 	if err != nil {
 		return nil, svcerror.WrapServiceError(svcerror.ErrInternal, err)
 	}
@@ -265,8 +277,9 @@ func (b *businessLogic) ListRFQs(ctx context.Context, req spec.ListRFQsRequest) 
 	}
 
 	return &spec.ListRFQsResponse{
-		Data:       rfqs,
-		TotalCount: total,
+		Data:        rfqs,
+		TotalCount:  total,
+		StageCounts: counts,
 	}, nil
 }
 

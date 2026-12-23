@@ -187,19 +187,20 @@ func (mr *MockDatalayerMockRecorder) GetRFQTimeline(ctx, orgID, rfqID, leadID an
 }
 
 // ListRFQs mocks base method.
-func (m *MockDatalayer) ListRFQs(ctx context.Context, orgID int32, limit, offset int) ([]spec.RFQ, int, error) {
+func (m *MockDatalayer) ListRFQs(ctx context.Context, orgID int32, filter spec.RFQListFilter) ([]spec.RFQ, int, map[string]int, error) {
 	m.ctrl.T.Helper()
-	ret := m.ctrl.Call(m, "ListRFQs", ctx, orgID, limit, offset)
+	ret := m.ctrl.Call(m, "ListRFQs", ctx, orgID, filter)
 	ret0, _ := ret[0].([]spec.RFQ)
 	ret1, _ := ret[1].(int)
-	ret2, _ := ret[2].(error)
-	return ret0, ret1, ret2
+	ret2, _ := ret[2].(map[string]int)
+	ret3, _ := ret[3].(error)
+	return ret0, ret1, ret2, ret3
 }
 
 // ListRFQs indicates an expected call of ListRFQs.
-func (mr *MockDatalayerMockRecorder) ListRFQs(ctx, orgID, limit, offset any) *gomock.Call {
+func (mr *MockDatalayerMockRecorder) ListRFQs(ctx, orgID, filter any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
-	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRFQs", reflect.TypeOf((*MockDatalayer)(nil).ListRFQs), ctx, orgID, limit, offset)
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ListRFQs", reflect.TypeOf((*MockDatalayer)(nil).ListRFQs), ctx, orgID, filter)
 }
 
 // UpdateAgentStatus mocks base method.

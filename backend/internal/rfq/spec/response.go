@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-
 // ──────────────────────────────────────────────────────────────────────────────
 // Requirements Engine — Spec Types
 // All evaluation is derived from real existing schema fields:
@@ -26,7 +25,7 @@ type Requirement struct {
 	Description     string `json:"description"`
 	Status          string `json:"status"`
 	Severity        string `json:"severity"`
-	Value           string `json:"value,omitempty"`        // Current field value, if available
+	Value           string `json:"value,omitempty"` // Current field value, if available
 	IsConditional   bool   `json:"is_conditional"`
 	ConditionReason string `json:"condition_reason,omitempty"` // Why this conditional applies
 	SourceContext   string `json:"source_context,omitempty"`   // e.g. "From Lead #123 email thread"
@@ -69,7 +68,6 @@ type DocumentRequirement struct {
 
 // RFQDocument represents a persistent document record associated with an RFQ.
 type RFQDocument struct {
-
 	ID              int64                  `json:"id" db:"id"`
 	OrgID           int32                  `json:"org_id" db:"org_id"`
 	RFQID           int32                  `json:"rfq_id" db:"rfq_id"`
@@ -100,7 +98,6 @@ func (d *RFQDocument) UnmarshalMetadata() {
 	}
 }
 
-
 // DocumentSummary provides operational aggregate counters for RFQ documents.
 type DocumentSummary struct {
 	TotalDocuments       int `json:"total_documents"`
@@ -129,7 +126,6 @@ type GetDocumentsResponse struct {
 	AllDocuments          []RFQDocument                 `json:"all_documents"`
 }
 
-
 // RequirementGroup is a named category of evaluated requirements.
 type RequirementGroup struct {
 	Category      string        `json:"category"`
@@ -143,14 +139,14 @@ type RequirementGroup struct {
 
 // OperationalReadiness is the top-level summary returned to the frontend.
 type OperationalReadiness struct {
-	OverallStatus           string `json:"overall_status"`
-	BlockingCount           int    `json:"blocking_count"`
-	MissingRequiredCount    int    `json:"missing_required_count"`
-	ConditionalAttentionCount int  `json:"conditional_attention_count"`
-	CompleteCount           int    `json:"complete_count"`
-	TotalCount              int    `json:"total_count"`
-	ReadinessScore          int    `json:"readiness_score"` // 0–100
-	NextBestAction          string `json:"next_best_action"`
+	OverallStatus             string `json:"overall_status"`
+	BlockingCount             int    `json:"blocking_count"`
+	MissingRequiredCount      int    `json:"missing_required_count"`
+	ConditionalAttentionCount int    `json:"conditional_attention_count"`
+	CompleteCount             int    `json:"complete_count"`
+	TotalCount                int    `json:"total_count"`
+	ReadinessScore            int    `json:"readiness_score"` // 0–100
+	NextBestAction            string `json:"next_best_action"`
 }
 
 // GetRequirementsResponse is the full response for GET /rfqs/:id/requirements.
@@ -207,14 +203,13 @@ type GetActivityResponse struct {
 	LeadID  *int64          `json:"lead_id,omitempty"`
 }
 
-
 // RFQ models
 
 type RFQ struct {
-	ID                int32      `json:"id" db:"id"`
-	OrgID             int32      `json:"org_id" db:"org_id"`
-	RFQNumber         string     `json:"rfq_number" db:"rfq_number"`
-	CustomerID        int32      `json:"customer_id" db:"customer_id"`
+	ID         int32  `json:"id" db:"id"`
+	OrgID      int32  `json:"org_id" db:"org_id"`
+	RFQNumber  string `json:"rfq_number" db:"rfq_number"`
+	CustomerID int32  `json:"customer_id" db:"customer_id"`
 	// CustomerName is populated via JOIN with the customers table in ListRFQs and GetRFQByID.
 	// It is NOT stored in the rfqs table — it is a read-only display field.
 	CustomerName        string     `json:"customer_name" db:"customer_name"`
@@ -231,21 +226,25 @@ type RFQ struct {
 	HealthScore         int        `json:"health_score" db:"health_score"`
 	AgentStatus         string     `json:"agent_status" db:"agent_status"`
 	Status              string     `json:"status" db:"status"`
-	LeadID              *int64        `json:"lead_id" db:"lead_id"`
-	CreatedAt           time.Time     `json:"created_at" db:"created_at"`
-	UpdatedAt           time.Time     `json:"updated_at" db:"updated_at"`
-	Items               []RFQItem     `json:"items,omitempty"`
+	LeadID              *int64     `json:"lead_id" db:"lead_id"`
+	CreatedAt           time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt           time.Time  `json:"updated_at" db:"updated_at"`
+	Items               []RFQItem  `json:"items,omitempty"`
+	// Cargo totals across the RFQ's items. Filled by the list query only, so the
+	// list can show how complete each RFQ is without loading every item.
+	ItemsCount          *int          `json:"items_count,omitempty" db:"items_count"`
+	TotalWeightKg       *float64      `json:"total_weight_kg,omitempty" db:"total_weight_kg"`
+	TotalVolumeCbm      *float64      `json:"total_volume_cbm,omitempty" db:"total_volume_cbm"`
+	HasCargoDescription *bool         `json:"has_cargo_description,omitempty" db:"has_cargo_description"`
 	Quotes              []Quote       `json:"quotes,omitempty"`
 	Documents           []RFQDocument `json:"documents,omitempty"`
 }
-
-
 
 type TimelineEvent struct {
 	ID          string                 `json:"id"`
 	EntityType  string                 `json:"entity_type"` // RFQ, LEAD, EMAIL, AI, QUOTE, SYSTEM
 	EntityID    int64                  `json:"entity_id"`
-	Category    string                 `json:"category"`    // LEAD, EMAIL, AI, RFQ, DOCUMENT, QUOTE, BOOKING, SYSTEM
+	Category    string                 `json:"category"` // LEAD, EMAIL, AI, RFQ, DOCUMENT, QUOTE, BOOKING, SYSTEM
 	Action      string                 `json:"action"`
 	Description string                 `json:"description"`
 	Actor       string                 `json:"actor"`
@@ -396,12 +395,14 @@ type Quote struct {
 	UpdatedAt             time.Time `json:"updated_at" db:"updated_at"`
 }
 
-
 // Responses
 
 type ListRFQsResponse struct {
 	Data       []RFQ `json:"data"`
 	TotalCount int   `json:"total_count"`
+	// StageCounts counts every RFQ of the organisation by stage group
+	// (all, new, quoting, won, lost), ignoring the list's filters.
+	StageCounts map[string]int `json:"stage_counts"`
 }
 
 type GetRFQResponse struct {
@@ -436,14 +437,14 @@ type ApproveQuoteResponse struct {
 // ──────────────────────────────────────────────────────────────────────────────
 
 type RFQBooking struct {
-	ID                           int64      `json:"id" db:"id"`
-	OrgID                        int64      `json:"org_id" db:"org_id"`
-	RFQID                        int64      `json:"rfq_id" db:"rfq_id"`
-	QuoteID                      *int64     `json:"quote_id,omitempty" db:"quote_id"`
-	BookingNumber                string     `json:"booking_number" db:"booking_number"`
-	CarrierID                    *string    `json:"carrier_id,omitempty" db:"carrier_id"`
-	CarrierName                  string     `json:"carrier_name" db:"carrier_name"`
-	CarrierSCAC                  *string    `json:"carrier_scac,omitempty" db:"carrier_scac"`
+	ID                             int64      `json:"id" db:"id"`
+	OrgID                          int64      `json:"org_id" db:"org_id"`
+	RFQID                          int64      `json:"rfq_id" db:"rfq_id"`
+	QuoteID                        *int64     `json:"quote_id,omitempty" db:"quote_id"`
+	BookingNumber                  string     `json:"booking_number" db:"booking_number"`
+	CarrierID                      *string    `json:"carrier_id,omitempty" db:"carrier_id"`
+	CarrierName                    string     `json:"carrier_name" db:"carrier_name"`
+	CarrierSCAC                    *string    `json:"carrier_scac,omitempty" db:"carrier_scac"`
 	CarrierBookingReference        *string    `json:"carrier_booking_reference,omitempty" db:"carrier_booking_reference"`
 	CarrierBookingRequestReference *string    `json:"carrier_booking_request_reference,omitempty" db:"carrier_booking_request_reference"`
 	CarrierBookingStatus           *string    `json:"carrier_booking_status,omitempty" db:"carrier_booking_status"`
@@ -452,38 +453,38 @@ type RFQBooking struct {
 	CarrierConfirmationReference   *string    `json:"carrier_confirmation_reference,omitempty" db:"carrier_confirmation_reference"`
 	CarrierBookingError            *string    `json:"carrier_booking_error,omitempty" db:"carrier_booking_error"`
 	CarrierBookedAt                *time.Time `json:"carrier_booked_at,omitempty" db:"carrier_booked_at"`
-	Status                       string     `json:"status" db:"status"`
-	OriginPort                   string     `json:"origin_port" db:"origin_port"`
-	DestinationPort              string     `json:"destination_port" db:"destination_port"`
-	VesselName                   *string    `json:"vessel_name,omitempty" db:"vessel_name"`
-	VoyageNumber                 *string    `json:"voyage_number,omitempty" db:"voyage_number"`
-	ETD                          *time.Time `json:"etd,omitempty" db:"etd"`
-	ETA                          *time.Time `json:"eta,omitempty" db:"eta"`
-	CargoSummary                 *string    `json:"cargo_summary,omitempty" db:"cargo_summary"`
-	SpecialInstructions          *string    `json:"special_instructions,omitempty" db:"special_instructions"`
-	CreatedBy                    *string    `json:"created_by,omitempty" db:"created_by"`
-	CreatedAt                    time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt                    time.Time  `json:"updated_at" db:"updated_at"`
+	Status                         string     `json:"status" db:"status"`
+	OriginPort                     string     `json:"origin_port" db:"origin_port"`
+	DestinationPort                string     `json:"destination_port" db:"destination_port"`
+	VesselName                     *string    `json:"vessel_name,omitempty" db:"vessel_name"`
+	VoyageNumber                   *string    `json:"voyage_number,omitempty" db:"voyage_number"`
+	ETD                            *time.Time `json:"etd,omitempty" db:"etd"`
+	ETA                            *time.Time `json:"eta,omitempty" db:"eta"`
+	CargoSummary                   *string    `json:"cargo_summary,omitempty" db:"cargo_summary"`
+	SpecialInstructions            *string    `json:"special_instructions,omitempty" db:"special_instructions"`
+	CreatedBy                      *string    `json:"created_by,omitempty" db:"created_by"`
+	CreatedAt                      time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt                      time.Time  `json:"updated_at" db:"updated_at"`
 }
 
 type RFQShipment struct {
-	ID               int64      `json:"id" db:"id"`
-	OrgID            int64      `json:"org_id" db:"org_id"`
-	RFQID            *int64     `json:"rfq_id,omitempty" db:"rfq_id"`
-	QuoteID          *int64     `json:"quote_id,omitempty" db:"quote_id"`
-	BookingID        *int64     `json:"booking_id,omitempty" db:"booking_id"`
-	BookingNumber    *string    `json:"booking_number,omitempty" db:"booking_number"`
-	CarrierSCAC      string     `json:"carrier_scac" db:"carrier_scac"`
-	CarrierName      string     `json:"carrier_name"`
-	Status           string     `json:"status" db:"status"`
-	OriginPort       string     `json:"origin_port" db:"origin_port"`
-	DestinationPort  string     `json:"destination_port" db:"destination_port"`
-	VesselName       *string    `json:"vessel_name,omitempty" db:"vessel_name"`
-	VoyageNumber     *string    `json:"voyage_number,omitempty" db:"voyage_number"`
-	ContainerNumbers []string   `json:"container_numbers"`
-	ETD              *time.Time `json:"etd,omitempty" db:"etd"`
-	ETA              *time.Time `json:"eta,omitempty" db:"eta"`
-	CurrentMilestone *string    `json:"current_milestone,omitempty"`
+	ID                    int64      `json:"id" db:"id"`
+	OrgID                 int64      `json:"org_id" db:"org_id"`
+	RFQID                 *int64     `json:"rfq_id,omitempty" db:"rfq_id"`
+	QuoteID               *int64     `json:"quote_id,omitempty" db:"quote_id"`
+	BookingID             *int64     `json:"booking_id,omitempty" db:"booking_id"`
+	BookingNumber         *string    `json:"booking_number,omitempty" db:"booking_number"`
+	CarrierSCAC           string     `json:"carrier_scac" db:"carrier_scac"`
+	CarrierName           string     `json:"carrier_name"`
+	Status                string     `json:"status" db:"status"`
+	OriginPort            string     `json:"origin_port" db:"origin_port"`
+	DestinationPort       string     `json:"destination_port" db:"destination_port"`
+	VesselName            *string    `json:"vessel_name,omitempty" db:"vessel_name"`
+	VoyageNumber          *string    `json:"voyage_number,omitempty" db:"voyage_number"`
+	ContainerNumbers      []string   `json:"container_numbers"`
+	ETD                   *time.Time `json:"etd,omitempty" db:"etd"`
+	ETA                   *time.Time `json:"eta,omitempty" db:"eta"`
+	CurrentMilestone      *string    `json:"current_milestone,omitempty"`
 	CreatedAt             time.Time  `json:"created_at" db:"created_at"`
 	UpdatedAt             time.Time  `json:"updated_at" db:"updated_at"`
 	ActiveExceptionsCount int64      `json:"active_exceptions_count" db:"active_exceptions_count"`
@@ -528,20 +529,20 @@ type GetShipmentHandoffResponse struct {
 // ──────────────────────────────────────────────────────────────────────────────
 
 type BookingWorkspaceItem struct {
-	ID                           int64      `json:"id" db:"id"`
-	OrgID                        int64      `json:"org_id" db:"org_id"`
-	RFQID                        int64      `json:"rfq_id" db:"rfq_id"`
-	RFQNumber                    string     `json:"rfq_number" db:"rfq_number"`
-	CustomerID                   *int64     `json:"customer_id,omitempty" db:"customer_id"`
-	CustomerName                 string     `json:"customer_name" db:"customer_name"`
-	QuoteID                      *int64     `json:"quote_id,omitempty" db:"quote_id"`
-	QuoteReference               *string    `json:"quote_reference,omitempty" db:"quote_reference"`
-	QuoteSellPrice               *float64   `json:"quote_sell_price,omitempty" db:"quote_sell_price"`
-	Currency                     string     `json:"currency" db:"currency"`
-	BookingNumber                string     `json:"booking_number" db:"booking_number"`
-	CarrierID                    *string    `json:"carrier_id,omitempty" db:"carrier_id"`
-	CarrierName                  string     `json:"carrier_name" db:"carrier_name"`
-	CarrierSCAC                  *string    `json:"carrier_scac,omitempty" db:"carrier_scac"`
+	ID                             int64      `json:"id" db:"id"`
+	OrgID                          int64      `json:"org_id" db:"org_id"`
+	RFQID                          int64      `json:"rfq_id" db:"rfq_id"`
+	RFQNumber                      string     `json:"rfq_number" db:"rfq_number"`
+	CustomerID                     *int64     `json:"customer_id,omitempty" db:"customer_id"`
+	CustomerName                   string     `json:"customer_name" db:"customer_name"`
+	QuoteID                        *int64     `json:"quote_id,omitempty" db:"quote_id"`
+	QuoteReference                 *string    `json:"quote_reference,omitempty" db:"quote_reference"`
+	QuoteSellPrice                 *float64   `json:"quote_sell_price,omitempty" db:"quote_sell_price"`
+	Currency                       string     `json:"currency" db:"currency"`
+	BookingNumber                  string     `json:"booking_number" db:"booking_number"`
+	CarrierID                      *string    `json:"carrier_id,omitempty" db:"carrier_id"`
+	CarrierName                    string     `json:"carrier_name" db:"carrier_name"`
+	CarrierSCAC                    *string    `json:"carrier_scac,omitempty" db:"carrier_scac"`
 	CarrierBookingReference        *string    `json:"carrier_booking_reference,omitempty" db:"carrier_booking_reference"`
 	CarrierBookingRequestReference *string    `json:"carrier_booking_request_reference,omitempty" db:"carrier_booking_request_reference"`
 	CarrierBookingStatus           *string    `json:"carrier_booking_status,omitempty" db:"carrier_booking_status"`
@@ -550,20 +551,20 @@ type BookingWorkspaceItem struct {
 	CarrierConfirmationReference   *string    `json:"carrier_confirmation_reference,omitempty" db:"carrier_confirmation_reference"`
 	CarrierBookingError            *string    `json:"carrier_booking_error,omitempty" db:"carrier_booking_error"`
 	CarrierBookedAt                *time.Time `json:"carrier_booked_at,omitempty" db:"carrier_booked_at"`
-	Status                       string     `json:"status" db:"status"`
-	OriginPort                   string     `json:"origin_port" db:"origin_port"`
-	DestinationPort              string     `json:"destination_port" db:"destination_port"`
-	VesselName                   *string    `json:"vessel_name,omitempty" db:"vessel_name"`
-	VoyageNumber                 *string    `json:"voyage_number,omitempty" db:"voyage_number"`
-	ETD                          *time.Time `json:"etd,omitempty" db:"etd"`
-	ETA                          *time.Time `json:"eta,omitempty" db:"eta"`
-	CargoSummary                 *string    `json:"cargo_summary,omitempty" db:"cargo_summary"`
-	SpecialInstructions          *string    `json:"special_instructions,omitempty" db:"special_instructions"`
-	CreatedBy                    *string    `json:"created_by,omitempty" db:"created_by"`
-	ShipmentID                   *int64     `json:"shipment_id,omitempty" db:"shipment_id"`
-	ShipmentStatus               *string    `json:"shipment_status,omitempty" db:"shipment_status"`
-	CreatedAt                    time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt                    time.Time  `json:"updated_at" db:"updated_at"`
+	Status                         string     `json:"status" db:"status"`
+	OriginPort                     string     `json:"origin_port" db:"origin_port"`
+	DestinationPort                string     `json:"destination_port" db:"destination_port"`
+	VesselName                     *string    `json:"vessel_name,omitempty" db:"vessel_name"`
+	VoyageNumber                   *string    `json:"voyage_number,omitempty" db:"voyage_number"`
+	ETD                            *time.Time `json:"etd,omitempty" db:"etd"`
+	ETA                            *time.Time `json:"eta,omitempty" db:"eta"`
+	CargoSummary                   *string    `json:"cargo_summary,omitempty" db:"cargo_summary"`
+	SpecialInstructions            *string    `json:"special_instructions,omitempty" db:"special_instructions"`
+	CreatedBy                      *string    `json:"created_by,omitempty" db:"created_by"`
+	ShipmentID                     *int64     `json:"shipment_id,omitempty" db:"shipment_id"`
+	ShipmentStatus                 *string    `json:"shipment_status,omitempty" db:"shipment_status"`
+	CreatedAt                      time.Time  `json:"created_at" db:"created_at"`
+	UpdatedAt                      time.Time  `json:"updated_at" db:"updated_at"`
 }
 
 type BookingKPIs struct {
@@ -644,16 +645,16 @@ type BookingDetailCommercialQuote struct {
 }
 
 type BookingDetailSourceRFQ struct {
-	ID              int64      `json:"id" db:"id"`
-	RFQNumber       string     `json:"rfq_number" db:"rfq_number"`
-	LeadID          *int64     `json:"lead_id,omitempty" db:"lead_id"`
-	CustomerID      *int64     `json:"customer_id,omitempty" db:"customer_id"`
-	CustomerName    string     `json:"customer_name" db:"customer_name"`
-	OriginPort      string     `json:"origin_port" db:"origin_port"`
-	DestinationPort string     `json:"destination_port" db:"destination_port"`
-	Status          string     `json:"status" db:"status"`
-	Stage           string     `json:"stage" db:"stage"`
-	CreatedAt       time.Time  `json:"created_at" db:"created_at"`
+	ID              int64     `json:"id" db:"id"`
+	RFQNumber       string    `json:"rfq_number" db:"rfq_number"`
+	LeadID          *int64    `json:"lead_id,omitempty" db:"lead_id"`
+	CustomerID      *int64    `json:"customer_id,omitempty" db:"customer_id"`
+	CustomerName    string    `json:"customer_name" db:"customer_name"`
+	OriginPort      string    `json:"origin_port" db:"origin_port"`
+	DestinationPort string    `json:"destination_port" db:"destination_port"`
+	Status          string    `json:"status" db:"status"`
+	Stage           string    `json:"stage" db:"stage"`
+	CreatedAt       time.Time `json:"created_at" db:"created_at"`
 }
 
 type BookingDetailResponse struct {
@@ -665,5 +666,3 @@ type BookingDetailResponse struct {
 	ActivityEvents  []ActivityEvent               `json:"activity_events"`
 	AllowedActions  []string                      `json:"allowed_actions"`
 }
-
-

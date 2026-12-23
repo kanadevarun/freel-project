@@ -6,6 +6,27 @@ type ListRFQsRequest struct {
 	OrgID  int32 `json:"-"`
 	Limit  int   `json:"limit"`
 	Offset int   `json:"offset"`
+	// Optional filters, all applied on the server.
+	Search   string `json:"search,omitempty"`
+	Stage    string `json:"stage,omitempty"` // a stage group: new, quoting, won, lost
+	Incoterm string `json:"incoterm,omitempty"`
+}
+
+// RFQListFilter is what the data layer needs to list RFQs.
+type RFQListFilter struct {
+	Limit    int
+	Offset   int
+	Search   string
+	Stage    string
+	Incoterm string
+}
+
+// RFQStageGroups maps the list tabs to the canonical stages they cover.
+var RFQStageGroups = map[string][]string{
+	"new":     {StageRFQCreated},
+	"quoting": {StagePricingAssigned, StageQuoteGenerated, StageQuoteSent, StageNegotiation},
+	"won":     {StageWon, StageShipmentCreated},
+	"lost":    {StageLost},
 }
 
 type GetRFQRequest struct {

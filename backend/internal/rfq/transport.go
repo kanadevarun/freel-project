@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/freel/backend/internal/rfq/spec"
@@ -351,10 +352,6 @@ func AddBookingsWorkspaceHandlers(
 	).ServeHTTP)
 }
 
-
-
-
-
 func getIDFromVars(r *http.Request) (int32, error) {
 	idStr := chi.URLParam(r, "id")
 	if idStr == "" {
@@ -377,11 +374,26 @@ func decodeListRFQsRequest(_ context.Context, r *http.Request) (interface{}, err
 
 	limit, _ := strconv.Atoi(limitStr)
 	offset, _ := strconv.Atoi(offsetStr)
+	q := r.URL.Query()
 
-	return &spec.ListRFQsRequest{
-		Limit:  limit,
-		Offset: offset,
-	}, nil
+	req := &spec.ListRFQsRequest{
+		Limit:    limit,
+		Offset:   offset,
+		Search:   strings.TrimSpace(q.Get("search")),
+		Incoterm: strings.ToUpper(strings.TrimSpace(q.Get("incoterm"))),
+	}
+	if len(req.Search) > 100 {
+		req.Search = req.Search[:100]
+	}
+	if len(req.Incoterm) > 3 {
+		req.Incoterm = ""
+	}
+	if stage := strings.ToLower(strings.TrimSpace(q.Get("stage"))); stage != "" {
+		if _, ok := spec.RFQStageGroups[stage]; ok {
+			req.Stage = stage
+		}
+	}
+	return req, nil
 }
 
 func decodeGetRFQRequest(_ context.Context, r *http.Request) (interface{}, error) {
@@ -964,12 +976,6 @@ func decodeCancelCarrierBookingRequest(_ context.Context, r *http.Request) (inte
 	req.BookingID = bookingID
 	return &req, nil
 }
-
-
-
-
-
-
 
 func encodeAPIResponse(_ context.Context, w http.ResponseWriter, response interface{}) error {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")

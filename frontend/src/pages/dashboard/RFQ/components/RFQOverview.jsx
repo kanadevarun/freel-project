@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
 import toast from 'react-hot-toast';
 import BusinessIntelligenceCard from '../../../../components/common/BusinessIntelligenceCard';
+import { incotermName, portCountry, stageLabel } from '../utils/rfqListModel';
 
 export default function RFQOverview({
   rfq,
@@ -48,19 +48,53 @@ export default function RFQOverview({
 
 
   // Contact & Ownership details
-  const customerName = rfq?.customer_name || (rfq?.customer_id ? `Customer #${rfq.customer_id}` : 'E2E Convert Corp – Updated');
-  const contactPerson = rfq?.customer_contact_name || 'Alex Mercer';
-  const contactEmail = rfq?.customer_email || 'alex@convertcorp.com';
-  const contactPhone = rfq?.customer_phone || '+1 555 9999';
-  const salesOwner = rfq?.assigned_to_name || rfq?.sales_owner || 'Account Executive';
-  const rfqOwner = 'Operations Team';
+  const NOT_SET = 'Not set';
+  const customerName = rfq?.customer_name || (rfq?.customer_id ? `Customer #${rfq.customer_id}` : 'No customer linked');
+  const contactPerson = rfq?.customer_contact_name || NOT_SET;
+  const contactEmail = rfq?.customer_email || '';
+  const contactPhone = rfq?.customer_phone || '';
+  const assignee = (name, id) => name || (id ? `User #${id}` : 'Not assigned');
+  const salesOwner = assignee(rfq?.assigned_to_name || rfq?.sales_owner, rfq?.sales_assignee_id);
+  const rfqOwner = assignee(rfq?.pricing_assignee_name, rfq?.pricing_assignee_id);
 
-  // Commodity & Specs
-  const commodity = rfq?.items?.[0]?.description || 'Industrial Machinery & Tooling';
-  const containerType = '1 x 40 HC High Cube';
+  // Commodity & cargo, only what the RFQ actually holds
+  const items = rfq?.items || [];
+  const commodity = items.find((it) => it.description && it.description.trim())?.description || NOT_SET;
+  const cargoLines = items.length;
+  const cargoSummary = cargoLines
+    ? `${cargoLines} line${cargoLines === 1 ? '' : 's'}`
+    : 'No cargo lines';
+  const cargoSize = [
+    totalWeight ? `${Number(totalWeight).toLocaleString()} kg` : null,
+    totalVolume ? `${Number(totalVolume).toLocaleString()} cbm` : null,
+  ].filter(Boolean).join(' · ') || 'Not set';
   const targetDateStr = rfq?.target_date
     ? new Date(rfq.target_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-    : 'Sep 20, 2026';
+    : NOT_SET;
+  const fmtDateTime = (v) => {
+    if (!v) return { date: '', time: '' };
+    const d = new Date(v);
+    if (Number.isNaN(d.getTime())) return { date: '', time: '' };
+    return {
+      date: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+      time: d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+    };
+  };
+  const originCountry = portCountry(rfq?.origin);
+  const destCountry = portCountry(rfq?.destination);
+
+  // Alerts built from this RFQ's real gaps
+  const missingDocs = (currentStageDocs || [])
+    .filter((d) => d && d.is_required !== false
+      && !['SATISFIED', 'APPROVED', 'RECEIVED', 'UNDER_REVIEW'].includes(String(d.document_status || d.status || '').toUpperCase()))
+    .map((d) => d.title || d.document_name || d.name || String(d.document_type || 'A document').replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase()));
+  const alerts = [
+    ...(missingFields || []).slice(0, 3).map((label) => ({ tone: 'warn', title: `${label} is missing`, sub: 'Needed before you can price this RFQ' })),
+    ...missingDocs.slice(0, 2).map((name) => ({ tone: 'warn', title: `${name} is missing`, sub: 'Ask the customer to send it' })),
+  ];
+  if (!alerts.length) {
+    alerts.push({ tone: 'ok', title: 'All RFQ details are filled in', sub: 'Nothing needs attention' });
+  }
 
   // Checklist 2 columns
   const leftChecklist = fields.slice(0, 4); // Origin, Destination, Incoterms, Cargo Description
@@ -72,15 +106,26 @@ export default function RFQOverview({
     toast.success(`${label} copied to clipboard!`, { icon: '📋' });
   };
 
-  // Horizontal Stepper Milestones with high-contrast styling
-  const defaultMilestones = [
-    { title: 'Lead Created', sub: `From Lead #${leadId || '1265'}`, date: 'Aug 27, 2026', time: '07:17 PM', icon: '👤', color: '#10B981', bg: '#ECFDF5', border: '#A7F3D0' },
-    { title: 'Customer Inquiry', sub: 'Email Received', date: 'Aug 27, 2026', time: '07:25 PM', icon: '✉️', color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE' },
-    { title: 'AI Extraction', sub: 'Information Parsed', date: 'Aug 27, 2026', time: '07:32 PM', icon: '✦', color: '#8B5CF6', bg: '#FAF5FF', border: '#E9D5FF' },
-    { title: 'Missing Info Identified', sub: 'Clarification Needed', date: 'Aug 27, 2026', time: '07:40 PM', icon: '💡', color: '#D97706', bg: '#FFFBEB', border: '#FDE68A' },
-    { title: 'Clarification Sent', sub: 'To Customer', date: 'Aug 27, 2026', time: '07:46 PM', icon: '🚀', color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE' },
-    { title: 'Customer Reply', sub: 'Information Received', date: 'Aug 27, 2026', time: '07:55 PM', icon: '💬', color: '#10B981', bg: '#ECFDF5', border: '#A7F3D0' },
-    { title: 'Quote Generated', sub: 'Ready for Review', date: 'Aug 27, 2026', time: '08:17 PM', icon: '📄', color: '#8B5CF6', bg: '#FAF5FF', border: '#E9D5FF' },
+  // Progress strip: real events when the server has them, otherwise the RFQ's own dates.
+  const STEP_STYLES = [
+    { icon: '📝', color: '#10B981', bg: '#ECFDF5', border: '#A7F3D0' },
+    { icon: '💬', color: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE' },
+    { icon: '📄', color: '#8B5CF6', bg: '#FAF5FF', border: '#E9D5FF' },
+    { icon: '🔔', color: '#D97706', bg: '#FFFBEB', border: '#FDE68A' },
+  ];
+  const realEvents = (Array.isArray(timelineEvents) ? timelineEvents : [])
+    .filter((e) => e && (e.created_at || e.timestamp || e.occurred_at))
+    .slice(-7)
+    .map((e, i) => {
+      const when = fmtDateTime(e.created_at || e.timestamp || e.occurred_at);
+      const title = String(e.title || e.event_type || e.type || 'Update').replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+      return { ...STEP_STYLES[i % STEP_STYLES.length], title, sub: e.description || e.summary || '', date: when.date, time: when.time };
+    });
+  const created = fmtDateTime(rfq?.created_at);
+  const updated = fmtDateTime(rfq?.updated_at);
+  const defaultMilestones = realEvents.length ? realEvents : [
+    { ...STEP_STYLES[0], title: 'RFQ created', sub: leadId ? `From lead #${leadId}` : 'Added directly', date: created.date, time: created.time },
+    { ...STEP_STYLES[2], title: stageLabel(rfq?.stage), sub: 'Current stage', date: updated.date, time: updated.time },
   ];
 
   return (
@@ -161,10 +206,10 @@ export default function RFQOverview({
               <div>
                 {leftChecklist.map((f) => (
                   <div key={f.key} style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '5px' }}>
-                    <span style={{ color: f.filled ? '#10B981' : '#CBD5E1', fontSize: '11px', fontWeight: 900 }}>
-                      {f.filled ? '✓' : '○'}
+                    <span style={{ color: f.complete ? '#10B981' : '#CBD5E1', fontSize: '11px', fontWeight: 900 }}>
+                      {f.complete ? '✓' : '○'}
                     </span>
-                    <span style={{ color: f.filled ? '#0F172A' : '#94A3B8', fontWeight: f.filled ? 600 : 500 }}>
+                    <span style={{ color: f.complete ? '#0F172A' : '#94A3B8', fontWeight: f.complete ? 600 : 500 }}>
                       {f.label}
                     </span>
                   </div>
@@ -173,10 +218,10 @@ export default function RFQOverview({
               <div>
                 {rightChecklist.map((f) => (
                   <div key={f.key} style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: '5px' }}>
-                    <span style={{ color: f.filled ? '#10B981' : '#CBD5E1', fontSize: '11px', fontWeight: 900 }}>
-                      {f.filled ? '✓' : '○'}
+                    <span style={{ color: f.complete ? '#10B981' : '#CBD5E1', fontSize: '11px', fontWeight: 900 }}>
+                      {f.complete ? '✓' : '○'}
                     </span>
-                    <span style={{ color: f.filled ? '#0F172A' : '#94A3B8', fontWeight: f.filled ? 600 : 500 }}>
+                    <span style={{ color: f.complete ? '#0F172A' : '#94A3B8', fontWeight: f.complete ? 600 : 500 }}>
                       {f.label}
                     </span>
                   </div>
@@ -296,29 +341,26 @@ export default function RFQOverview({
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 800, color: '#6D28D9', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 <span style={{ fontSize: '12px' }}>✦</span>
-                <span>AI Context</span>
+                <span>Where it came from</span>
               </div>
-              <span style={{ fontSize: '11px', fontWeight: 700, background: '#EDE9FE', color: '#6D28D9', padding: '2px 8px', borderRadius: '10px' }}>
-                Thread Active
-              </span>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
               <h4 style={{ fontSize: '15px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
-                {leadId ? `Source Lead #${leadId}` : 'Direct RFQ Creation'}
+                {leadId ? `From lead #${leadId}` : 'Added directly'}
               </h4>
             </div>
 
             {/* Micro stats */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '12px' }}>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255, 255, 255, 0.7)', padding: '5px 8px', borderRadius: '6px', border: '1px solid #F3E8FF' }}>
-                <span style={{ color: '#64748B' }}>💬 Inbound Emails Parsed</span>
-                <strong style={{ color: '#0F172A', fontWeight: 800 }}>2 Received</strong>
+                <span style={{ color: '#64748B' }}>📅 Created</span>
+                <strong style={{ color: '#0F172A', fontWeight: 800 }}>{created.date || NOT_SET}</strong>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255, 255, 255, 0.7)', padding: '5px 8px', borderRadius: '6px', border: '1px solid #F3E8FF' }}>
-                <span style={{ color: '#64748B' }}>🔄 Information merged across replies</span>
-                <strong style={{ color: '#059669', fontWeight: 800 }}>✓ Auto-Resolved</strong>
+                <span style={{ color: '#64748B' }}>🔄 Last updated</span>
+                <strong style={{ color: '#0F172A', fontWeight: 800 }}>{updated.date || NOT_SET}</strong>
               </div>
             </div>
           </div>
@@ -342,7 +384,7 @@ export default function RFQOverview({
             onMouseEnter={(e) => { e.currentTarget.style.background = '#F3E8FF'; e.currentTarget.style.borderColor = '#C084FC'; }}
             onMouseLeave={(e) => { e.currentTarget.style.background = '#FAF5FF'; e.currentTarget.style.borderColor = '#D8B4FE'; }}
           >
-            ✦ AI Conversation Summary
+            See activity →
           </button>
         </div>
 
@@ -466,7 +508,7 @@ export default function RFQOverview({
                 Shipment Overview
               </span>
               <span style={{ background: '#EFF6FF', color: '#1D4ED8', border: '1px solid #BFDBFE', borderRadius: '8px', padding: '2px 8px', fontSize: '11px', fontWeight: 700 }}>
-                FCL Ocean Route
+                {incotermName(rfq?.incoterms) || 'Route'}
               </span>
             </div>
 
@@ -501,14 +543,14 @@ export default function RFQOverview({
               {/* Origin Node */}
               <div style={{ position: 'relative', zIndex: 2 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span style={{ fontSize: '12px' }}>🇮🇳</span>
+                  {originCountry && <span style={{ fontSize: '12px' }}>{originCountry.flag}</span>}
                   <span style={{ fontSize: '10px', color: '#38BDF8', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Origin Port</span>
                 </div>
                 <div style={{ fontSize: '14px', fontWeight: 900, color: '#FFFFFF', marginTop: '2px', letterSpacing: '-0.01em' }}>
-                  {rfq?.origin || 'Nhava Sheva'}
+                  {rfq?.origin || NOT_SET}
                 </div>
                 <div style={{ display: 'inline-block', background: 'rgba(56, 189, 248, 0.2)', color: '#38BDF8', border: '1px solid rgba(56, 189, 248, 0.4)', borderRadius: '4px', padding: '1px 5px', fontSize: '10px', fontWeight: 800, marginTop: '2px' }}>
-                  INNSA · India
+                  {originCountry ? `${originCountry.code} · ${originCountry.name}` : 'Origin'}
                 </div>
               </div>
 
@@ -536,13 +578,13 @@ export default function RFQOverview({
               <div style={{ position: 'relative', zIndex: 2, textAlign: 'right' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '4px' }}>
                   <span style={{ fontSize: '10px', color: '#C084FC', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Destination</span>
-                  <span style={{ fontSize: '12px' }}>🇩🇪</span>
+                  {destCountry && <span style={{ fontSize: '12px' }}>{destCountry.flag}</span>}
                 </div>
                 <div style={{ fontSize: '14px', fontWeight: 900, color: '#FFFFFF', marginTop: '2px', letterSpacing: '-0.01em' }}>
-                  {rfq?.destination || 'Hamburg'}
+                  {rfq?.destination || NOT_SET}
                 </div>
                 <div style={{ display: 'inline-block', background: 'rgba(192, 132, 252, 0.2)', color: '#C084FC', border: '1px solid rgba(192, 132, 252, 0.4)', borderRadius: '4px', padding: '1px 5px', fontSize: '10px', fontWeight: 800, marginTop: '2px' }}>
-                  DEHAM · Germany
+                  {destCountry ? `${destCountry.code} · ${destCountry.name}` : 'Destination'}
                 </div>
               </div>
             </div>
@@ -552,20 +594,20 @@ export default function RFQOverview({
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '8px' }}>
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '8px 10px' }}>
               <div style={{ color: '#64748B', fontWeight: 700, fontSize: '10px', textTransform: 'uppercase' }}>🏷️ Incoterms</div>
-              <div style={{ fontWeight: 800, color: '#0F172A', marginTop: '2px', fontSize: '12px' }}>{rfq?.incoterms || 'FOB'}</div>
-              <div style={{ fontSize: '9.5px', color: '#64748B' }}>Free On Board</div>
+              <div style={{ fontWeight: 800, color: '#0F172A', marginTop: '2px', fontSize: '12px' }}>{rfq?.incoterms || NOT_SET}</div>
+              <div style={{ fontSize: '9.5px', color: '#64748B' }}>{incotermName(rfq?.incoterms) || 'Agree with the customer'}</div>
             </div>
 
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '8px 10px' }}>
-              <div style={{ color: '#64748B', fontWeight: 700, fontSize: '10px', textTransform: 'uppercase' }}>🚢 Mode</div>
-              <div style={{ fontWeight: 800, color: '#0F172A', marginTop: '2px', fontSize: '12px' }}>Ocean Freight</div>
-              <div style={{ fontSize: '9.5px', color: '#64748B' }}>FCL Transport</div>
+              <div style={{ color: '#64748B', fontWeight: 700, fontSize: '10px', textTransform: 'uppercase' }}>⚖️ Weight & volume</div>
+              <div style={{ fontWeight: 800, color: '#0F172A', marginTop: '2px', fontSize: '12px' }}>{cargoSize}</div>
+              <div style={{ fontSize: '9.5px', color: '#64748B' }}>Across all cargo lines</div>
             </div>
 
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '8px 10px' }}>
               <div style={{ color: '#64748B', fontWeight: 700, fontSize: '10px', textTransform: 'uppercase' }}>📅 Ready Date</div>
               <div style={{ fontWeight: 800, color: '#0F172A', marginTop: '2px', fontSize: '12px' }}>{targetDateStr}</div>
-              <div style={{ fontSize: '9.5px', color: '#64748B' }}>Target Cargo Date</div>
+              <div style={{ fontSize: '9.5px', color: '#64748B' }}>When the cargo is ready</div>
             </div>
 
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '8px 10px' }}>
@@ -573,13 +615,13 @@ export default function RFQOverview({
               <div style={{ fontWeight: 800, color: '#0F172A', marginTop: '2px', fontSize: '12px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={commodity}>
                 {commodity}
               </div>
-              <div style={{ fontSize: '9.5px', color: '#64748B' }}>Standard Cargo</div>
+              <div style={{ fontSize: '9.5px', color: '#64748B' }}>What is being shipped</div>
             </div>
 
             <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '8px 10px' }}>
-              <div style={{ color: '#64748B', fontWeight: 700, fontSize: '10px', textTransform: 'uppercase' }}>📐 Container</div>
-              <div style={{ fontWeight: 800, color: '#0F172A', marginTop: '2px', fontSize: '12px' }}>{containerType}</div>
-              <div style={{ fontSize: '9.5px', color: '#64748B' }}>Dry Van Equipment</div>
+              <div style={{ color: '#64748B', fontWeight: 700, fontSize: '10px', textTransform: 'uppercase' }}>📦 Cargo</div>
+              <div style={{ fontWeight: 800, color: '#0F172A', marginTop: '2px', fontSize: '12px' }}>{cargoSummary}</div>
+              <div style={{ fontSize: '9.5px', color: '#64748B' }}>See the Cargo tab</div>
             </div>
           </div>
         </div>
@@ -610,45 +652,45 @@ export default function RFQOverview({
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '7px' }}>
-                <span style={{ color: '#64748B' }}>Contact Person</span>
+                <span style={{ color: '#64748B' }}>Contact person</span>
                 <strong style={{ color: '#0F172A', fontWeight: 700, textAlign: 'right' }}>{contactPerson}</strong>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F1F5F9', paddingBottom: '7px' }}>
                 <span style={{ color: '#64748B' }}>Email</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <strong style={{ color: '#0F172A', fontSize: '11.5px' }}>{contactEmail}</strong>
-                  <button
+                  <strong style={{ color: '#0F172A', fontSize: '11.5px' }}>{contactEmail || NOT_SET}</strong>
+                  {contactEmail && <button
                     onClick={() => handleCopy(contactEmail, 'Email')}
                     style={{ background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', padding: '1px 5px' }}
                     title="Copy email"
                   >
                     ✉️
-                  </button>
+                  </button>}
                 </div>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid #F1F5F9', paddingBottom: '7px' }}>
                 <span style={{ color: '#64748B' }}>Phone</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <strong style={{ color: '#0F172A' }}>{contactPhone}</strong>
-                  <button
+                  <strong style={{ color: '#0F172A' }}>{contactPhone || NOT_SET}</strong>
+                  {contactPhone && <button
                     onClick={() => handleCopy(contactPhone, 'Phone')}
                     style={{ background: '#F1F5F9', border: '1px solid #CBD5E1', borderRadius: '4px', cursor: 'pointer', fontSize: '11px', padding: '1px 5px' }}
                     title="Copy phone"
                   >
                     📞
-                  </button>
+                  </button>}
                 </div>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid #F1F5F9', paddingBottom: '7px' }}>
-                <span style={{ color: '#64748B' }}>Sales Owner</span>
+                <span style={{ color: '#64748B' }}>Sales owner</span>
                 <strong style={{ color: '#0F172A', fontWeight: 700 }}>{salesOwner}</strong>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <span style={{ color: '#64748B' }}>RFQ Owner</span>
+                <span style={{ color: '#64748B' }}>Pricing owner</span>
                 <strong style={{ color: '#0F172A', fontWeight: 700 }}>{rfqOwner}</strong>
               </div>
             </div>
@@ -675,29 +717,25 @@ export default function RFQOverview({
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '12px' }}>
-              <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '8px', padding: '8px 10px' }}>
-                <div style={{ fontWeight: 800, color: '#B45309', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span>⚠️</span>
-                  <span>Packing List is missing</span>
+              {alerts.map((a) => (
+                <div
+                  key={a.title}
+                  style={{
+                    background: a.tone === 'ok' ? '#ECFDF5' : '#FFFBEB',
+                    border: `1px solid ${a.tone === 'ok' ? '#A7F3D0' : '#FDE68A'}`,
+                    borderRadius: '8px',
+                    padding: '8px 10px',
+                  }}
+                >
+                  <div style={{ fontWeight: 800, color: a.tone === 'ok' ? '#065F46' : '#B45309', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span>{a.tone === 'ok' ? '✓' : '⚠️'}</span>
+                    <span>{a.title}</span>
+                  </div>
+                  {a.sub && (
+                    <div style={{ fontSize: '11px', color: a.tone === 'ok' ? '#047857' : '#92400E', marginTop: '2px' }}>{a.sub}</div>
+                  )}
                 </div>
-                <div style={{ fontSize: '11px', color: '#92400E', marginTop: '2px' }}>Required before carrier quotation</div>
-              </div>
-
-              <div style={{ background: '#FFFBEB', border: '1px solid #FDE68A', borderRadius: '8px', padding: '8px 10px' }}>
-                <div style={{ fontWeight: 800, color: '#B45309', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span>⚠️</span>
-                  <span>Commercial Invoice is missing</span>
-                </div>
-                <div style={{ fontSize: '11px', color: '#92400E', marginTop: '2px' }}>Required before customs clearance</div>
-              </div>
-
-              <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '8px', padding: '8px 10px' }}>
-                <div style={{ fontWeight: 800, color: '#065F46', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <span>✓</span>
-                  <span>All shipment information complete</span>
-                </div>
-                <div style={{ fontSize: '11px', color: '#047857', marginTop: '2px' }}>Good to generate quotation</div>
-              </div>
+              ))}
             </div>
           </div>
 
@@ -739,10 +777,10 @@ export default function RFQOverview({
             <span style={{ fontSize: '16px' }}>💰</span>
             <div>
               <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
-                Carrier Quotations & Margin Intelligence
+                Carrier rates
               </h4>
               <span style={{ fontSize: '11.5px', color: '#64748B' }}>
-                {quotesList.length} carrier quote{quotesList.length === 1 ? '' : 's'} recorded · Direct multi-carrier comparison
+                {quotesList.length} carrier quote{quotesList.length === 1 ? '' : 's'} received
               </span>
             </div>
           </div>
@@ -765,7 +803,7 @@ export default function RFQOverview({
               }}
               data-testid="overview-open-intel-btn"
             >
-              <span>📊 360° Pricing Intel →</span>
+              <span>📊 Pricing suggestions →</span>
             </button>
             <button
               onClick={() => onSwitchTab('quotes')}
@@ -783,7 +821,7 @@ export default function RFQOverview({
                 gap: '6px',
               }}
             >
-              <span>Open Quotes Workspace →</span>
+              <span>Open quotes →</span>
             </button>
           </div>
         </div>
@@ -838,10 +876,10 @@ export default function RFQOverview({
             <span style={{ fontSize: '16px' }}>🚢</span>
             <div>
               <h4 style={{ fontSize: '14px', fontWeight: 800, color: '#0F172A', margin: 0 }}>
-                Downstream Commercial Closure & Execution Handoff
+                From quote to shipment
               </h4>
               <span style={{ fontSize: '11.5px', color: '#64748B' }}>
-                End-to-end lineage: Commercial Quote Approval → Carrier Booking → Live Shipment Execution
+                Customer accepts the quote → you book with the carrier → the shipment starts
               </span>
             </div>
           </div>
@@ -860,7 +898,7 @@ export default function RFQOverview({
                 cursor: 'pointer',
               }}
             >
-              Booking Tab →
+              Booking →
             </button>
             <button
               onClick={() => onSwitchTab('shipment')}
@@ -875,7 +913,7 @@ export default function RFQOverview({
                 cursor: 'pointer',
               }}
             >
-              Shipment Tab →
+              Shipment →
             </button>
           </div>
         </div>
@@ -885,7 +923,7 @@ export default function RFQOverview({
           {/* Stage 1: Commercial Closure */}
           <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px', padding: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>1. Commercial Closure</span>
+              <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>1. Quote accepted</span>
               <span style={{
                 fontSize: '10px',
                 fontWeight: 800,
@@ -908,7 +946,7 @@ export default function RFQOverview({
               </div>
             ) : (
               <div style={{ fontSize: '11.5px', color: '#64748B' }}>
-                Quote requires commercial approval before booking can be generated.
+                The customer has to accept a quote before you can book.
               </div>
             )}
           </div>
@@ -938,7 +976,7 @@ export default function RFQOverview({
               </div>
             ) : (
               <div style={{ fontSize: '11.5px', color: '#64748B' }}>
-                {bookingEligibility?.is_eligible ? 'Eligible for booking creation.' : 'Prerequisites not yet met.'}
+                {bookingEligibility?.is_eligible ? 'Ready to book.' : 'Not ready to book yet.'}
               </div>
             )}
           </div>
@@ -946,7 +984,7 @@ export default function RFQOverview({
           {/* Stage 3: Shipment Execution */}
           <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '10px', padding: '14px' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-              <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>3. Shipment Execution</span>
+              <span style={{ fontSize: '10.5px', fontWeight: 800, color: '#64748B', textTransform: 'uppercase' }}>3. Shipment</span>
               <span style={{
                 fontSize: '10px',
                 fontWeight: 800,
@@ -968,7 +1006,7 @@ export default function RFQOverview({
               </div>
             ) : (
               <div style={{ fontSize: '11.5px', color: '#64748B' }}>
-                Execution record initiated once booking is confirmed.
+                Starts once the booking is confirmed.
               </div>
             )}
           </div>

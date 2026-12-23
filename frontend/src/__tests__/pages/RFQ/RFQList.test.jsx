@@ -20,7 +20,31 @@ describe('RFQList Component', () => {
         <RFQList isLoading={false} rfqs={[]} onRowClick={() => {}} />
       </MemoryRouter>
     );
-    expect(screen.getByText('No Active RFQs or Rate Inquiries')).toBeInTheDocument();
+    expect(screen.getByText('No RFQs yet')).toBeInTheDocument();
+  });
+
+  it('shows a no-match state, not the first-time hero, when filters hide everything', () => {
+    const onClear = vi.fn();
+    render(
+      <MemoryRouter>
+        <RFQList isLoading={false} rfqs={[]} hasFilters onClearFilters={onClear} />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('No RFQs match')).toBeInTheDocument();
+    expect(screen.queryByText('No RFQs yet')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText('Show all RFQs'));
+    expect(onClear).toHaveBeenCalled();
+  });
+
+  it('does not invent an Incoterm when none is set', () => {
+    render(
+      <MemoryRouter>
+        <RFQList isLoading={false} rfqs={[{ id: 9, rfq_number: 'RFQ-9', stage: 'WON', origin: 'INNSA', destination: 'DEHAM', items_count: 0 }]} />
+      </MemoryRouter>
+    );
+    expect(screen.getByText('Not set')).toBeInTheDocument();
+    expect(screen.queryByText('FOB')).not.toBeInTheDocument();
+    expect(screen.getByText('Won')).toBeInTheDocument();
   });
 
   it('renders table with data and handles row clicks', () => {

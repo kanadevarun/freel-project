@@ -318,12 +318,12 @@ func (s *Seeder) SeedBusinessFixtures(ctx context.Context) error {
 		destination string
 		incoterms   string
 	}{
-		{1, 1, "RFQ-2026-1001", 1, "WON", "CONFIRMED", "INNSA", "DEHAM", "FOB"},
-		{2, 1, "RFQ-2026-1002", 2, "QUOTE_SENT", "ACTIVE", "INBOM", "FRA", "CIP"},
-		{3, 1, "RFQ-2026-1003", 3, "QUOTE_GENERATED", "DRAFT", "INNSA", "USNYC", "CIF"},
-		{101, 2, "RFQ-2026-DEV-001", 101, "WON", "WON", "INNSA", "NLRTM", "FOB"},
-		{102, 2, "RFQ-2026-DEV-002", 102, "DRAFT", "SUBMITTED", "INNSA", "DEHAM", "FOB"},
-		{103, 2, "RFQ-2026-DEV-003", 103, "DRAFT", "DRAFT", "INNSA", "USNYC", "FOB"},
+		{1, 1, "RFQ-2026-1001", 1, "STAGE_WON", "CONFIRMED", "INNSA", "DEHAM", "FOB"},
+		{2, 1, "RFQ-2026-1002", 2, "STAGE_QUOTE_SENT", "ACTIVE", "INBOM", "FRA", "CIP"},
+		{3, 1, "RFQ-2026-1003", 3, "STAGE_QUOTE_GENERATED", "DRAFT", "INNSA", "USNYC", "CIF"},
+		{101, 2, "RFQ-2026-DEV-001", 101, "STAGE_WON", "WON", "INNSA", "NLRTM", "FOB"},
+		{102, 2, "RFQ-2026-DEV-002", 102, "STAGE_RFQ_CREATED", "SUBMITTED", "INNSA", "DEHAM", "FOB"},
+		{103, 2, "RFQ-2026-DEV-003", 103, "STAGE_RFQ_CREATED", "DRAFT", "INNSA", "USNYC", "FOB"},
 	}
 
 	for _, r := range rfqs {

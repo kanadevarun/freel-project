@@ -1,23 +1,23 @@
-import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { calculateRFQCompleteness } from './utils/completeness';
 import RFQStatusBadge from './components/RFQStatusBadge';
-import { ArrowRight, Ship, Plane, Truck, Tag, ExternalLink, Clock, Building2, MapPin, CheckCircle2, AlertCircle, Plus, Zap, Package, FileText } from 'lucide-react';
+import { ArrowRight, Ship, Tag, Building2, Plus, Zap, Package, FileText, Search } from 'lucide-react';
 import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
 
-export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenPricing }) {
+export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenPricing, hasFilters = false, onClearFilters }) {
   const navigate = useNavigate();
 
   const handleRowNavigate = (rfq) => {
     if (onRowClick) {
       onRowClick(rfq);
+    } else {
+      navigate(`/dashboard/rfqs/${rfq.id}`);
     }
-    navigate(`/dashboard/rfqs/${rfq.id}`);
   };
 
   // Helper to parse port name and code
   const formatPort = (val) => {
-    if (!val) return { name: 'TBD', code: '' };
+    if (!val) return { name: '—', code: '' };
     const parts = val.split('(');
     if (parts.length > 1) {
       return {
@@ -38,7 +38,7 @@ export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenP
               <th className="rfq-th-id">RFQ #</th>
               <th className="rfq-th-customer">Customer</th>
               <th className="rfq-th-route">Route (POL → POD)</th>
-              <th className="rfq-th-mode">Mode / Incoterms</th>
+              <th className="rfq-th-mode">Incoterm</th>
               <th className="rfq-th-status">Status</th>
               <th className="rfq-th-completeness">Completeness</th>
               <th className="rfq-th-updated">Updated</th>
@@ -75,21 +75,37 @@ export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenP
     );
   }
 
+  // ── Nothing matches the current tab / search ────────────────────────────────
+  if ((!rfqs || rfqs.length === 0) && hasFilters) {
+    return (
+      <div className="rfq-table-wrapper">
+        <div className="rfq-no-match">
+          <Search size={22} />
+          <h3>No RFQs match</h3>
+          <p>Try another search or tab, or clear the filters to see every RFQ.</p>
+          {onClearFilters && (
+            <button type="button" className="rfq-btn rfq-btn-outline" onClick={onClearFilters}>Show all RFQs</button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   // ── Purposeful Hero Empty State ─────────────────────────────────────────────
   if (!rfqs || rfqs.length === 0) {
     return (
       <ModuleHeroEmptyState
         icon={<Ship size={28} />}
         badgeTheme="indigo"
-        title="No Active RFQs or Rate Inquiries"
-        description="Capture shipper cargo specifications, container types, and trade lane routes to generate commercial rate quotations and carrier bookings."
+        title="No RFQs yet"
+        description="An RFQ is a customer asking you for a freight rate. Add one here, or turn a lead into one, then price it and send a quote."
         primaryAction={{
-          label: 'Create First RFQ',
+          label: 'Create your first RFQ',
           icon: <Plus size={15} />,
           onClick: onNewRFQ,
         }}
         secondaryAction={{
-          label: 'Convert from Leads',
+          label: 'Go to leads',
           icon: <ArrowRight size={15} />,
           onClick: () => navigate('/dashboard/leads'),
         }}
@@ -98,22 +114,22 @@ export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenP
             icon: <Package size={18} />,
             iconBg: '#eff6ff',
             iconColor: '#2563eb',
-            title: 'Multi-Modal Route Builder',
-            desc: 'Define port pairs (POL/POD), transit times, container types (FCL/LCL), and Incoterms.',
+            title: 'Capture the request',
+            desc: 'Route, Incoterm, cargo, weight, volume and when the cargo is ready.',
           },
           {
             icon: <Zap size={18} />,
             iconBg: '#ecfdf5',
             iconColor: '#059669',
-            title: 'Instant Rate Matching',
-            desc: 'Automatically cross-reference contracted carrier buy rates and generate sell margins.',
+            title: 'Price it',
+            desc: 'Compare carrier buy rates and set your selling price and margin.',
           },
           {
             icon: <FileText size={18} />,
             iconBg: '#f5f3ff',
             iconColor: '#7c3aed',
-            title: 'Direct Quotation Handoff',
-            desc: 'Convert completed RFQs into customer-ready quotes with one click.',
+            title: 'Send the quote',
+            desc: 'Turn a priced RFQ into a quote for the customer, then a booking when they say yes.',
           },
         ]}
       />
@@ -136,19 +152,19 @@ export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenP
               <div className="rfq-th-content">Route (POL → POD)</div>
             </th>
             <th className="rfq-th-mode">
-              <div className="rfq-th-content">Mode / Terms</div>
+              <div className="rfq-th-content">Incoterm</div>
             </th>
             <th className="rfq-th-status">
               <div className="rfq-th-content">Status</div>
             </th>
             <th className="rfq-th-completeness">
-              <div className="rfq-th-content">Completeness</div>
+              <div className="rfq-th-content">Details</div>
             </th>
             <th className="rfq-th-updated">
               <div className="rfq-th-content">Updated</div>
             </th>
             <th className="rfq-th-actions" style={{ textAlign: 'right' }}>
-              <div className="rfq-th-content" style={{ justifyContent: 'flex-end' }}>Actions</div>
+              <span className="sr-only">Actions</span>
             </th>
           </tr>
         </thead>
@@ -162,15 +178,8 @@ export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenP
             const dest = formatPort(rfq.destination);
 
             // Format Customer
-            const customerDisplay = rfq.customer_name || (rfq.customer_id ? `Customer #${rfq.customer_id}` : 'Inbound Customer');
+            const customerDisplay = rfq.customer_name || (rfq.customer_id ? `Customer #${rfq.customer_id}` : 'No customer linked');
             const contactDisplay = rfq.customer_email || rfq.customer_phone || (rfq.lead_id ? `Lead #${rfq.lead_id}` : null);
-
-            // Derive Transport Mode
-            const originUpper = (rfq.origin || '').toUpperCase();
-            const destUpper = (rfq.destination || '').toUpperCase();
-            const isAir = originUpper.includes('AIRPORT') || destUpper.includes('AIRPORT') || originUpper.startsWith('AIR');
-            const ModeIcon = isAir ? Plane : Ship;
-            const modeText = isAir ? 'Air' : 'Ocean';
 
             // Format Created & Updated dates
             const createdDateStr = rfq.created_at
@@ -236,14 +245,14 @@ export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenP
                 {/* 4. Mode / Incoterms */}
                 <td className="rfq-cell-mode">
                   <div className="rfq-mode-wrap">
-                    <span className="rfq-incoterm-badge">
-                      <Tag className="w-2.5 h-2.5 text-amber-600" />
-                      <span>{rfq.incoterms || 'FOB'}</span>
-                    </span>
-                    <span className="rfq-mode-badge">
-                      <ModeIcon className="w-3 h-3 text-slate-500" />
-                      <span>{modeText}</span>
-                    </span>
+                    {rfq.incoterms ? (
+                      <span className="rfq-incoterm-badge">
+                        <Tag className="w-2.5 h-2.5 text-amber-600" />
+                        <span>{rfq.incoterms}</span>
+                      </span>
+                    ) : (
+                      <span className="rfq-subtext">Not set</span>
+                    )}
                   </div>
                 </td>
 
@@ -258,9 +267,12 @@ export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenP
 
                 {/* 6. Information Completeness */}
                 <td className="rfq-cell-completeness">
-                  <div className="rfq-completeness-wrap">
+                  <div
+                    className="rfq-completeness-wrap"
+                    title={completeness.missingFields.length ? `Missing: ${completeness.missingFields.join(', ')}` : 'All details filled in'}
+                  >
                     <div className={`rfq-completeness-label ${isComplete ? 'complete' : 'pending'}`}>
-                      <span>{completeness.completedCount}/7 Parameters</span>
+                      <span>{completeness.completedCount} of 7</span>
                       <span>{isComplete ? '100%' : `${completeness.percentage}%`}</span>
                     </div>
                     <div className="rfq-completeness-bar-track">
@@ -289,10 +301,10 @@ export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenP
                         }}
                         className="px-2 py-1 text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 rounded hover:bg-indigo-100 flex items-center gap-1"
                         data-testid={`btn-ai-pricing-${rfq.id}`}
-                        title="Open AI Pricing Optimization"
+                        title="Get pricing suggestions for this RFQ"
                       >
                         <Zap className="w-3 h-3 text-indigo-600" />
-                        <span>AI Pricing</span>
+                        <span>Price</span>
                       </button>
                     )}
                     <button
@@ -302,7 +314,7 @@ export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenP
                       }}
                       className="rfq-view-btn"
                     >
-                      <span>View</span>
+                      <span>Open</span>
                       <ArrowRight className="w-3 h-3" />
                     </button>
                   </div>

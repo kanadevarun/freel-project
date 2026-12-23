@@ -7,8 +7,16 @@ export const rfqService = {
   /**
    * Fetch a paginated list of RFQs.
    */
-  listRFQs: async (limit = 50, offset = 0) => {
-    return api.get(`/api/v1/rfqs?limit=${limit}&offset=${offset}`);
+  listRFQs: async (limitOrParams = 50, offset = 0) => {
+    // Accepts (limit, offset) or { limit, offset, search, stage, incoterm }.
+    const params = typeof limitOrParams === 'object' && limitOrParams !== null
+      ? limitOrParams
+      : { limit: limitOrParams, offset };
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+      if (value !== undefined && value !== null && value !== '') query.append(key, value);
+    });
+    return api.get(`/api/v1/rfqs?${query.toString()}`);
   },
 
   /**

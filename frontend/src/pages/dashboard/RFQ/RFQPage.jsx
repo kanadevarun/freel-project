@@ -1,53 +1,81 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { Download, Plus, Search } from 'lucide-react';
 import { rfqService } from '../../../services/rfqService';
 import RFQList from './RFQList';
 import RFQBuilder from './RFQBuilder';
 import RFQStatusLegend from './components/RFQStatusLegend';
-import { calculateRFQCompleteness } from './utils/completeness';
-import { RFQ_STAGES } from './constants';
-import { useAuth } from '../../../context/AuthContext';
+import { RFQ_TABS, buildRfqQuery, normalizeStage, rfqsToCsv } from './utils/rfqListModel';
 import RfqPricingOptimizationDrawer from '../../../components/autonomy/RfqPricingOptimizationDrawer';
 import './RFQPage.css';
 
+const PAGE_SIZE = 8;
+const EXPORT_LIMIT = 500;
+
 export default function RFQPage() {
   const navigate = useNavigate();
-  const { user } = useAuth();
   const [rfqs, setRfqs] = useState([]);
+  const [totalResults, setTotalResults] = useState(0);
+  const [stageCounts, setStageCounts] = useState({});
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [activeTab, setActiveTab] = useState('ALL');
   const [showBuilder, setShowBuilder] = useState(false);
   const [selectedPricingRfq, setSelectedPricingRfq] = useState(null);
   const [routePrefillData, setRoutePrefillData] = useState(null);
 
-  // Search & Filter state
+  // Search & filters (all applied on the server)
+  const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [modeFilter, setModeFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
   const [incotermFilter, setIncotermFilter] = useState('ALL');
-  const [showFilterDropdowns, setShowFilterDropdowns] = useState(false);
-
-  // Pagination state
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 8;
 
-  const fetchRFQs = async () => {
+  // Ask the server only once typing pauses.
+  useEffect(() => {
+    if (searchInput === searchQuery) return undefined;
+    const t = setTimeout(() => { setSearchQuery(searchInput); setCurrentPage(1); }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput, searchQuery]);
+
+  const query = useMemo(() => buildRfqQuery({
+    page: currentPage, pageSize: PAGE_SIZE, tab: activeTab, search: searchQuery, incoterm: incotermFilter,
+  }), [currentPage, activeTab, searchQuery, incotermFilter]);
+
+  const fetchRFQs = useCallback(async () => {
     setIsLoading(true);
+    setLoadError(false);
     try {
-      const res = await rfqService.listRFQs();
+      const res = await rfqService.listRFQs(query);
       const items = Array.isArray(res) ? res : (res?.data || res?.rfqs || []);
       setRfqs(items);
+      setTotalResults(typeof res?.total_count === 'number' ? res.total_count : items.length);
+      if (res?.stage_counts) {
+        setStageCounts(res.stage_counts);
+      } else {
+        // Older servers / demo data: count what we have.
+        const counts = { all: items.length, new: 0, quoting: 0, won: 0, lost: 0 };
+        items.forEach((r) => {
+          const st = normalizeStage(r.stage);
+          if (st === 'STAGE_RFQ_CREATED') counts.new += 1;
+          else if (st === 'STAGE_WON' || st === 'STAGE_SHIPMENT_CREATED') counts.won += 1;
+          else if (st === 'STAGE_LOST') counts.lost += 1;
+          else counts.quoting += 1;
+        });
+        setStageCounts(counts);
+      }
     } catch (error) {
       console.error('Failed to fetch RFQs:', error);
-      toast.error('Failed to load RFQs');
+      setLoadError(true);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [query]);
+
+  useEffect(() => { fetchRFQs(); }, [fetchRFQs]);
 
   useEffect(() => {
-    fetchRFQs();
     const searchParams = new URLSearchParams(window.location.search);
     const paramRfqId = searchParams.get('rfqId') || searchParams.get('openRfq');
     if (paramRfqId) {
@@ -82,136 +110,48 @@ export default function RFQPage() {
     }
   }, [navigate]);
 
-  // Compute tab counts
-  const tabCounts = useMemo(() => {
-    const counts = {
-      ALL: rfqs.length,
-      DRAFT: 0,
-      AWAITING_QUOTE: 0,
-      WON: 0,
-      LOST: 0,
-    };
+  const totalPages = Math.max(1, Math.ceil(totalResults / PAGE_SIZE));
+  const hasFilters = Boolean(searchQuery) || incotermFilter !== 'ALL';
+  const selectTab = (tab) => { setActiveTab(tab); setCurrentPage(1); };
+  const clearFilters = () => { setSearchInput(''); setSearchQuery(''); setIncotermFilter('ALL'); setCurrentPage(1); };
 
-    rfqs.forEach(rfq => {
-      const stage = rfq.stage;
-      if (stage === RFQ_STAGES.STAGE_RFQ_CREATED || !stage || stage === 'DRAFT') {
-        counts.DRAFT++;
-      } else if (stage === RFQ_STAGES.STAGE_PRICING_ASSIGNED || stage === RFQ_STAGES.STAGE_QUOTE_GENERATED) {
-        counts.AWAITING_QUOTE++;
-      } else if (stage === RFQ_STAGES.STAGE_WON) {
-        counts.WON++;
-      } else if (stage === RFQ_STAGES.STAGE_LOST) {
-        counts.LOST++;
+  const handleExportCSV = async () => {
+    try {
+      setExporting(true);
+      const res = await rfqService.listRFQs({ ...query, limit: EXPORT_LIMIT, offset: 0 });
+      const list = Array.isArray(res) ? res : (res?.data || []);
+      if (!list.length) {
+        toast('No RFQs to export with these filters.');
+        return;
       }
-    });
-
-    return counts;
-  }, [rfqs]);
-
-  // Filter logic
-  const filteredRFQs = useMemo(() => {
-    return rfqs.filter((rfq) => {
-      // Tab filter
-      if (activeTab === 'DRAFT') {
-        if (rfq.stage !== RFQ_STAGES.STAGE_RFQ_CREATED && rfq.stage && rfq.stage !== 'DRAFT') return false;
-      } else if (activeTab === 'AWAITING_QUOTE') {
-        if (rfq.stage !== RFQ_STAGES.STAGE_PRICING_ASSIGNED && rfq.stage !== RFQ_STAGES.STAGE_QUOTE_GENERATED) return false;
-      } else if (activeTab === 'WON') {
-        if (rfq.stage !== RFQ_STAGES.STAGE_WON) return false;
-      } else if (activeTab === 'LOST') {
-        if (rfq.stage !== RFQ_STAGES.STAGE_LOST) return false;
-      }
-
-      // Search query filter
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const rfqNum = (rfq.rfq_number || '').toLowerCase();
-        const cust = (rfq.customer_name || '').toLowerCase();
-        const origin = (rfq.origin || '').toLowerCase();
-        const dest = (rfq.destination || '').toLowerCase();
-        const incoterm = (rfq.incoterms || '').toLowerCase();
-        const email = (rfq.customer_email || '').toLowerCase();
-
-        if (
-          !rfqNum.includes(q) &&
-          !cust.includes(q) &&
-          !origin.includes(q) &&
-          !dest.includes(q) &&
-          !incoterm.includes(q) &&
-          !email.includes(q)
-        ) {
-          return false;
-        }
-      }
-
-      // Mode filter (default Ocean Freight)
-      if (modeFilter !== 'ALL') {
-        const mode = 'Ocean Freight'; // RFQ mode
-        if (!mode.toLowerCase().includes(modeFilter.toLowerCase())) return false;
-      }
-
-      // Status filter
-      if (statusFilter !== 'ALL') {
-        const completeness = calculateRFQCompleteness(rfq);
-        if (completeness.operationalStatus !== statusFilter && rfq.stage !== statusFilter) {
-          return false;
-        }
-      }
-
-      // Incoterm filter
-      if (incotermFilter !== 'ALL') {
-        if ((rfq.incoterms || '').toUpperCase() !== incotermFilter.toUpperCase()) {
-          return false;
-        }
-      }
-
-      return true;
-    });
-  }, [rfqs, activeTab, searchQuery, modeFilter, statusFilter, incotermFilter]);
-
-  // Paginated RFQs
-  const totalResults = filteredRFQs.length;
-  const totalPages = Math.ceil(totalResults / pageSize) || 1;
-  const paginatedRFQs = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredRFQs.slice(start, start + pageSize);
-  }, [filteredRFQs, currentPage, pageSize]);
-
-  const userName = user?.first_name || (user?.email ? user.email.split('@')[0] : null) || 'User';
-
-  const handleExportCSV = () => {
-    if (!filteredRFQs.length) {
-      toast.error('No RFQs available to export');
-      return;
+      const blob = new Blob([`\uFEFF${rfqsToCsv(list)}`], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `rfqs-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      const total = res?.total_count ?? list.length;
+      toast.success(total > list.length
+        ? `Exported the first ${list.length} of ${total} RFQs. Narrow the filters to export the rest.`
+        : `Exported ${list.length} RFQ${list.length === 1 ? '' : 's'}.`);
+    } catch (error) {
+      console.error('RFQ export failed:', error);
+      toast.error("Couldn't export RFQs. Try again.");
+    } finally {
+      setExporting(false);
     }
-    const headers = ['RFQ Number', 'Customer', 'Origin', 'Destination', 'Incoterm', 'Stage', 'Created At'];
-    const rows = filteredRFQs.map(r => [
-      `"${r.rfq_number || ''}"`,
-      `"${(r.customer_name || '').replace(/"/g, '""')}"`,
-      `"${r.origin || ''}"`,
-      `"${r.destination || ''}"`,
-      `"${r.incoterms || ''}"`,
-      `"${r.stage || ''}"`,
-      `"${r.created_at || ''}"`
-    ]);
-    const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `rfqs_export_${new Date().toISOString().slice(0, 10)}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    toast.success(`Exported ${filteredRFQs.length} RFQ records to CSV`);
   };
 
   return (
     <div className="rfq-page-container">
-      {/* 1. Header with Welcome Title & Action Buttons */}
+      {/* 1. Header */}
       <div className="rfq-header-row">
         <div>
-          <h1 className="rfq-page-title">Request for Quotations (RFQs)</h1>
-          <p className="rfq-page-subtitle">Manage freight rate inquiries, route specifications, carrier tariff matching, and customer quote generation.</p>
+          <h1 className="rfq-page-title">RFQs</h1>
+          <p className="rfq-page-subtitle">Rate requests from your customers, from the first enquiry to won business.</p>
         </div>
 
         <div className="rfq-header-actions">
@@ -219,174 +159,111 @@ export default function RFQPage() {
             type="button"
             className="rfq-btn rfq-btn-outline"
             onClick={handleExportCSV}
-            title="Export filtered RFQs to CSV"
+            disabled={exporting}
+            title="Download the RFQs shown as a spreadsheet (CSV)"
           >
-            <span>📊 Export CSV</span>
+            <Download size={14} />
+            <span>{exporting ? 'Exporting…' : 'Export'}</span>
           </button>
           <button
             type="button"
             className="rfq-btn rfq-btn-primary"
             onClick={() => setShowBuilder(true)}
           >
-            <span>+ New RFQ</span>
+            <Plus size={15} />
+            <span>New RFQ</span>
           </button>
         </div>
       </div>
 
-      {/* 2. Operational Tabs */}
-      <div className="rfq-tabs-row">
-        {[
-          { id: 'ALL', label: 'All RFQs', count: tabCounts.ALL },
-          { id: 'DRAFT', label: 'New / Draft', count: tabCounts.DRAFT },
-          { id: 'AWAITING_QUOTE', label: 'Awaiting Quote', count: tabCounts.AWAITING_QUOTE },
-          { id: 'WON', label: 'Won', count: tabCounts.WON },
-          { id: 'LOST', label: 'Lost', count: tabCounts.LOST },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            className={`rfq-tab-button ${activeTab === tab.id ? 'active' : ''}`}
-            onClick={() => {
-              setActiveTab(tab.id);
-              setCurrentPage(1);
-            }}
-          >
-            <span>{tab.label}</span>
-            <span className="rfq-tab-count">
-              {isLoading && rfqs.length === 0 ? '···' : `(${tab.count})`}
-            </span>
-          </button>
-        ))}
+      {/* 2. Stage tabs (counts cover every RFQ) */}
+      <div className="rfq-tabs-row" role="tablist">
+        {RFQ_TABS.map((tab) => {
+          const count = tab.id === 'ALL' ? stageCounts.all : stageCounts[tab.id];
+          return (
+            <button
+              key={tab.id}
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              className={`rfq-tab-button ${activeTab === tab.id ? 'active' : ''}`}
+              onClick={() => selectTab(tab.id)}
+            >
+              <span>{tab.label}</span>
+              <span className="rfq-tab-count">
+                {count === undefined ? '···' : `(${count})`}
+              </span>
+            </button>
+          );
+        })}
       </div>
-
-      {isLoading && rfqs.length === 0 && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '10px 16px',
-          background: 'linear-gradient(90deg, #EFF6FF 0%, #EEF2FF 100%)',
-          border: '1px solid #DBEAFE',
-          borderRadius: '10px',
-          marginBottom: '16px',
-          fontSize: '12px',
-          color: '#1E40AF',
-          fontWeight: 600
-        }}>
-          <span style={{ animation: 'spin 1.5s linear infinite', display: 'inline-block' }}>🔄</span>
-          <span>Loading shipment requests from backend...</span>
-        </div>
-      )}
 
       {/* 3. Search & Filter Bar */}
       <div className="rfq-filter-bar">
         <div className="rfq-search-box">
-          <span className="rfq-search-icon">🔍</span>
+          <Search size={15} className="rfq-search-icon" />
           <input
             type="text"
             className="rfq-search-input"
-            placeholder="Search by RFQ #, customer, route, mode..."
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setCurrentPage(1);
-            }}
+            placeholder="Search RFQ number, customer, email or port…"
+            aria-label="Search RFQs"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
           />
-          {searchQuery && (
-            <button className="rfq-search-clear" onClick={() => setSearchQuery('')}>✕</button>
+          {searchInput && (
+            <button className="rfq-search-clear" onClick={() => { setSearchInput(''); setSearchQuery(''); setCurrentPage(1); }} aria-label="Clear search">✕</button>
           )}
         </div>
 
         <div className="rfq-filter-controls">
-          {/* Mode Dropdown */}
           <div className="rfq-filter-select-wrapper">
             <select
               className="rfq-filter-select"
-              value={modeFilter}
-              onChange={(e) => {
-                setModeFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-            >
-              <option value="ALL">Mode</option>
-              <option value="Ocean">Ocean Freight</option>
-              <option value="Air">Air Freight</option>
-            </select>
-          </div>
-
-          {/* Status Dropdown */}
-          <div className="rfq-filter-select-wrapper">
-            <select
-              className="rfq-filter-select"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setCurrentPage(1);
-              }}
-            >
-              <option value="ALL">Status</option>
-              <option value="READY_FOR_QUOTATION">Ready for Quotation</option>
-              <option value="QUOTE_GENERATED">Quote Generated</option>
-              <option value="PRICING_ASSIGNED">Pricing Assigned</option>
-              <option value="INFORMATION_REQUIRED">Information Required</option>
-              <option value="STAGE_RFQ_CREATED">Draft</option>
-            </select>
-          </div>
-
-          {/* Incoterms Dropdown */}
-          <div className="rfq-filter-select-wrapper">
-            <select
-              className="rfq-filter-select"
+              aria-label="Filter by Incoterm"
               value={incotermFilter}
               onChange={(e) => {
                 setIncotermFilter(e.target.value);
                 setCurrentPage(1);
               }}
             >
-              <option value="ALL">Incoterms</option>
-              <option value="FOB">FOB</option>
-              <option value="CIF">CIF</option>
-              <option value="EXW">EXW</option>
-              <option value="DDP">DDP</option>
-              <option value="DAP">DAP</option>
-              <option value="FCA">FCA</option>
+              <option value="ALL">All Incoterms</option>
+              {['EXW', 'FCA', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'].map((term) => (
+                <option key={term} value={term}>{term}</option>
+              ))}
             </select>
           </div>
 
-          {/* Filters Button */}
-          <button
-            className={`rfq-filter-toggle-btn ${showFilterDropdowns ? 'active' : ''}`}
-            onClick={() => {
-              if (modeFilter !== 'ALL' || statusFilter !== 'ALL' || incotermFilter !== 'ALL') {
-                setModeFilter('ALL');
-                setStatusFilter('ALL');
-                setIncotermFilter('ALL');
-                toast.success('Filters cleared');
-              } else {
-                setShowFilterDropdowns(!showFilterDropdowns);
-              }
-            }}
-          >
-            <span>Filters</span>
-            <span style={{ fontSize: '13px' }}>⚙️</span>
-          </button>
+          {hasFilters && (
+            <button className="rfq-filter-toggle-btn" onClick={clearFilters}>
+              <span>Clear filters</span>
+            </button>
+          )}
         </div>
       </div>
 
+      {loadError && !isLoading && (
+        <div className="rfq-load-error" role="alert">
+          <span><strong>RFQs didn&apos;t load.</strong> Check your connection and try again.</span>
+          <button type="button" className="rfq-btn rfq-btn-outline" onClick={fetchRFQs}>Try again</button>
+        </div>
+      )}
+
       {/* 4. Table */}
       <RFQList
-        rfqs={paginatedRFQs}
+        rfqs={loadError ? [] : rfqs}
         isLoading={isLoading}
+        hasFilters={hasFilters || activeTab !== 'ALL'}
+        onClearFilters={() => { clearFilters(); selectTab('ALL'); }}
         onRowClick={(rfq) => navigate(`/dashboard/rfqs/${rfq.id}`)}
         onNewRFQ={() => setShowBuilder(true)}
         onOpenPricing={setSelectedPricingRfq}
       />
 
       {/* 5. Pagination */}
-      {!isLoading && filteredRFQs.length > 0 && (
+      {!isLoading && totalResults > 0 && (
         <div className="rfq-pagination-row">
           <div className="rfq-pagination-info">
-            Showing {Math.min((currentPage - 1) * pageSize + 1, totalResults)} to{' '}
-            {Math.min(currentPage * pageSize, totalResults)} of {totalResults} results
+            Showing {Math.min((currentPage - 1) * PAGE_SIZE + 1, totalResults)} to{' '}
+            {Math.min(currentPage * PAGE_SIZE, totalResults)} of {totalResults} RFQs
           </div>
 
           <div className="rfq-pagination-controls">
@@ -433,12 +310,9 @@ export default function RFQPage() {
 
       {/* 6. Status Legend & Workflow Intelligence */}
       <RFQStatusLegend
-        rfqs={rfqs}
+        counts={stageCounts}
         activeTab={activeTab}
-        onSelectTab={(tabKey) => {
-          setActiveTab(tabKey);
-          setCurrentPage(1);
-        }}
+        onSelectTab={(tabKey) => selectTab(activeTab === tabKey ? 'ALL' : tabKey)}
       />
 
       {/* RFQ Builder Modal */}

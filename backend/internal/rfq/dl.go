@@ -17,7 +17,7 @@ type Datalayer interface {
 	GetRFQByID(ctx context.Context, orgID, rfqID int32) (*spec.RFQ, error)
 	GetRFQByLeadID(ctx context.Context, orgID int32, leadID int64) (*spec.RFQ, error)
 	GetRFQTimeline(ctx context.Context, orgID, rfqID int32, leadID *int64) ([]spec.TimelineEvent, error)
-	ListRFQs(ctx context.Context, orgID int32, limit, offset int) ([]spec.RFQ, int, error)
+	ListRFQs(ctx context.Context, orgID int32, filter spec.RFQListFilter) ([]spec.RFQ, int, map[string]int, error)
 	UpdateStage(ctx context.Context, orgID, rfqID int32, stage string) error
 	UpdateAgentStatus(ctx context.Context, orgID, rfqID int32, status string) error
 	ConvertLead(ctx context.Context, orgID int32, leadID int64) error
@@ -158,8 +158,8 @@ func (d *dataLayer) GetRFQByID(ctx context.Context, orgID, rfqID int32) (*spec.R
 			r.created_at,
 			r.updated_at
 		FROM rfqs r
-		LEFT JOIN customers c ON c.id = r.customer_id
-		LEFT JOIN leads l ON l.id = r.lead_id
+		LEFT JOIN customers c ON c.id = r.customer_id AND c.org_id = r.org_id
+		LEFT JOIN leads l ON l.id = r.lead_id AND l.org_id = r.org_id
 		WHERE r.id = ? AND r.org_id = ?
 	`
 	err := d.db.GetContext(ctx, &rfq, query, rfqID, orgID)
@@ -201,11 +201,38 @@ func (d *dataLayer) GetRFQByLeadID(ctx context.Context, orgID int32, leadID int6
 	return &rfq, nil
 }
 
-func (d *dataLayer) ListRFQs(ctx context.Context, orgID int32, limit, offset int) ([]spec.RFQ, int, error) {
+func (d *dataLayer) ListRFQs(ctx context.Context, orgID int32, filter spec.RFQListFilter) ([]spec.RFQ, int, map[string]int, error) {
 	var rfqs []spec.RFQ
 
-	// We LEFT JOIN customers so that RFQs without a customer record still show up.
-	// COALESCE ensures customer_name is never null in the JSON output.
+	// Customers are joined within the same organisation so an RFQ can never show
+	// another company's customer. RFQs without a customer still show up.
+	from := ` FROM rfqs r
+		LEFT JOIN customers c ON c.id = r.customer_id AND c.org_id = r.org_id`
+	where := ` WHERE r.org_id = ?`
+	args := []interface{}{orgID}
+
+	if stages, ok := spec.RFQStageGroups[filter.Stage]; ok {
+		where += " AND r.stage IN (?" + strings.Repeat(", ?", len(stages)-1) + ")"
+		for _, st := range stages {
+			args = append(args, st)
+		}
+	}
+	if filter.Incoterm != "" {
+		where += " AND UPPER(r.incoterms) = ?"
+		args = append(args, filter.Incoterm)
+	}
+	if filter.Search != "" {
+		like := "%" + filter.Search + "%"
+		where += ` AND (r.rfq_number LIKE ? OR c.name LIKE ? OR c.contact_email LIKE ?
+			OR r.origin LIKE ? OR r.destination LIKE ? OR r.incoterms LIKE ?)`
+		args = append(args, like, like, like, like, like, like)
+	}
+
+	var total int
+	if err := d.db.GetContext(ctx, &total, "SELECT COUNT(*)"+from+where, args...); err != nil {
+		return nil, 0, nil, err
+	}
+
 	query := `
 		SELECT
 			r.id,
@@ -213,6 +240,7 @@ func (d *dataLayer) ListRFQs(ctx context.Context, orgID int32, limit, offset int
 			r.rfq_number,
 			r.customer_id,
 			COALESCE(c.name, '') AS customer_name,
+			c.contact_email AS customer_email,
 			r.stage,
 			r.origin,
 			r.destination,
@@ -222,23 +250,51 @@ func (d *dataLayer) ListRFQs(ctx context.Context, orgID int32, limit, offset int
 			r.pricing_assignee_id,
 			r.health_score,
 			r.agent_status,
+			r.lead_id,
 			r.created_at,
-			r.updated_at
-		FROM rfqs r
-		LEFT JOIN customers c ON c.id = r.customer_id
-		WHERE r.org_id = ?
-		ORDER BY r.created_at DESC
+			r.updated_at,
+			COALESCE(it.items_count, 0) AS items_count,
+			COALESCE(it.total_weight_kg, 0) AS total_weight_kg,
+			COALESCE(it.total_volume_cbm, 0) AS total_volume_cbm,
+			COALESCE(it.has_cargo_description, FALSE) AS has_cargo_description
+	` + from + `
+		LEFT JOIN (
+			SELECT rfq_id,
+				COUNT(*) AS items_count,
+				SUM(COALESCE(weight_kg, 0)) AS total_weight_kg,
+				SUM(COALESCE(volume_cbm, 0)) AS total_volume_cbm,
+				MAX(CASE WHEN TRIM(COALESCE(description, '')) <> '' THEN 1 ELSE 0 END) = 1 AS has_cargo_description
+			FROM rfq_items
+			GROUP BY rfq_id
+		) it ON it.rfq_id = r.id
+	` + where + `
+		ORDER BY r.created_at DESC, r.id DESC
 		LIMIT ? OFFSET ?
 	`
-	err := d.db.SelectContext(ctx, &rfqs, query, orgID, limit, offset)
-	if err != nil {
-		return nil, 0, err
+	if err := d.db.SelectContext(ctx, &rfqs, query, append(args, filter.Limit, filter.Offset)...); err != nil {
+		return nil, 0, nil, err
 	}
 
-	var total int
-	d.db.GetContext(ctx, &total, `SELECT COUNT(*) FROM rfqs WHERE org_id = ?`, orgID)
+	counts := map[string]int{"all": 0, "new": 0, "quoting": 0, "won": 0, "lost": 0}
+	var rows []struct {
+		Stage string `db:"stage"`
+		N     int    `db:"n"`
+	}
+	if err := d.db.SelectContext(ctx, &rows, `SELECT COALESCE(stage, '') AS stage, COUNT(*) AS n FROM rfqs WHERE org_id = ? GROUP BY stage`, orgID); err != nil {
+		return nil, 0, nil, err
+	}
+	for _, row := range rows {
+		counts["all"] += row.N
+		for group, stages := range spec.RFQStageGroups {
+			for _, st := range stages {
+				if row.Stage == st {
+					counts[group] += row.N
+				}
+			}
+		}
+	}
 
-	return rfqs, total, nil
+	return rfqs, total, counts, nil
 }
 
 func (d *dataLayer) UpdateStage(ctx context.Context, orgID, rfqID int32, stage string) error {
@@ -1132,7 +1188,7 @@ func (d *dataLayer) GetBookingsWorkspace(ctx context.Context, orgID int32, filte
 	baseQuery := `
 		FROM bookings b
 		LEFT JOIN rfqs r ON b.rfq_id = r.id AND r.org_id = b.org_id
-		LEFT JOIN customers c ON r.customer_id = c.id
+		LEFT JOIN customers c ON r.customer_id = c.id AND c.org_id = r.org_id
 		LEFT JOIN rfq_quotes q ON b.quote_id = q.id
 		LEFT JOIN shipments s ON s.booking_id = b.id AND s.org_id = b.org_id AND s.status NOT IN ('CANCELLED')
 		WHERE b.org_id = ?
@@ -1659,7 +1715,7 @@ func (d *dataLayer) GetBookingWorkspaceDetail(ctx context.Context, orgID int32, 
 		SELECT r.id, r.rfq_number, r.lead_id, r.customer_id, COALESCE(NULLIF(c.name, ''), 'Direct Commercial Shipper') AS customer_name,
 		       COALESCE(r.origin, '') AS origin_port, COALESCE(r.destination, '') AS destination_port, r.status, r.stage, r.created_at
 		FROM rfqs r
-		LEFT JOIN customers c ON r.customer_id = c.id
+		LEFT JOIN customers c ON r.customer_id = c.id AND c.org_id = r.org_id
 		WHERE r.id = ? AND r.org_id = ?
 	`
 	err = d.db.GetContext(ctx, &sourceRFQ, rfqQuery, booking.RFQID, orgID)
@@ -1832,7 +1888,7 @@ func (d *dataLayer) GetEligibleRFQsForBooking(ctx context.Context, orgID int32) 
 			COALESCE((SELECT SUM(weight_kg) FROM rfq_items WHERE rfq_id = r.id), 0) AS total_weight_kg,
 			COALESCE((SELECT SUM(volume_cbm) FROM rfq_items WHERE rfq_id = r.id), 0) AS total_volume_cbm
 		FROM rfqs r
-		LEFT JOIN customers c ON r.customer_id = c.id
+		LEFT JOIN customers c ON r.customer_id = c.id AND c.org_id = r.org_id
 		JOIN rfq_quotes q ON q.rfq_id = r.id AND q.status IN ('APPROVED', 'SELECTED_FOR_CUSTOMER')
 		WHERE r.org_id = ?
 		  AND r.id NOT IN (

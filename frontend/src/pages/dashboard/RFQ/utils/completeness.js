@@ -10,6 +10,8 @@
  * 7. Cargo Ready Date (target_date)
  */
 
+import { normalizeStage } from './rfqListModel';
+
 export function calculateRFQCompleteness(rfq) {
   if (!rfq) {
     return {
@@ -34,9 +36,18 @@ export function calculateRFQCompleteness(rfq) {
   const hasTargetDate = Boolean(rfq.target_date && !isNaN(new Date(rfq.target_date).getTime()));
 
   // Items validation
-  const hasDescription = items.some(it => Boolean(it.description && it.description.trim().length > 0));
-  const totalWeight = items.reduce((acc, it) => acc + (Number(it.weight_kg) || 0), 0);
-  const totalVolume = items.reduce((acc, it) => acc + (Number(it.volume_cbm) || 0), 0);
+  // The list endpoint sends cargo totals instead of every item; use them when
+  // the items themselves aren't loaded.
+  const useTotals = items.length === 0 && rfq.items_count !== undefined;
+  const hasDescription = useTotals
+    ? Boolean(rfq.has_cargo_description)
+    : items.some(it => Boolean(it.description && it.description.trim().length > 0));
+  const totalWeight = useTotals
+    ? Number(rfq.total_weight_kg) || 0
+    : items.reduce((acc, it) => acc + (Number(it.weight_kg) || 0), 0);
+  const totalVolume = useTotals
+    ? Number(rfq.total_volume_cbm) || 0
+    : items.reduce((acc, it) => acc + (Number(it.volume_cbm) || 0), 0);
   const totalQuantity = items.reduce((acc, it) => acc + (Number(it.quantity) || 1), 0);
 
   const hasWeight = totalWeight > 0;
@@ -104,9 +115,9 @@ export function calculateRFQCompleteness(rfq) {
   let statusLabel = 'Created';
   let statusColor = 'blue';
 
-  const backendStage = rfq.stage || 'STAGE_RFQ_CREATED';
+  const backendStage = normalizeStage(rfq.stage);
 
-  if (backendStage === 'STAGE_RFQ_CREATED' || backendStage === 'DRAFT' || !backendStage) {
+  if (backendStage === 'STAGE_RFQ_CREATED') {
     if (isComplete) {
       operationalStatus = 'READY_FOR_QUOTATION';
       statusLabel = 'Ready for Quotation';
@@ -134,7 +145,7 @@ export function calculateRFQCompleteness(rfq) {
     statusColor = 'violet';
   } else if (backendStage === 'STAGE_WON') {
     operationalStatus = 'WON';
-    statusLabel = 'Won / Awarded';
+    statusLabel = 'Won';
     statusColor = 'green';
   } else if (backendStage === 'STAGE_LOST') {
     operationalStatus = 'LOST';
@@ -156,7 +167,7 @@ export function calculateRFQCompleteness(rfq) {
     totalWeight,
     totalVolume,
     totalQuantity,
-    itemsCount: items.length,
+    itemsCount: useTotals ? Number(rfq.items_count) || 0 : items.length,
     health,
     operationalStatus,
     statusLabel,
