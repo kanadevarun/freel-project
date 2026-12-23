@@ -297,7 +297,7 @@ export default function RateManagementPage() {
       setTotalPages(data?.total_pages || 1);
     } catch (err) {
       console.error('Failed to load rates:', err);
-      setError(err?.message || 'Unable to retrieve rate records.');
+      setError('Something went wrong on our side. Please try again in a moment.');
       setRates([]);
     } finally {
       setLoading(false);
@@ -353,6 +353,11 @@ export default function RateManagementPage() {
     setPage(1);
     fetchRates();
   };
+
+  const hasRateFilters = Boolean(
+    searchQuery.trim() || origin.trim() || destination.trim() || validDate ||
+    [transportMode, serviceType, equipmentType, carrierName, statusFilter, rateTypeFilter].some((v) => v && v !== 'ALL'),
+  );
 
   const handleResetFilters = () => {
     setOrigin('');
@@ -700,16 +705,13 @@ export default function RateManagementPage() {
         <div className="rm-header-left">
           <div className="rm-header-title-row">
             <h1 className="rm-header-title">Rate Management</h1>
-            <span className="rm-header-live-tag">
-              <span className="rm-pulse-dot" /> LIVE ENGINE
-            </span>
           </div>
           <p className="rm-header-sub">
-            Centralized freight procurement, carrier tariffs, and real-time commercial rate calculations.
+            Your buy rates from carriers: add them, find the right one for a quote, and see which ones are running out.
           </p>
 
           {/* Task 19.3: Workspace Switcher Tabs */}
-          <div style={{ display: 'inline-flex', background: '#F1F5F9', padding: '4px', borderRadius: '10px', marginTop: '6px', gap: '4px' }}>
+          <div className="rm-workspace-tabs" style={{ display: 'inline-flex', flexWrap: 'wrap', maxWidth: '100%', background: '#F1F5F9', padding: '4px', borderRadius: '10px', marginTop: '6px', gap: '4px' }}>
             <button
               type="button"
               onClick={() => setActiveWorkspace('rates')}
@@ -729,7 +731,7 @@ export default function RateManagementPage() {
                 transition: 'all 0.15s ease',
               }}
             >
-              <Layers size={14} /> Rate Repository & Search
+              <Layers size={14} /> Rates
             </button>
             <button
               type="button"
@@ -750,7 +752,7 @@ export default function RateManagementPage() {
                 transition: 'all 0.15s ease',
               }}
             >
-              <FileText size={14} /> Carrier Contracts & Versions
+              <FileText size={14} /> Contracts
             </button>
 
             <button
@@ -772,7 +774,7 @@ export default function RateManagementPage() {
                 transition: 'all 0.15s ease',
               }}
             >
-              <Send size={14} /> Spot Rate Requests & Sourcing
+              <Send size={14} /> Spot rate requests
             </button>
 
             <button
@@ -794,7 +796,7 @@ export default function RateManagementPage() {
                 transition: 'all 0.15s ease',
               }}
             >
-              <ShieldAlert size={14} /> Rate Lifecycle & Risk Intelligence
+              <ShieldAlert size={14} /> Expiry & renewals
             </button>
 
             <button
@@ -816,7 +818,7 @@ export default function RateManagementPage() {
                 transition: 'all 0.15s ease',
               }}
             >
-              <Zap size={14} /> Live Carrier Rates & APIs
+              <Zap size={14} /> Live carrier rates
             </button>
 
             <button
@@ -838,7 +840,7 @@ export default function RateManagementPage() {
                 transition: 'all 0.15s ease',
               }}
             >
-              <Receipt size={14} /> Contract Rates (MSC / ONE)
+              <Receipt size={14} /> MSC / ONE contract rates
             </button>
           </div>
         </div>
@@ -857,10 +859,6 @@ export default function RateManagementPage() {
             <span className="rm-header-search-kbd">⌘K</span>
           </div>
 
-          <div className="rm-date-pill">
-            <Calendar size={14} style={{ color: '#2563EB' }} />
-            <span>Aug 9 – Aug 15, 2026</span>
-          </div>
 
           <button
             type="button"
@@ -911,12 +909,12 @@ export default function RateManagementPage() {
               <div className="rm-kpi-body">
                 <span className="rm-kpi-label">Total Rates</span>
                 <div className="rm-kpi-number">{summary?.total_rates ?? 0}</div>
-                <span className="rm-kpi-sub">Commercial tariff repository</span>
+                <span className="rm-kpi-sub">All rates you have filed</span>
               </div>
               <div className="rm-kpi-footer">
                 <span className="rm-kpi-dot dot-blue"></span>
                 <span className="rm-kpi-footer-text">
-                  {summary?.total_rates ? `${summary.total_rates} rates indexed` : '0 rates indexed'}
+                  Archived rates not counted
                 </span>
               </div>
             </div>
@@ -930,19 +928,19 @@ export default function RateManagementPage() {
                 <div className="rm-kpi-icon-wrap icon-emerald">
                   <ShieldCheck size={16} />
                 </div>
-                <span className="rm-kpi-tag tag-emerald">In Effect</span>
+                <span className="rm-kpi-tag tag-emerald">Usable</span>
               </div>
               <div className="rm-kpi-body">
-                <span className="rm-kpi-label">Active Rates</span>
-                <div className="rm-kpi-number text-emerald">{summary?.active_rates ?? 0}</div>
-                <span className="rm-kpi-sub">Commercially valid terms</span>
+                <span className="rm-kpi-label">Valid today</span>
+                <div className="rm-kpi-number text-emerald">{(summary?.active_rates ?? 0) + (summary?.expiring_soon_rates ?? 0)}</div>
+                <span className="rm-kpi-sub">Can be used in quotes now</span>
               </div>
               <div className="rm-kpi-footer">
                 <span className="rm-kpi-dot dot-emerald"></span>
                 <span className="rm-kpi-footer-text">
-                  {summary?.active_pct !== undefined && summary?.active_pct !== null
-                    ? `${summary.active_pct.toFixed(0)}% commercially valid`
-                    : '100% commercially valid'}
+                  {summary?.total_rates
+                    ? `${Math.round((((summary.active_rates ?? 0) + (summary.expiring_soon_rates ?? 0)) / summary.total_rates) * 100)}% of your rates`
+                    : 'No rates yet'}
                 </span>
               </div>
             </div>
@@ -956,17 +954,17 @@ export default function RateManagementPage() {
                 <div className="rm-kpi-icon-wrap icon-amber">
                   <Clock size={16} />
                 </div>
-                <span className="rm-kpi-tag tag-amber">Action Required</span>
+                <span className="rm-kpi-tag tag-amber">Renew soon</span>
               </div>
               <div className="rm-kpi-body">
                 <span className="rm-kpi-label">Expiring Soon</span>
                 <div className="rm-kpi-number text-amber">{summary?.expiring_soon_rates ?? 0}</div>
-                <span className="rm-kpi-sub">Expiring within 30 days</span>
+                <span className="rm-kpi-sub">Still valid, ends within 30 days</span>
               </div>
               <div className="rm-kpi-footer">
                 <span className="rm-kpi-dot dot-amber"></span>
                 <span className="rm-kpi-footer-text">
-                  {summary?.expiring_soon_rates ? `${summary.expiring_soon_rates} within 30 days` : '0 within 30 days'}
+                  {summary?.expiring_soon_rates ? 'Ask carriers for new rates' : 'Nothing ending soon'}
                 </span>
               </div>
             </div>
@@ -980,18 +978,18 @@ export default function RateManagementPage() {
                 <div className="rm-kpi-icon-wrap icon-rose">
                   <AlertTriangle size={16} />
                 </div>
-                <span className="rm-kpi-tag tag-rose">Renewal Needed</span>
+                <span className="rm-kpi-tag tag-rose">Out of date</span>
               </div>
               <div className="rm-kpi-body">
                 <span className="rm-kpi-label">Expired Rates</span>
                 <div className="rm-kpi-number text-rose">{summary?.expired_rates ?? 0}</div>
-                <span className="rm-kpi-sub">Terms concluded / stale</span>
+                <span className="rm-kpi-sub">Past their expiry date</span>
               </div>
               <div className="rm-kpi-footer">
                 <span className="rm-kpi-dot dot-rose"></span>
                 <span className="rm-kpi-footer-text">
                   {summary?.expired_rates && summary.expired_rates > 0
-                    ? `${summary.expired_rates} require renewal`
+                    ? 'Not used in new quotes'
                     : 'No expired rates'}
                 </span>
               </div>
@@ -1006,19 +1004,19 @@ export default function RateManagementPage() {
                 <div className="rm-kpi-icon-wrap icon-purple">
                   <Globe size={16} />
                 </div>
-                <span className="rm-kpi-tag tag-purple">Network</span>
+                <span className="rm-kpi-tag tag-purple">Routes</span>
               </div>
               <div className="rm-kpi-body">
                 <span className="rm-kpi-label">Lanes Covered</span>
                 <div className="rm-kpi-number text-purple">{summary?.lanes_covered ?? 0}</div>
-                <span className="rm-kpi-sub">Active trade corridors</span>
+                <span className="rm-kpi-sub">Origin → destination pairs</span>
               </div>
               <div className="rm-kpi-footer">
                 <span className="rm-kpi-dot dot-purple"></span>
                 <span className="rm-kpi-footer-text">
-                  {summary?.lanes_covered
-                    ? `${summary.lanes_covered} active trade corridor${summary.lanes_covered === 1 ? '' : 's'}`
-                    : '0 active trade corridors'}
+                  {summary?.top_carriers?.length
+                    ? `From ${summary.top_carriers.length} carrier${summary.top_carriers.length === 1 ? '' : 's'}`
+                    : 'No routes yet'}
                 </span>
               </div>
             </div>
@@ -1216,45 +1214,65 @@ export default function RateManagementPage() {
                             </div>
                           </td>
                         </tr>
+                      ) : error ? (
+                        <tr>
+                          <td colSpan="10" className="rm-no-match">
+                            <strong>We could not load your rates.</strong>
+                            <span>{error}</span>
+                            <button type="button" className="rm-btn-create" onClick={() => fetchRates()}>
+                              Try again
+                            </button>
+                          </td>
+                        </tr>
+                      ) : rates.length === 0 && hasRateFilters ? (
+                        <tr>
+                          <td colSpan="10" className="rm-no-match">
+                            <strong>No rates match your search or filters.</strong>
+                            <span>{summary?.total_rates ? `You have ${summary.total_rates} rate${summary.total_rates === 1 ? '' : 's'} in total.` : ''}</span>
+                            <button type="button" className="rm-btn-create" onClick={handleResetFilters}>
+                              Clear search and filters
+                            </button>
+                          </td>
+                        </tr>
                       ) : rates.length === 0 ? (
                         <tr>
                           <td colSpan="10" style={{ padding: '0', border: 'none' }}>
                             <ModuleHeroEmptyState
                               icon={<Layers size={28} />}
                               badgeTheme="indigo"
-                              title="No Commercial Freight Rates Configured"
-                              description="Build your rate engine by filing ocean, air, and overland carrier rate cards. Rates automatically power instant quotation pricing, surcharge breakdowns, and margin controls."
+                              title="No rates yet"
+                              description="Add the buy rates your carriers give you, with their start and end dates. You can then find the right rate for a lane when you price a quote."
                               primaryAction={{
-                                label: 'Create First Rate Record',
+                                label: 'Add your first rate',
                                 icon: <Plus size={15} />,
                                 onClick: () => { resetForm(); setCreateModalOpen(true); },
                               }}
                               secondaryAction={{
-                                label: 'Open Rate Contracts Workspace',
+                                label: 'Go to contracts',
                                 icon: <ArrowRight size={15} />,
-                                onClick: () => setActiveTab('CONTRACTS'),
+                                onClick: () => setActiveWorkspace('contracts'),
                               }}
                               features={[
                                 {
                                   icon: <Globe size={18} />,
                                   iconBg: '#eff6ff',
                                   iconColor: '#2563eb',
-                                  title: 'Multi-Modal Carrier Rate Cards',
-                                  desc: 'File standard container buy rates, bunker adjustment factors (BAF), and local THC charges.',
+                                  title: 'Sea, air and road rates',
+                                  desc: 'Save the base rate plus extra charges such as BAF and THC.',
                                 },
                                 {
                                   icon: <Zap size={18} />,
                                   iconBg: '#ecfdf5',
                                   iconColor: '#059669',
-                                  title: 'Instant Quotation Auto-Pricing',
-                                  desc: 'Automatically calculate sell rates from active rate contracts during RFQ response.',
+                                  title: 'Use them in quotes',
+                                  desc: 'Pick a valid rate for the lane when you price a quote.',
                                 },
                                 {
                                   icon: <ShieldCheck size={18} />,
                                   iconBg: '#f5f3ff',
                                   iconColor: '#7c3aed',
-                                  title: 'Validity & Expiry Guard',
-                                  desc: 'Track rate validity periods, GRI updates, and seasonal surcharge adjustments.',
+                                  title: 'See what is running out',
+                                  desc: 'Rates ending within 30 days are flagged so you can ask carriers for new ones.',
                                 },
                               ]}
                             />
@@ -1665,9 +1683,9 @@ export default function RateManagementPage() {
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                           {ratePricing.category_totals.map((cat, idx) => (
                             <div key={idx} style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '6px 10px', fontSize: '12px' }}>
-                              <span style={{ fontWeight: 700, color: '#475569' }}>{cat.Category}: </span>
-                              <strong style={{ color: '#0F172A' }}>{cat.Currency} {Number(cat.TotalAmount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
-                              <span style={{ color: '#94A3B8', marginLeft: '4px' }}>({cat.ChargeCount})</span>
+                              <span style={{ fontWeight: 700, color: '#475569' }}>{cat.category ?? cat.Category}: </span>
+                              <strong style={{ color: '#0F172A' }}>{cat.currency ?? cat.Currency} {Number(cat.total_amount ?? cat.TotalAmount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</strong>
+                              <span style={{ color: '#94A3B8', marginLeft: '4px' }}>({cat.charge_count ?? cat.ChargeCount ?? 0} charge{(cat.charge_count ?? cat.ChargeCount) === 1 ? '' : 's'})</span>
                             </div>
                           ))}
                         </div>
@@ -1755,7 +1773,7 @@ export default function RateManagementPage() {
                                           title="Edit Charge"
                                           onClick={() => handleOpenEditCharge(ch)}
                                         >
-                                          <Edit size={12} />
+                                          <Edit3 size={12} />
                                         </button>
                                         <button
                                           type="button"

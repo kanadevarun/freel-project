@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/freel/backend/internal/rates/spec"
@@ -142,41 +143,41 @@ ON DUPLICATE KEY UPDATE
 	updated_at             = NOW()`
 
 	type dbRow struct {
-		ID                     string   `db:"id"`
-		OrgID                  int64    `db:"org_id"`
-		Source                 string   `db:"source"`
-		SourceRef              string   `db:"source_ref"`
-		ContractDocID          *string  `db:"contract_doc_id"`
-		OriginPort             string   `db:"origin_port"`
-		DestinationPort        string   `db:"destination_port"`
-		ViaPort                string   `db:"via_port"`
-		ServiceCode            string   `db:"service_code"`
-		CarrierSCAC            string   `db:"carrier_scac"`
-		CarrierName            string   `db:"carrier_name"`
-		VesselName             string   `db:"vessel_name"`
-		EquipmentType          string   `db:"equipment_type"`
-		OceanFreight           float64  `db:"ocean_freight"`
-		OriginCharges          float64  `db:"origin_charges"`
-		DestinationCharges     float64  `db:"destination_charges"`
-		Surcharges             []byte   `db:"surcharges"`
-		TotalBuyPrice          float64  `db:"total_buy_price"`
-		CurrencyOriginal       string   `db:"currency_original"`
-		ExchangeRateUsed       float64  `db:"exchange_rate_used"`
-		IncludedCharges        []byte   `db:"included_charges"`
-		ExcludedCharges        []byte   `db:"excluded_charges"`
-		FreeDaysOrigin         int      `db:"free_days_origin"`
-		FreeDaysDestination    int      `db:"free_days_destination"`
-		TransitDays            *int     `db:"transit_days"`
-		Incoterms              string   `db:"incoterms"`
-		CommodityRestrictions  []byte   `db:"commodity_restrictions"`
-		RoutingConditions      string   `db:"routing_conditions"`
-		ValidFrom              time.Time `db:"valid_from"`
-		ValidUntil             time.Time `db:"valid_until"`
-		ConfidenceScore        int      `db:"confidence_score"`
-		ExtractionStatus       string   `db:"extraction_status"`
-		ExtractedBy            string   `db:"extracted_by"`
-		NauticalMiles          int      `db:"nautical_miles"`
-		CO2PerTEU              float64  `db:"co2_per_teu"`
+		ID                    string    `db:"id"`
+		OrgID                 int64     `db:"org_id"`
+		Source                string    `db:"source"`
+		SourceRef             string    `db:"source_ref"`
+		ContractDocID         *string   `db:"contract_doc_id"`
+		OriginPort            string    `db:"origin_port"`
+		DestinationPort       string    `db:"destination_port"`
+		ViaPort               string    `db:"via_port"`
+		ServiceCode           string    `db:"service_code"`
+		CarrierSCAC           string    `db:"carrier_scac"`
+		CarrierName           string    `db:"carrier_name"`
+		VesselName            string    `db:"vessel_name"`
+		EquipmentType         string    `db:"equipment_type"`
+		OceanFreight          float64   `db:"ocean_freight"`
+		OriginCharges         float64   `db:"origin_charges"`
+		DestinationCharges    float64   `db:"destination_charges"`
+		Surcharges            []byte    `db:"surcharges"`
+		TotalBuyPrice         float64   `db:"total_buy_price"`
+		CurrencyOriginal      string    `db:"currency_original"`
+		ExchangeRateUsed      float64   `db:"exchange_rate_used"`
+		IncludedCharges       []byte    `db:"included_charges"`
+		ExcludedCharges       []byte    `db:"excluded_charges"`
+		FreeDaysOrigin        int       `db:"free_days_origin"`
+		FreeDaysDestination   int       `db:"free_days_destination"`
+		TransitDays           *int      `db:"transit_days"`
+		Incoterms             string    `db:"incoterms"`
+		CommodityRestrictions []byte    `db:"commodity_restrictions"`
+		RoutingConditions     string    `db:"routing_conditions"`
+		ValidFrom             time.Time `db:"valid_from"`
+		ValidUntil            time.Time `db:"valid_until"`
+		ConfidenceScore       int       `db:"confidence_score"`
+		ExtractionStatus      string    `db:"extraction_status"`
+		ExtractedBy           string    `db:"extracted_by"`
+		NauticalMiles         int       `db:"nautical_miles"`
+		CO2PerTEU             float64   `db:"co2_per_teu"`
 	}
 
 	rows := make([]dbRow, 0, len(rates))
@@ -294,43 +295,43 @@ LIMIT ?`, whereClause)
 	args = append(args, limit)
 
 	type rawRow struct {
-		ID                     string    `db:"id"`
-		OrgID                  int64     `db:"org_id"`
-		Source                 string    `db:"source"`
-		SourceRef              string    `db:"source_ref"`
-		ContractDocID          *string   `db:"contract_doc_id"`
-		OriginPort             string    `db:"origin_port"`
-		DestinationPort        string    `db:"destination_port"`
-		ViaPort                string    `db:"via_port"`
-		ServiceCode            string    `db:"service_code"`
-		CarrierSCAC            string    `db:"carrier_scac"`
-		CarrierName            string    `db:"carrier_name"`
-		VesselName             string    `db:"vessel_name"`
-		EquipmentType          string    `db:"equipment_type"`
-		OceanFreight           float64   `db:"ocean_freight"`
-		OriginCharges          float64   `db:"origin_charges"`
-		DestinationCharges     float64   `db:"destination_charges"`
-		SurchargesRaw          []byte    `db:"surcharges"`
-		TotalBuyPrice          float64   `db:"total_buy_price"`
-		CurrencyOriginal       string    `db:"currency_original"`
-		ExchangeRateUsed       float64   `db:"exchange_rate_used"`
-		IncludedChargesRaw     []byte    `db:"included_charges"`
-		ExcludedChargesRaw     []byte    `db:"excluded_charges"`
-		FreeDaysOrigin         int       `db:"free_days_origin"`
-		FreeDaysDestination    int       `db:"free_days_destination"`
-		TransitDays            *int      `db:"transit_days"`
-		Incoterms              string    `db:"incoterms"`
-		CommodityRestrictionsRaw []byte  `db:"commodity_restrictions"`
-		RoutingConditions      string    `db:"routing_conditions"`
-		ValidFrom              time.Time `db:"valid_from"`
-		ValidUntil             time.Time `db:"valid_until"`
-		ConfidenceScore        int       `db:"confidence_score"`
-		ExtractionStatus       string    `db:"extraction_status"`
-		ExtractedBy            string    `db:"extracted_by"`
-		NauticalMiles          int       `db:"nautical_miles"`
-		CO2PerTEU              float64   `db:"co2_per_teu"`
-		CreatedAt              time.Time `db:"created_at"`
-		UpdatedAt              time.Time `db:"updated_at"`
+		ID                       string    `db:"id"`
+		OrgID                    int64     `db:"org_id"`
+		Source                   string    `db:"source"`
+		SourceRef                string    `db:"source_ref"`
+		ContractDocID            *string   `db:"contract_doc_id"`
+		OriginPort               string    `db:"origin_port"`
+		DestinationPort          string    `db:"destination_port"`
+		ViaPort                  string    `db:"via_port"`
+		ServiceCode              string    `db:"service_code"`
+		CarrierSCAC              string    `db:"carrier_scac"`
+		CarrierName              string    `db:"carrier_name"`
+		VesselName               string    `db:"vessel_name"`
+		EquipmentType            string    `db:"equipment_type"`
+		OceanFreight             float64   `db:"ocean_freight"`
+		OriginCharges            float64   `db:"origin_charges"`
+		DestinationCharges       float64   `db:"destination_charges"`
+		SurchargesRaw            []byte    `db:"surcharges"`
+		TotalBuyPrice            float64   `db:"total_buy_price"`
+		CurrencyOriginal         string    `db:"currency_original"`
+		ExchangeRateUsed         float64   `db:"exchange_rate_used"`
+		IncludedChargesRaw       []byte    `db:"included_charges"`
+		ExcludedChargesRaw       []byte    `db:"excluded_charges"`
+		FreeDaysOrigin           int       `db:"free_days_origin"`
+		FreeDaysDestination      int       `db:"free_days_destination"`
+		TransitDays              *int      `db:"transit_days"`
+		Incoterms                string    `db:"incoterms"`
+		CommodityRestrictionsRaw []byte    `db:"commodity_restrictions"`
+		RoutingConditions        string    `db:"routing_conditions"`
+		ValidFrom                time.Time `db:"valid_from"`
+		ValidUntil               time.Time `db:"valid_until"`
+		ConfidenceScore          int       `db:"confidence_score"`
+		ExtractionStatus         string    `db:"extraction_status"`
+		ExtractedBy              string    `db:"extracted_by"`
+		NauticalMiles            int       `db:"nautical_miles"`
+		CO2PerTEU                float64   `db:"co2_per_teu"`
+		CreatedAt                time.Time `db:"created_at"`
+		UpdatedAt                time.Time `db:"updated_at"`
 	}
 
 	var rows []rawRow
@@ -416,41 +417,41 @@ FROM rate_entries
 WHERE id = ? AND org_id = ?`
 
 	var row struct {
-		ID                     string    `db:"id"`
-		OrgID                  int64     `db:"org_id"`
-		Source                 string    `db:"source"`
-		SourceRef              string    `db:"source_ref"`
-		ContractDocID          *string   `db:"contract_doc_id"`
-		OriginPort             string    `db:"origin_port"`
-		DestinationPort        string    `db:"destination_port"`
-		ViaPort                string    `db:"via_port"`
-		ServiceCode            string    `db:"service_code"`
-		CarrierSCAC            string    `db:"carrier_scac"`
-		CarrierName            string    `db:"carrier_name"`
-		VesselName             string    `db:"vessel_name"`
-		EquipmentType          string    `db:"equipment_type"`
-		OceanFreight           float64   `db:"ocean_freight"`
-		OriginCharges          float64   `db:"origin_charges"`
-		DestinationCharges     float64   `db:"destination_charges"`
-		SurchargesRaw          []byte    `db:"surcharges"`
-		TotalBuyPrice          float64   `db:"total_buy_price"`
-		CurrencyOriginal       string    `db:"currency_original"`
-		ExchangeRateUsed       float64   `db:"exchange_rate_used"`
-		IncludedChargesRaw     []byte    `db:"included_charges"`
-		ExcludedChargesRaw     []byte    `db:"excluded_charges"`
-		FreeDaysOrigin         int       `db:"free_days_origin"`
-		FreeDaysDestination    int       `db:"free_days_destination"`
-		TransitDays            *int      `db:"transit_days"`
-		Incoterms              string    `db:"incoterms"`
-		CommodityRestrictionsRaw []byte  `db:"commodity_restrictions"`
-		RoutingConditions      string    `db:"routing_conditions"`
-		ValidFrom              time.Time `db:"valid_from"`
-		ValidUntil             time.Time `db:"valid_until"`
-		ConfidenceScore        int       `db:"confidence_score"`
-		ExtractionStatus       string    `db:"extraction_status"`
-		ExtractedBy            string    `db:"extracted_by"`
-		NauticalMiles          int       `db:"nautical_miles"`
-		CO2PerTEU              float64   `db:"co2_per_teu"`
+		ID                       string    `db:"id"`
+		OrgID                    int64     `db:"org_id"`
+		Source                   string    `db:"source"`
+		SourceRef                string    `db:"source_ref"`
+		ContractDocID            *string   `db:"contract_doc_id"`
+		OriginPort               string    `db:"origin_port"`
+		DestinationPort          string    `db:"destination_port"`
+		ViaPort                  string    `db:"via_port"`
+		ServiceCode              string    `db:"service_code"`
+		CarrierSCAC              string    `db:"carrier_scac"`
+		CarrierName              string    `db:"carrier_name"`
+		VesselName               string    `db:"vessel_name"`
+		EquipmentType            string    `db:"equipment_type"`
+		OceanFreight             float64   `db:"ocean_freight"`
+		OriginCharges            float64   `db:"origin_charges"`
+		DestinationCharges       float64   `db:"destination_charges"`
+		SurchargesRaw            []byte    `db:"surcharges"`
+		TotalBuyPrice            float64   `db:"total_buy_price"`
+		CurrencyOriginal         string    `db:"currency_original"`
+		ExchangeRateUsed         float64   `db:"exchange_rate_used"`
+		IncludedChargesRaw       []byte    `db:"included_charges"`
+		ExcludedChargesRaw       []byte    `db:"excluded_charges"`
+		FreeDaysOrigin           int       `db:"free_days_origin"`
+		FreeDaysDestination      int       `db:"free_days_destination"`
+		TransitDays              *int      `db:"transit_days"`
+		Incoterms                string    `db:"incoterms"`
+		CommodityRestrictionsRaw []byte    `db:"commodity_restrictions"`
+		RoutingConditions        string    `db:"routing_conditions"`
+		ValidFrom                time.Time `db:"valid_from"`
+		ValidUntil               time.Time `db:"valid_until"`
+		ConfidenceScore          int       `db:"confidence_score"`
+		ExtractionStatus         string    `db:"extraction_status"`
+		ExtractedBy              string    `db:"extracted_by"`
+		NauticalMiles            int       `db:"nautical_miles"`
+		CO2PerTEU                float64   `db:"co2_per_teu"`
 	}
 
 	if err := d.db.GetContext(ctx, &row, query, id, orgID); err != nil {
@@ -579,6 +580,29 @@ WHERE rate_reference = ? AND org_id = ?`
 	return &rate, nil
 }
 
+// rateStatusCondition returns a SQL condition matching rates whose status, as worked out by
+// CalculateRateValidity for the given day, equals status. Archived rates are hidden unless asked for.
+func rateStatusCondition(status string, now time.Time) (string, []interface{}) {
+	today := now.Format("2006-01-02")
+	soon := now.AddDate(0, 0, 30).Format("2006-01-02")
+	switch strings.ToUpper(strings.TrimSpace(status)) {
+	case "", "ALL":
+		return "status != 'ARCHIVED'", nil
+	case RateStatusArchived:
+		return "status = 'ARCHIVED'", nil
+	case RateStatusExpired:
+		return "status != 'ARCHIVED' AND expiry_date < ?", []interface{}{today}
+	case RateStatusDraft:
+		return "status != 'ARCHIVED' AND expiry_date >= ? AND effective_date > ?", []interface{}{today, today}
+	case RateStatusExpiringSoon:
+		return "status != 'ARCHIVED' AND effective_date <= ? AND expiry_date >= ? AND expiry_date <= ?", []interface{}{today, today, soon}
+	case RateStatusActive:
+		return "status != 'ARCHIVED' AND effective_date <= ? AND expiry_date > ?", []interface{}{today, soon}
+	default:
+		return "status = ?", []interface{}{status}
+	}
+}
+
 func (d *dataLayer) ListRates(ctx context.Context, filters *spec.ListRatesRequest) ([]*spec.RateListItem, int, error) {
 	var conditions []string
 	var args []interface{}
@@ -586,9 +610,12 @@ func (d *dataLayer) ListRates(ctx context.Context, filters *spec.ListRatesReques
 	conditions = append(conditions, "org_id = ?")
 	args = append(args, filters.OrgID)
 
-	if filters.Status != "" && filters.Status != "ALL" {
-		conditions = append(conditions, "status = ?")
-		args = append(args, filters.Status)
+	// Status is worked out from today's date (see CalculateRateValidity), so filter the same way
+	// instead of trusting the status saved when the rate was created.
+	statusCond, statusArgs := rateStatusCondition(filters.Status, time.Now().UTC())
+	if statusCond != "" {
+		conditions = append(conditions, statusCond)
+		args = append(args, statusArgs...)
 	}
 	if filters.RateType != "" && filters.RateType != "ALL" {
 		conditions = append(conditions, "rate_type = ?")
@@ -623,9 +650,9 @@ func (d *dataLayer) ListRates(ctx context.Context, filters *spec.ListRatesReques
 		args = append(args, *filters.ValidDate, *filters.ValidDate)
 	}
 	if filters.Search != "" {
-		conditions = append(conditions, "(rate_reference LIKE ? OR carrier_name LIKE ? OR origin_port LIKE ? OR destination_port LIKE ? OR carrier_reference LIKE ? OR contract_reference LIKE ?)")
+		conditions = append(conditions, "(rate_reference LIKE ? OR carrier_name LIKE ? OR carrier_code LIKE ? OR origin_port LIKE ? OR origin_code LIKE ? OR destination_port LIKE ? OR destination_code LIKE ? OR carrier_reference LIKE ? OR contract_reference LIKE ?)")
 		pat := "%" + filters.Search + "%"
-		args = append(args, pat, pat, pat, pat, pat, pat)
+		args = append(args, pat, pat, pat, pat, pat, pat, pat, pat, pat)
 	}
 
 	whereClause := ""
@@ -2334,14 +2361,14 @@ func (d *dataLayer) GetLaneRatePerformance(ctx context.Context, orgID int64) ([]
 		ORDER BY active_rates DESC, available_rates DESC
 	`
 	type laneRow struct {
-		Origin        string `db:"origin_port"`
-		Destination   string `db:"destination_port"`
-		TransportMode string `db:"transport_mode"`
-		ServiceType   string `db:"service_type"`
-		EquipmentType string `db:"equipment_type"`
-		AvailableRates int   `db:"available_rates"`
-		ActiveRates    int   `db:"active_rates"`
-		CarrierCount   int   `db:"carrier_count"`
+		Origin         string `db:"origin_port"`
+		Destination    string `db:"destination_port"`
+		TransportMode  string `db:"transport_mode"`
+		ServiceType    string `db:"service_type"`
+		EquipmentType  string `db:"equipment_type"`
+		AvailableRates int    `db:"available_rates"`
+		ActiveRates    int    `db:"active_rates"`
+		CarrierCount   int    `db:"carrier_count"`
 	}
 	var laneRows []laneRow
 	if err := d.db.SelectContext(ctx, &laneRows, qLanes, orgID); err != nil {

@@ -78,7 +78,7 @@ These were failing before this plan started. Task 19 fixes them.
 | # | Section | Notes |
 |---|---|---|
 | T1 | Tracking | **Done.** Production no longer falls back to the tracking simulator; the journey uses the shipment's real status and dates; list cards and filters work in both modes; the detail page reads real responses and no longer invents ports, vessels, containers, positions, delays or notes. Demo mode returns the backend's shapes. 7 unit tests + Tracking added to the browser suite. |
-| T2 | Rate Management | Carrier rates and contract rates |
+| T2 | Rate Management | **Done (Rates tab).** Listing rates always failed on the backend (missing field), so saved rates never showed; fixed. Status filter now uses the date rule the table shows; search finds carrier and port codes. Rates backend tests compile and pass again. Page: plain wording, "Valid today" card counts expiring-soon rates, a fixed fake date removed, no-match and load-error states, a crash on the charge edit icon fixed. Demo mode follows the backend rules. The other five tabs (contracts, spot requests, expiry, live carrier rates, MSC/ONE) were only renamed, not reviewed. |
 | T3 | Leads | Includes the lead email and notes fixes from the company-separation work |
 | T4 | Customers | |
 | T5 | Contracts | |

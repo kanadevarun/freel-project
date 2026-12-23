@@ -11,6 +11,7 @@
  * so the friend can experience full interactive fidelity.
  */
 
+import { rateStatus, normalizeRate, matchesRate, rateSummary } from '../pages/dashboard/RateManagement/rateModel';
 import {
   DEMO_USER,
   DEMO_ORG,
@@ -2738,42 +2739,92 @@ export function handleMockRequest(path, opts = {}) {
 
   // ── Rate Management Endpoints ───────────────────────────────────────────────
   if (cleanPath.startsWith('/api/v1/rates')) {
-    if (cleanPath.includes('/summary')) {
+    // Same rules as the backend (see RateManagement/rateModel.js).
+    const searchParams = new URLSearchParams(path.split('?')[1] || '');
+    const parts = cleanPath.replace(/\/+$/, '').split('/');
+    const sub = parts[4];
+    const nowIso = new Date().toISOString();
+    const readBody = () => {
+      try { return typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch { return {}; }
+    };
+    ratesStore = ratesStore.map(normalizeRate);
+
+    if (!sub) {
+      if (method === 'POST') {
+        const body = readBody();
+        const nextId = Math.max(0, ...ratesStore.map((r) => r.id)) + 1;
+        const rate = normalizeRate({
+          ...body,
+          id: nextId,
+          rate_reference: body.rate_reference || `RAT-${new Date().getFullYear()}-${String(8000 + nextId)}`,
+          status: 'ACTIVE',
+          version_number: 1,
+          version_status: 'CURRENT',
+          created_at: nowIso,
+          updated_at: nowIso,
+        });
+        ratesStore = [rate, ...ratesStore];
+        saveStore('rates', ratesStore);
+        return { success: true, data: { ...rate, status: rateStatus(rate).status } };
+      }
+      const params = Object.fromEntries(searchParams.entries());
+      const page = Math.max(1, parseInt(params.page, 10) || 1);
+      const limit = Math.max(1, parseInt(params.limit, 10) || 20);
+      const matched = ratesStore
+        .filter((r) => matchesRate(r, params))
+        .sort((x, y) => String(y.created_at || '').localeCompare(String(x.created_at || '')) || y.id - x.id)
+        .map((r) => {
+          const { status, days } = rateStatus(r);
+          return { ...r, status, days_until_expiry: days };
+        });
       return {
         success: true,
         data: {
-          total_rates: ratesStore.length,
-          active_contracts: 12,
-          spot_rates: 8,
-          avg_rate_per_feu: 2420.0,
-          lanes_covered: 16,
+          rates: matched.slice((page - 1) * limit, page * limit),
+          total_count: matched.length,
+          page,
+          limit,
+          total_pages: Math.max(1, Math.ceil(matched.length / limit)),
         },
       };
     }
-    const parts = cleanPath.split('/');
-    if (parts[4] && !isNaN(parseInt(parts[4], 10))) {
-      const rateId = parseInt(parts[4], 10);
-      const rate = ratesStore.find((r) => r.id === rateId) || ratesStore[0];
-      const subRoute = parts[5];
-      if (subRoute === 'pricing') {
-        return { success: true, data: { rate_id: rate.id, base_amount: rate.base_amount, charges: rate.charges || [] } };
+
+    if (sub === 'summary') return { success: true, data: rateSummary(ratesStore) };
+
+    const rateId = parseInt(sub, 10);
+    if (!Number.isNaN(rateId)) {
+      const idx = ratesStore.findIndex((r) => r.id === rateId);
+      if (idx < 0) return { success: false, status: 404, error: { message: 'Rate not found' } };
+      const action = parts[5];
+      if (action === 'archive' && method === 'POST') {
+        ratesStore[idx] = { ...ratesStore[idx], status: 'ARCHIVED', updated_at: nowIso };
+        saveStore('rates', ratesStore);
+        return { success: true, data: ratesStore[idx] };
       }
-      if (subRoute === 'versions') {
-        return { success: true, data: [{ version: 1, base_amount: rate.base_amount, updated_at: rate.valid_from, updated_by: 'Varun Kanade' }] };
+      if (!action && (method === 'PUT' || method === 'PATCH')) {
+        const body = readBody();
+        Object.keys(body).forEach((k) => { if (body[k] === '' || body[k] == null) delete body[k]; });
+        ratesStore[idx] = normalizeRate({ ...ratesStore[idx], ...body, id: rateId, updated_at: nowIso });
+        saveStore('rates', ratesStore);
+        return { success: true, data: ratesStore[idx] };
       }
-      return { success: true, data: rate, ...rate };
+      const rate = ratesStore[idx];
+      if (action === 'pricing') {
+        const charges = rate.charges || [];
+        const extra = charges.reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+        return { success: true, data: { rate_id: rate.id, base_amount: rate.base_amount, currency: rate.currency, charges, total_amount: (Number(rate.base_amount) || 0) + extra } };
+      }
+      if (action === 'versions' || action === 'history') return { success: true, data: [] };
+      if (!action) {
+        const { status, days } = rateStatus(rate);
+        return { success: true, data: { ...rate, status, days_until_expiry: days } };
+      }
+      return { success: true, data: [] };
     }
-    return {
-      success: true,
-      data: {
-        rates: ratesStore,
-        total: ratesStore.length,
-        total_count: ratesStore.length,
-      },
-      rates: ratesStore,
-      total: ratesStore.length,
-      total_count: ratesStore.length,
-    };
+
+    // Rate contracts, spot requests, lifecycle and carrier search have no sample data in demo mode.
+    if (/summary$/.test(cleanPath)) return { success: true, data: {} };
+    return { success: true, data: [] };
   }
 
   // ── Contracts Endpoints ─────────────────────────────────────────────────────

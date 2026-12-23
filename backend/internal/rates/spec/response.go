@@ -60,6 +60,8 @@ type RateListItem struct {
 	ContractID         *int64    `json:"contract_id,omitempty" db:"contract_id"`
 	VersionNumber      int       `json:"version_number" db:"version_number"`
 	VersionStatus      string    `json:"version_status" db:"version_status"`
+	SupersedesRateID   *int64    `json:"supersedes_rate_id,omitempty" db:"supersedes_rate_id"`
+	SupersededByRateID *int64    `json:"superseded_by_rate_id,omitempty" db:"superseded_by_rate_id"`
 	CarrierReference   *string   `json:"carrier_reference,omitempty" db:"carrier_reference"`
 	ContractReference  *string   `json:"contract_reference,omitempty" db:"contract_reference"`
 	DaysUntilExpiry    int       `json:"days_until_expiry"`
@@ -217,18 +219,18 @@ type CategoryTotal struct {
 
 // RatePricingSummary represents the deterministic commercial breakdown of a rate
 type RatePricingSummary struct {
-	RateID              int64                    `json:"rate_id"`
-	RateReference       string                   `json:"rate_reference"`
-	BaseRate            float64                  `json:"base_rate"`
-	BaseCurrency        string                   `json:"base_currency"`
-	AdditionalCharges   float64                  `json:"additional_charges"`
-	CommercialTotal     float64                  `json:"commercial_total"`
-	ChargeCount         int                      `json:"charge_count"`
-	IsMultiCurrency     bool                     `json:"is_multi_currency"`
-	Currencies          []string                 `json:"currencies"`
-	CurrencyBreakdown   map[string]float64       `json:"currency_breakdown"`
-	CategoryTotals      []CategoryTotal          `json:"category_totals"`
-	Charges             []RateChargeItem         `json:"charges"`
+	RateID            int64              `json:"rate_id"`
+	RateReference     string             `json:"rate_reference"`
+	BaseRate          float64            `json:"base_rate"`
+	BaseCurrency      string             `json:"base_currency"`
+	AdditionalCharges float64            `json:"additional_charges"`
+	CommercialTotal   float64            `json:"commercial_total"`
+	ChargeCount       int                `json:"charge_count"`
+	IsMultiCurrency   bool               `json:"is_multi_currency"`
+	Currencies        []string           `json:"currencies"`
+	CurrencyBreakdown map[string]float64 `json:"currency_breakdown"`
+	CategoryTotals    []CategoryTotal    `json:"category_totals"`
+	Charges           []RateChargeItem   `json:"charges"`
 }
 
 // RatePricingResponse is the API response payload for GET /api/v1/rates/{id}/pricing
@@ -283,13 +285,13 @@ type RateContractListItem struct {
 
 // RateContractSummary captures top KPIs for Contracts Workspace
 type RateContractSummary struct {
-	TotalContracts       int                    `json:"total_contracts"`
-	ActiveContracts      int                    `json:"active_contracts"`
-	ExpiringSoonContracts int                   `json:"expiring_soon_contracts"`
-	ExpiredContracts     int                    `json:"expired_contracts"`
-	RenewalRequired      int                    `json:"renewal_required"`
-	TotalLinkedRates     int                    `json:"total_linked_rates"`
-	ExpiringSoonList     []RateContractListItem `json:"expiring_soon_list"`
+	TotalContracts        int                    `json:"total_contracts"`
+	ActiveContracts       int                    `json:"active_contracts"`
+	ExpiringSoonContracts int                    `json:"expiring_soon_contracts"`
+	ExpiredContracts      int                    `json:"expired_contracts"`
+	RenewalRequired       int                    `json:"renewal_required"`
+	TotalLinkedRates      int                    `json:"total_linked_rates"`
+	ExpiringSoonList      []RateContractListItem `json:"expiring_soon_list"`
 }
 
 // ListRateContractsResponse is paginated response for GET /api/v1/rates/contracts
@@ -303,17 +305,17 @@ type ListRateContractsResponse struct {
 
 // RateVersionHistory represents audit log record for rate revisions
 type RateVersionHistory struct {
-	ID             int64      `json:"id" db:"id"`
-	OrgID          int64      `json:"org_id" db:"org_id"`
-	RateID         int64      `json:"rate_id" db:"rate_id"`
-	VersionNumber  int        `json:"version_number" db:"version_number"`
-	Action         string     `json:"action" db:"action"`
-	PreviousRateID *int64     `json:"previous_rate_id,omitempty" db:"previous_rate_id"`
-	NewRateID      *int64     `json:"new_rate_id,omitempty" db:"new_rate_id"`
-	Description    string     `json:"description" db:"description"`
-	PerformedBy    *string    `json:"performed_by,omitempty" db:"performed_by"`
-	Metadata       *string    `json:"metadata,omitempty" db:"metadata"`
-	CreatedAt      time.Time  `json:"created_at" db:"created_at"`
+	ID             int64     `json:"id" db:"id"`
+	OrgID          int64     `json:"org_id" db:"org_id"`
+	RateID         int64     `json:"rate_id" db:"rate_id"`
+	VersionNumber  int       `json:"version_number" db:"version_number"`
+	Action         string    `json:"action" db:"action"`
+	PreviousRateID *int64    `json:"previous_rate_id,omitempty" db:"previous_rate_id"`
+	NewRateID      *int64    `json:"new_rate_id,omitempty" db:"new_rate_id"`
+	Description    string    `json:"description" db:"description"`
+	PerformedBy    *string   `json:"performed_by,omitempty" db:"performed_by"`
+	Metadata       *string   `json:"metadata,omitempty" db:"metadata"`
+	CreatedAt      time.Time `json:"created_at" db:"created_at"`
 }
 
 // RateVersionChainItem represents historical version in version timeline
@@ -337,30 +339,30 @@ type RateVersionChainItem struct {
 
 // SpotRateRequest represents a spot freight sourcing request
 type SpotRateRequest struct {
-	ID                int64      `json:"id" db:"id"`
-	OrgID             int64      `json:"org_id" db:"org_id"`
-	RequestReference  string     `json:"request_reference" db:"request_reference"`
-	CustomerID        *int64     `json:"customer_id,omitempty" db:"customer_id"`
-	CustomerName      *string    `json:"customer_name,omitempty" db:"customer_name"`
-	OriginPort        string     `json:"origin_port" db:"origin_port"`
-	OriginCode        *string    `json:"origin_code,omitempty" db:"origin_code"`
-	DestinationPort   string     `json:"destination_port" db:"destination_port"`
-	DestinationCode   *string    `json:"destination_code,omitempty" db:"destination_code"`
-	TransportMode     string     `json:"transport_mode" db:"transport_mode"`
-	ServiceType       string     `json:"service_type" db:"service_type"`
-	EquipmentType     *string    `json:"equipment_type,omitempty" db:"equipment_type"`
-	Commodity         *string    `json:"commodity,omitempty" db:"commodity"`
-	CargoWeight       *float64   `json:"cargo_weight,omitempty" db:"cargo_weight"`
-	CargoVolume       *float64   `json:"cargo_volume,omitempty" db:"cargo_volume"`
-	ContainerQuantity int        `json:"container_quantity" db:"container_quantity"`
-	ReadyDate         string     `json:"ready_date" db:"ready_date"`
-	TargetCurrency    string     `json:"target_currency" db:"target_currency"`
-	RequiredByDate    string     `json:"required_by_date" db:"required_by_date"`
-	Status            string     `json:"status" db:"status"`
-	Notes             *string    `json:"notes,omitempty" db:"notes"`
-	CreatedBy         *string    `json:"created_by,omitempty" db:"created_by"`
-	CreatedAt         time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt         time.Time  `json:"updated_at" db:"updated_at"`
+	ID                int64     `json:"id" db:"id"`
+	OrgID             int64     `json:"org_id" db:"org_id"`
+	RequestReference  string    `json:"request_reference" db:"request_reference"`
+	CustomerID        *int64    `json:"customer_id,omitempty" db:"customer_id"`
+	CustomerName      *string   `json:"customer_name,omitempty" db:"customer_name"`
+	OriginPort        string    `json:"origin_port" db:"origin_port"`
+	OriginCode        *string   `json:"origin_code,omitempty" db:"origin_code"`
+	DestinationPort   string    `json:"destination_port" db:"destination_port"`
+	DestinationCode   *string   `json:"destination_code,omitempty" db:"destination_code"`
+	TransportMode     string    `json:"transport_mode" db:"transport_mode"`
+	ServiceType       string    `json:"service_type" db:"service_type"`
+	EquipmentType     *string   `json:"equipment_type,omitempty" db:"equipment_type"`
+	Commodity         *string   `json:"commodity,omitempty" db:"commodity"`
+	CargoWeight       *float64  `json:"cargo_weight,omitempty" db:"cargo_weight"`
+	CargoVolume       *float64  `json:"cargo_volume,omitempty" db:"cargo_volume"`
+	ContainerQuantity int       `json:"container_quantity" db:"container_quantity"`
+	ReadyDate         string    `json:"ready_date" db:"ready_date"`
+	TargetCurrency    string    `json:"target_currency" db:"target_currency"`
+	RequiredByDate    string    `json:"required_by_date" db:"required_by_date"`
+	Status            string    `json:"status" db:"status"`
+	Notes             *string   `json:"notes,omitempty" db:"notes"`
+	CreatedBy         *string   `json:"created_by,omitempty" db:"created_by"`
+	CreatedAt         time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt         time.Time `json:"updated_at" db:"updated_at"`
 }
 
 // SpotRateRequestListItem represents row in spot requests table
@@ -414,30 +416,30 @@ type SpotRateResponseCharge struct {
 
 // SpotRateResponse represents a carrier/supplier rate quote for a spot request
 type SpotRateResponse struct {
-	ID                    int64                    `json:"id" db:"id"`
-	OrgID                 int64                    `json:"org_id" db:"org_id"`
-	SpotRateRequestID     int64                    `json:"spot_rate_request_id" db:"spot_rate_request_id"`
-	CarrierName           string                   `json:"carrier_name" db:"carrier_name"`
-	CarrierCode           *string                  `json:"carrier_code,omitempty" db:"carrier_code"`
-	SupplierName          *string                  `json:"supplier_name,omitempty" db:"supplier_name"`
-	RateID                *int64                   `json:"rate_id,omitempty" db:"rate_id"`
-	Currency              string                   `json:"currency" db:"currency"`
-	BaseAmount            float64                  `json:"base_amount" db:"base_amount"`
-	TotalAmount           float64                  `json:"total_amount" db:"total_amount"`
-	TransitDays           *int                     `json:"transit_days,omitempty" db:"transit_days"`
-	FreeDaysOrigin        int                      `json:"free_days_origin" db:"free_days_origin"`
-	FreeDaysDestination   int                      `json:"free_days_destination" db:"free_days_destination"`
-	ValidFrom             string                   `json:"valid_from" db:"valid_from"`
-	ValidUntil            string                   `json:"valid_until" db:"valid_until"`
-	RoutingNotes          *string                  `json:"routing_notes,omitempty" db:"routing_notes"`
-	ResponseNotes         *string                  `json:"response_notes,omitempty" db:"response_notes"`
-	Status                string                   `json:"status" db:"status"`
-	IsPreferred           bool                     `json:"is_preferred" db:"is_preferred"`
-	RespondedAt           time.Time                `json:"responded_at" db:"responded_at"`
-	CreatedBy             *string                  `json:"created_by,omitempty" db:"created_by"`
-	CreatedAt             time.Time                `json:"created_at" db:"created_at"`
-	UpdatedAt             time.Time                `json:"updated_at" db:"updated_at"`
-	Charges               []SpotRateResponseCharge `json:"charges,omitempty"`
+	ID                  int64                    `json:"id" db:"id"`
+	OrgID               int64                    `json:"org_id" db:"org_id"`
+	SpotRateRequestID   int64                    `json:"spot_rate_request_id" db:"spot_rate_request_id"`
+	CarrierName         string                   `json:"carrier_name" db:"carrier_name"`
+	CarrierCode         *string                  `json:"carrier_code,omitempty" db:"carrier_code"`
+	SupplierName        *string                  `json:"supplier_name,omitempty" db:"supplier_name"`
+	RateID              *int64                   `json:"rate_id,omitempty" db:"rate_id"`
+	Currency            string                   `json:"currency" db:"currency"`
+	BaseAmount          float64                  `json:"base_amount" db:"base_amount"`
+	TotalAmount         float64                  `json:"total_amount" db:"total_amount"`
+	TransitDays         *int                     `json:"transit_days,omitempty" db:"transit_days"`
+	FreeDaysOrigin      int                      `json:"free_days_origin" db:"free_days_origin"`
+	FreeDaysDestination int                      `json:"free_days_destination" db:"free_days_destination"`
+	ValidFrom           string                   `json:"valid_from" db:"valid_from"`
+	ValidUntil          string                   `json:"valid_until" db:"valid_until"`
+	RoutingNotes        *string                  `json:"routing_notes,omitempty" db:"routing_notes"`
+	ResponseNotes       *string                  `json:"response_notes,omitempty" db:"response_notes"`
+	Status              string                   `json:"status" db:"status"`
+	IsPreferred         bool                     `json:"is_preferred" db:"is_preferred"`
+	RespondedAt         time.Time                `json:"responded_at" db:"responded_at"`
+	CreatedBy           *string                  `json:"created_by,omitempty" db:"created_by"`
+	CreatedAt           time.Time                `json:"created_at" db:"created_at"`
+	UpdatedAt           time.Time                `json:"updated_at" db:"updated_at"`
+	Charges             []SpotRateResponseCharge `json:"charges,omitempty"`
 }
 
 // SpotRateComparisonItem represents a row in the comparison matrix
@@ -536,5 +538,3 @@ type CarrierRateSearchResponse struct {
 	FastestTransit  *int                        `json:"fastest_transit_days,omitempty"`
 	SearchedAt      time.Time                   `json:"searched_at"`
 }
-
-

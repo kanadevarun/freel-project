@@ -1685,3 +1685,13 @@
   align-items: center;
   gap: 12px;
 }
+
+/* Search or filters matched nothing (rates exist) */
+.rm-no-match {
+  text-align: center;
+  padding: 36px 16px !important;
+  color: #475569;
+}
+.rm-no-match strong { display: block; font-size: 1rem; color: #0f172a; margin-bottom: 6px; }
+.rm-no-match span { display: block; font-size: 0.85rem; margin-bottom: 14px; }
+.rm-no-match .rm-btn-create { display: inline-flex; }

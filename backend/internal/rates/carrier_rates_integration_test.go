@@ -10,6 +10,7 @@ import (
 	"time"
 
 	carrierDomain "github.com/freel/backend/internal/carrier/domain"
+	carrierRepo "github.com/freel/backend/internal/carrier/repository"
 	carrierService "github.com/freel/backend/internal/carrier/service"
 	"github.com/freel/backend/internal/common/crypto"
 	"github.com/freel/backend/internal/rates"
@@ -19,7 +20,10 @@ import (
 )
 
 // mockCarrierRepo implements repository.CarrierRepository for testing
+// mockCarrierRepo implements only what these tests use; anything else comes from
+// the embedded interface and panics if called, so a new dependency fails loudly.
 type mockCarrierRepo struct {
+	carrierRepo.CarrierRepository
 	integrations []carrierDomain.CarrierIntegration
 }
 
