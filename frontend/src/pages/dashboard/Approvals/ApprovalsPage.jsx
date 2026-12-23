@@ -10,13 +10,13 @@ import RejectionModal from './RejectionModal';
 import ReturnModal from './ReturnModal';
 import { approvalsService } from '../../../services/approvalsService';
 import { useAuth } from '../../../context/AuthContext';
-import { INITIAL_APPROVAL_STATS } from './constants';
+import { dueText as dueTextFor, daysUntilDue, isOverdue as overdueNow, needsMyDecision, statusKey } from './approvalModel';
 import './ApprovalsPage.css';
 
 export default function ApprovalsPage() {
   const { user } = useAuth();
   const [approvals, setApprovals] = useState([]);
-  const [stats, setStats] = useState(INITIAL_APPROVAL_STATS);
+  const [stats, setStats] = useState({ pending: 0, approved: 0, rejected: 0, overdue: 0, pendingTrend: '', approvedTrend: '', rejectedTrend: '' });
 
   // Current logged in user context fetched dynamically
   const currentUser = user?.full_name || 
@@ -40,6 +40,7 @@ export default function ApprovalsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [actionSuccess, setActionSuccess] = useState('');
+  const [actionError, setActionError] = useState('');
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   const [selectedApproval, setSelectedApproval] = useState(null);
   const [rejectingApproval, setRejectingApproval] = useState(null);
@@ -90,32 +91,11 @@ export default function ApprovalsPage() {
   };
 
   const normalizeApprovals = (rawList) => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
     return rawList.map((item) => {
-      let isOverdue = false;
-      let isDueSoon = false;
-      let dueText = item.due_text || '7 days left';
-
-      if (item.due_date) {
-        const dueDate = new Date(item.due_date);
-        dueDate.setHours(0, 0, 0, 0);
-        const diffDays = Math.ceil((dueDate - today) / (1000 * 60 * 60 * 24));
-
-        if (item.status === 'Pending' || item.status === 'IN_REVIEW' || item.status === 'Overdue') {
-          if (diffDays < 0) {
-            isOverdue = true;
-            dueText = `Overdue by ${Math.abs(diffDays)} day${Math.abs(diffDays) > 1 ? 's' : ''}`;
-          } else if (diffDays === 0) {
-            isDueSoon = true;
-            dueText = 'Due Today';
-          } else if (diffDays <= 2) {
-            isDueSoon = true;
-            dueText = `Due in ${diffDays} day${diffDays > 1 ? 's' : ''}`;
-          }
-        }
-      }
+      const days = daysUntilDue(item);
+      const isOverdue = overdueNow(item);
+      const isDueSoon = !isOverdue && days !== null && days <= 2 && statusKey(item.status) === 'PENDING';
+      const dueText = dueTextFor(item);
 
       return {
         id: item.request_code || item.id || `APP-${item.id}`,
@@ -123,23 +103,24 @@ export default function ApprovalsPage() {
         title: item.title || 'Untitled Request',
         category: item.category || 'DOCUMENTS',
         type: item.type || 'Document Approval',
-        relatedRef: item.related_ref || (item.shipment_id ? `Shipment #${item.shipment_id}` : 'General Context'),
+        relatedRef: item.related_ref || (item.shipment_id ? `Shipment #${item.shipment_id}` : ''),
         relatedEntityType: item.related_entity_type || (item.shipment_id ? 'SHIPMENT' : ''),
         relatedEntityId: item.related_entity_id || item.shipment_id || null,
-        customerName: item.customer_name || 'Associated Customer',
-        requesterName: item.requested_by_name || (item.actor_type === 'AI_AGENT' ? `🤖 ${item.source || 'AI Agent'}` : currentUser),
-        department: item.department || (item.actor_type === 'AI_AGENT' ? 'AI HITL Bridge' : 'Operations'),
-        assignedTo: item.assigned_to || 'Operations Desk',
+        customerName: item.customer_name || '',
+        requesterName: item.requested_by_name || (item.actor_type === 'AI_AGENT' ? `AI assistant${item.source ? ` (${item.source})` : ''}` : 'Unknown'),
+        requestedById: item.requested_by_id || null,
+        department: item.department || '',
+        assignedTo: item.assigned_to || '',
         avatar: item.avatar || (item.actor_type === 'AI_AGENT' ? '🤖' : (item.requested_by_name ? item.requested_by_name.split(' ').map(n=>n[0]).join('').substring(0,2).toUpperCase() : 'AP')),
-        dueDate: item.due_date ? new Date(item.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : 'Aug 20, 2026',
-        dueText: isOverdue ? 'Overdue' : dueText,
+        dueDate: item.due_date ? new Date(item.due_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No due date',
+        dueText,
         isOverdue,
         isDueSoon,
         status: isOverdue && item.status === 'Pending' ? 'Overdue' : (item.status || 'Pending'),
         priority: item.priority || 'MEDIUM',
         rejectionReason: item.rejection_reason || '',
         description: item.description || item.comments || '',
-        createdAt: item.created_at || new Date().toISOString(),
+        createdAt: item.created_at || '',
         actorType: item.actor_type,
         source: item.source,
         actionName: item.action_name,
@@ -170,15 +151,9 @@ export default function ApprovalsPage() {
     });
   };
 
-  // User identifiers for matching assignments
-  const userKeywords = useMemo(() => {
-    return [
-      currentUser !== '<IdentifiedUser>' ? currentUser.toLowerCase() : '',
-      user?.first_name ? user.first_name.toLowerCase() : '',
-      user?.last_name ? user.last_name.toLowerCase() : '',
-      user?.email ? user.email.toLowerCase() : '',
-    ].filter(Boolean);
-  }, [currentUser, user]);
+  // Who is signed in, for "Needs my decision" (open requests someone else filed).
+  const me = useMemo(() => ({ id: user?.id || user?.user_id || null, name: currentUser }), [user, currentUser]);
+  const isMine = (item) => needsMyDecision({ status: item.status, requested_by_id: item.requestedById, requested_by_name: item.requesterName }, me);
 
   // Category & Tab Counts Calculation
   const categoryCounts = useMemo(() => {
@@ -188,19 +163,19 @@ export default function ApprovalsPage() {
       if (counts[cat] !== undefined) {
         counts[cat] += 1;
       }
-      if (item.status === 'Pending' || item.status === 'PENDING_APPROVAL' || item.isDueSoon || item.isOverdue) {
+      if (['PENDING', 'PENDING_APPROVAL', 'IN_REVIEW', 'OVERDUE'].includes(statusKey(item.status))) {
         counts.PENDING += 1;
       }
       if (item.status === 'Returned for Changes' || item.status === 'RETURNED_FOR_CHANGES') {
         counts.RETURNED_FOR_CHANGES += 1;
       }
-      const assigned = (item.assignedTo || '').toLowerCase();
-      if (userKeywords.some((kw) => kw && assigned.includes(kw)) || assigned.includes('operations manager') || assigned.includes('me')) {
+      if (isMine(item)) {
         counts.ASSIGNED_TO_ME += 1;
       }
     });
     return counts;
-  }, [approvals, userKeywords]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [approvals, me]);
 
   // Dynamic Requester Options
   const requesterOptions = useMemo(() => {
@@ -216,10 +191,9 @@ export default function ApprovalsPage() {
     let result = approvals.filter((item) => {
       // 1. Category tab filter
       if (activeCategory === 'ASSIGNED_TO_ME') {
-        const assigned = (item.assignedTo || '').toLowerCase();
-        if (!userKeywords.some((kw) => kw && assigned.includes(kw)) && !assigned.includes('operations manager') && !assigned.includes('me')) return false;
+        if (!isMine(item)) return false;
       } else if (activeCategory === 'PENDING') {
-        if (item.status !== 'Pending' && item.status !== 'PENDING_APPROVAL' && !item.isDueSoon && !item.isOverdue) return false;
+        if (!['PENDING', 'PENDING_APPROVAL', 'IN_REVIEW', 'OVERDUE'].includes(statusKey(item.status))) return false;
       } else if (activeCategory === 'RETURNED_FOR_CHANGES') {
         if (item.status !== 'Returned for Changes' && item.status !== 'RETURNED_FOR_CHANGES') return false;
       } else if (activeCategory !== 'ALL') {
@@ -231,17 +205,19 @@ export default function ApprovalsPage() {
 
       // 3. Status filter
       if (statusFilter !== 'ALL') {
-        if (statusFilter === 'Overdue' && !item.isOverdue && item.status !== 'Overdue') return false;
-        if (statusFilter === 'Due Soon' && !item.isDueSoon) return false;
-        if (statusFilter === 'Pending' && item.status !== 'Pending' && item.status !== 'PENDING_APPROVAL') return false;
-        if (statusFilter === 'Approved' && item.status !== 'Approved' && item.status !== 'APPROVED') return false;
-        if (statusFilter === 'Rejected' && item.status !== 'Rejected' && item.status !== 'REJECTED') return false;
-        if (statusFilter === 'Returned for Changes' && item.status !== 'Returned for Changes' && item.status !== 'RETURNED_FOR_CHANGES') return false;
-        if (statusFilter === 'Executing' && item.status !== 'Executing' && item.executionStatus !== 'EXECUTING') return false;
-        if (statusFilter === 'Completed' && item.status !== 'Completed' && item.executionStatus !== 'COMPLETED') return false;
-        if (statusFilter === 'Failed' && item.status !== 'Failed' && item.executionStatus !== 'FAILED') return false;
-        if (statusFilter === 'Cancelled' && item.status !== 'Cancelled' && item.status !== 'CANCELLED') return false;
-        if (statusFilter === 'Expired' && item.status !== 'Expired' && item.status !== 'EXPIRED') return false;
+        const want = statusKey(statusFilter);
+        const have = statusKey(item.status);
+        if (want === 'OVERDUE') {
+          if (!item.isOverdue) return false;
+        } else if (want === 'DUE_SOON') {
+          if (!item.isDueSoon) return false;
+        } else if (want === 'PENDING') {
+          if (!['PENDING', 'PENDING_APPROVAL', 'IN_REVIEW'].includes(have)) return false;
+        } else if (['EXECUTING', 'COMPLETED', 'FAILED'].includes(want)) {
+          if (have !== want && statusKey(item.executionStatus) !== want) return false;
+        } else if (have !== want) {
+          return false;
+        }
       }
 
       // 3b. Risk filter
@@ -259,9 +235,9 @@ export default function ApprovalsPage() {
       if (requesterFilter !== 'ALL' && item.requesterName !== requesterFilter) return false;
 
       // 5. Date filter
-      if (dateFilter === 'OVERDUE' && !item.isOverdue && item.status !== 'Overdue') return false;
+      if (dateFilter === 'OVERDUE' && !item.isOverdue) return false;
       if (dateFilter === 'DUE_SOON' && !item.isDueSoon) return false;
-      if (dateFilter === 'TODAY' && item.dueText !== 'Due Today') return false;
+      if (dateFilter === 'TODAY' && item.dueText !== 'Due today') return false;
 
       // 6. Search query
       if (searchQuery.trim()) {
@@ -305,7 +281,8 @@ export default function ApprovalsPage() {
       // NEWEST default
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
-  }, [approvals, activeCategory, typeFilter, statusFilter, riskFilter, moduleFilter, requesterFilter, dateFilter, searchQuery, sortBy]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [approvals, me, activeCategory, typeFilter, statusFilter, riskFilter, moduleFilter, requesterFilter, dateFilter, searchQuery, sortBy]);
 
   const paginatedApprovals = useMemo(() => {
     const startIndex = (currentPage - 1) * rowsPerPage;
@@ -314,132 +291,70 @@ export default function ApprovalsPage() {
 
   const totalPages = Math.ceil(filteredApprovals.length / rowsPerPage) || 1;
 
-  // Handlers
-  const handleCreateApproval = async (newApprovalInput) => {
+  // Handlers. A failed call never changes the list: the error is shown and
+  // passed back so the open form can show it too.
+  const flash = (msg) => {
+    setActionError('');
+    setActionSuccess(msg);
+    setTimeout(() => setActionSuccess(''), 4000);
+  };
+  const failed = (err, what) => {
+    const msg = err?.message || `Could not ${what}. Please try again.`;
+    setActionSuccess('');
+    setActionError(msg);
+    throw new Error(msg);
+  };
+
+  const handleCreateApproval = async (input) => {
     try {
-      if (newApprovalInput.dbId) {
-        setApprovals((prev) => [newApprovalInput, ...prev]);
-      } else {
-        await approvalsService.createApproval({
-          title: newApprovalInput.title,
-          category: newApprovalInput.category,
-          type: newApprovalInput.type,
-          priority: newApprovalInput.priority,
-          related_ref: newApprovalInput.relatedRef,
-          customer_name: newApprovalInput.customerName,
-          requested_by_name: newApprovalInput.requesterName,
-          department: newApprovalInput.department,
-          due_date: newApprovalInput.dueDate,
-          description: newApprovalInput.description,
-        });
-        await fetchData();
-      }
-      setActionSuccess(`Approval request submitted successfully and assigned to ${newApprovalInput.assignedTo || 'approver'}.`);
-      setTimeout(() => setActionSuccess(''), 4000);
+      await approvalsService.createApproval({
+        title: input.title,
+        category: input.category,
+        type: input.type,
+        priority: input.priority,
+        related_ref: input.relatedRef,
+        customer_name: input.customerName,
+        department: input.department,
+        due_date: input.dueDate,
+        description: input.description,
+        shipment_id: input.shipmentId || 0,
+        document_id: input.documentId || 0,
+        customer_id: input.customerId || 0,
+      });
+      await fetchData();
+      flash('Approval request submitted.');
     } catch (err) {
-      console.error('Failed to create approval on backend:', err);
-      setApprovals((prev) => [newApprovalInput, ...prev]);
-      setActionSuccess(`Approval request added.`);
-      setTimeout(() => setActionSuccess(''), 4000);
+      failed(err, 'submit the request');
     }
   };
 
-  const handleApprove = async (item, notes) => {
-    try {
-      if (item.dbId) {
-        await approvalsService.approveRequest(item.dbId, notes);
-        await fetchData();
-      } else {
-        setApprovals((prev) =>
-          prev.map((a) => (a.id === item.id ? { ...a, status: 'Approved', dueText: 'Approved' } : a))
-        );
-      }
-      setActionSuccess(`Request ${item.id} has been approved.`);
-      setTimeout(() => setActionSuccess(''), 4000);
-    } catch (err) {
-      console.error('Failed to approve request:', err);
-      setApprovals((prev) =>
-        prev.map((a) => (a.id === item.id ? { ...a, status: 'Approved', dueText: 'Approved' } : a))
-      );
-      setActionSuccess(`Request ${item.id} approved.`);
-      setTimeout(() => setActionSuccess(''), 4000);
+  const runDecision = async (item, call, done, what) => {
+    if (!item.dbId) {
+      failed(null, what);
     }
+    try {
+      await call();
+    } catch (err) {
+      failed(err, what);
+    }
+    await fetchData();
+    flash(done);
   };
 
-  const handleConfirmReject = async (item, reason, notes) => {
-    try {
-      if (item.dbId) {
-        await approvalsService.rejectRequest(item.dbId, reason, notes);
-        await fetchData();
-      } else {
-        setApprovals((prev) =>
-          prev.map((a) => (a.id === item.id ? { ...a, status: 'Rejected', dueText: 'Rejected', rejectionReason: reason, description: notes } : a))
-        );
-      }
-      setActionSuccess(`Request ${item.id} has been rejected.`);
-      setTimeout(() => setActionSuccess(''), 4000);
-    } catch (err) {
-      console.error('Failed to reject request:', err);
-      setApprovals((prev) =>
-        prev.map((a) => (a.id === item.id ? { ...a, status: 'Rejected', dueText: 'Rejected', rejectionReason: reason, description: notes } : a))
-      );
-      setActionSuccess(`Request ${item.id} rejected.`);
-      setTimeout(() => setActionSuccess(''), 4000);
-    }
-  };
+  const handleApprove = (item, notes) =>
+    runDecision(item, () => approvalsService.approveRequest(item.dbId, notes), `Request ${item.id} approved.`, 'approve the request');
 
-  const handleConfirmReturn = async (item, reason, notes) => {
-    try {
-      if (item.dbId) {
-        await approvalsService.returnRequest(item.dbId, reason, notes);
-        await fetchData();
-      } else {
-        setApprovals((prev) =>
-          prev.map((a) => (a.id === item.id ? { ...a, status: 'Returned for Changes', dueText: 'Returned', returnedReason: reason } : a))
-        );
-      }
-      setActionSuccess(`Request ${item.id} has been returned for changes.`);
-      setTimeout(() => setActionSuccess(''), 4000);
-    } catch (err) {
-      console.error('Failed to return request:', err);
-      setActionSuccess(`Failed to return request: ${err.message || 'Error'}`);
-      setTimeout(() => setActionSuccess(''), 4000);
-    }
-  };
+  const handleConfirmReject = (item, reason, notes) =>
+    runDecision(item, () => approvalsService.rejectRequest(item.dbId, reason, notes), `Request ${item.id} rejected.`, 'reject the request');
 
-  const handleRetryExecution = async (item) => {
-    try {
-      if (item.dbId) {
-        await approvalsService.retryExecution(item.dbId);
-        await fetchData();
-        setActionSuccess(`Execution retry triggered for ${item.id}.`);
-        setTimeout(() => setActionSuccess(''), 4000);
-      }
-    } catch (err) {
-      console.error('Failed to retry execution:', err);
-      setActionSuccess(`Retry failed: ${err.message || 'Error'}`);
-      setTimeout(() => setActionSuccess(''), 4000);
-    }
-  };
+  const handleConfirmReturn = (item, reason, notes) =>
+    runDecision(item, () => approvalsService.returnRequest(item.dbId, reason, notes), `Request ${item.id} sent back for changes.`, 'send the request back');
 
-  const handleCancel = async (item, notes) => {
-    try {
-      if (item.dbId) {
-        await approvalsService.cancelRequest(item.dbId, notes);
-        await fetchData();
-      } else {
-        setApprovals((prev) =>
-          prev.map((a) => (a.id === item.id ? { ...a, status: 'Cancelled', dueText: 'Cancelled' } : a))
-        );
-      }
-      setActionSuccess(`Request ${item.id} has been cancelled.`);
-      setTimeout(() => setActionSuccess(''), 4000);
-    } catch (err) {
-      console.error('Failed to cancel request:', err);
-      setActionSuccess(`Failed to cancel request: ${err.message || 'Error'}`);
-      setTimeout(() => setActionSuccess(''), 4000);
-    }
-  };
+  const handleRetryExecution = (item) =>
+    runDecision(item, () => approvalsService.retryExecution(item.dbId), `Trying ${item.id} again.`, 'retry the action');
+
+  const handleCancel = (item, notes) =>
+    runDecision(item, () => approvalsService.cancelRequest(item.dbId, notes), `Request ${item.id} cancelled.`, 'cancel the request');
 
   const handleClearAll = () => {
     setActiveCategory('ALL');
@@ -510,6 +425,13 @@ export default function ApprovalsPage() {
         <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', color: '#047857', padding: '10px 16px', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.84rem', fontWeight: 650 }}>
           <CheckCircle2 size={16} />
           <span>{actionSuccess}</span>
+        </div>
+      )}
+
+      {actionError && (
+        <div className="approvals-error-banner" role="alert" data-testid="approval-action-error">
+          <span>⚠️ {actionError}</span>
+          <button onClick={() => setActionError('')} className="btn-retry">Dismiss</button>
         </div>
       )}
 

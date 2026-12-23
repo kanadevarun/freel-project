@@ -44,6 +44,7 @@ import { applyRfqQuery } from '../pages/dashboard/RFQ/utils/rfqListModel';
 import { bookingKpis, matchesBookingFilter } from '../pages/dashboard/Bookings/bookingGroups';
 import { listCustomers, customerKpis, healthStatusFromScore } from '../pages/dashboard/Customers/customerModel';
 import { contractOverview, effectiveContractStatus } from '../pages/dashboard/Contracts/contractModel';
+import { approvalStats, decide as decideApproval } from '../pages/dashboard/Approvals/approvalModel';
 
 function loadStore(key, fallback) {
   try {
@@ -93,7 +94,9 @@ let documentsStore = loadStore('documents', DEMO_DOCUMENTS);
 let debitNotesStore = loadStore('debit_notes', DEMO_DEBIT_NOTES);
 let creditNotesStore = loadStore('credit_notes', DEMO_CREDIT_NOTES);
 let recommendationsStore = loadStore('recommendations', DEMO_RECOMMENDATIONS);
-let approvalsStore = loadStore('approvals', DEMO_APPROVALS);
+// v2: demo approvals now use the backend's shape (status 'Pending', requester id).
+const APPROVALS_STORE_KEY = 'approvals_v2';
+let approvalsStore = loadStore(APPROVALS_STORE_KEY, DEMO_APPROVALS);
 let notificationsStore = loadStore('notifications', DEMO_NOTIFICATIONS);
 let teamMembersStore = loadStore('team_members', DEMO_TEAM_MEMBERS);
 let invitationsStore = loadStore('invitations', DEMO_INVITATIONS);
@@ -3155,60 +3158,99 @@ export function handleMockRequest(path, opts = {}) {
     };
   }
 
-  // ── Approvals Endpoints ─────────────────────────────────────────────────────
+  // ── Approvals Endpoints (same rules as internal/approvals) ────────────────
   if (cleanPath.startsWith('/api/v1/approvals')) {
-    if (cleanPath.includes('/stats')) {
-      return {
-        success: true,
-        data: {
-          pending: approvalsStore.filter((a) => a.status === 'PENDING').length,
-          pending_trend: '+12%',
-          approved: 14,
-          approved_trend: '+8%',
-          rejected: 1,
-          rejected_trend: '-50%',
-          overdue: 0,
-        },
-        pending: approvalsStore.filter((a) => a.status === 'PENDING').length,
-        pending_trend: '+12%',
-        approved: 14,
-        approved_trend: '+8%',
-        rejected: 1,
-        rejected_trend: '-50%',
-        overdue: 0,
-      };
+    const readBody = () => {
+      try { return typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch { return {}; }
+    };
+    const me = { id: DEMO_USER.id, name: DEMO_USER.full_name };
+    const notFound = { success: false, status: 404, error: { message: 'That request was not found.' } };
+    const refuse = (message, status = 409) => ({ success: false, status, error: { message } });
+
+    if (cleanPath === '/api/v1/approvals/stats') {
+      const data = approvalStats(approvalsStore);
+      return { success: true, data, ...data };
     }
+
     const parts = cleanPath.split('/');
-    if (parts[4] && !isNaN(parseInt(parts[4], 10))) {
-      const approvalId = parseInt(parts[4], 10);
-      const app = approvalsStore.find((a) => a.id === approvalId) || approvalsStore[0];
+    const approvalId = parseInt(parts[4], 10);
+    if (!Number.isNaN(approvalId)) {
+      const app = approvalsStore.find((a) => a.id === approvalId);
+      if (!app) return notFound;
       const subRoute = parts[5];
+      const action = { approve: 'approve', reject: 'reject', return: 'return', cancel: 'cancel' }[subRoute];
+      if (method === 'POST' && action) {
+        const body = readBody();
+        const result = decideApproval(app, action, { me, reason: body.reason || '', notes: body.notes || '' });
+        if (result.error) return refuse(result.error, result.error === 'Add a reason.' ? 400 : 409);
+        approvalsStore = approvalsStore.map((a) => (a.id === approvalId ? result.item : a));
+        saveStore(APPROVALS_STORE_KEY, approvalsStore);
+        return { success: true, data: result.item };
+      }
+      if (method === 'POST' && subRoute === 'retry-execution') {
+        return refuse('Only actions that failed can be retried.', 400);
+      }
       if (subRoute === 'preview') {
         return {
           success: true,
           data: {
-            current_state: { margin_pct: 27.6, total_price: 3150.0 },
-            proposed_state: { margin_pct: 25.6, total_price: 3087.0 },
-            risk_assessment: 'LOW_RISK',
+            approval_id: app.id,
+            action_description: app.title,
+            requested_by: app.requested_by_name,
+            reason: app.description || '',
+            evidence: app.evidence || '',
+            expected_impact: app.impact_summary || '',
           },
         };
       }
-      if (subRoute === 'history') {
-        return {
-          success: true,
-          data: [
-            { id: 1, actor_name: app.requested_by, action: 'SUBMITTED', timestamp: app.created_at },
-          ],
-        };
+      if (subRoute === 'history' || subRoute === 'audit') {
+        const steps = [{ id: 1, decision: 'SUBMITTED', actor_name: app.requested_by_name, created_at: app.created_at }];
+        if (app.approved_at) steps.push({ id: 2, decision: 'APPROVED', actor_name: app.approved_by, created_at: app.approved_at });
+        if (app.rejected_at) steps.push({ id: 2, decision: 'REJECTED', actor_name: app.rejected_by, reason: app.rejection_reason, created_at: app.rejected_at });
+        if (app.returned_at) steps.push({ id: 2, decision: 'RETURNED', actor_name: app.returned_by, reason: app.returned_reason, created_at: app.returned_at });
+        if (app.cancelled_at) steps.push({ id: 2, decision: 'CANCELLED', actor_name: app.cancelled_by, created_at: app.cancelled_at });
+        return { success: true, data: steps };
       }
-      return { success: true, data: app, ...app };
+      if (subRoute === 'execution-status') {
+        return { success: true, data: { status: app.execution_status || 'NOT_STARTED' } };
+      }
+      if (subRoute === 'recommendation' || subRoute === 'source-record') {
+        return { success: true, data: { resolved: false, message: 'No linked record.' } };
+      }
+      return { success: true, data: app };
     }
-    return {
-      success: true,
-      data: approvalsStore,
-      approvals: approvalsStore,
-      total: approvalsStore.length,
-    };
+
+    if (method === 'POST' && (cleanPath === '/api/v1/approvals' || cleanPath === '/api/v1/approvals/')) {
+      const body = readBody();
+      if (!String(body.title || '').trim()) return refuse('Add a title for the request.', 400);
+      const category = String(body.category || 'DOCUMENTS').toUpperCase();
+      const id = Math.max(900, ...approvalsStore.map((a) => a.id)) + 1;
+      const item = {
+        id,
+        request_code: `${category.slice(0, 3)}-APP-${id}`,
+        title: body.title.trim(),
+        description: body.description || '',
+        category,
+        type: body.type || 'General Approval',
+        status: 'Pending',
+        priority: String(body.priority || 'MEDIUM').toUpperCase(),
+        requested_by_id: me.id,
+        requested_by_name: me.name,
+        department: body.department || '',
+        customer_name: body.customer_name || '',
+        related_ref: body.related_ref || '',
+        risk_level: 'MEDIUM',
+        actor_type: 'USER',
+        execution_status: 'NOT_STARTED',
+        due_date: body.due_date || null,
+        created_at: new Date().toISOString(),
+      };
+      approvalsStore = [item, ...approvalsStore];
+      saveStore(APPROVALS_STORE_KEY, approvalsStore);
+      return { success: true, status: 201, data: item };
+    }
+
+    return { success: true, data: approvalsStore, total: approvalsStore.length };
   }
 
   // ── Notifications & Escalation Center Endpoints ────────────────────────────

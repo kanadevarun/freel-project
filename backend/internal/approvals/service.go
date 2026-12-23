@@ -93,9 +93,52 @@ func (s *service) GetApprovalByID(ctx context.Context, orgID int64, id int64) (*
 	return s.repo.GetApprovalByID(ctx, orgID, id)
 }
 
+// ErrInvalidLink means an approval pointed at a record of another company
+// (or one that does not exist).
+var ErrInvalidLink = errors.New("a linked record was not found")
+
+// ErrInvalidInput wraps validation problems that are safe to show users.
+type ErrInvalidInput struct{ Msg string }
+
+func (e ErrInvalidInput) Error() string { return e.Msg }
+
+// linksBelongToOrg checks every record an approval points at belongs to orgID.
+func (s *service) linksBelongToOrg(ctx context.Context, orgID int64, input *CreateApprovalInput) error {
+	db := s.getDB()
+	if db == nil {
+		return nil
+	}
+	checks := []struct {
+		id    int64
+		table string
+	}{
+		{input.CustomerID, "customers"},
+		{input.ShipmentID, "shipments"},
+		{input.DocumentID, "shipment_documents"},
+		{input.BookingID, "bookings"},
+	}
+	for _, c := range checks {
+		if c.id <= 0 {
+			continue
+		}
+		var n int
+		// Table names are fixed above, never user input.
+		if err := db.GetContext(ctx, &n, "SELECT COUNT(*) FROM "+c.table+" WHERE id = ? AND org_id = ?", c.id, orgID); err != nil {
+			return err
+		}
+		if n == 0 {
+			return ErrInvalidLink
+		}
+	}
+	return nil
+}
+
 func (s *service) CreateApproval(ctx context.Context, orgID int64, input *CreateApprovalInput, actorName string) (*ApprovalRequest, error) {
-	if input.Title == "" {
-		return nil, fmt.Errorf("title is required")
+	if strings.TrimSpace(input.Title) == "" {
+		return nil, ErrInvalidInput{"Add a title for the request."}
+	}
+	if err := s.linksBelongToOrg(ctx, orgID, input); err != nil {
+		return nil, err
 	}
 
 	category := strings.ToUpper(input.Category)
@@ -143,13 +186,18 @@ func (s *service) CreateApproval(ctx context.Context, orgID int64, input *Create
 	}
 
 	var dueDatePtr *time.Time
-	dueText := "7 days left"
 	if input.DueDate != "" {
 		if parsed, err := time.Parse("2006-01-02", input.DueDate); err == nil {
 			dueDatePtr = &parsed
 		} else if parsed, err := time.Parse(time.RFC3339, input.DueDate); err == nil {
 			dueDatePtr = &parsed
+		} else {
+			return nil, ErrInvalidInput{"The due date is not a valid date."}
 		}
+	}
+	dueText := "No due date"
+	if dueDatePtr != nil {
+		dueText = "Due " + dueDatePtr.Format("2 Jan 2006")
 	}
 
 	actorType := input.ActorType
@@ -967,17 +1015,20 @@ func (s *service) GetActionPreview(ctx context.Context, orgID int64, id int64) (
 		}
 	}
 
-	reasonStr := "Business operation requiring human sign-off"
+	reasonStr := ""
 	if current.Description != nil && *current.Description != "" {
 		reasonStr = *current.Description
 	}
 
-	evidenceStr := "Autonomous intelligence detected optimization or required action."
+	evidenceStr := ""
 	if current.Evidence != nil && *current.Evidence != "" {
 		evidenceStr = *current.Evidence
 	}
 
-	impactStr := fmt.Sprintf("Execution will mutate %s record #%s in module %s.", targetType, targetID, current.Category)
+	impactStr := ""
+	if actionName != "" && actionName != "general.approval" && targetID != "" {
+		impactStr = fmt.Sprintf("Approving runs \"%s\" on %s %s.", actionName, strings.ToLower(targetType), targetID)
+	}
 	if current.ImpactSummary != nil && *current.ImpactSummary != "" {
 		impactStr = *current.ImpactSummary
 	}
@@ -1173,12 +1224,12 @@ func (s *service) GetRelatedSourceRecord(ctx context.Context, orgID int64, id in
 		}
 	case "SHIPMENT":
 		var ship struct {
-			ID          int64   `db:"id" json:"id"`
-			ShipmentNo  string  `db:"shipment_no" json:"shipment_no"`
-			Status      string  `db:"status" json:"status"`
-			Carrier     string  `db:"carrier" json:"carrier"`
-			Origin      string  `db:"origin" json:"origin"`
-			Destination string  `db:"destination" json:"destination"`
+			ID          int64  `db:"id" json:"id"`
+			ShipmentNo  string `db:"shipment_no" json:"shipment_no"`
+			Status      string `db:"status" json:"status"`
+			Carrier     string `db:"carrier" json:"carrier"`
+			Origin      string `db:"origin" json:"origin"`
+			Destination string `db:"destination" json:"destination"`
 		}
 		err := db.GetContext(ctx, &ship, `
 			SELECT id, shipment_no, status, carrier, origin, destination

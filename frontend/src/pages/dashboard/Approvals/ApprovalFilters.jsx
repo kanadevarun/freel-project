@@ -27,7 +27,7 @@ export default function ApprovalFilters({
   const categories = [
     { id: 'ALL', label: 'All', count: categoryCounts.ALL || 0 },
     { id: 'PENDING', label: 'Pending', count: categoryCounts.PENDING || 0 },
-    { id: 'ASSIGNED_TO_ME', label: 'Assigned to Me', count: categoryCounts.ASSIGNED_TO_ME || 0 },
+    { id: 'ASSIGNED_TO_ME', label: 'Needs my decision', count: categoryCounts.ASSIGNED_TO_ME || 0 },
     { id: 'RETURNED_FOR_CHANGES', label: 'Returned for Changes', count: categoryCounts.RETURNED_FOR_CHANGES || 0 },
     { id: 'DOCUMENTS', label: 'Documents', count: categoryCounts.DOCUMENTS || 0 },
     { id: 'COMMERCIAL', label: 'Commercial', count: categoryCounts.COMMERCIAL || 0 },

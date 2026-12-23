@@ -1,3 +1,4 @@
+import { statusLabel } from './approvalModel';
 import React, { useState } from 'react';
 import {
   FileText, Check, X, MoreVertical, Link as LinkIcon,
@@ -17,7 +18,8 @@ export default function ApprovalRow({ item, onSelect, onApprove, onOpenRejectMod
     }
   };
 
-  const getStatusBadgeClass = (status) => {
+  const getStatusBadgeClass = (raw) => {
+    const status = item.isOverdue ? 'Overdue' : raw;
     switch (status) {
       case 'Overdue': return 'status-badge overdue';
       case 'Pending':
@@ -160,7 +162,7 @@ export default function ApprovalRow({ item, onSelect, onApprove, onOpenRejectMod
       {/* STATUS */}
       <td>
         <span className={getStatusBadgeClass(item.status)}>
-          {item.status}
+          {statusLabel(item.isOverdue ? 'OVERDUE' : item.status)}
         </span>
       </td>
 

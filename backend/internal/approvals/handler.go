@@ -2,6 +2,8 @@ package approvals
 
 import (
 	"encoding/json"
+	"errors"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -29,7 +31,7 @@ func (h *Handler) ListApprovals(w http.ResponseWriter, r *http.Request) {
 
 	list, err := h.svc.ListApprovals(r.Context(), userCtx.OrgID)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to retrieve approvals: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, userError(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -85,7 +87,7 @@ func (h *Handler) GetApprovalStats(w http.ResponseWriter, r *http.Request) {
 
 	stats, err := h.svc.GetStats(r.Context(), userCtx.OrgID)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to retrieve approval stats: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, userError(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -109,7 +111,7 @@ func (h *Handler) GetApprovalByID(w http.ResponseWriter, r *http.Request) {
 
 	req, err := h.svc.GetApprovalByID(r.Context(), userCtx.OrgID, id)
 	if err != nil {
-		utils.Error(w, http.StatusNotFound, err.Error(), "NOT_FOUND")
+		utils.Error(w, http.StatusNotFound, userError(err), "NOT_FOUND")
 		return
 	}
 
@@ -126,15 +128,21 @@ func (h *Handler) CreateApproval(w http.ResponseWriter, r *http.Request) {
 
 	var input CreateApprovalInput
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		utils.Error(w, http.StatusBadRequest, "Invalid JSON payload: "+err.Error(), "INVALID_JSON")
+		utils.Error(w, http.StatusBadRequest, "The request could not be read.", "INVALID_JSON")
 		return
 	}
 
 	actorName := h.svc.ResolveUserName(r.Context(), userCtx.UserID)
+	// The requester is always the signed-in user: a request cannot be filed in
+	// someone else's name (that would also get around "you can't approve your
+	// own request").
+	input.RequestedByID = userCtx.UserID
+	input.RequestedByName = actorName
+	input.ActorType = "USER"
 
 	newApproval, err := h.svc.CreateApproval(r.Context(), userCtx.OrgID, &input, actorName)
 	if err != nil {
-		utils.Error(w, http.StatusBadRequest, err.Error(), "CREATE_FAILED")
+		utils.Error(w, http.StatusBadRequest, userError(err), "CREATE_FAILED")
 		return
 	}
 
@@ -173,7 +181,7 @@ func (h *Handler) ApproveRequest(w http.ResponseWriter, r *http.Request) {
 		} else if strings.Contains(strings.ToLower(err.Error()), "conflict") {
 			status = http.StatusConflict
 		}
-		utils.Error(w, status, "Failed to approve request: "+err.Error(), "ACTION_FAILED")
+		utils.Error(w, status, userError(err), "ACTION_FAILED")
 		return
 	}
 
@@ -211,7 +219,7 @@ func (h *Handler) RejectRequest(w http.ResponseWriter, r *http.Request) {
 		} else if strings.Contains(strings.ToLower(err.Error()), "not found") {
 			status = http.StatusNotFound
 		}
-		utils.Error(w, status, "Failed to reject request: "+err.Error(), "ACTION_FAILED")
+		utils.Error(w, status, userError(err), "ACTION_FAILED")
 		return
 	}
 
@@ -246,7 +254,7 @@ func (h *Handler) CancelRequest(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(strings.ToLower(err.Error()), "not found") {
 			status = http.StatusNotFound
 		}
-		utils.Error(w, status, "Failed to cancel request: "+err.Error(), "CANCEL_FAILED")
+		utils.Error(w, status, userError(err), "CANCEL_FAILED")
 		return
 	}
 
@@ -284,7 +292,7 @@ func (h *Handler) ReturnRequest(w http.ResponseWriter, r *http.Request) {
 		} else if strings.Contains(strings.ToLower(err.Error()), "not found") {
 			status = http.StatusNotFound
 		}
-		utils.Error(w, status, "Failed to return request for changes: "+err.Error(), "ACTION_FAILED")
+		utils.Error(w, status, userError(err), "ACTION_FAILED")
 		return
 	}
 
@@ -312,7 +320,7 @@ func (h *Handler) GetActionPreview(w http.ResponseWriter, r *http.Request) {
 		if strings.Contains(strings.ToLower(err.Error()), "not found") {
 			status = http.StatusNotFound
 		}
-		utils.Error(w, status, "Failed to generate action preview: "+err.Error(), "PREVIEW_FAILED")
+		utils.Error(w, status, userError(err), "PREVIEW_FAILED")
 		return
 	}
 
@@ -336,7 +344,7 @@ func (h *Handler) GetDecisionHistory(w http.ResponseWriter, r *http.Request) {
 
 	history, err := h.svc.GetDecisionHistory(r.Context(), userCtx.OrgID, id)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to fetch decision history: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, userError(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -360,7 +368,7 @@ func (h *Handler) GetExecutionStatus(w http.ResponseWriter, r *http.Request) {
 
 	execStatus, err := h.svc.GetExecutionStatus(r.Context(), userCtx.OrgID, id)
 	if err != nil {
-		utils.Error(w, http.StatusNotFound, "Failed to fetch execution status: "+err.Error(), "NOT_FOUND")
+		utils.Error(w, http.StatusNotFound, userError(err), "NOT_FOUND")
 		return
 	}
 
@@ -386,7 +394,7 @@ func (h *Handler) RetryExecution(w http.ResponseWriter, r *http.Request) {
 
 	updated, err := h.svc.RetryExecution(r.Context(), userCtx.OrgID, id, actorName, userCtx.UserID)
 	if err != nil {
-		utils.Error(w, http.StatusBadRequest, "Failed to retry execution: "+err.Error(), "RETRY_FAILED")
+		utils.Error(w, http.StatusBadRequest, userError(err), "RETRY_FAILED")
 		return
 	}
 
@@ -410,7 +418,7 @@ func (h *Handler) GetRelatedRecommendation(w http.ResponseWriter, r *http.Reques
 
 	rec, err := h.svc.GetRelatedRecommendation(r.Context(), userCtx.OrgID, id)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to fetch related recommendation: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, userError(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -434,7 +442,7 @@ func (h *Handler) GetRelatedSourceRecord(w http.ResponseWriter, r *http.Request)
 
 	srcRecord, err := h.svc.GetRelatedSourceRecord(r.Context(), userCtx.OrgID, id)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to fetch related source record: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, userError(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -458,7 +466,7 @@ func (h *Handler) GetAuditHistory(w http.ResponseWriter, r *http.Request) {
 
 	audits, err := h.svc.GetAuditHistory(r.Context(), userCtx.OrgID, id)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to fetch audit history: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, userError(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -481,7 +489,7 @@ func (h *Handler) GetApprovalRequirements(w http.ResponseWriter, r *http.Request
 
 	reqs, err := h.svc.GetApprovalRequirements(r.Context(), userCtx.OrgID, actionName)
 	if err != nil {
-		utils.Error(w, http.StatusBadRequest, err.Error(), "REQUIREMENTS_FAILED")
+		utils.Error(w, http.StatusBadRequest, userError(err), "REQUIREMENTS_FAILED")
 		return
 	}
 
@@ -500,7 +508,7 @@ func (h *Handler) ProposeAIApproval(w http.ResponseWriter, r *http.Request) {
 		ProposeAIApprovalInput
 	}
 	if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
-		utils.Error(w, http.StatusBadRequest, "Invalid JSON payload: "+err.Error(), "INVALID_JSON")
+		utils.Error(w, http.StatusBadRequest, "The request could not be read.", "INVALID_JSON")
 		return
 	}
 
@@ -511,11 +519,47 @@ func (h *Handler) ProposeAIApproval(w http.ResponseWriter, r *http.Request) {
 
 	approval, err := h.svc.ProposeAIApproval(r.Context(), input.OrgID, &input.ProposeAIApprovalInput)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to propose AI approval: "+err.Error(), "PROPOSE_FAILED")
+		utils.Error(w, http.StatusInternalServerError, userError(err), "PROPOSE_FAILED")
 		return
 	}
 
 	utils.Success(w, http.StatusOK, "AI approval proposed successfully", approval)
 }
 
-
+// userError turns a service error into a message that is safe and useful to
+// show, logging the full error for anything unexpected.
+func userError(err error) string {
+	var invalid ErrInvalidInput
+	if errors.As(err, &invalid) {
+		return invalid.Msg
+	}
+	if errors.Is(err, ErrInvalidLink) {
+		return "One of the linked records was not found in your company."
+	}
+	msg := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(msg, "separation of duties"):
+		return "You can't approve your own request. Ask another approver."
+	case strings.Contains(msg, "forbidden"), strings.Contains(msg, "not an active member"):
+		return "Your role can't make this decision."
+	case strings.Contains(msg, "changed materially"):
+		return "The record changed after this request was made. Send it back for changes or create a new request."
+	case strings.Contains(msg, "expired"):
+		return "This request has expired."
+	case strings.Contains(msg, "already approved"), strings.Contains(msg, "already rejected"),
+		strings.Contains(msg, "cancelled"), strings.Contains(msg, "no longer pending"):
+		return "This request has already been decided."
+	case strings.Contains(msg, "reason is required"):
+		return "Add a reason."
+	case strings.Contains(msg, "only failed actions"):
+		return "Only actions that failed can be retried."
+	case strings.Contains(msg, "no executable action"):
+		return "There is no action to run for this request."
+	case strings.Contains(msg, "action_name is required"):
+		return "Choose which action this request is for."
+	case strings.Contains(msg, "not found"):
+		return "That request was not found."
+	}
+	log.Printf("approvals: %v", err)
+	return "Something went wrong. Please try again."
+}

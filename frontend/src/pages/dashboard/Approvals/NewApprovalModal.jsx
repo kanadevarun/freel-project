@@ -29,7 +29,7 @@ export default function NewApprovalModal({
   const [customerName, setCustomerName] = useState(initialCustomerName);
   const [requesterName, setRequesterName] = useState(defaultRequester);
   const [department, setDepartment] = useState('Operations');
-  const [assignedTo, setAssignedTo] = useState('Arjun Singh (Operations Manager)');
+  const [submitting, setSubmitting] = useState(false);
   const [dueDate, setDueDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 7);
@@ -40,13 +40,6 @@ export default function NewApprovalModal({
   const [error, setError] = useState('');
   const [duplicateWarning, setDuplicateWarning] = useState('');
 
-  const TEAM_APPROVERS = [
-    { name: 'Arjun Singh', role: 'Operations Manager', dept: 'Operations' },
-    { name: 'Neha Kapoor', role: 'Documentation Manager', dept: 'Documentation' },
-    { name: 'Rohit Mehta', role: 'Sales Director', dept: 'Sales' },
-    { name: 'Vikram Kumar', role: 'Finance Head', dept: 'Finance' },
-    { name: 'Pooja Shah', role: 'Operations Lead', dept: 'Operations' },
-  ];
 
   useEffect(() => {
     if (isOpen) {
@@ -82,39 +75,29 @@ export default function NewApprovalModal({
     if (val === 'DOCUMENTS') {
       setType('Document Approval');
       setDepartment('Documentation');
-      setAssignedTo('Neha Kapoor (Documentation Manager)');
     } else if (val === 'COMMERCIAL') {
       setType('Commercial Approval');
       setDepartment('Sales');
-      setAssignedTo('Rohit Mehta (Sales Director)');
     } else if (val === 'OPERATIONS') {
       setType('Operations Approval');
       setDepartment('Operations');
-      setAssignedTo('Arjun Singh (Operations Manager)');
     } else if (val === 'FINANCE') {
       setType('Finance Approval');
       setDepartment('Finance');
-      setAssignedTo('Vikram Kumar (Finance Head)');
     }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     if (!title.trim()) {
       setError('Please provide a title for the approval request.');
       return;
     }
     if (!relatedRef.trim()) {
-      setError('Please specify a related shipment, document, customer, or invoice reference.');
+      setError('Add what this is about: a shipment, document, customer or invoice reference.');
       return;
     }
-
-    const initials = requesterName
-      .split(' ')
-      .filter(Boolean)
-      .map((p) => p[0])
-      .join('')
-      .toUpperCase() || 'VK';
 
     const newApprovalInput = {
       title: title.trim(),
@@ -122,20 +105,27 @@ export default function NewApprovalModal({
       type,
       priority,
       relatedRef: relatedRef.trim(),
-      customerName: customerName.trim() || 'Associated Customer',
-      requesterName,
+      customerName: customerName.trim(),
       department,
-      assignedTo,
       dueDate,
       description: description.trim(),
       shipmentId: initialShipmentId,
       documentId: initialDocumentId,
       customerId: initialCustomerId,
-      avatar: initials,
     };
 
-    onSubmit(newApprovalInput);
-    onClose();
+    try {
+      setSubmitting(true);
+      setError('');
+      await onSubmit(newApprovalInput);
+      setTitle('');
+      setDescription('');
+      onClose();
+    } catch (err) {
+      setError(err?.message || 'Could not submit the request. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -224,14 +214,10 @@ export default function NewApprovalModal({
 
           <div className="form-row-2">
             <div className="form-group">
-              <label className="form-label">Assign Approver *</label>
-              <select className="form-select" value={assignedTo} onChange={(e) => setAssignedTo(e.target.value)}>
-                {TEAM_APPROVERS.map((app) => (
-                  <option key={app.name} value={`${app.name} (${app.role})`}>
-                    {app.name} — {app.role}
-                  </option>
-                ))}
-              </select>
+              <label className="form-label">Who decides</label>
+              <p className="form-hint" style={{ margin: '6px 0 0', fontSize: '0.78rem', color: '#64748B' }}>
+                Anyone in your team whose role can approve {category.toLowerCase()} requests. You can't approve your own commercial or finance request.
+              </p>
             </div>
 
             <div className="form-group">
@@ -279,8 +265,8 @@ export default function NewApprovalModal({
             <button type="button" className="btn-cancel" onClick={onClose}>
               Cancel
             </button>
-            <button type="submit" className="btn-submit">
-              <Plus size={16} /> Submit Approval Request
+            <button type="submit" className="btn-submit" disabled={submitting}>
+              <Plus size={16} /> {submitting ? 'Submitting…' : 'Submit Approval Request'}
             </button>
           </div>
         </form>

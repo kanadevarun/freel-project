@@ -1,3 +1,4 @@
+import { statusLabel } from './approvalModel';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -174,7 +175,7 @@ export default function ApprovalDetailsModal({
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
               <span className={getTypeBadgeClass(item.type)}>{item.type}</span>
-              <span className={getStatusBadgeClass(item.status)}>{item.status}</span>
+              <span className={getStatusBadgeClass(item.status)}>{statusLabel(item.isOverdue ? 'OVERDUE' : item.status)}</span>
               {item.priority && (
                 <span style={{ fontSize: '0.7rem', fontWeight: 800, padding: '2px 7px', borderRadius: 10, background: '#F1F5F9', color: '#475569' }}>
                   {item.priority} PRIORITY
@@ -243,9 +244,9 @@ export default function ApprovalDetailsModal({
                 <ExternalLink size={13} /> Related Context
               </span>
               <strong className="meta-val" style={{ color: '#2563EB', textDecoration: 'underline' }}>
-                {item.relatedRef || 'View Business Record'}
+                {item.relatedRef || 'Not linked to a record'}
               </strong>
-              <small className="meta-sub">{item.customerName || 'Direct Entity Link'}</small>
+              <small className="meta-sub">{item.customerName || 'No customer'}</small>
             </div>
 
             {/* Requester */}
@@ -254,7 +255,7 @@ export default function ApprovalDetailsModal({
                 <User size={13} /> Requester
               </span>
               <strong className="meta-val">{item.requesterName}</strong>
-              <small className="meta-sub">{item.department || 'Operations'} Department</small>
+              <small className="meta-sub">{item.department ? `${item.department} team` : 'Team not set'}</small>
             </div>
 
             {/* Due Date */}
@@ -276,7 +277,7 @@ export default function ApprovalDetailsModal({
                 <ShieldAlert size={16} /> Rejection Details
               </div>
               <p style={{ margin: 0, fontSize: '0.84rem', color: '#991B1B', fontWeight: 650 }}>
-                Reason: {item.rejectionReason || 'Declined by authorized approver'}
+                Reason: {item.rejectionReason || 'No reason given'}
               </p>
             </div>
           )}
@@ -288,7 +289,7 @@ export default function ApprovalDetailsModal({
                 <RotateCcw size={16} /> Returned for Changes
               </div>
               <p style={{ margin: 0, fontSize: '0.84rem', color: '#92400E', fontWeight: 650 }}>
-                Requested Revision: {item.returnedReason || 'Please review comments and update action payload'}
+                Requested change: {item.returnedReason || 'No reason given'}
               </p>
             </div>
           )}
@@ -356,7 +357,7 @@ export default function ApprovalDetailsModal({
                   Expected Business Impact
                 </strong>
                 <p style={{ margin: 0, color: '#1E293B', lineHeight: 1.45 }}>
-                  {preview?.expected_impact || item.impactSummary || item.description || 'Target record will be updated upon authorization.'}
+                  {preview?.expected_impact || item.impactSummary || item.description || 'No details given.'}
                 </p>
               </div>
               <div>
@@ -364,7 +365,7 @@ export default function ApprovalDetailsModal({
                   Evidence & Justification
                 </strong>
                 <p style={{ margin: 0, color: '#1E293B', lineHeight: 1.45 }}>
-                  {preview?.evidence || item.evidence || 'Grounding derived from operational logs and active business rules.'}
+                  {preview?.evidence || item.evidence || 'No supporting details given.'}
                 </p>
               </div>
             </div>
@@ -468,7 +469,7 @@ export default function ApprovalDetailsModal({
                   <div className="timeline-dot yellow" />
                   <div className="timeline-content">
                     <span className="timeline-title">Awaiting Authorized Decision</span>
-                    <span className="timeline-sub">Pending review in {item.category || 'OPERATIONS'} queue</span>
+                    <span className="timeline-sub">Waiting for a decision</span>
                     <span className="timeline-time">Due: {item.dueDate}</span>
                   </div>
                 </div>

@@ -182,7 +182,10 @@ async function request(path, opts = {}, isRetry = false) {
       if (mockResult.success === false || (mockResult.status && mockResult.status >= 400)) {
         throw {
           code: mockResult.code || mockResult.error_code || 'IMMUTABLE_RECORD',
-          message: mockResult.error || mockResult.message || 'Request failed',
+          message:
+            (typeof mockResult.error === 'string' ? mockResult.error : mockResult.error?.message) ||
+            mockResult.message ||
+            'Request failed',
           status: mockResult.status || 400,
           details: mockResult,
         };

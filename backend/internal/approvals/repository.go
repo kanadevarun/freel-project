@@ -319,11 +319,7 @@ func (r *repository) ExpireStaleApprovals(ctx context.Context, orgID int64) (int
 }
 
 func (r *repository) GetApprovalStats(ctx context.Context, orgID int64) (*ApprovalStats, error) {
-	stats := &ApprovalStats{
-		PendingTrend:  "↑ 3 from last 7 days",
-		ApprovedTrend: "↑ 8 from last 7 days",
-		RejectedTrend: "↓ 2 from last 7 days",
-	}
+	stats := &ApprovalStats{}
 
 	_ = r.db.GetContext(ctx, &stats.Pending, "SELECT COUNT(*) FROM approval_requests WHERE org_id = ? AND (status = 'Pending' OR status = 'PENDING' OR status = 'PENDING_APPROVAL' OR status = 'In Review')", orgID)
 	_ = r.db.GetContext(ctx, &stats.Approved, "SELECT COUNT(*) FROM approval_requests WHERE org_id = ? AND (status = 'Approved' OR status = 'APPROVED' OR status = 'Completed')", orgID)
@@ -331,7 +327,24 @@ func (r *repository) GetApprovalStats(ctx context.Context, orgID int64) (*Approv
 	_ = r.db.GetContext(ctx, &stats.Returned, "SELECT COUNT(*) FROM approval_requests WHERE org_id = ? AND (status = 'Returned for Changes' OR status = 'RETURNED_FOR_CHANGES' OR status = 'Returned')", orgID)
 	_ = r.db.GetContext(ctx, &stats.Overdue, "SELECT COUNT(*) FROM approval_requests WHERE org_id = ? AND (status = 'Overdue' OR status = 'OVERDUE' OR status = 'Expired' OR (due_date IS NOT NULL AND due_date < NOW() AND (status = 'Pending' OR status = 'PENDING_APPROVAL')))", orgID)
 
+	// Real activity in the last 7 days (empty when there was none).
+	var newPending, approved7, rejected7 int
+	_ = r.db.GetContext(ctx, &newPending, "SELECT COUNT(*) FROM approval_requests WHERE org_id = ? AND created_at >= NOW() - INTERVAL 7 DAY", orgID)
+	_ = r.db.GetContext(ctx, &approved7, "SELECT COUNT(*) FROM approval_requests WHERE org_id = ? AND approved_at >= NOW() - INTERVAL 7 DAY", orgID)
+	_ = r.db.GetContext(ctx, &rejected7, "SELECT COUNT(*) FROM approval_requests WHERE org_id = ? AND rejected_at >= NOW() - INTERVAL 7 DAY", orgID)
+	stats.PendingTrend = weekActivity(newPending, "new")
+	stats.ApprovedTrend = weekActivity(approved7, "approved")
+	stats.RejectedTrend = weekActivity(rejected7, "rejected")
+
 	return stats, nil
+}
+
+// weekActivity describes how many requests did something in the last 7 days.
+func weekActivity(n int, what string) string {
+	if n <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("%d %s in the last 7 days", n, what)
 }
 
 func (r *repository) RecordDecision(ctx context.Context, orgID int64, approvalID int64, actionName *string, decision string, actorID *int64, actorName string, reason *string, notes *string, correlationID *string) error {
