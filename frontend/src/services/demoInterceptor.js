@@ -45,6 +45,7 @@ import { bookingKpis, matchesBookingFilter } from '../pages/dashboard/Bookings/b
 import { listCustomers, customerKpis, healthStatusFromScore } from '../pages/dashboard/Customers/customerModel';
 import { contractOverview, effectiveContractStatus } from '../pages/dashboard/Contracts/contractModel';
 import { approvalStats, decide as decideApproval } from '../pages/dashboard/Approvals/approvalModel';
+import { applyInvoiceQuery, effectiveInvoiceStatus, invoiceKpis, withEffectiveStatus } from '../pages/dashboard/Finance/invoiceModel';
 
 function loadStore(key, fallback) {
   try {
@@ -2026,54 +2027,9 @@ export function handleMockRequest(path, opts = {}) {
   if (cleanPath.startsWith('/api/v1/invoices')) {
     // 1. KPI Stats
     if (cleanPath.includes('kpi-stats')) {
-      const totalAmount = invoicesStore.reduce((acc, inv) => acc + Number(inv.amount || inv.total_amount || 0), 0);
-      const outstandingAmount = invoicesStore.reduce((acc, inv) => {
-        const bal = Number(inv.balance !== undefined ? inv.balance : (inv.balance_due !== undefined ? inv.balance_due : 0));
-        return acc + bal;
-      }, 0);
-      const paidThisMonthAmount = invoicesStore.reduce((acc, inv) => {
-        return acc + Number(inv.paid_amount || inv.amountPaid || 0);
-      }, 0);
-      const overdueAmount = invoicesStore
-        .filter((inv) => String(inv.status).toLowerCase() === 'overdue')
-        .reduce((acc, inv) => acc + Number(inv.amount || inv.total_amount || 0), 0);
-
-      const stats = {
-        total_invoices: {
-          amount: `$${totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          display_amount: `$${totalAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          count: invoicesStore.length,
-          label: `${invoicesStore.length} Invoices`,
-          trend: '18.6%',
-        },
-        outstanding: {
-          amount: `$${outstandingAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          display_amount: `$${outstandingAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          count: invoicesStore.filter((inv) => (inv.balance || inv.balance_due || 0) > 0).length,
-          label: 'Outstanding',
-          trend: '12.4%',
-        },
-        paid_this_month: {
-          amount: `$${paidThisMonthAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          display_amount: `$${paidThisMonthAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          count: invoicesStore.filter((inv) => (inv.paid_amount || inv.amountPaid || 0) > 0).length,
-          label: 'Paid Invoices',
-          trend: '24.8%',
-        },
-        overdue: {
-          amount: `$${overdueAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          display_amount: `$${overdueAmount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-          count: invoicesStore.filter((inv) => String(inv.status).toLowerCase() === 'overdue').length,
-          label: 'Overdue',
-          trend: '8.2%',
-        },
-      };
-
-      return {
-        success: true,
-        data: stats,
-        ...stats,
-      };
+      const payments = invoicesStore.flatMap((inv) => (inv.payments || []).map((p) => ({ ...p, invoice_id: p.invoice_id ?? inv.id })));
+      const stats = invoiceKpis(invoicesStore, payments);
+      return { success: true, data: stats, ...stats };
     }
 
     if (cleanPath.includes('finance-summary')) {
@@ -2104,6 +2060,14 @@ export function handleMockRequest(path, opts = {}) {
       if (idx !== -1) {
         const inv = { ...invoicesStore[idx] };
         const paymentAmt = Number(body.amount || 0);
+        const balanceNow = Number(inv.balance_due ?? inv.balance ?? 0);
+        const refusePayment = (message) => ({ success: false, status: 400, error: { message } });
+        const current = effectiveInvoiceStatus(inv);
+        if (current === 'Draft' || current === 'Pending Approval') return refusePayment('Issue the invoice before recording payments');
+        if (current === 'Cancelled') return refusePayment('Cannot record payments on cancelled invoices');
+        if (current === 'Paid') return refusePayment('Invoice is already fully paid');
+        if (!(paymentAmt > 0)) return refusePayment('Payment amount must be greater than zero');
+        if (paymentAmt > balanceNow + 0.01) return refusePayment(`Payment amount (${paymentAmt.toFixed(2)}) exceeds remaining balance due (${balanceNow.toFixed(2)})`);
         const prevPaid = Number(inv.paid_amount || inv.amountPaid || 0);
         const newPaid = prevPaid + paymentAmt;
         const total = Number(inv.total_amount || inv.amount || 0);
@@ -2342,26 +2306,32 @@ export function handleMockRequest(path, opts = {}) {
       return { success: true, data: newInv, ...newInv };
     }
 
+    if (cleanPath === '/api/v1/invoices/payments') {
+      const all = invoicesStore.flatMap((inv) => (inv.payments || []).map((p) => ({ ...p, invoice_id: p.invoice_id ?? inv.id, invoice_number: inv.invoice_number })));
+      return { success: true, data: all };
+    }
+
     // 7. Get Single Invoice: GET /api/v1/invoices/:id
     const parts = cleanPath.split('/');
     if (parts.length > 4 && parts[4] && !parts[4].includes('kpi-stats') && !parts[4].includes('finance-summary')) {
       const id = parts[4];
       const found = invoicesStore.find((inv) => String(inv.id) === String(id) || inv.invoice_number === id || inv.invoiceNumber === id);
       if (found) {
-        return { success: true, data: found, ...found };
+        const shown = withEffectiveStatus(found);
+        return { success: true, data: shown, ...shown };
       }
+      return { success: false, status: 404, error: { message: 'That record was not found.' } };
     }
 
-    // 8. List Invoices: GET /api/v1/invoices
-    return {
-      success: true,
-      data: {
-        invoices: invoicesStore,
-        total: invoicesStore.length,
-      },
-      invoices: invoicesStore,
-      total: invoicesStore.length,
-    };
+    // 8. List Invoices: GET /api/v1/invoices (same status rule, search and paging as the backend)
+    const listParams = new URLSearchParams(path.split('?')[1] || '');
+    const listed = applyInvoiceQuery(invoicesStore, {
+      status: listParams.get('status') || '',
+      search: listParams.get('search') || '',
+      page: listParams.get('page') || 1,
+      pageSize: listParams.get('page_size') || 10,
+    });
+    return { success: true, data: listed, ...listed };
   }
 
   // ── Debit Notes Endpoints ───────────────────────────────────────────────────

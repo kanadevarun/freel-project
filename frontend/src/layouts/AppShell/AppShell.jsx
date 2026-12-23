@@ -5,6 +5,7 @@ import { Sparkles } from 'lucide-react';
 import Sidebar from './Sidebar';
 import TopBar from './TopBar';
 import AICopilotDrawer from '../../components/Copilot/AICopilotDrawer';
+import { refreshCompanyProfile } from '../../services/companyProfile';
 import './AppShell.css';
 
 export default function AppShell() {
@@ -33,6 +34,11 @@ export default function AppShell() {
   };
 
   // Scroll workspace to top on route navigation
+  // Load the company details printed on invoices and other PDFs.
+  useEffect(() => {
+    refreshCompanyProfile();
+  }, []);
+
   useEffect(() => {
     if (mainRef.current) {
       mainRef.current.scrollTo({ top: 0, behavior: 'instant' });

@@ -6,40 +6,40 @@
 
 export const INITIAL_KPI_STATS = {
   totalInvoices: {
-    amount: '$0.00',
-    displayAmount: '$0.00',
+    amount: '0.00',
+    displayAmount: '0.00',
     count: 0,
     label: '0 Invoices',
-    trend: '0.0%',
-    trendDirection: 'up',
-    trendPeriod: 'vs last 7 days'
+    trend: '',
+    trendDirection: '',
+    trendPeriod: ''
   },
   outstanding: {
-    amount: '$0.00',
-    displayAmount: '$0.00',
+    amount: '0.00',
+    displayAmount: '0.00',
     count: 0,
     label: '0 Invoices',
-    trend: '0.0%',
-    trendDirection: 'up',
-    trendPeriod: 'vs last 7 days'
+    trend: '',
+    trendDirection: '',
+    trendPeriod: ''
   },
   paidThisMonth: {
-    amount: '$0.00',
-    displayAmount: '$0.00',
+    amount: '0.00',
+    displayAmount: '0.00',
     count: 0,
     label: '0 Invoices',
-    trend: '0.0%',
-    trendDirection: 'up',
-    trendPeriod: 'vs last 7 days'
+    trend: '',
+    trendDirection: '',
+    trendPeriod: ''
   },
   overdue: {
-    amount: '$0.00',
-    displayAmount: '$0.00',
+    amount: '0.00',
+    displayAmount: '0.00',
     count: 0,
     label: '0 Invoices',
-    trend: '0.0%',
-    trendDirection: 'up',
-    trendPeriod: 'vs last 7 days'
+    trend: '',
+    trendDirection: '',
+    trendPeriod: ''
   }
 };
 

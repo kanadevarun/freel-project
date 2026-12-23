@@ -1,6 +1,9 @@
 package invoices
 
 import (
+	"strings"
+	"log"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -59,7 +62,7 @@ func (h *Handler) ListInvoices(w http.ResponseWriter, r *http.Request) {
 
 	list, total, err := h.svc.GetInvoices(r.Context(), userCtx.OrgID, params, userCtx.UserID)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to fetch invoices: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, safeMessage(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -83,7 +86,7 @@ func (h *Handler) GetKPIStats(w http.ResponseWriter, r *http.Request) {
 
 	stats, err := h.svc.GetKPIStats(r.Context(), userCtx.OrgID)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to fetch invoice KPI statistics: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, safeMessage(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -131,7 +134,7 @@ func (h *Handler) CreateInvoice(w http.ResponseWriter, r *http.Request) {
 	userName := h.svc.ResolveUserName(r.Context(), userCtx.UserID)
 	inv, err := h.svc.CreateInvoice(r.Context(), userCtx.OrgID, userCtx.UserID, userName, input)
 	if err != nil {
-		utils.Error(w, http.StatusBadRequest, err.Error(), "BAD_REQUEST")
+		utils.Error(w, http.StatusBadRequest, safeMessage(err), "BAD_REQUEST")
 		return
 	}
 
@@ -166,7 +169,7 @@ func (h *Handler) UpdateDraftInvoice(w http.ResponseWriter, r *http.Request) {
 			utils.Error(w, http.StatusNotFound, "Invoice not found", "NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusBadRequest, err.Error(), "BAD_REQUEST")
+		utils.Error(w, http.StatusBadRequest, safeMessage(err), "BAD_REQUEST")
 		return
 	}
 
@@ -195,7 +198,7 @@ func (h *Handler) IssueInvoice(w http.ResponseWriter, r *http.Request) {
 			utils.Error(w, http.StatusNotFound, "Invoice not found", "NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusBadRequest, err.Error(), "BAD_REQUEST")
+		utils.Error(w, http.StatusBadRequest, safeMessage(err), "BAD_REQUEST")
 		return
 	}
 
@@ -224,7 +227,7 @@ func (h *Handler) SubmitForApproval(w http.ResponseWriter, r *http.Request) {
 			utils.Error(w, http.StatusNotFound, "Invoice not found", "NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusBadRequest, err.Error(), "BAD_REQUEST")
+		utils.Error(w, http.StatusBadRequest, safeMessage(err), "BAD_REQUEST")
 		return
 	}
 
@@ -260,7 +263,7 @@ func (h *Handler) UpdateInvoiceStatus(w http.ResponseWriter, r *http.Request) {
 			utils.Error(w, http.StatusNotFound, "Invoice not found", "NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusBadRequest, err.Error(), "BAD_REQUEST")
+		utils.Error(w, http.StatusBadRequest, safeMessage(err), "BAD_REQUEST")
 		return
 	}
 
@@ -284,7 +287,7 @@ func (h *Handler) ToggleBookmark(w http.ResponseWriter, r *http.Request) {
 
 	isBookmarked, err := h.svc.ToggleBookmark(r.Context(), userCtx.OrgID, id)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to toggle bookmark: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, safeMessage(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -317,7 +320,7 @@ func (h *Handler) CancelInvoice(w http.ResponseWriter, r *http.Request) {
 			utils.Error(w, http.StatusNotFound, "Invoice not found", "NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusBadRequest, err.Error(), "BAD_REQUEST")
+		utils.Error(w, http.StatusBadRequest, safeMessage(err), "BAD_REQUEST")
 		return
 	}
 
@@ -352,7 +355,7 @@ func (h *Handler) RecordPayment(w http.ResponseWriter, r *http.Request) {
 			utils.Error(w, http.StatusNotFound, "Invoice not found", "NOT_FOUND")
 			return
 		}
-		utils.Error(w, http.StatusBadRequest, err.Error(), "BAD_REQUEST")
+		utils.Error(w, http.StatusBadRequest, safeMessage(err), "BAD_REQUEST")
 		return
 	}
 
@@ -393,7 +396,7 @@ func (h *Handler) ListAllPayments(w http.ResponseWriter, r *http.Request) {
 
 	payments, err := h.svc.GetAllPayments(r.Context(), userCtx.OrgID)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to retrieve payments: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, safeMessage(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -425,7 +428,7 @@ func (h *Handler) UploadDocument(w http.ResponseWriter, r *http.Request) {
 
 	doc, err := h.svc.AddDocument(r.Context(), userCtx.OrgID, id, req.DocumentName, req.FileSize, req.FileType, req.S3Key)
 	if err != nil {
-		utils.Error(w, http.StatusBadRequest, err.Error(), "BAD_REQUEST")
+		utils.Error(w, http.StatusBadRequest, safeMessage(err), "BAD_REQUEST")
 		return
 	}
 
@@ -452,7 +455,7 @@ func (h *Handler) CreateDebitNote(w http.ResponseWriter, r *http.Request) {
 
 	dn, err := h.svc.CreateDebitNote(r.Context(), userCtx.OrgID, userCtx.UserID, input)
 	if err != nil {
-		utils.Error(w, http.StatusBadRequest, err.Error(), "BAD_REQUEST")
+		utils.Error(w, http.StatusBadRequest, safeMessage(err), "BAD_REQUEST")
 		return
 	}
 
@@ -486,7 +489,7 @@ func (h *Handler) ListDebitNotes(w http.ResponseWriter, r *http.Request) {
 
 	list, total, err := h.svc.ListDebitNotes(r.Context(), userCtx.OrgID, params)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to fetch debit notes: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, safeMessage(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -508,7 +511,7 @@ func (h *Handler) GetDebitNoteKPIStats(w http.ResponseWriter, r *http.Request) {
 
 	stats, err := h.svc.GetDebitNoteKPIStats(r.Context(), userCtx.OrgID)
 	if err != nil {
-		utils.Error(w, http.StatusInternalServerError, "Failed to fetch debit note KPI statistics: "+err.Error(), "INTERNAL_ERROR")
+		utils.Error(w, http.StatusInternalServerError, safeMessage(err), "INTERNAL_ERROR")
 		return
 	}
 
@@ -532,7 +535,7 @@ func (h *Handler) GetDebitNote(w http.ResponseWriter, r *http.Request) {
 
 	dn, err := h.svc.GetDebitNote(r.Context(), userCtx.OrgID, id)
 	if err != nil {
-		utils.Error(w, http.StatusNotFound, err.Error(), "NOT_FOUND")
+		utils.Error(w, http.StatusNotFound, safeMessage(err), "NOT_FOUND")
 		return
 	}
 
@@ -555,7 +558,7 @@ func (h *Handler) IssueDebitNote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.svc.IssueDebitNote(r.Context(), userCtx.OrgID, id); err != nil {
-		utils.Error(w, http.StatusBadRequest, err.Error(), "BAD_REQUEST")
+		utils.Error(w, http.StatusBadRequest, safeMessage(err), "BAD_REQUEST")
 		return
 	}
 
@@ -578,10 +581,31 @@ func (h *Handler) VoidDebitNote(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err := h.svc.VoidDebitNote(r.Context(), userCtx.OrgID, id); err != nil {
-		utils.Error(w, http.StatusBadRequest, err.Error(), "BAD_REQUEST")
+		utils.Error(w, http.StatusBadRequest, safeMessage(err), "BAD_REQUEST")
 		return
 	}
 
 	utils.Success(w, http.StatusOK, "Debit note voided successfully", nil)
 }
 
+
+// safeMessage returns a business error as written ("payment amount must be
+// greater than zero") but hides database and other internal failures, which
+// are logged instead.
+func safeMessage(err error) string {
+	if errors.Is(err, sql.ErrNoRows) || errors.Is(err, ErrInvoiceNotFound) {
+		return "That record was not found."
+	}
+	msg := err.Error()
+	lower := strings.ToLower(msg)
+	for _, internal := range []string{"error 1", "error 2", "sql", "failed to", "duplicate entry", "connection", "deadlock", "dial ", "context deadline", "invalid memory"} {
+		if strings.Contains(lower, internal) {
+			log.Printf("invoices: %v", err)
+			return "Something went wrong. Please try again."
+		}
+	}
+	if msg == "" {
+		return "Something went wrong. Please try again."
+	}
+	return strings.ToUpper(msg[:1]) + msg[1:]
+}

@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import { clearCompanyProfile } from '../services/companyProfile';
 import { authStorage } from '../utils/authStorage';
 import { API_BASE_URL } from '../utils/apiUrl';
 import { DEMO_USER, DEMO_ORG } from '../services/demoMockData';
@@ -170,6 +171,7 @@ export function AuthProvider({ children }) {
     setOrg(null);
     setMemberRole(null);
     authStorage.clearAll();
+    clearCompanyProfile();
   }
 
   /**

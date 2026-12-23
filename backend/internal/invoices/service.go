@@ -52,7 +52,15 @@ func NewService(repo Repository) Service {
 }
 
 func (s *service) GetInvoices(ctx context.Context, orgID int64, params ListInvoiceParams, currentUserID int64) ([]*Invoice, int, error) {
-	return s.repo.GetInvoices(ctx, orgID, params, currentUserID)
+	list, total, err := s.repo.GetInvoices(ctx, orgID, params, currentUserID)
+	if list == nil {
+		list = []*Invoice{}
+	}
+	now := time.Now()
+	for _, inv := range list {
+		applyEffective(inv, now)
+	}
+	return list, total, err
 }
 
 func (s *service) GetInvoiceByID(ctx context.Context, orgID int64, id int64) (*Invoice, error) {
@@ -60,6 +68,7 @@ func (s *service) GetInvoiceByID(ctx context.Context, orgID int64, id int64) (*I
 	if err != nil {
 		return nil, ErrInvoiceNotFound
 	}
+	applyEffective(inv, time.Now())
 	return inv, nil
 }
 
@@ -189,6 +198,7 @@ func (s *service) CreateInvoice(ctx context.Context, orgID int64, currentUserID 
 		Result:       domain.ResultSuccess,
 	})
 
+	applyEffective(created, time.Now())
 	return created, nil
 }
 
@@ -316,6 +326,7 @@ func (s *service) UpdateDraftInvoice(ctx context.Context, orgID int64, id int64,
 	}
 
 	_ = s.repo.AddHistory(ctx, orgID, id, "Draft Updated", "Draft invoice details and line items were updated", userName)
+	applyEffective(updated, time.Now())
 	return updated, nil
 }
 
@@ -351,7 +362,7 @@ func (s *service) IssueInvoice(ctx context.Context, orgID int64, id int64, userN
 		Result:       domain.ResultSuccess,
 	})
 
-	return s.repo.GetInvoiceByID(ctx, orgID, id)
+	return s.GetInvoiceByID(ctx, orgID, id)
 }
 
 func (s *service) SubmitForApproval(ctx context.Context, orgID int64, id int64, userName string) (*Invoice, error) {
@@ -370,7 +381,7 @@ func (s *service) SubmitForApproval(ctx context.Context, orgID int64, id int64, 
 
 	_ = s.repo.CreateApprovalRequestForInvoice(ctx, inv, userName)
 	_ = s.repo.AddHistory(ctx, orgID, id, "Submitted for Approval", "Invoice submitted for manager approval", userName)
-	return s.repo.GetInvoiceByID(ctx, orgID, id)
+	return s.GetInvoiceByID(ctx, orgID, id)
 }
 
 func (s *service) UpdateInvoiceStatus(ctx context.Context, orgID int64, id int64, status string, userName string) error {
@@ -379,7 +390,11 @@ func (s *service) UpdateInvoiceStatus(ctx context.Context, orgID int64, id int64
 		return ErrInvoiceNotFound
 	}
 
-	if err := ValidateStatusTransition(inv.Status, status); err != nil {
+	if !manualStatuses[status] {
+		return errors.New("paid, partly paid and overdue follow from recorded payments and the due date; record a payment instead")
+	}
+	current := EffectiveStatus(inv, time.Now())
+	if err := ValidateStatusTransition(current, status); err != nil {
 		return err
 	}
 
@@ -387,7 +402,7 @@ func (s *service) UpdateInvoiceStatus(ctx context.Context, orgID int64, id int64
 		return err
 	}
 
-	_ = s.repo.AddHistory(ctx, orgID, id, fmt.Sprintf("Status updated to %s", status), fmt.Sprintf("Invoice status changed from %s to %s", inv.Status, status), userName)
+	_ = s.repo.AddHistory(ctx, orgID, id, fmt.Sprintf("Status updated to %s", status), fmt.Sprintf("Invoice status changed from %s to %s", current, status), userName)
 	return nil
 }
 
@@ -401,7 +416,7 @@ func (s *service) CancelInvoice(ctx context.Context, orgID int64, id int64, reas
 		return ErrInvoiceNotFound
 	}
 
-	if err := ValidateStatusTransition(inv.Status, "Cancelled"); err != nil {
+	if err := ValidateStatusTransition(EffectiveStatus(inv, time.Now()), "Cancelled"); err != nil {
 		return err
 	}
 
@@ -437,13 +452,12 @@ func (s *service) RecordPayment(ctx context.Context, orgID int64, invoiceID int6
 		return nil, ErrInvoiceNotFound
 	}
 
-	if inv.Status == "Draft" {
-		return nil, fmt.Errorf("cannot record payments on draft invoices (issue invoice first)")
-	}
-	if inv.Status == "Cancelled" {
+	switch EffectiveStatus(inv, time.Now()) {
+	case "Draft", "Pending Approval":
+		return nil, fmt.Errorf("issue the invoice before recording payments")
+	case "Cancelled":
 		return nil, fmt.Errorf("cannot record payments on cancelled invoices")
-	}
-	if inv.BalanceDue <= 0 || inv.Status == "Paid" {
+	case "Paid":
 		return nil, fmt.Errorf("invoice is already fully paid")
 	}
 	if input.Amount <= 0 {
@@ -530,6 +544,7 @@ func (s *service) RecordPayment(ctx context.Context, orgID int64, invoiceID int6
 		Result: domain.ResultSuccess,
 	})
 
+	applyEffective(res, time.Now())
 	return res, nil
 }
 

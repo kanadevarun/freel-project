@@ -77,7 +77,7 @@ func (r *repository) GetInvoices(ctx context.Context, orgID int64, params ListIn
 	}
 
 	if params.Status != "" && params.Status != "All" {
-		whereClauses = append(whereClauses, "status = ?")
+		whereClauses = append(whereClauses, effectiveStatusSQL+" = ?")
 		args = append(args, params.Status)
 	}
 
@@ -143,82 +143,75 @@ func (r *repository) GetKPIStats(ctx context.Context, orgID int64) (*InvoiceKPIS
 		TotalSum         float64 `db:"total_sum"`
 		OutstandingCount int     `db:"outstanding_count"`
 		OutstandingSum   float64 `db:"outstanding_sum"`
-		PaidCount        int     `db:"paid_count"`
-		PaidSum          float64 `db:"paid_sum"`
 		OverdueCount     int     `db:"overdue_count"`
 		OverdueSum       float64 `db:"overdue_sum"`
 	}
 
+	// Cards use the same status rule as the list (effectiveStatusSQL), so a
+	// card and its filter always agree. Cancelled invoices are left out.
 	query := `
-		SELECT 
-			COUNT(*) AS total_count,
-			COALESCE(SUM(total_amount), 0) AS total_sum,
-			COALESCE(SUM(CASE WHEN balance_due > 0 AND status != 'Cancelled' THEN 1 ELSE 0 END), 0) AS outstanding_count,
-			COALESCE(SUM(CASE WHEN balance_due > 0 AND status != 'Cancelled' THEN balance_due ELSE 0 END), 0) AS outstanding_sum,
-			COALESCE(SUM(CASE WHEN status = 'Paid' THEN 1 ELSE 0 END), 0) AS paid_count,
-			COALESCE(SUM(CASE WHEN status = 'Paid' THEN total_amount ELSE 0 END), 0) AS paid_sum,
-			COALESCE(SUM(CASE WHEN status = 'Overdue' OR (due_date < CURRENT_DATE() AND balance_due > 0 AND status != 'Cancelled') THEN 1 ELSE 0 END), 0) AS overdue_count,
-			COALESCE(SUM(CASE WHEN status = 'Overdue' OR (due_date < CURRENT_DATE() AND balance_due > 0 AND status != 'Cancelled') THEN balance_due ELSE 0 END), 0) AS overdue_sum
+		SELECT
+			COALESCE(SUM(CASE WHEN status != 'Cancelled' THEN 1 ELSE 0 END), 0) AS total_count,
+			COALESCE(SUM(CASE WHEN status != 'Cancelled' THEN total_amount ELSE 0 END), 0) AS total_sum,
+			COALESCE(SUM(CASE WHEN ` + effectiveStatusSQL + ` IN ('Issued', 'Partially Paid', 'Overdue') THEN 1 ELSE 0 END), 0) AS outstanding_count,
+			COALESCE(SUM(CASE WHEN ` + effectiveStatusSQL + ` IN ('Issued', 'Partially Paid', 'Overdue') THEN balance_due ELSE 0 END), 0) AS outstanding_sum,
+			COALESCE(SUM(CASE WHEN ` + effectiveStatusSQL + ` = 'Overdue' THEN 1 ELSE 0 END), 0) AS overdue_count,
+			COALESCE(SUM(CASE WHEN ` + effectiveStatusSQL + ` = 'Overdue' THEN balance_due ELSE 0 END), 0) AS overdue_sum
 		FROM customer_invoices
 		WHERE org_id = ?
 	`
-
 	var agg Aggregate
 	if err := r.db.GetContext(ctx, &agg, query, orgID); err != nil {
 		return nil, err
 	}
 
-	formatMillions := func(val float64) string {
-		if val >= 1000000 {
-			return fmt.Sprintf("$%.2fM", val/1000000.0)
-		}
-		if val >= 1000 {
-			return fmt.Sprintf("$%.2fK", val/1000.0)
-		}
-		return fmt.Sprintf("$%.2f", val)
+	// "Paid this month" is money actually received this calendar month.
+	var paid struct {
+		Count int     `db:"cnt"`
+		Sum   float64 `db:"total"`
+	}
+	_ = r.db.GetContext(ctx, &paid, `
+		SELECT COUNT(DISTINCT p.invoice_id) AS cnt, COALESCE(SUM(p.amount), 0) AS total
+		FROM customer_invoice_payments p
+		JOIN customer_invoices i ON i.id = p.invoice_id AND i.org_id = p.org_id
+		WHERE p.org_id = ? AND i.status != 'Cancelled'
+		  AND p.payment_date >= DATE_FORMAT(CURDATE(), '%Y-%m-01')`, orgID)
+
+	// Show amounts in the invoices' currency; with several currencies the
+	// totals are only a rough sum, so say so instead of guessing a symbol.
+	var currencies []string
+	_ = r.db.SelectContext(ctx, &currencies, "SELECT DISTINCT currency FROM customer_invoices WHERE org_id = ? AND status != 'Cancelled' AND currency <> ''", orgID)
+	prefix := "USD "
+	if len(currencies) == 1 {
+		prefix = strings.ToUpper(currencies[0]) + " "
+	} else if len(currencies) > 1 {
+		prefix = "Mixed currencies "
 	}
 
-	formatVal := func(val float64) string {
-		return fmt.Sprintf("$%.2f", val)
+	formatShort := func(val float64) string {
+		switch {
+		case val >= 1000000:
+			return fmt.Sprintf("%s%.2fM", prefix, val/1000000.0)
+		case val >= 1000:
+			return fmt.Sprintf("%s%.2fK", prefix, val/1000.0)
+		default:
+			return fmt.Sprintf("%s%.2f", prefix, val)
+		}
+	}
+	card := func(sum float64, count int) KPICardMetric {
+		return KPICardMetric{
+			Amount:        fmt.Sprintf("%s%.2f", prefix, sum),
+			DisplayAmount: formatShort(sum),
+			Count:         count,
+			Label:         fmt.Sprintf("%d %s", count, plural(count, "invoice")),
+		}
 	}
 
 	return &InvoiceKPIStats{
-		TotalInvoices: KPICardMetric{
-			Amount:         formatVal(agg.TotalSum),
-			DisplayAmount:  formatMillions(agg.TotalSum),
-			Count:          agg.TotalCount,
-			Label:          fmt.Sprintf("%d Invoices", agg.TotalCount),
-			Trend:          "18.6%",
-			TrendDirection: "up",
-			TrendPeriod:    "vs last 7 days",
-		},
-		Outstanding: KPICardMetric{
-			Amount:         formatVal(agg.OutstandingSum),
-			DisplayAmount:  formatMillions(agg.OutstandingSum),
-			Count:          agg.OutstandingCount,
-			Label:          fmt.Sprintf("%d Invoices", agg.OutstandingCount),
-			Trend:          "12.4%",
-			TrendDirection: "up",
-			TrendPeriod:    "vs last 7 days",
-		},
-		PaidThisMonth: KPICardMetric{
-			Amount:         formatVal(agg.PaidSum),
-			DisplayAmount:  formatMillions(agg.PaidSum),
-			Count:          agg.PaidCount,
-			Label:          fmt.Sprintf("%d Invoices", agg.PaidCount),
-			Trend:          "24.8%",
-			TrendDirection: "up",
-			TrendPeriod:    "vs last 7 days",
-		},
-		Overdue: KPICardMetric{
-			Amount:         formatVal(agg.OverdueSum),
-			DisplayAmount:  formatMillions(agg.OverdueSum),
-			Count:          agg.OverdueCount,
-			Label:          fmt.Sprintf("%d Invoices", agg.OverdueCount),
-			Trend:          "8.2%",
-			TrendDirection: "up",
-			TrendPeriod:    "vs last 7 days",
-		},
+		TotalInvoices: card(agg.TotalSum, agg.TotalCount),
+		Outstanding:   card(agg.OutstandingSum, agg.OutstandingCount),
+		PaidThisMonth: card(paid.Sum, paid.Count),
+		Overdue:       card(agg.OverdueSum, agg.OverdueCount),
 	}, nil
 }
 

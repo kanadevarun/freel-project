@@ -158,39 +158,39 @@ export default function InvoicesPage() {
         setKpiStats({
           totalInvoices: {
             amount: res.total_invoices?.amount || '$0.00',
-            displayAmount: res.total_invoices?.display_amount || '$0.00',
+            displayAmount: res.total_invoices?.display_amount || '0.00',
             count: res.total_invoices?.count || 0,
             label: res.total_invoices?.label || '0 Invoices',
-            trend: res.total_invoices?.trend || '18.6%',
-            trendDirection: 'up',
-            trendPeriod: 'vs last 7 days'
+            trend: res.total_invoices?.trend || '',
+            trendDirection: res.total_invoices?.trend_direction || '',
+            trendPeriod: res.total_invoices?.trend_period || ''
           },
           outstanding: {
             amount: res.outstanding?.amount || '$0.00',
-            displayAmount: res.outstanding?.display_amount || '$0.00',
+            displayAmount: res.outstanding?.display_amount || '0.00',
             count: res.outstanding?.count || 0,
             label: res.outstanding?.label || '0 Invoices',
-            trend: res.outstanding?.trend || '12.4%',
-            trendDirection: 'up',
-            trendPeriod: 'vs last 7 days'
+            trend: res.outstanding?.trend || '',
+            trendDirection: res.outstanding?.trend_direction || '',
+            trendPeriod: res.outstanding?.trend_period || ''
           },
           paidThisMonth: {
             amount: res.paid_this_month?.amount || '$0.00',
-            displayAmount: res.paid_this_month?.display_amount || '$0.00',
+            displayAmount: res.paid_this_month?.display_amount || '0.00',
             count: res.paid_this_month?.count || 0,
             label: res.paid_this_month?.label || '0 Invoices',
-            trend: res.paid_this_month?.trend || '24.8%',
-            trendDirection: 'up',
-            trendPeriod: 'vs last 7 days'
+            trend: res.paid_this_month?.trend || '',
+            trendDirection: res.paid_this_month?.trend_direction || '',
+            trendPeriod: res.paid_this_month?.trend_period || ''
           },
           overdue: {
             amount: res.overdue?.amount || '$0.00',
-            displayAmount: res.overdue?.display_amount || '$0.00',
+            displayAmount: res.overdue?.display_amount || '0.00',
             count: res.overdue?.count || 0,
             label: res.overdue?.label || '0 Invoices',
-            trend: res.overdue?.trend || '8.2%',
-            trendDirection: 'up',
-            trendPeriod: 'vs last 7 days'
+            trend: res.overdue?.trend || '',
+            trendDirection: res.overdue?.trend_direction || '',
+            trendPeriod: res.overdue?.trend_period || ''
           }
         });
       }
@@ -221,14 +221,14 @@ export default function InvoicesPage() {
       const formatted = invList.map((inv) => ({
         id: inv.id,
         invoiceNumber: inv.invoice_number || `INV-${inv.id}`,
-        creator: inv.creator_name ? (inv.creator_name.startsWith('By ') ? inv.creator_name : `By ${inv.creator_name}`) : 'By Billing Desk',
+        creator: inv.creator_name ? (inv.creator_name.startsWith('By ') ? inv.creator_name : `By ${inv.creator_name}`) : '',
         customer: inv.customer_name || '—',
         customerCountry: inv.customer_country || '—',
-        shipmentId: inv.shipment_number || (inv.shipment_id ? `SH-2026-${inv.shipment_id}` : '—'),
+        shipmentId: inv.shipment_number || (inv.shipment_id ? `Shipment #${inv.shipment_id}` : '—'),
         route: inv.route || (inv.origin && inv.destination ? `${inv.origin} ➔ ${inv.destination}` : '—'),
         invoiceDate: inv.invoice_date ? new Date(inv.invoice_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—',
         dueDate: inv.due_date ? new Date(inv.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—',
-        daysLeft: inv.days_left || (inv.due_date ? `${Math.max(0, Math.ceil((new Date(inv.due_date) - new Date()) / (1000 * 60 * 60 * 24)))} days left` : '—'),
+        daysLeft: inv.days_left || '—',
         amount: Number(inv.total_amount || 0),
         currency: inv.currency || 'USD',
         status: inv.status || 'Draft',
@@ -272,14 +272,14 @@ export default function InvoicesPage() {
         const fullDetail = {
           id: res.id,
           invoiceNumber: res.invoice_number,
-          creator: res.creator_name ? (res.creator_name.startsWith('By ') ? res.creator_name : `By ${res.creator_name}`) : 'By Billing Desk',
+          creator: res.creator_name ? (res.creator_name.startsWith('By ') ? res.creator_name : `By ${res.creator_name}`) : '',
           customer: res.customer_name,
           customerCountry: res.customer_country || '—',
-          shipmentId: res.shipment_number || (res.shipment_id ? `SH-2026-${res.shipment_id}` : '—'),
+          shipmentId: res.shipment_number || (res.shipment_id ? `Shipment #${res.shipment_id}` : '—'),
           route: res.route || (res.origin && res.destination ? `${res.origin} ➔ ${res.destination}` : '—'),
           invoiceDate: res.invoice_date ? new Date(res.invoice_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—',
           dueDate: res.due_date ? new Date(res.due_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '—',
-          daysLeft: res.days_left || (res.due_date ? `${Math.max(0, Math.ceil((new Date(res.due_date) - new Date()) / (1000 * 60 * 60 * 24)))} days left` : '—'),
+          daysLeft: res.days_left || '—',
           amount: Number(res.total_amount || 0),
           currency: res.currency || 'USD',
           status: res.status || 'Draft',

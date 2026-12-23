@@ -12,6 +12,7 @@
  */
 
 import { DEMO_ORG } from '../../../../services/demoMockData';
+import { isDemoSession } from '../../../../services/demoInterceptor';
 
 /**
  * Escapes characters for PDF string literals in Type 1 fonts (ASCII/WinAnsiEncoding).
@@ -103,14 +104,14 @@ export function fitTextToWidth(str, maxWidth, fontSize, isBold = false) {
 export function getFreightForwarderProfile(q = {}) {
   const profile = {
     name: 'YOUR FREIGHT FORWARDING COMPANY',
-    nameLine1: 'YOUR FREIGHT FORWARDING',
-    nameLine2: 'COMPANY',
-    address: '123 Business Park, Pune, Maharashtra, India',
-    phone: '+91 20 0000 0000',
-    email: 'quotes@example.com',
-    website: 'www.example.com',
+    nameLine1: 'COMPANY NAME',
+    nameLine2: 'NOT SET',
+    address: 'Company address not set (Settings > Company Profile)',
+    phone: '',
+    email: '',
+    website: '',
     logo: null,
-    prepared_by: 'Sample Account Manager',
+    prepared_by: '',
   };
 
   try {
@@ -168,7 +169,7 @@ export function getFreightForwarderProfile(q = {}) {
     }
 
     // 5. Default fallback to DEMO_ORG if still generic
-    if (profile.name === 'YOUR FREIGHT FORWARDING COMPANY' && DEMO_ORG?.name) {
+    if (profile.name === 'YOUR FREIGHT FORWARDING COMPANY' && isDemoSession() && DEMO_ORG?.name) {
       // Keep professional corporate presentation
       if (DEMO_ORG.address) {
         profile.address = [DEMO_ORG.address, DEMO_ORG.city, DEMO_ORG.state, DEMO_ORG.country].filter(Boolean).join(', ');

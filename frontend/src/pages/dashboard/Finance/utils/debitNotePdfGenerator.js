@@ -15,6 +15,7 @@
  */
 
 import { DEMO_ORG } from '../../../../services/demoMockData';
+import { isDemoSession } from '../../../../services/demoInterceptor';
 
 /**
  * Escapes characters for PDF string literals in Type 1 fonts (WinAnsiEncoding).
@@ -98,15 +99,15 @@ export function fitTextToWidth(str, maxWidth, fontSize, isBold = false) {
  */
 export function getForwarderProfile(dn = {}) {
   const profile = {
-    name: 'LOGISTICSHQ GLOBAL FREIGHT',
-    tagline: 'FREIGHT FORWARDING & LOGISTICS OPERATIONS',
-    address: 'Level 14, Platina Tower, BKC, Mumbai, India',
-    email: 'billing@logisticshq.in',
-    phone: '+91 22 6890 4000',
-    tax_id: '27AAACV1234F1Z8',
-    bank_name: 'HDFC Bank Ltd. / JPMorgan Chase',
-    account_name: 'LogisticsHQ Global Freight Solutions',
-    account_details: 'Account # 50200012345678 • IFSC: HDFC0000060 • Swift: HDFCINBB',
+    name: 'COMPANY NAME NOT SET',
+    tagline: '',
+    address: 'Company address not set (Settings > Company Profile)',
+    email: '',
+    phone: '',
+    tax_id: 'Not set',
+    bank_name: '',
+    account_name: '',
+    account_details: 'Ask us for payment details',
   };
 
   try {
@@ -129,7 +130,7 @@ export function getForwarderProfile(dn = {}) {
       }
     }
 
-    if (profile.name === 'LOGISTICSHQ GLOBAL FREIGHT' && DEMO_ORG?.name) {
+    if (profile.name === 'COMPANY NAME NOT SET' && isDemoSession() && DEMO_ORG?.name) {
       profile.name = (DEMO_ORG.legal_name || DEMO_ORG.name).toUpperCase();
       if (DEMO_ORG.address) {
         profile.address = [DEMO_ORG.address, DEMO_ORG.city, DEMO_ORG.state, DEMO_ORG.country].filter(Boolean).join(', ');

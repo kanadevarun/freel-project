@@ -14,6 +14,7 @@
  */
 
 import { DEMO_ORG } from '../../../../services/demoMockData';
+import { isDemoSession } from '../../../../services/demoInterceptor';
 
 /**
  * Escapes characters for PDF string literals in Type 1 fonts (WinAnsiEncoding).
@@ -97,15 +98,15 @@ export function fitTextToWidth(str, maxWidth, fontSize, isBold = false) {
  */
 export function getForwarderProfile(inv = {}) {
   const profile = {
-    name: 'LOGISTICSHQ GLOBAL FREIGHT',
-    tagline: 'FREIGHT FORWARDING & LOGISTICS OPERATIONS',
-    address: 'Level 14, Platina Tower, BKC, Mumbai, India',
-    email: 'billing@logisticshq.in',
-    phone: '+91 22 6890 4000',
-    tax_id: '27AAACV1234F1Z8',
-    bank_name: 'HDFC Bank Ltd. / JPMorgan Chase',
-    account_name: 'LogisticsHQ Global Freight Solutions',
-    account_details: 'Account # 50200012345678 • IFSC: HDFC0000060 • Swift: HDFCINBB',
+    name: 'COMPANY NAME NOT SET',
+    tagline: '',
+    address: 'Company address not set (Settings > Company Profile)',
+    email: '',
+    phone: '',
+    tax_id: 'Not set',
+    bank_name: '',
+    account_name: '',
+    account_details: 'Ask us for payment details',
     signatory_title: 'Authorized Signatory',
   };
 
@@ -131,7 +132,7 @@ export function getForwarderProfile(inv = {}) {
       }
     }
 
-    if (profile.name === 'LOGISTICSHQ GLOBAL FREIGHT' && DEMO_ORG?.name) {
+    if (profile.name === 'COMPANY NAME NOT SET' && isDemoSession() && DEMO_ORG?.name) {
       profile.name = (DEMO_ORG.legal_name || DEMO_ORG.name).toUpperCase();
       if (DEMO_ORG.address) {
         profile.address = [DEMO_ORG.address, DEMO_ORG.city, DEMO_ORG.state, DEMO_ORG.country].filter(Boolean).join(', ');
@@ -174,19 +175,19 @@ export function buildInvoicePdf(inv = {}) {
   const ff = getForwarderProfile(inv);
 
   // Customer resolution
-  const customerName = inv.customer || inv.customer_name || 'ABC Exports Pvt. Ltd.';
-  const customerAddress = inv.customerAddress || inv.customer_address || (inv.customerCountry ? `Commercial District, ${inv.customerCountry}` : 'Pune, Maharashtra, India');
-  const customerTaxId = inv.customerTaxId || inv.customer_tax_id || (inv.customer_id ? `TAX-CUST-${inv.customer_id}` : '[Customer Tax ID]');
+  const customerName = inv.customer || inv.customer_name || 'Customer not set';
+  const customerAddress = inv.customerAddress || inv.customer_address || (inv.customerCountry && inv.customerCountry !== '—' ? inv.customerCountry : 'Address not set');
+  const customerTaxId = inv.customerTaxId || inv.customer_tax_id || 'Not set';
 
-  const invoiceDate = formatDate(inv.invoiceDate || inv.invoice_date || inv.created_at, '24 Oct 2026');
-  const dueDate = formatDate(inv.dueDate || inv.due_date, '24 Nov 2026');
-  const paymentTerms = inv.paymentTerms || inv.payment_terms || 'Net 30';
+  const invoiceDate = formatDate(inv.invoiceDate || inv.invoice_date || inv.created_at, '—');
+  const dueDate = formatDate(inv.dueDate || inv.due_date, '—');
+  const paymentTerms = inv.paymentTerms || inv.payment_terms || '—';
 
   // Shipment references
-  const shipmentRef = inv.shipmentNumber || inv.shipment_number || inv.shipmentId || (inv.shipment_id ? `SH-2026-${inv.shipment_id}` : 'SH-2026-001');
-  const bookingRef = inv.bookingNumber || inv.booking_number || (inv.booking_id ? `BKG-2026-${inv.booking_id}` : 'BKG-2026-001');
-  const routeText = inv.route || (inv.origin && inv.destination ? `${inv.origin} -> ${inv.destination}` : 'Mumbai (INNSA) -> Hamburg (DEHAM)');
-  const serviceModeText = inv.serviceMode || inv.service_mode || 'Ocean Freight \x7f FCL';
+  const shipmentRef = inv.shipmentNumber || inv.shipment_number || inv.shipmentId || (inv.shipment_id ? `Shipment #${inv.shipment_id}` : '—');
+  const bookingRef = inv.bookingNumber || inv.booking_number || (inv.booking_id ? `Booking #${inv.booking_id}` : '—');
+  const routeText = inv.route || (inv.origin && inv.destination ? `${inv.origin} -> ${inv.destination}` : '—');
+  const serviceModeText = inv.serviceMode || inv.service_mode || '—';
 
   // Line items extraction & normalization
   const rawItems = Array.isArray(inv.lineItems) && inv.lineItems.length > 0
@@ -216,11 +217,11 @@ export function buildInvoicePdf(inv = {}) {
       };
     });
   } else {
-    // Default standard realistic freight itemization matching design reference
+    // No itemised charges were saved: show one line for the invoice total
+    // rather than inventing a breakdown.
+    const whole = Number(inv.subtotal || inv.total_amount || inv.amount || inv.total || 0);
     lineItems = [
-      { description: 'Ocean freight', qty: '1', rate: '1,250.00', tax: '—', amount: '1,250.00', rawAmount: 1250 },
-      { description: 'Origin handling', qty: '1', rate: '180.00', tax: '—', amount: '180.00', rawAmount: 180 },
-      { description: 'Documentation fee', qty: '1', rate: '45.00', tax: '—', amount: '45.00', rawAmount: 45 },
+      { description: 'Charges as invoiced (no itemised breakdown saved)', qty: '1', rate: formatMoney(whole), tax: '—', amount: formatMoney(whole), rawAmount: whole },
     ];
   }
 
