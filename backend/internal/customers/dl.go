@@ -163,7 +163,7 @@ func (d *dataLayer) List(ctx context.Context, orgID int64, params ListFilterPara
 			c.currency, c.payment_terms, c.credit_limit, COALESCE(c.credit_status, '') AS credit_status, c.health_score, c.account_owner_id, c.website, c.country, c.city,
 			c.contact_name, c.contact_email, c.contact_phone, c.notes, COALESCE(c.status, 'ACTIVE') AS status, c.company_id, c.created_at, c.updated_at, c.archived_at,
 			CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, '')) AS account_owner_name,
-			(SELECT COUNT(*) FROM contracts con JOIN contract_parties cp ON con.party_id = cp.id WHERE con.org_id = c.org_id AND cp.customer_id = c.id AND con.status = 'ACTIVE') AS active_contracts,
+			(SELECT COUNT(*) FROM contracts con LEFT JOIN contract_parties cp ON con.party_id = cp.id WHERE con.org_id = c.org_id AND con.archived_at IS NULL AND (cp.customer_id = c.id OR (con.contract_type = 'CUSTOMER_SLA' AND con.party_id = c.id)) AND con.status = 'ACTIVE' AND (con.expiry_date IS NULL OR con.expiry_date >= CURDATE())) AS active_contracts,
 			COALESCE((SELECT SUM(total_amount) FROM shipment_customer_invoices sci JOIN shipments sh ON sci.shipment_id = sh.id JOIN rfqs r ON sh.rfq_id = r.id WHERE sci.org_id = c.org_id AND r.customer_id = c.id AND sci.status IN ('APPROVED', 'PAID') AND sci.created_at >= MAKEDATE(YEAR(CURDATE()), 1)), 0.00) AS ytd_revenue,
 			c.updated_at AS last_activity
 		FROM customers c
@@ -224,10 +224,11 @@ func (d *dataLayer) GetKPIs(ctx context.Context, orgID int64) (CustomerKPIs, err
 	// With Active Contracts count
 	var withContracts int
 	contractQuery := `
-		SELECT COUNT(DISTINCT cp.customer_id) 
+		SELECT COUNT(DISTINCT COALESCE(cp.customer_id, c.party_id))
 		FROM contracts c
-		JOIN contract_parties cp ON c.party_id = cp.id
-		WHERE c.org_id = ? AND c.status = 'ACTIVE' AND cp.customer_id IS NOT NULL
+		LEFT JOIN contract_parties cp ON c.party_id = cp.id
+		WHERE c.org_id = ? AND c.archived_at IS NULL AND c.status = 'ACTIVE' AND (c.expiry_date IS NULL OR c.expiry_date >= CURDATE())
+		  AND (cp.customer_id IS NOT NULL OR c.contract_type = 'CUSTOMER_SLA')
 	`
 	_ = d.db.GetContext(ctx, &withContracts, contractQuery, orgID)
 	kpis.WithActiveContracts = withContracts
@@ -258,7 +259,7 @@ func (d *dataLayer) GetByID(ctx context.Context, orgID int64, customerID int64) 
 			c.currency, c.payment_terms, c.credit_limit, c.health_score, c.account_owner_id, c.website, c.country, c.city,
 			c.contact_name, c.contact_email, c.contact_phone, c.notes, COALESCE(c.status, 'ACTIVE') AS status, c.company_id, c.created_at, c.updated_at, c.archived_at,
 			CONCAT(COALESCE(u.first_name, ''), ' ', COALESCE(u.last_name, '')) AS account_owner_name,
-			(SELECT COUNT(*) FROM contracts con JOIN contract_parties cp ON con.party_id = cp.id WHERE con.org_id = c.org_id AND cp.customer_id = c.id AND con.status = 'ACTIVE') AS active_contracts,
+			(SELECT COUNT(*) FROM contracts con LEFT JOIN contract_parties cp ON con.party_id = cp.id WHERE con.org_id = c.org_id AND con.archived_at IS NULL AND (cp.customer_id = c.id OR (con.contract_type = 'CUSTOMER_SLA' AND con.party_id = c.id)) AND con.status = 'ACTIVE' AND (con.expiry_date IS NULL OR con.expiry_date >= CURDATE())) AS active_contracts,
 			COALESCE((SELECT SUM(total_amount) FROM shipment_customer_invoices sci JOIN shipments sh ON sci.shipment_id = sh.id JOIN rfqs r ON sh.rfq_id = r.id WHERE sci.org_id = c.org_id AND r.customer_id = c.id AND sci.status IN ('APPROVED', 'PAID')), 0.00) AS ytd_revenue,
 			c.updated_at AS last_activity
 		FROM customers c
@@ -633,8 +634,8 @@ func (d *dataLayer) GetCustomer360KPIs(ctx context.Context, orgID int64, custome
 		FROM contracts c
 		LEFT JOIN contract_parties cp ON c.party_id = cp.id
 		LEFT JOIN contract_links cl ON c.id = cl.contract_id AND cl.linked_entity_type = 'CUSTOMER'
-		WHERE c.org_id = ? AND (cp.customer_id = ? OR cl.linked_entity_id = ?)
-	`, orgID, customerID, customerID).Scan(&kpis.LinkedContracts)
+		WHERE c.org_id = ? AND c.archived_at IS NULL AND (cp.customer_id = ? OR cl.linked_entity_id = ? OR (c.contract_type = 'CUSTOMER_SLA' AND c.party_id = ?))
+	`, orgID, customerID, customerID, customerID).Scan(&kpis.LinkedContracts)
 
 	return kpis, nil
 }
@@ -761,12 +762,13 @@ func (d *dataLayer) GetCustomerContracts(ctx context.Context, orgID int64, custo
 		FROM contracts c
 		LEFT JOIN contract_parties cp ON c.party_id = cp.id
 		LEFT JOIN contract_links cl ON c.id = cl.contract_id AND cl.linked_entity_type = 'CUSTOMER'
-		WHERE c.org_id = ? AND (cp.customer_id = ? OR cl.linked_entity_id = ?)
+		WHERE c.org_id = ? AND c.archived_at IS NULL AND (cp.customer_id = ? OR cl.linked_entity_id = ? OR (c.contract_type = 'CUSTOMER_SLA' AND c.party_id = ?))
+		GROUP BY c.id
 		ORDER BY c.created_at DESC
 		LIMIT ?
 	`
 	var list []CustomerContract
-	err := d.db.SelectContext(ctx, &list, query, orgID, customerID, customerID, limit)
+	err := d.db.SelectContext(ctx, &list, query, orgID, customerID, customerID, customerID, limit)
 	if err != nil && err != sql.ErrNoRows {
 		return nil, err
 	}
@@ -1002,12 +1004,11 @@ func (d *dataLayer) GetCommercialMetrics(ctx context.Context, orgID int64, custo
 
 	// Active Contracts Count & Value
 	_ = d.db.QueryRowContext(ctx, `
-		SELECT 
-			COALESCE(COUNT(c.id) * 25000.0, 0.0)
+		SELECT COALESCE(SUM(COALESCE(c.contract_value, 0)), 0.0)
 		FROM contracts c
-		JOIN contract_parties cp ON c.party_id = cp.id
-		WHERE c.org_id = ? AND cp.customer_id = ? AND c.status = 'ACTIVE'
-	`, orgID, customerID).Scan(&metrics.ActiveContractValue)
+		LEFT JOIN contract_parties cp ON c.party_id = cp.id
+		WHERE c.org_id = ? AND c.archived_at IS NULL AND (cp.customer_id = ? OR (c.contract_type = 'CUSTOMER_SLA' AND c.party_id = ?)) AND c.status = 'ACTIVE' AND (c.expiry_date IS NULL OR c.expiry_date >= CURDATE())
+	`, orgID, customerID, customerID).Scan(&metrics.ActiveContractValue)
 
 	return metrics, nil
 }

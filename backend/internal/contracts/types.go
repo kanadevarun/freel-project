@@ -263,8 +263,9 @@ type ListContractsRequest struct {
 	Limit        int
 	Search       string
 	Status       string
-	PartyID      int64
-	ContractType string
+	PartyID       int64
+	ContractType  string
+	TransportMode string
 }
 
 type ListContractsResponse struct {

@@ -165,13 +165,36 @@ func (d *dataLayer) GetContractByID(ctx context.Context, orgID, contractID int64
 	return &c, nil
 }
 
+// effectiveStatusSQL is the status a contract really has today: one still saved
+// as ACTIVE after its expiry date counts as EXPIRED.
+const effectiveStatusSQL = "(CASE WHEN status = 'ACTIVE' AND expiry_date IS NOT NULL AND expiry_date < CURDATE() THEN 'EXPIRED' ELSE status END)"
+
+// contractStatusCondition filters by effective status. Archived contracts only
+// appear when asked for; every other filter leaves them out.
+func contractStatusCondition(status string) (string, []interface{}) {
+	st := strings.ToUpper(strings.TrimSpace(status))
+	switch st {
+	case "", "ALL":
+		return "archived_at IS NULL", nil
+	case "ARCHIVED":
+		return "(archived_at IS NOT NULL OR status = 'ARCHIVED')", nil
+	case "ACTIVE", "EXPIRED":
+		return "archived_at IS NULL AND " + effectiveStatusSQL + " = ?", []interface{}{st}
+	default:
+		return "archived_at IS NULL AND status = ?", []interface{}{st}
+	}
+}
+
 func (d *dataLayer) ListContracts(ctx context.Context, orgID int64, req *ListContractsRequest) ([]*Contract, int, error) {
 	where := []string{"org_id = ?"}
 	args := []interface{}{orgID}
 
-	if req.Status != "" {
-		where = append(where, "status = ?")
-		args = append(args, req.Status)
+	statusCond, statusArgs := contractStatusCondition(req.Status)
+	where = append(where, statusCond)
+	args = append(args, statusArgs...)
+	if req.TransportMode != "" && !strings.EqualFold(req.TransportMode, "ALL") {
+		where = append(where, "transport_mode = ?")
+		args = append(args, strings.ToUpper(req.TransportMode))
 	}
 	if req.ContractType != "" {
 		where = append(where, "contract_type = ?")
@@ -189,7 +212,7 @@ func (d *dataLayer) ListContracts(ctx context.Context, orgID int64, req *ListCon
 
 	whereClause := strings.Join(where, " AND ")
 	
-	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM contracts WHERE %s AND archived_at IS NULL", whereClause)
+	countQuery := fmt.Sprintf("SELECT COUNT(*) FROM contracts WHERE %s", whereClause)
 	var total int
 	if err := d.db.GetContext(ctx, &total, countQuery, args...); err != nil {
 		return nil, 0, fmt.Errorf("contracts.ListContracts.Count: %w", err)
@@ -203,12 +226,12 @@ func (d *dataLayer) ListContracts(ctx context.Context, orgID int64, req *ListCon
 	query := fmt.Sprintf(`
 		SELECT 
 			id, org_id, contract_reference, contract_name, contract_type,
-			party_id, party_name, transport_mode, status, currency,
+			party_id, party_name, transport_mode, `+effectiveStatusSQL+` AS status, currency,
 			contract_value, DATE_FORMAT(effective_date, '%%Y-%%m-%%d') as effective_date, 
 			DATE_FORMAT(expiry_date, '%%Y-%%m-%%d') as expiry_date, owner, description, notes, 
 			created_by, updated_by, created_at, updated_at, archived_at
 		FROM contracts
-		WHERE %s AND archived_at IS NULL
+		WHERE %s
 		ORDER BY created_at DESC
 		LIMIT ? OFFSET ?
 	`, whereClause)
@@ -296,11 +319,11 @@ func (d *dataLayer) GetContractOverview(ctx context.Context, orgID int64) (*Cont
 	query := `
 		SELECT 
 			COUNT(id) AS total_contracts,
-			COALESCE(SUM(CASE WHEN status = 'ACTIVE' THEN 1 ELSE 0 END), 0) AS active_contracts,
-			COALESCE(SUM(CASE WHEN status = 'EXPIRED' THEN 1 ELSE 0 END), 0) AS expired_contracts,
+			COALESCE(SUM(CASE WHEN `+effectiveStatusSQL+` = 'ACTIVE' THEN 1 ELSE 0 END), 0) AS active_contracts,
+			COALESCE(SUM(CASE WHEN `+effectiveStatusSQL+` = 'EXPIRED' THEN 1 ELSE 0 END), 0) AS expired_contracts,
 			COALESCE(SUM(CASE WHEN status = 'DRAFT' THEN 1 ELSE 0 END), 0) AS draft_contracts,
-			COALESCE(SUM(CASE WHEN status = 'ACTIVE' AND expiry_date IS NOT NULL AND DATEDIFF(expiry_date, CURDATE()) <= 30 THEN 1 ELSE 0 END), 0) AS expiring_soon,
-			COALESCE(SUM(CASE WHEN status = 'ACTIVE' THEN COALESCE(contract_value, 0) ELSE 0 END), 0) AS total_value
+			COALESCE(SUM(CASE WHEN `+effectiveStatusSQL+` = 'ACTIVE' AND expiry_date IS NOT NULL AND DATEDIFF(expiry_date, CURDATE()) BETWEEN 0 AND 30 THEN 1 ELSE 0 END), 0) AS expiring_soon,
+			COALESCE(SUM(CASE WHEN `+effectiveStatusSQL+` = 'ACTIVE' THEN COALESCE(contract_value, 0) ELSE 0 END), 0) AS total_value
 		FROM contracts
 		WHERE org_id = ? AND archived_at IS NULL
 	`

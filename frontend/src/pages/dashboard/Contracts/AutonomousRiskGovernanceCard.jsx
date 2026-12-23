@@ -646,7 +646,7 @@ export default function AutonomousRiskGovernanceCard({ entityType = 'CONTRACT', 
                 <div style={{ background: '#FFFFFF', padding: '12px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
                   <div style={{ fontSize: '11px', color: '#64748B' }}>Regulatory Standard</div>
                   <div style={{ fontSize: '14px', fontWeight: 600, color: '#0F172A', marginTop: '2px' }}>
-                    {workflow.compliance_risk?.regulatory_standard || 'CBP_19CFR_149'}
+                    {workflow.compliance_risk?.regulatory_standard || '—'}
                   </div>
                 </div>
 
@@ -687,14 +687,14 @@ export default function AutonomousRiskGovernanceCard({ entityType = 'CONTRACT', 
                   Cascading Cross-Domain Risk Propagation Chain
                 </h4>
                 <span style={{ fontSize: '12px', color: '#64748B' }}>
-                  Combined Severity: <strong style={{ color: '#DC2626' }}>{workflow.cross_domain_risk?.combined_risk_severity || 'HIGH'}</strong>
+                  Combined Severity: <strong style={{ color: '#DC2626' }}>{workflow.cross_domain_risk?.combined_risk_severity || '—'}</strong>
                 </span>
               </div>
 
               <div style={{ background: '#EFF6FF', border: '1px solid #BFDBFE', borderRadius: '6px', padding: '12px', marginBottom: '16px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 600, color: '#1E40AF', textTransform: 'uppercase', marginBottom: '4px' }}>Propagation Chain</div>
                 <div style={{ fontSize: '13px', fontWeight: 600, color: '#1E40AF' }}>
-                  {workflow.cross_domain_risk?.propagation_chain || 'Missing ISF Docs -> Customs Hold -> Transit Delay -> 48h SLA Breach -> Liquidated Damages ($1,200) -> Churn Risk'}
+                  {workflow.cross_domain_risk?.propagation_chain || '—'}
                 </div>
               </div>
 

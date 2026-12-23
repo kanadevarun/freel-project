@@ -66,21 +66,7 @@ export default function ContractDrawer({ contract, onClose, onEdit, onUpdate }) 
         ? docsRes 
         : (Array.isArray(docsRes?.data) ? docsRes.data : (docsRes?.data?.documents || []));
       
-      // Default to initial document if list is empty
-      if (docsArray.length === 0) {
-        setDocuments([
-          {
-            id: `doc-${contract.id}-master`,
-            document_name: `${contract.contract_reference || 'Contract'}_Signed_Master_Agreement.pdf`,
-            document_type: 'MASTER_AGREEMENT',
-            file_size_bytes: 284500,
-            created_at: contract.created_at || new Date().toISOString(),
-            status: 'CONFIRMED',
-          }
-        ]);
-      } else {
-        setDocuments(docsArray);
-      }
+      setDocuments(docsArray);
 
       // Normalize events safely
       let rawEvents = [];
@@ -94,28 +80,25 @@ export default function ContractDrawer({ contract, onClose, onEdit, onUpdate }) 
         rawEvents = eventsRes.events;
       }
 
-      // If empty, supply clean baseline lifecycle genesis event
+      // No recorded events yet: show the dates the contract itself carries.
       if (rawEvents.length === 0) {
         rawEvents = [
           {
             id: 'ev-1',
             event_type: 'CREATED',
             description: `Agreement registered with reference ${contract.contract_reference || contract.id}`,
-            performed_by: contract.owner || 'Commercial Lead',
-            created_at: contract.created_at || '2026-01-01T00:00:00Z',
+            created_at: contract.created_at,
           },
           ...(contract.status === 'ACTIVE' ? [{
             id: 'ev-2',
             event_type: 'ACTIVATED',
-            description: 'Commercial terms validated and marked effective',
-            performed_by: contract.owner || 'System',
-            created_at: contract.effective_date || contract.created_at || '2026-01-01T00:00:00Z',
+            description: 'Contract in effect',
+            created_at: contract.effective_date || contract.created_at,
           }] : []),
           ...(contract.archived_at || contract.status === 'ARCHIVED' ? [{
             id: 'ev-3',
             event_type: 'ARCHIVED',
-            description: 'Contract archived and deactivated from operational matching',
-            performed_by: contract.owner || 'System',
+            description: 'Contract archived',
             created_at: contract.archived_at || new Date().toISOString(),
           }] : [])
         ];

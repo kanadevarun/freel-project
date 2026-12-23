@@ -12,6 +12,9 @@ import ContractForm from './ContractForm';
 import ConfirmModal from '../Settings/ConfirmModal';
 import './ContractsPage.css';
 
+// Tab keys -> the contract_type values saved by the contract form.
+const CATEGORY_TYPES = { CUSTOMER: 'CUSTOMER_SLA', CARRIER: 'CARRIER_AGREEMENT', VENDOR: 'VENDOR_CONTRACT' };
+
 export default function ContractsPage() {
   const [overview, setOverview] = useState({
     total_contracts: 0,
@@ -48,7 +51,7 @@ export default function ContractsPage() {
         contractsService.getOverview().catch(() => null),
         contractsService.listContracts({ 
           search: searchQuery,
-          contract_type: activeCategory !== 'ALL' ? activeCategory : undefined,
+          contract_type: CATEGORY_TYPES[activeCategory],
           status: statusFilter !== 'ALL' ? statusFilter : undefined,
           transport_mode: modeFilter !== 'ALL' ? modeFilter : undefined,
           include_archived: statusFilter === 'ARCHIVED',

@@ -356,7 +356,7 @@ export default function ContractComplianceIntelligenceSection({ contractId }) {
   const ownerName = identity.owner_name || identity.owner || 'Unassigned';
   const confidenceDisplay = aiSummary.confidence_score 
     ? `${Math.round(aiSummary.confidence_score * 100)}% Confidence` 
-    : (aiSummary.confidence || 'HIGH Confidence');
+    : (aiSummary.confidence || '');
 
   const riskItems = risks.risk_alerts || risks.risk_factors || [];
   const recommendedActions = aiSummary.recommended_actions || aiSummary.suggested_review_areas || [];
@@ -442,21 +442,21 @@ export default function ContractComplianceIntelligenceSection({ contractId }) {
 
         <div className="cnt-intel-ai-body">
           <p className="cnt-intel-exec-summary">
-            {aiSummary.contract_executive_summary || aiSummary.executive_summary || 'Deterministic contract intelligence analysis synthesized from active database records.'}
+            {aiSummary.contract_executive_summary || aiSummary.executive_summary || 'Not enough data yet.'}
           </p>
 
           <div className="cnt-intel-ai-sections">
             <div className="cnt-intel-ai-block">
               <div className="cnt-intel-ai-block-title">Coverage & Scope Assessment</div>
               <p className="cnt-intel-ai-block-text">
-                {aiSummary.coverage_evaluation || aiSummary.coverage_assessment || 'Coverage evaluated based on contracted trade lanes and transport modes.'}
+                {aiSummary.coverage_evaluation || aiSummary.coverage_assessment || 'Not enough data yet.'}
               </p>
             </div>
 
             <div className="cnt-intel-ai-block">
               <div className="cnt-intel-ai-block-title">Compliance & Regulatory Evaluation</div>
               <p className="cnt-intel-ai-block-text">
-                {aiSummary.compliance_risk_assessment || aiSummary.compliance_assessment || 'Compliance posture reviewed against current documentation and regulatory requirements.'}
+                {aiSummary.compliance_risk_assessment || aiSummary.compliance_assessment || 'Not enough data yet.'}
               </p>
             </div>
           </div>
@@ -539,7 +539,7 @@ export default function ContractComplianceIntelligenceSection({ contractId }) {
           </div>
           <div className="cnt-intel-metric-row">
             <span className="cnt-intel-metric-label">Coverage Status</span>
-            <span className="cnt-intel-metric-val font-semibold">{coverage.coverage_status || 'ACTIVE_COVERAGE'}</span>
+            <span className="cnt-intel-metric-val font-semibold">{coverage.coverage_status || '—'}</span>
           </div>
           <div className="cnt-intel-metric-row">
             <span className="cnt-intel-metric-label">Agreement File</span>
@@ -563,7 +563,7 @@ export default function ContractComplianceIntelligenceSection({ contractId }) {
           </div>
           <div className="cnt-intel-metric-row">
             <span className="cnt-intel-metric-label">Payment Terms</span>
-            <span className="cnt-intel-metric-val font-semibold">{commercial.payment_terms || 'Standard Terms'}</span>
+            <span className="cnt-intel-metric-val font-semibold">{commercial.payment_terms || '—'}</span>
           </div>
           <div className="cnt-intel-metric-row">
             <span className="cnt-intel-metric-label">Free Time (Demurrage)</span>
@@ -575,7 +575,7 @@ export default function ContractComplianceIntelligenceSection({ contractId }) {
           </div>
           <div className="cnt-intel-metric-row">
             <span className="cnt-intel-metric-label">Volume Commitment</span>
-            <span className="cnt-intel-metric-val">{commercial.minimum_commitment_details || 'Open volume'}</span>
+            <span className="cnt-intel-metric-val">{commercial.minimum_commitment_details || '—'}</span>
           </div>
         </div>
 

@@ -514,8 +514,9 @@ func decodeListContractsRequest(_ context.Context, r *http.Request) (interface{}
 		Limit:        limit,
 		Search:       q.Get("search"),
 		Status:       q.Get("status"),
-		PartyID:      partyID,
-		ContractType: q.Get("contract_type"),
+		PartyID:       partyID,
+		ContractType:  q.Get("contract_type"),
+		TransportMode: q.Get("transport_mode"),
 	}, nil
 }
 

@@ -140,7 +140,7 @@ describe('Contracts Module End-to-End Workflow', () => {
 
     await waitFor(() => {
       expect(contractsService.listContracts).toHaveBeenCalledWith(
-        expect.objectContaining({ contract_type: 'CUSTOMER' })
+        expect.objectContaining({ contract_type: 'CUSTOMER_SLA' })
       );
     });
   });

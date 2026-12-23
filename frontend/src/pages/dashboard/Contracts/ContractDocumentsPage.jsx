@@ -261,7 +261,7 @@ export default function ContractDocumentsPage() {
                             </td>
                             <td>
                               <span className="carrier-badge">
-                                {doc.carrier_scac || 'Detecting...'}
+                                {doc.carrier_scac || '—'}
                               </span>
                             </td>
                             <td>
@@ -408,8 +408,8 @@ export default function ContractDocumentsPage() {
                         <tr key={item.id} className="review-row">
                           <td>
                             <div className="carrier-meta">
-                              <strong>{rateData.carrier_name || 'Maersk'}</strong>
-                              <span>{rateData.carrier_scac || 'MAEU'}</span>
+                              <strong>{rateData.carrier_name || '—'}</strong>
+                              <span>{rateData.carrier_scac || ''}</span>
                             </div>
                           </td>
                           <td><code>{rateData.origin_port}</code></td>

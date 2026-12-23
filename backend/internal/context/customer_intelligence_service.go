@@ -334,10 +334,10 @@ func (s *defaultService) GetCustomer360Intelligence(ctx context.Context, orgID i
 		FROM contracts c
 		LEFT JOIN contract_parties cp ON c.party_id = cp.id
 		LEFT JOIN contract_links cl ON c.id = cl.contract_id AND cl.linked_entity_type = 'CUSTOMER'
-		WHERE c.org_id = ? AND (cp.customer_id = ? OR cl.linked_entity_id = ?)
+		WHERE c.org_id = ? AND c.archived_at IS NULL AND (cp.customer_id = ? OR cl.linked_entity_id = ? OR (c.contract_type = 'CUSTOMER_SLA' AND c.party_id = ?))
 		ORDER BY c.created_at DESC
 		LIMIT 20
-	`, orgID, customerID, customerID)
+	`, orgID, customerID, customerID, customerID)
 
 	totalContracts := len(contracts)
 	activeContracts := 0

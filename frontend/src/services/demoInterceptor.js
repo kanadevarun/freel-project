@@ -43,6 +43,7 @@ import { buildLogisticsDocumentPdfBlob } from '../pages/dashboard/Documents/util
 import { applyRfqQuery } from '../pages/dashboard/RFQ/utils/rfqListModel';
 import { bookingKpis, matchesBookingFilter } from '../pages/dashboard/Bookings/bookingGroups';
 import { listCustomers, customerKpis, healthStatusFromScore } from '../pages/dashboard/Customers/customerModel';
+import { contractOverview, effectiveContractStatus } from '../pages/dashboard/Contracts/contractModel';
 
 function loadStore(key, fallback) {
   try {
@@ -2743,26 +2744,9 @@ export function handleMockRequest(path, opts = {}) {
   // ── Contracts Endpoints ─────────────────────────────────────────────────────
   if (cleanPath.startsWith('/api/v1/contracts')) {
     const searchParams = new URLSearchParams(path.split('?')[1] || '');
-    const nonArchivedContracts = contractsStore.filter((c) => !c.archived_at && c.status !== 'ARCHIVED');
 
     if (cleanPath === '/api/v1/contracts/overview' || cleanPath.startsWith('/api/v1/contracts/overview')) {
-      const activeCount = nonArchivedContracts.filter((c) => c.status === 'ACTIVE').length;
-      const expiredCount = nonArchivedContracts.filter((c) => c.status === 'EXPIRED').length;
-      const draftCount = nonArchivedContracts.filter((c) => c.status === 'DRAFT').length;
-      const expiringCount = nonArchivedContracts.filter((c) => {
-        if (!c.expiry_date || c.status !== 'ACTIVE') return false;
-        const diff = Math.ceil((new Date(c.expiry_date).getTime() - Date.now()) / 86400000);
-        return diff <= 30 && diff >= 0;
-      }).length;
-      const totalVal = nonArchivedContracts.reduce((acc, c) => acc + (c.total_value || c.contract_value || 0), 0);
-      const overviewObj = {
-        total_contracts: nonArchivedContracts.length,
-        active_contracts: activeCount,
-        expiring_soon: expiringCount,
-        expired_contracts: expiredCount,
-        draft_contracts: draftCount,
-        total_value: totalVal,
-      };
+      const overviewObj = contractOverview(contractsStore);
       return {
         success: true,
         data: overviewObj,
@@ -2936,13 +2920,14 @@ export function handleMockRequest(path, opts = {}) {
     if (categoryParam && categoryParam !== 'ALL') {
       filtered = filtered.filter((c) => {
         const type = (c.contract_type || '').toUpperCase();
-        if (categoryParam === 'CUSTOMER') {
+        if (type === categoryParam.toUpperCase()) return true;
+        if (categoryParam === 'CUSTOMER' || categoryParam === 'CUSTOMER_SLA') {
           return type.includes('CUSTOMER') || type.includes('SLA') || type.includes('CLIENT');
         }
-        if (categoryParam === 'CARRIER') {
+        if (categoryParam === 'CARRIER' || categoryParam === 'CARRIER_AGREEMENT') {
           return type.includes('CARRIER') || type.includes('MSA') || type.includes('LINE');
         }
-        if (categoryParam === 'VENDOR') {
+        if (categoryParam === 'VENDOR' || categoryParam === 'VENDOR_CONTRACT') {
           return type.includes('VENDOR') || type.includes('DRAYAGE') || type.includes('PARTNER');
         }
         return type.includes(categoryParam);
@@ -2951,8 +2936,9 @@ export function handleMockRequest(path, opts = {}) {
 
     const statusFilter = searchParams.get('status');
     if (statusFilter && statusFilter !== 'ALL') {
-      filtered = filtered.filter((c) => (c.status || '').toUpperCase() === statusFilter.toUpperCase());
+      filtered = filtered.filter((c) => effectiveContractStatus(c) === statusFilter.toUpperCase());
     }
+    filtered = filtered.map((c) => ({ ...c, status: effectiveContractStatus(c) === 'ARCHIVED' ? c.status : effectiveContractStatus(c) }));
 
     const modeFilter = searchParams.get('transport_mode');
     if (modeFilter && modeFilter !== 'ALL') {
