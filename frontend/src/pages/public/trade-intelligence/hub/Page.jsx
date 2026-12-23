@@ -11,7 +11,7 @@ function sectionStat(section) {
   const total = section.items.length;
   const live = section.items.filter(isLive).length;
   if (live === 0) return 'Soon';
-  if (live === total) return `${total}`;
+  if (live === total) return `All ${total} live`;
   return `${live} of ${total} live`;
 }
 

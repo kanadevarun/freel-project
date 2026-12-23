@@ -448,3 +448,34 @@
   white-space: nowrap;
   border: 0;
 }
+
+/* Scale up to match the guide pages */
+.cs-page { padding: 128px 24px 96px; }
+.cs-inner { max-width: 980px; }
+.cs-breadcrumb, .cs-page .kn-breadcrumb { font-size: 0.98rem; }
+.cs-icon-emoji { font-size: 3rem; }
+.cs-badge { padding: 8px 18px; font-size: 0.82rem; }
+.cs-title { font-size: clamp(2.6rem, 5.6vw, 4rem); font-weight: 900; letter-spacing: -0.03em; color: #0f172a; }
+.cs-subtitle { max-width: 660px; font-size: 1.25rem; line-height: 1.6; }
+.cs-notify { max-width: 580px; }
+.cs-notify-form { padding: 8px 8px 8px 24px; }
+.cs-notify-input { font-size: 1.08rem; min-height: 44px; }
+.cs-notify-btn { padding: 14px 28px; font-size: 1.02rem; }
+.cs-notify-hint { font-size: 0.92rem; }
+.cs-notify-success, .cs-notify-error { font-size: 1.02rem; }
+.cs-features-label { font-size: 0.85rem; }
+.cs-feature-card { padding: 22px 22px; }
+.cs-fc-emoji { font-size: 1.9rem; }
+.cs-fc-label { font-size: 1.05rem; }
+.cs-fc-desc { font-size: 0.92rem; }
+.cs-stats { max-width: 760px; }
+.cs-stat { padding: 24px 18px; }
+.cs-stat-val { font-size: 2.2rem; font-weight: 900; }
+.cs-stat-label { font-size: 0.85rem; }
+.cs-btn-primary, .cs-btn-secondary { padding: 16px 30px; font-size: 1.05rem; }
+@media (max-width: 640px) {
+  .cs-page { padding: 104px 18px 64px; }
+  .cs-title { font-size: clamp(2.2rem, 9vw, 2.8rem); }
+  .cs-subtitle { font-size: 1.08rem; }
+  .cs-stat-val { font-size: 1.7rem; }
+}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import CalculatorLayout from '../shared/CalculatorLayout';
-import { Segmented, NumberField, Checkbox, Results, Stat, PanelTitle } from '../shared/CalcUI';
+import { CalcInputs, Segmented, NumberField, Checkbox, Results, Stat, PanelTitle } from '../shared/CalcUI';
 import { CONTAINERS, containerVolume, cartonsPerContainer, toMetres, toKg, num, fmt } from '../shared/calc';
 
 const PATH = '/tools/container-load';
@@ -59,19 +59,21 @@ export default function ContainerLoadPage() {
       ]}
       cta={{ title: 'Ready to book the container?', text: 'Send an FCL RFQ and compare live container rates from verified carriers.' }}
     >
-      <PanelTitle>Your carton</PanelTitle>
-      <div className="calc-grid">
-        <Segmented label="Dimensions in" value={lengthUnit} onChange={setLengthUnit} options={[{ value: 'cm', label: 'cm' }, { value: 'mm', label: 'mm' }, { value: 'in', label: 'inches' }]} />
-        <Segmented label="Weight in" value={weightUnit} onChange={setWeightUnit} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} />
-      </div>
-      <div className="calc-grid">
-        <NumberField label="Length" value={carton.length} onChange={set('length')} suffix={lengthUnit} />
-        <NumberField label="Width" value={carton.width} onChange={set('width')} suffix={lengthUnit} />
-        <NumberField label="Height" value={carton.height} onChange={set('height')} suffix={lengthUnit} />
-        <NumberField label="Weight per carton" value={carton.weight} onChange={set('weight')} suffix={weightUnit} hint="Optional" />
-        <NumberField label="Cartons to ship" value={quantity} onChange={setQuantity} suffix="pcs" step="1" hint="Optional" />
-      </div>
-      <Checkbox label="Keep cartons upright (this way up)" checked={upright} onChange={setUpright} />
+      <CalcInputs>
+        <PanelTitle>Your carton</PanelTitle>
+        <div className="calc-grid">
+          <Segmented label="Dimensions in" value={lengthUnit} onChange={setLengthUnit} options={[{ value: 'cm', label: 'cm' }, { value: 'mm', label: 'mm' }, { value: 'in', label: 'inches' }]} />
+          <Segmented label="Weight in" value={weightUnit} onChange={setWeightUnit} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} />
+        </div>
+        <div className="calc-grid">
+          <NumberField label="Length" value={carton.length} onChange={set('length')} suffix={lengthUnit} />
+          <NumberField label="Width" value={carton.width} onChange={set('width')} suffix={lengthUnit} />
+          <NumberField label="Height" value={carton.height} onChange={set('height')} suffix={lengthUnit} />
+          <NumberField label="Weight per carton" value={carton.weight} onChange={set('weight')} suffix={weightUnit} hint="Optional" />
+          <NumberField label="Cartons to ship" value={quantity} onChange={setQuantity} suffix="pcs" step="1" hint="Optional" />
+        </div>
+        <Checkbox label="Keep cartons upright (this way up)" checked={upright} onChange={setUpright} />
+      </CalcInputs>
 
       <Results isEmpty={!hasDims} empty="Enter the carton's length, width and height to see how many fit.">
         {tooBig ? (

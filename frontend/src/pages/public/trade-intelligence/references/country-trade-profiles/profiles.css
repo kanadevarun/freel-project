@@ -1,0 +1,84 @@
+/* ── Country picker ── */
+.ctp-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; max-width: 1200px; margin: 0 auto 28px; scroll-margin-top: 100px; }
+.ctp-pick {
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px;
+  border: 1.5px solid #e2e8f0; background: #fff; color: #0f172a; font: inherit; font-size: 1rem; font-weight: 700; text-align: left; cursor: pointer;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04); transition: all 0.2s ease;
+}
+.ctp-pick:hover { border-color: #5eead4; transform: translateY(-2px); }
+.ctp-pick.is-active { border-color: transparent; background: linear-gradient(135deg, #0f766e, #1d4ed8); color: #fff; box-shadow: 0 14px 30px -10px #2563eb; }
+.ctp-pick:focus-visible { outline: 3px solid rgba(20, 184, 166, 0.4); outline-offset: 2px; }
+.ctp-pick-flag { font-size: 1.8rem; line-height: 1; }
+.ctp-pick-name { line-height: 1.25; }
+.ctp-pick-fta { position: absolute; top: -8px; right: 10px; padding: 2px 8px; border-radius: 100px; background: #f59e0b; color: #fff; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; }
+
+/* ── Profile ── */
+.ctp-profile { max-width: 1200px; margin: 0 auto; }
+.ctp-banner {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 20px 28px; padding: 32px 36px; border-radius: 28px 28px 0 0; overflow: hidden;
+  background: radial-gradient(600px 300px at 0% 0%, rgba(45, 212, 191, 0.35), transparent 60%), linear-gradient(120deg, #0b1222, #1e3a8a); color: #fff;
+}
+.ctp-flag { font-size: 4.2rem; line-height: 1; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.35)); }
+.ctp-banner-text { flex: 1; min-width: 220px; }
+.ctp-banner-kicker { color: #99f6e4; font-size: 0.85rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.ctp-banner h3 { margin: 4px 0 0; font-size: clamp(1.8rem, 3.6vw, 2.6rem); font-weight: 900; letter-spacing: -0.02em; }
+.ctp-agreement { display: flex; gap: 12px; align-items: center; padding: 14px 18px; border-radius: 18px; background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.2); max-width: 360px; }
+.ctp-agreement strong { display: block; font-size: 1.02rem; }
+.ctp-agreement span { color: #cbd5e1; font-size: 0.9rem; }
+.ctp-agreement.is-in-force svg { color: #4ade80; }
+.ctp-agreement.is-partial svg, .ctp-agreement.is-check svg { color: #fbbf24; }
+.ctp-agreement.is-none svg { color: #94a3b8; }
+
+.ctp-grid {
+  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; padding: 24px; border-radius: 0 0 28px 28px;
+  background: #fff; border: 1px solid #e2e8f0; border-top: 0; box-shadow: 0 24px 50px rgba(15, 23, 42, 0.08);
+}
+.ctp-tile { padding: 22px; border-radius: 20px; background: linear-gradient(180deg, #f8fafc, #fff); border: 1px solid #eef2f7; }
+.ctp-tile { grid-column: span 2; }
+.ctp-tile--half { grid-column: span 3; }
+.ctp-tile--wide { grid-column: 1 / -1; }
+.ctp-tile h4 { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; color: #0f172a; font-size: 1.05rem; font-weight: 800; }
+.ctp-tile-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--tg); color: #fff; }
+.ctp-muted { margin: 0; color: #64748b; font-size: 1rem; line-height: 1.6; }
+
+.ctp-lanes { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.ctp-lane-top { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 8px; color: #334155; font-size: 0.98rem; }
+.ctp-lane-top strong { color: #0f172a; font-size: 1.25rem; font-weight: 900; white-space: nowrap; }
+.ctp-lane-bar { position: relative; height: 10px; border-radius: 100px; background: #e2e8f0; }
+.ctp-lane-bar span { position: absolute; top: 0; bottom: 0; min-width: 10px; border-radius: 100px; background: linear-gradient(90deg, #14b8a6, #2563eb); }
+
+.ctp-codes { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ctp-codes li { display: flex; align-items: center; gap: 12px; color: #334155; font-size: 1rem; }
+.ctp-codes b { min-width: 72px; padding: 5px 10px; border-radius: 10px; background: var(--t2); color: var(--t3); text-align: center; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.98rem; letter-spacing: 0.04em; }
+
+.ctp-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ctp-chips li { padding: 8px 14px; border-radius: 100px; font-size: 0.95rem; font-weight: 600; }
+.ctp-chips--out li { background: #ccfbf1; color: #115e59; }
+.ctp-chips--in li { background: #fef3c7; color: #92400e; }
+
+.ctp-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.ctp-checks li { display: flex; gap: 10px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; background: #fff; border: 1px solid #f1f5f9; color: #334155; font-size: 1rem; line-height: 1.55; }
+.ctp-checks svg { flex: none; margin-top: 2px; color: #14b8a6; }
+
+/* ── Compare table ── */
+.ctp-row { cursor: pointer; }
+.ctp-row.is-active td { background: #f0fdfa; }
+.ctp-status { display: inline-block; padding: 4px 12px; border-radius: 100px; font-size: 0.88rem; font-weight: 700; white-space: nowrap; }
+.ctp-status.is-in-force { background: #dcfce7; color: #166534; }
+.ctp-status.is-partial, .ctp-status.is-check { background: #fef3c7; color: #92400e; }
+.ctp-status.is-none { background: #f1f5f9; color: #475569; }
+
+@media (max-width: 960px) {
+  .ctp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ctp-tile, .ctp-tile--half { grid-column: span 1; }
+  .ctp-checks { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .ctp-picker { display: flex; overflow-x: auto; margin: 0 -24px 24px; padding: 10px 24px 6px; scrollbar-width: none; }
+  .ctp-picker::-webkit-scrollbar { display: none; }
+  .ctp-pick { flex: none; }
+  .ctp-banner { padding: 24px; border-radius: 22px 22px 0 0; }
+  .ctp-flag { font-size: 3rem; }
+  .ctp-grid { grid-template-columns: 1fr; padding: 14px; border-radius: 0 0 22px 22px; }
+  .ctp-tile, .ctp-tile--half, .ctp-tile--wide { grid-column: 1 / -1; }
+}

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import CalculatorLayout from '../shared/CalculatorLayout';
-import { NumberField, SelectField, Checkbox, Results, Stat, Breakdown, PanelTitle } from '../shared/CalcUI';
+import { CalcInputs, NumberField, SelectField, Checkbox, Results, Stat, Breakdown, PanelTitle } from '../shared/CalcUI';
 import { indiaImportDuty, DEFAULT_FREIGHT_PCT, DEFAULT_INSURANCE_PCT, num, fmt, fmtMoney } from '../shared/calc';
 
 const PATH = '/tools/duty-calculator';
@@ -56,31 +56,33 @@ export default function DutyCalculatorPage() {
       ]}
       cta={{ title: 'Let us handle clearance.', text: 'LogisticsHQ customs brokerage checks HSN classification and documents before your cargo lands.', primary: { label: 'Customs brokerage', to: '/services/customs' } }}
     >
-      <PanelTitle>Shipment value</PanelTitle>
-      <div className="calc-grid">
-        <SelectField label="Invoice currency" value={currency} onChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
-        {!isInr && <NumberField label={`Customs exchange rate (1 ${currency})`} value={fx} onChange={setFx} suffix="₹" hint="As notified by CBIC" />}
-        <NumberField label="Invoice value (FOB)" value={fob} onChange={setFob} suffix={currency} />
-      </div>
-      <div className="calc-grid">
-        <div className="calc-field">
-          <NumberField label="Freight" value={freightUnknown ? '' : freight} onChange={setFreight} suffix={currency} placeholder={freightUnknown ? `${DEFAULT_FREIGHT_PCT}% of FOB` : ''} />
-          <Checkbox label="I don't know the freight" checked={freightUnknown} onChange={setFreightUnknown} />
+      <CalcInputs>
+        <PanelTitle>Shipment value</PanelTitle>
+        <div className="calc-grid">
+          <SelectField label="Invoice currency" value={currency} onChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
+          {!isInr && <NumberField label={`Customs exchange rate (1 ${currency})`} value={fx} onChange={setFx} suffix="₹" hint="As notified by CBIC" />}
+          <NumberField label="Invoice value (FOB)" value={fob} onChange={setFob} suffix={currency} />
         </div>
-        <div className="calc-field">
-          <NumberField label="Insurance" value={insuranceUnknown ? '' : insurance} onChange={setInsurance} suffix={currency} placeholder={insuranceUnknown ? `${DEFAULT_INSURANCE_PCT}% of FOB` : ''} />
-          <Checkbox label="I don't know the insurance" checked={insuranceUnknown} onChange={setInsuranceUnknown} />
+        <div className="calc-grid">
+          <div className="calc-field">
+            <NumberField label="Freight" value={freightUnknown ? '' : freight} onChange={setFreight} suffix={currency} placeholder={freightUnknown ? `${DEFAULT_FREIGHT_PCT}% of FOB` : ''} />
+            <Checkbox label="I don't know the freight" checked={freightUnknown} onChange={setFreightUnknown} />
+          </div>
+          <div className="calc-field">
+            <NumberField label="Insurance" value={insuranceUnknown ? '' : insurance} onChange={setInsurance} suffix={currency} placeholder={insuranceUnknown ? `${DEFAULT_INSURANCE_PCT}% of FOB` : ''} />
+            <Checkbox label="I don't know the insurance" checked={insuranceUnknown} onChange={setInsuranceUnknown} />
+          </div>
         </div>
-      </div>
 
-      <PanelTitle>Duty rates for your HSN code</PanelTitle>
-      <div className="calc-grid">
-        <NumberField label="Basic Customs Duty" value={bcd} onChange={setBcd} suffix="%" />
-        <NumberField label="AIDC" value={aidc} onChange={setAidc} suffix="%" hint="Only if it applies" />
-        <NumberField label="Social Welfare Surcharge" value={sws} onChange={setSws} suffix="% of BCD" hint="Usually 10%; 0 if exempt" />
-        <NumberField label="IGST" value={igst} onChange={setIgst} suffix="%" hint="Common rates: 5%, 18%, 40%" />
-        <NumberField label="Compensation cess" value={cess} onChange={setCess} suffix="%" hint="Only if it applies" />
-      </div>
+        <PanelTitle>Duty rates for your HSN code</PanelTitle>
+        <div className="calc-grid">
+          <NumberField label="Basic Customs Duty" value={bcd} onChange={setBcd} suffix="%" />
+          <NumberField label="AIDC" value={aidc} onChange={setAidc} suffix="%" hint="Only if it applies" />
+          <NumberField label="Social Welfare Surcharge" value={sws} onChange={setSws} suffix="% of BCD" hint="Usually 10%; 0 if exempt" />
+          <NumberField label="IGST" value={igst} onChange={setIgst} suffix="%" hint="Common rates: 5%, 18%, 40%" />
+          <NumberField label="Compensation cess" value={cess} onChange={setCess} suffix="%" hint="Only if it applies" />
+        </div>
+      </CalcInputs>
 
       <Results isEmpty={Boolean(missing)} empty={missing}>
         <div className="calc-stats">

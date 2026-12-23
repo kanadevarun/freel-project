@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import CalculatorLayout from '../shared/CalculatorLayout';
 import CartonLines from '../shared/CartonLines';
 import { newCartonLine } from '../shared/cartonLine';
-import { Segmented, Results, Stat, Breakdown, PanelTitle } from '../shared/CalcUI';
+import { CalcInputs, Segmented, Results, Stat, Breakdown, PanelTitle } from '../shared/CalcUI';
 import { cartonTotals, suggestContainer, fmt } from '../shared/calc';
 
 const PATH = '/tools/cbm-calculator';
@@ -36,12 +36,14 @@ export default function CbmCalculatorPage() {
       ]}
       cta={{ title: 'Know your CBM? Get a real rate.', text: 'Send your shipment details as an RFQ and compare live LCL and FCL quotes from verified carriers.' }}
     >
-      <PanelTitle>Your cartons</PanelTitle>
-      <div className="calc-grid">
-        <Segmented label="Dimensions in" value={lengthUnit} onChange={setLengthUnit} options={[{ value: 'cm', label: 'cm' }, { value: 'mm', label: 'mm' }, { value: 'in', label: 'inches' }, { value: 'ft', label: 'feet' }, { value: 'm', label: 'm' }]} />
-        <Segmented label="Weight in" value={weightUnit} onChange={setWeightUnit} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} />
-      </div>
-      <CartonLines lines={lines} onChange={setLines} lengthUnit={lengthUnit} weightUnit={weightUnit} />
+      <CalcInputs>
+        <PanelTitle>Your cartons</PanelTitle>
+        <div className="calc-grid">
+          <Segmented label="Dimensions in" value={lengthUnit} onChange={setLengthUnit} options={[{ value: 'cm', label: 'cm' }, { value: 'mm', label: 'mm' }, { value: 'in', label: 'inches' }, { value: 'ft', label: 'feet' }, { value: 'm', label: 'm' }]} />
+          <Segmented label="Weight in" value={weightUnit} onChange={setWeightUnit} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} />
+        </div>
+        <CartonLines lines={lines} onChange={setLines} lengthUnit={lengthUnit} weightUnit={weightUnit} />
+      </CalcInputs>
 
       <Results isEmpty={!hasResult} empty="Enter carton dimensions and quantity to see the volume.">
         <div className="calc-stats">

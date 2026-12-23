@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import CalculatorLayout from '../shared/CalculatorLayout';
 import CartonLines from '../shared/CartonLines';
 import { newCartonLine } from '../shared/cartonLine';
-import { Segmented, NumberField, Results, Stat, PanelTitle } from '../shared/CalcUI';
+import { CalcInputs, Segmented, NumberField, Results, Stat, PanelTitle } from '../shared/CalcUI';
 import { cartonTotals, chargeableWeight, revenueTons, VOLUMETRIC_DIVISORS, fmt, num } from '../shared/calc';
 
 const PATH = '/tools/volumetric-weight';
@@ -50,18 +50,20 @@ export default function VolumetricWeightPage() {
       ]}
       cta={{ title: 'Know your chargeable weight? Get live air rates.', text: 'Send an RFQ and compare air freight quotes from verified carriers in one place.' }}
     >
-      <PanelTitle>Mode and units</PanelTitle>
-      <Segmented label="Shipping by" value={mode} onChange={setMode} options={MODES} />
-      <div className="calc-grid">
-        {mode === 'custom' && (
-          <NumberField label="Divisor" hint="cm³ per kg, from your carrier" value={customDivisor} onChange={setCustomDivisor} suffix="cm³/kg" />
-        )}
-        <Segmented label="Dimensions in" value={lengthUnit} onChange={setLengthUnit} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'inches' }, { value: 'm', label: 'm' }]} />
-        <Segmented label="Weight in" value={weightUnit} onChange={setWeightUnit} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} />
-      </div>
+      <CalcInputs>
+        <PanelTitle>Mode and units</PanelTitle>
+        <Segmented label="Shipping by" value={mode} onChange={setMode} options={MODES} />
+        <div className="calc-grid">
+          {mode === 'custom' && (
+            <NumberField label="Divisor" hint="cm³ per kg, from your carrier" value={customDivisor} onChange={setCustomDivisor} suffix="cm³/kg" />
+          )}
+          <Segmented label="Dimensions in" value={lengthUnit} onChange={setLengthUnit} options={[{ value: 'cm', label: 'cm' }, { value: 'in', label: 'inches' }, { value: 'm', label: 'm' }]} />
+          <Segmented label="Weight in" value={weightUnit} onChange={setWeightUnit} options={[{ value: 'kg', label: 'kg' }, { value: 'lb', label: 'lb' }]} />
+        </div>
 
-      <PanelTitle>Your cartons</PanelTitle>
-      <CartonLines lines={lines} onChange={setLines} lengthUnit={lengthUnit} weightUnit={weightUnit} />
+        <PanelTitle>Your cartons</PanelTitle>
+        <CartonLines lines={lines} onChange={setLines} lengthUnit={lengthUnit} weightUnit={weightUnit} />
+      </CalcInputs>
 
       <Results isEmpty={!hasResult} empty="Enter carton dimensions, quantity and weight to see the chargeable weight.">
         {mode === 'sea' ? (

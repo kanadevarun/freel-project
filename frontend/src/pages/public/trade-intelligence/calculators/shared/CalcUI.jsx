@@ -105,16 +105,34 @@ export function Checkbox({ label, checked, onChange }) {
 
 Checkbox.propTypes = { label: PropTypes.node.isRequired, checked: PropTypes.bool.isRequired, onChange: PropTypes.func.isRequired };
 
-/** Results area. Announces changes to screen readers. */
-export function Results({ children, empty, isEmpty }) {
+/** Left-hand panel holding the calculator's inputs. */
+export function CalcInputs({ children }) {
+  return <div className="calc-inputs">{children}</div>;
+}
+
+CalcInputs.propTypes = { children: PropTypes.node.isRequired };
+
+/** Right-hand results panel. Announces changes to screen readers. */
+export function Results({ children, empty, isEmpty, title = 'Your result' }) {
   return (
-    <div className="calc-results" aria-live="polite">
-      {isEmpty ? <p className="calc-empty">{empty}</p> : children}
+    <div className={`calc-results ${isEmpty ? 'is-empty' : ''}`} aria-live="polite">
+      <div className="calc-results-head">
+        <span className="calc-results-dot" aria-hidden="true" />
+        <h3>{title}</h3>
+      </div>
+      {isEmpty ? (
+        <div className="calc-empty">
+          <span className="calc-empty-icon" aria-hidden="true">🧮</span>
+          <p>{empty}</p>
+        </div>
+      ) : (
+        <div className="calc-results-body">{children}</div>
+      )}
     </div>
   );
 }
 
-Results.propTypes = { children: PropTypes.node, empty: PropTypes.node, isEmpty: PropTypes.bool };
+Results.propTypes = { children: PropTypes.node, empty: PropTypes.node, isEmpty: PropTypes.bool, title: PropTypes.string };
 
 export function Stat({ label, value, unit, highlight = false, detail }) {
   return (

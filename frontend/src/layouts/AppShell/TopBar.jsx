@@ -37,6 +37,7 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import './TopBar.css';
+import { roleLabel } from '../../utils/userRole';
 
 const DATE_PRESETS = [
   { key: 'LAST_7D', label: 'Last 7 Days', compLabel: 'vs preceding 7 days' },
@@ -391,7 +392,7 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
   ).toUpperCase() || 'HQ';
 
   const userEmail = user?.email || 'user@logisticshq.io';
-  const userRole = user?.role || user?.role_name || 'Org Admin';
+  const userRole = roleLabel(user);
   const orgName = user?.org_name || user?.company_name || 'LogisticsHQ Enterprise';
 
   const notifCount = unreadNotifCount > 0 ? unreadNotifCount : attentionItems.length;

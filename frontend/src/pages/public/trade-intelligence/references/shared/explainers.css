@@ -1,0 +1,135 @@
+/* ═══════════════════════════════════════════════════════════════
+   Visual explainers for the reference pages (code anatomy, concept
+   cards, comparisons, step flows) and the dark "Explained" band.
+═══════════════════════════════════════════════════════════════ */
+.tone-teal   { --t1: #14b8a6; --t2: #ccfbf1; --t3: #0f766e; --tg: linear-gradient(135deg, #2dd4bf, #0d9488); }
+.tone-blue   { --t1: #3b82f6; --t2: #dbeafe; --t3: #1d4ed8; --tg: linear-gradient(135deg, #60a5fa, #2563eb); }
+.tone-violet { --t1: #8b5cf6; --t2: #ede9fe; --t3: #6d28d9; --tg: linear-gradient(135deg, #a78bfa, #7c3aed); }
+.tone-amber  { --t1: #f59e0b; --t2: #fef3c7; --t3: #b45309; --tg: linear-gradient(135deg, #fbbf24, #ea580c); }
+.tone-rose   { --t1: #f43f5e; --t2: #ffe4e6; --t3: #be123c; --tg: linear-gradient(135deg, #fb7185, #e11d48); }
+
+/* ── Dark "Explained" band ── */
+.ref-dark {
+  position: relative; overflow: hidden; color: #e2e8f0;
+  background: radial-gradient(900px 500px at 12% 0%, rgba(20, 184, 166, 0.22), transparent 60%),
+              radial-gradient(800px 500px at 95% 100%, rgba(37, 99, 235, 0.25), transparent 60%),
+              #0b1222;
+}
+.ref-dark::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.07;
+  background-image: linear-gradient(rgba(255, 255, 255, 1) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 1) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse at 50% 40%, black 30%, transparent 80%);
+  -webkit-mask-image: radial-gradient(ellipse at 50% 40%, black 30%, transparent 80%);
+}
+.ref-dark .calc-section-title { color: #fff; }
+.ref-dark .calc-section-sub { color: #94a3b8; }
+.ref-dark .calc-pill { background: rgba(255, 255, 255, 0.06); border-color: rgba(45, 212, 191, 0.4); color: #ccfbf1; }
+.ref-explained { position: relative; display: flex; flex-direction: column; gap: 40px; }
+
+/* ── Code anatomy ── */
+.ref-anatomy {
+  margin: 0; padding: 40px 36px 32px; border-radius: 28px; text-align: center;
+  background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.ref-anatomy-title { margin-bottom: 28px; color: #94a3b8; font-size: 0.85rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.ref-anatomy-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 18px 22px; }
+.ref-anatomy-part { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 120px; }
+.ref-anatomy-chars { display: flex; gap: 6px; }
+.ref-anatomy-chars span {
+  display: grid; place-items: center; width: 62px; height: 78px; border-radius: 14px;
+  background: var(--tg); color: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 2.4rem; font-weight: 800; box-shadow: 0 14px 30px -8px var(--t1), inset 0 -4px 0 rgba(0, 0, 0, 0.18);
+}
+.ref-anatomy-brace { width: 100%; height: 12px; border: 2px solid var(--t1); border-top: 0; border-radius: 0 0 12px 12px; opacity: 0.8; }
+.ref-anatomy-part strong { color: #fff; font-size: 1.1rem; }
+.ref-anatomy-part > span:last-child { color: #94a3b8; font-size: 0.95rem; max-width: 220px; }
+.ref-anatomy-result {
+  display: inline-flex; align-items: center; gap: 12px; margin-top: 28px; padding: 12px 24px; border-radius: 100px;
+  background: rgba(45, 212, 191, 0.12); border: 1px solid rgba(45, 212, 191, 0.35); color: #ccfbf1; font-size: 1.15rem; font-weight: 700;
+}
+.ref-anatomy-result span { color: #2dd4bf; font-size: 1.4rem; }
+.ref-anatomy-caption { margin: 18px auto 0; max-width: 720px; color: #94a3b8; font-size: 1.02rem; line-height: 1.6; }
+
+/* ── Concept cards ── */
+.ref-concepts { display: grid; gap: 20px; }
+.ref-concepts--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ref-concepts--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ref-concept {
+  position: relative; display: flex; gap: 18px; align-items: flex-start; padding: 28px; border-radius: 24px; overflow: hidden;
+  background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+.ref-concept::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--tg); }
+.ref-concept:hover { transform: translateY(-4px); box-shadow: 0 22px 44px rgba(15, 23, 42, 0.12); }
+.ref-concept-icon { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--tg); color: #fff; box-shadow: 0 10px 22px -8px var(--t1); }
+.ref-concept h3 { margin: 4px 0 8px; color: #0f172a; font-size: 1.25rem; font-weight: 800; }
+.ref-concept p { margin: 0; color: #475569; font-size: 1.05rem; line-height: 1.65; }
+.ref-concept a { color: var(--t3); font-weight: 700; }
+.ref-dark .ref-concept { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.1); box-shadow: none; }
+.ref-dark .ref-concept:hover { border-color: var(--t1); background: rgba(255, 255, 255, 0.08); box-shadow: 0 20px 40px -20px var(--t1); }
+.ref-dark .ref-concept h3 { color: #fff; }
+.ref-dark .ref-concept p { color: #cbd5e1; }
+.ref-dark .ref-concept a { color: #5eead4; }
+
+/* ── Compare cards ── */
+.ref-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px; }
+.ref-compare-card {
+  position: relative; padding: 32px; border-radius: 28px; overflow: visible;
+  background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.ref-compare-card::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; border-radius: 28px 28px 0 0; background: var(--tg); }
+.ref-compare-kicker { color: var(--t1); font-size: 0.8rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
+.ref-compare-code {
+  margin: 10px 0 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: clamp(3rem, 6vw, 4.5rem); font-weight: 800; letter-spacing: 0.08em;
+  background: var(--tg); -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.ref-compare-card h3 { margin: 0 0 18px; color: #fff; font-size: 1.3rem; }
+.ref-compare-card dl { display: grid; gap: 10px; margin: 0; }
+.ref-compare-card dl div { display: flex; justify-content: space-between; gap: 16px; padding: 12px 16px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); }
+.ref-compare-card dt { color: #94a3b8; font-size: 0.95rem; }
+.ref-compare-card dd { margin: 0; color: #f1f5f9; font-size: 1rem; font-weight: 700; text-align: right; }
+.ref-compare-vs {
+  position: absolute; right: -14px; top: 50%; z-index: 2; transform: translate(50%, -50%);
+  display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%;
+  background: #0b1222; border: 2px solid rgba(255, 255, 255, 0.18); color: #fff; font-weight: 900; text-transform: uppercase;
+}
+
+/* ── Step flow ── */
+.ref-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin: 0; padding: 0; list-style: none; }
+.ref-flow-step {
+  position: relative; padding: 30px 28px 28px; border-radius: 24px; overflow: hidden;
+  background: #fff; border: 1px solid #e2e8f0; box-shadow: 0 12px 32px rgba(15, 23, 42, 0.06);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.ref-flow-step::before { content: ''; position: absolute; inset: 0 0 auto; height: 5px; background: var(--tg); }
+.ref-flow-step:hover { transform: translateY(-5px); box-shadow: 0 24px 48px rgba(15, 23, 42, 0.12); }
+.ref-flow-num { position: absolute; right: 18px; top: 6px; font-size: 4.5rem; font-weight: 900; line-height: 1; color: var(--t2); letter-spacing: -0.04em; }
+.ref-flow-icon { position: relative; display: grid; place-items: center; width: 60px; height: 60px; margin-bottom: 18px; border-radius: 18px; background: var(--tg); color: #fff; box-shadow: 0 12px 24px -10px var(--t1); }
+.ref-flow-step h3 { position: relative; margin: 0 0 8px; color: #0f172a; font-size: 1.3rem; font-weight: 800; }
+.ref-flow-step p { position: relative; margin: 0; color: #475569; font-size: 1.05rem; line-height: 1.65; }
+
+/* ── Stat strip ── */
+.ref-statstrip { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin: 0; }
+.ref-statstrip div { display: flex; flex-direction: column-reverse; padding: 22px 24px; border-radius: 20px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); }
+.ref-statstrip dd { margin: 0; color: #fff; font-size: 2rem; font-weight: 900; letter-spacing: -0.02em; }
+.ref-statstrip dt { color: #94a3b8; font-size: 0.95rem; }
+
+/* ── Responsive ── */
+@media (max-width: 1024px) {
+  .ref-flow, .ref-concepts--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .ref-concepts--2, .ref-concepts--3, .ref-flow, .ref-compare { grid-template-columns: 1fr; }
+  .ref-compare-vs { right: 50%; top: auto; bottom: -28px; transform: translate(50%, 50%); }
+  .ref-compare { gap: 40px; }
+  .ref-anatomy { padding: 28px 16px 24px; }
+  .ref-anatomy-chars span { width: 44px; height: 58px; font-size: 1.7rem; border-radius: 10px; }
+  .ref-anatomy-part { min-width: 0; }
+  .ref-concept { padding: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ref-concept, .ref-flow-step { transition: none; }
+  .ref-concept:hover, .ref-flow-step:hover { transform: none; }
+}

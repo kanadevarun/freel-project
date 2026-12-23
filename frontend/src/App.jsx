@@ -33,6 +33,12 @@ const ContainerLoadPage = lazyWithRetry(() => import('./pages/public/trade-intel
 const FreightCostPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/calculators/freight-cost/Page'));
 const TransitTimePage = lazyWithRetry(() => import('./pages/public/trade-intelligence/calculators/transit-time/Page'));
 const DutyCalculatorPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/calculators/duty-calculator/Page'));
+const ContainerSizesPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/references/container-sizes/Page'));
+const PortDirectoryPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/references/port-directory/Page'));
+const AirportDirectoryPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/references/airport-directory/Page'));
+const DangerousGoodsPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/references/dangerous-goods/Page'));
+const HsnCodesPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/references/hsn-codes/Page'));
+const TradeProfilesPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/references/country-trade-profiles/Page'));
 
 const BlogIndex = lazyWithRetry(() => import('./pages/public/Blog/BlogIndex'));
 const EngineeringBlog = lazyWithRetry(() => import('./pages/public/Blog/EngineeringBlog'));
@@ -517,12 +523,12 @@ export default function App() {
               <Route path="/tools/container-load" element={<ContainerLoadPage />} />
 
               {/* Trade Intelligence - References */}
-              <Route path="/reference/container-sizes" element={<ComingSoonPage />} />
-              <Route path="/reference/ports" element={<ComingSoonPage />} />
-              <Route path="/reference/airports" element={<ComingSoonPage />} />
-              <Route path="/reference/hsn-codes" element={<ComingSoonPage />} />
-              <Route path="/reference/dangerous-goods" element={<ComingSoonPage />} />
-              <Route path="/reference/trade-profiles" element={<ComingSoonPage />} />
+              <Route path="/reference/container-sizes" element={<ContainerSizesPage />} />
+              <Route path="/reference/ports" element={<PortDirectoryPage />} />
+              <Route path="/reference/airports" element={<AirportDirectoryPage />} />
+              <Route path="/reference/hsn-codes" element={<HsnCodesPage />} />
+              <Route path="/reference/dangerous-goods" element={<DangerousGoodsPage />} />
+              <Route path="/reference/trade-profiles" element={<TradeProfilesPage />} />
 
               {/* Trade Intelligence - Insights */}
               <Route path="/insights/trends" element={<ComingSoonPage />} />

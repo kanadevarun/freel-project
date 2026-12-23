@@ -96,12 +96,12 @@ export const TI_SECTIONS = [
     icon: '🌍',
     blurb: 'Searchable codes and specs you look up again and again.',
     items: [
-      { id: 'container-sizes', tag: '20ft • 40ft', title: 'Container Sizes', path: '/reference/container-sizes', icon: '📏', desc: 'Dimensions, payload and volume by container type.', status: 'soon' },
-      { id: 'ports', shortTitle: 'Ports', tag: 'UN/LOCODE', title: 'Port Directory', path: '/reference/ports', icon: '⚓', desc: 'Seaports and inland depots by UN/LOCODE.', status: 'soon' },
-      { id: 'airports', shortTitle: 'Airports', tag: 'IATA codes', title: 'Airport Directory', path: '/reference/airports', icon: '🛫', desc: 'Cargo airports by IATA and ICAO code.', status: 'soon' },
-      { id: 'hsn', shortTitle: 'HSN Codes', tag: 'HS database', title: 'HSN / HS Codes', path: '/reference/hsn-codes', icon: '🔢', desc: 'Search tariff codes by number or description.', status: 'soon' },
-      { id: 'dangerous-goods', tag: 'Hazard classes', title: 'Dangerous Goods', path: '/reference/dangerous-goods', icon: '⚠️', desc: 'The nine hazard classes and how they ship.', status: 'soon' },
-      { id: 'trade-profiles', shortTitle: 'Trade Profiles', tag: 'By country', title: 'Country Trade Profiles', path: '/reference/trade-profiles', icon: '🗺️', desc: 'Key imports, exports and ports by country.', status: 'soon' },
+      { id: 'container-sizes', tag: '20ft • 40ft', title: 'Container Sizes', path: '/reference/container-sizes', icon: '📏', desc: 'Dimensions, payload and volume by container type.', status: 'live' },
+      { id: 'ports', shortTitle: 'Ports', tag: 'UN/LOCODE', title: 'Port Directory', path: '/reference/ports', icon: '⚓', desc: 'UN/LOCODEs for Indian ports, ICDs and world gateways.', status: 'live' },
+      { id: 'airports', shortTitle: 'Airports', tag: 'IATA codes', title: 'Airport Directory', path: '/reference/airports', icon: '🛫', desc: 'IATA and ICAO codes for major cargo airports.', status: 'live' },
+      { id: 'hsn', shortTitle: 'HSN Codes', tag: 'HS database', title: 'HSN / HS Codes', path: '/reference/hsn-codes', icon: '🔢', desc: 'HS chapters, popular headings and India’s 8-digit codes.', status: 'live' },
+      { id: 'dangerous-goods', tag: 'Hazard classes', title: 'Dangerous Goods', path: '/reference/dangerous-goods', icon: '⚠️', desc: 'The nine hazard classes and how they ship.', status: 'live' },
+      { id: 'trade-profiles', shortTitle: 'Trade Profiles', tag: 'By country', title: 'Country Trade Profiles', path: '/reference/trade-profiles', icon: '🗺️', desc: 'Ports, transit, agreements and customs rules by country.', status: 'live' },
     ],
   },
   {

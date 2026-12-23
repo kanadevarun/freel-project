@@ -6,7 +6,6 @@ import { newCartonLine } from './cartonLine';
 export default function CartonLines({ lines, onChange, lengthUnit, weightUnit, showWeight = true }) {
   const update = (id, key, value) => onChange(lines.map((l) => (l.id === id ? { ...l, [key]: value } : l)));
   const remove = (id) => onChange(lines.filter((l) => l.id !== id));
-  const columns = showWeight ? 'repeat(5, minmax(0, 1fr)) auto' : 'repeat(4, minmax(0, 1fr)) auto';
 
   const field = (line, key, label, suffix) => (
     <label className="calc-field">
@@ -29,7 +28,7 @@ export default function CartonLines({ lines, onChange, lengthUnit, weightUnit, s
   return (
     <div className="calc-lines">
       {lines.map((line, index) => (
-        <div key={line.id} className="calc-line calc-carton-line" style={{ gridTemplateColumns: columns }} aria-label={`Carton line ${index + 1}`} role="group">
+        <div key={line.id} className="calc-line calc-carton-line" aria-label={`Carton line ${index + 1}`} role="group">
           {field(line, 'length', 'Length', lengthUnit)}
           {field(line, 'width', 'Width', lengthUnit)}
           {field(line, 'height', 'Height', lengthUnit)}

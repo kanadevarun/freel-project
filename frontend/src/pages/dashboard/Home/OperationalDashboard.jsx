@@ -36,6 +36,7 @@ import { integrationService } from '../../../services/integrationService';
 import WorkloadCapacityPredictiveCard from '../../../components/predictions/WorkloadCapacityPredictiveCard';
 import ResourceBottleneckPredictiveCard from '../../../components/predictions/ResourceBottleneckPredictiveCard';
 import './OperationalDashboard.css';
+import { roleCode } from '../../../utils/userRole';
 
 // Helper to render real database trend percentage or grounded operational status
 function renderKpiStatus(trendPct, trendDirection, compLabel, fallbackText, fallbackType = 'neutral') {
@@ -203,7 +204,7 @@ export default function OperationalDashboard({ data, user }) {
     const roleReq = item.required_role.toUpperCase();
 
     // 1. Elevated administrative and executive roles always have operational clearance
-    if (hasAnyRole(['SUPER_ADMIN', 'ADMIN', 'CEO', 'OPERATIONS_MANAGER']) || (user?.role && ['SUPER_ADMIN', 'ADMIN', 'CEO'].includes(String(user.role).toUpperCase()))) {
+    if (hasAnyRole(['SUPER_ADMIN', 'ADMIN', 'CEO', 'OPERATIONS_MANAGER']) || ['SUPER_ADMIN', 'ADMIN', 'CEO'].includes(roleCode(user))) {
       return true;
     }
 
@@ -216,7 +217,7 @@ export default function OperationalDashboard({ data, user }) {
     }
 
     // 3. Named role check (e.g. "FINANCE_DIRECTOR")
-    if (hasRole(roleReq) || (user?.role && String(user.role).toUpperCase() === roleReq)) {
+    if (hasRole(roleReq) || roleCode(user) === roleReq) {
       return true;
     }
 

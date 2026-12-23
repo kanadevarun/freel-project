@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import CalculatorLayout from '../shared/CalculatorLayout';
-import { Segmented, NumberField, SelectField, Results, Stat, Breakdown, PanelTitle } from '../shared/CalcUI';
+import { CalcInputs, Segmented, NumberField, SelectField, Results, Stat, Breakdown, PanelTitle } from '../shared/CalcUI';
 import { chargeableWeight, revenueTons, freightCost, num, fmt, fmtMoney } from '../shared/calc';
 
 const PATH = '/tools/freight-cost';
@@ -74,58 +74,60 @@ export default function FreightCostPage() {
       ]}
       cta={{ title: 'Stop collecting quotes by email.', text: 'Send one RFQ to verified carriers and compare all-in quotes side by side in LogisticsHQ.' }}
     >
-      <PanelTitle>Shipment</PanelTitle>
-      <Segmented label="Mode" value={mode} onChange={changeMode} options={Object.entries(MODES).map(([value, m]) => ({ value, label: m.label }))} />
-      <div className="calc-grid">
-        {(mode === 'air' || mode === 'lcl') && (
-          <>
-            <NumberField label="Gross weight" value={weight} onChange={setWeight} suffix="kg" />
-            <NumberField label="Volume" value={volume} onChange={setVolume} suffix="CBM" />
-          </>
-        )}
-        {(mode === 'fcl' || mode === 'road') && (
-          <NumberField label={mode === 'fcl' ? 'Containers' : 'Trucks'} value={units} onChange={setUnits} step="1" suffix="no." />
-        )}
-        <SelectField label="Rate currency" value={currency} onChange={setCurrency} options={['USD', 'INR', 'EUR', 'GBP', 'AED', 'SGD', 'CNY'].map((c) => ({ value: c, label: c }))} />
-      </div>
-
-      <PanelTitle>Rates and charges</PanelTitle>
-      <div className="calc-grid">
-        <NumberField label={cfg.rateLabel} value={baseRate} onChange={setBaseRate} suffix={currency} />
-        {cfg.hasMinimum && <NumberField label="Minimum charge" value={minimum} onChange={setMinimum} suffix={currency} hint="Optional" />}
-      </div>
-      <div className="calc-lines">
-        {charges.map((c, i) => (
-          <div key={c.id} className="calc-line calc-charge-line" role="group" aria-label={`Charge ${i + 1}`}>
-            <label className="calc-field">
-              <span className="calc-label">Charge</span>
-              <input className="calc-input" value={c.label} onChange={(e) => updateCharge(c.id, 'label', e.target.value)} />
-            </label>
-            <label className="calc-field">
-              <span className="calc-label">Amount</span>
-              <input className="calc-input" type="number" inputMode="decimal" min="0" step="any" value={c.amount} onChange={(e) => updateCharge(c.id, 'amount', e.target.value)} />
-            </label>
-            <label className="calc-field">
-              <span className="calc-label">Applies</span>
-              <select className="calc-input" value={c.basis} onChange={(e) => updateCharge(c.id, 'basis', e.target.value)}>
-                <option value="unit">Per {cfg.unit}</option>
-                <option value="flat">Per shipment</option>
-              </select>
-            </label>
-            <button type="button" className="calc-remove" onClick={() => setCharges((list) => list.filter((x) => x.id !== c.id))} aria-label={`Remove ${c.label || 'charge'}`}>
-              Remove
-            </button>
-          </div>
-        ))}
-        <button type="button" className="calc-add" onClick={() => setCharges((list) => [...list, { id: chargeId++, label: '', basis: 'flat', amount: '' }])}>
-          + Add a charge
-        </button>
-      </div>
-      {currency !== 'INR' && (
+      <CalcInputs>
+        <PanelTitle>Shipment</PanelTitle>
+        <Segmented label="Mode" value={mode} onChange={changeMode} options={Object.entries(MODES).map(([value, m]) => ({ value, label: m.label }))} />
         <div className="calc-grid">
-          <NumberField label={`Exchange rate (1 ${currency} in ₹)`} value={fx} onChange={setFx} suffix="₹" hint="Optional, to see the total in rupees" />
+          {(mode === 'air' || mode === 'lcl') && (
+            <>
+              <NumberField label="Gross weight" value={weight} onChange={setWeight} suffix="kg" />
+              <NumberField label="Volume" value={volume} onChange={setVolume} suffix="CBM" />
+            </>
+          )}
+          {(mode === 'fcl' || mode === 'road') && (
+            <NumberField label={mode === 'fcl' ? 'Containers' : 'Trucks'} value={units} onChange={setUnits} step="1" suffix="no." />
+          )}
+          <SelectField label="Rate currency" value={currency} onChange={setCurrency} options={['USD', 'INR', 'EUR', 'GBP', 'AED', 'SGD', 'CNY'].map((c) => ({ value: c, label: c }))} />
         </div>
-      )}
+
+        <PanelTitle>Rates and charges</PanelTitle>
+        <div className="calc-grid">
+          <NumberField label={cfg.rateLabel} value={baseRate} onChange={setBaseRate} suffix={currency} />
+          {cfg.hasMinimum && <NumberField label="Minimum charge" value={minimum} onChange={setMinimum} suffix={currency} hint="Optional" />}
+        </div>
+        <div className="calc-lines">
+          {charges.map((c, i) => (
+            <div key={c.id} className="calc-line calc-charge-line" role="group" aria-label={`Charge ${i + 1}`}>
+              <label className="calc-field">
+                <span className="calc-label">Charge</span>
+                <input className="calc-input" value={c.label} onChange={(e) => updateCharge(c.id, 'label', e.target.value)} />
+              </label>
+              <label className="calc-field">
+                <span className="calc-label">Amount</span>
+                <input className="calc-input" type="number" inputMode="decimal" min="0" step="any" value={c.amount} onChange={(e) => updateCharge(c.id, 'amount', e.target.value)} />
+              </label>
+              <label className="calc-field">
+                <span className="calc-label">Applies</span>
+                <select className="calc-input" value={c.basis} onChange={(e) => updateCharge(c.id, 'basis', e.target.value)}>
+                  <option value="unit">Per {cfg.unit}</option>
+                  <option value="flat">Per shipment</option>
+                </select>
+              </label>
+              <button type="button" className="calc-remove" onClick={() => setCharges((list) => list.filter((x) => x.id !== c.id))} aria-label={`Remove ${c.label || 'charge'}`}>
+                Remove
+              </button>
+            </div>
+          ))}
+          <button type="button" className="calc-add" onClick={() => setCharges((list) => [...list, { id: chargeId++, label: '', basis: 'flat', amount: '' }])}>
+            + Add a charge
+          </button>
+        </div>
+        {currency !== 'INR' && (
+          <div className="calc-grid">
+            <NumberField label={`Exchange rate (1 ${currency} in ₹)`} value={fx} onChange={setFx} suffix="₹" hint="Optional, to see the total in rupees" />
+          </div>
+        )}
+      </CalcInputs>
 
       <Results isEmpty={!hasResult} empty={`Enter the shipment and a ${cfg.rateLabel.toLowerCase()} to see the total.`}>
         <div className="calc-stats">

@@ -1,25 +1,11 @@
 import { useMemo, useState } from 'react';
 import CalculatorLayout from '../shared/CalculatorLayout';
-import { Segmented, SelectField, Field, Results, Stat, PanelTitle } from '../shared/CalcUI';
+import { CalcInputs, Segmented, SelectField, Field, Results, Stat, PanelTitle } from '../shared/CalcUI';
 import { transitTimeline, fmtDate } from '../shared/calc';
+import { SEA_LANES } from '../shared/seaLanes';
 
 const PATH = '/tools/transit-time';
 
-// Indicative port-to-port days from Nhava Sheva (INNSA) on regular services.
-// Real times depend on the carrier, service rotation and transhipment.
-const SEA_LANES = [
-  { id: 'AEJEA', label: 'Jebel Ali, UAE', min: 4, max: 7 },
-  { id: 'LKCMB', label: 'Colombo, Sri Lanka', min: 3, max: 6 },
-  { id: 'SGSIN', label: 'Singapore', min: 8, max: 12 },
-  { id: 'CNSHA', label: 'Shanghai, China', min: 16, max: 22 },
-  { id: 'ZADUR', label: 'Durban, South Africa', min: 16, max: 22 },
-  { id: 'NLRTM', label: 'Rotterdam, Netherlands', min: 22, max: 28 },
-  { id: 'DEHAM', label: 'Hamburg, Germany', min: 24, max: 30 },
-  { id: 'GBFXT', label: 'Felixstowe, UK', min: 22, max: 30 },
-  { id: 'AUSYD', label: 'Sydney, Australia', min: 22, max: 30 },
-  { id: 'USNYC', label: 'New York, USA', min: 28, max: 36 },
-  { id: 'USLAX', label: 'Los Angeles, USA', min: 30, max: 40 },
-];
 
 const STAGES = {
   sea: [
@@ -100,38 +86,40 @@ export default function TransitTimePage() {
       ]}
       cta={{ title: 'See real sailings and quotes.', text: 'Send an RFQ and compare carriers on transit time and price in LogisticsHQ.' }}
     >
-      <PanelTitle>Shipment</PanelTitle>
-      <div className="calc-grid">
-        <Segmented label="Mode" value={mode} onChange={changeMode} options={[{ value: 'sea', label: 'Sea' }, { value: 'air', label: 'Air' }, { value: 'road', label: 'Road' }]} />
-        <Field label="Cargo ready on">
-          <input className="calc-input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
-        </Field>
-        {mode === 'sea' && (
-          <SelectField
-            label="From Nhava Sheva to"
-            value={lane}
-            onChange={changeLane}
-            options={[...SEA_LANES.map((l) => ({ value: l.id, label: `${l.label} (${l.min}–${l.max} days)` })), { value: 'custom', label: 'Other port: enter days below' }]}
-          />
-        )}
-      </div>
+      <CalcInputs>
+        <PanelTitle>Shipment</PanelTitle>
+        <div className="calc-grid">
+          <Segmented label="Mode" value={mode} onChange={changeMode} options={[{ value: 'sea', label: 'Sea' }, { value: 'air', label: 'Air' }, { value: 'road', label: 'Road' }]} />
+          <Field label="Cargo ready on">
+            <input className="calc-input" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
+          </Field>
+          {mode === 'sea' && (
+            <SelectField
+              label="From Nhava Sheva to"
+              value={lane}
+              onChange={changeLane}
+              options={[...SEA_LANES.map((l) => ({ value: l.id, label: `${l.label} (${l.min}–${l.max} days)` })), { value: 'custom', label: 'Other port: enter days below' }]}
+            />
+          )}
+        </div>
 
-      <PanelTitle>Stages (days)</PanelTitle>
-      <div className="calc-lines">
-        {stages.map((s) => (
-          <div key={s.key} className="calc-line calc-stage-line" role="group" aria-label={s.label}>
-            <span className="calc-label calc-stage-name">{s.label}</span>
-            <label className="calc-field">
-              <span className="calc-label">Min</span>
-              <input className="calc-input" type="number" min="0" step="1" value={s.min} onChange={(e) => updateStage(s.key, 'min', e.target.value)} />
-            </label>
-            <label className="calc-field">
-              <span className="calc-label">Max</span>
-              <input className="calc-input" type="number" min="0" step="1" value={s.max} onChange={(e) => updateStage(s.key, 'max', e.target.value)} />
-            </label>
-          </div>
-        ))}
-      </div>
+        <PanelTitle>Stages (days)</PanelTitle>
+        <div className="calc-lines">
+          {stages.map((s) => (
+            <div key={s.key} className="calc-line calc-stage-line" role="group" aria-label={s.label}>
+              <span className="calc-label calc-stage-name">{s.label}</span>
+              <label className="calc-field">
+                <span className="calc-label">Min</span>
+                <input className="calc-input" type="number" min="0" step="1" value={s.min} onChange={(e) => updateStage(s.key, 'min', e.target.value)} />
+              </label>
+              <label className="calc-field">
+                <span className="calc-label">Max</span>
+                <input className="calc-input" type="number" min="0" step="1" value={s.max} onChange={(e) => updateStage(s.key, 'max', e.target.value)} />
+              </label>
+            </div>
+          ))}
+        </div>
+      </CalcInputs>
 
       <Results isEmpty={!start} empty="Pick a cargo-ready date to see the timeline.">
         <div className="calc-stats">

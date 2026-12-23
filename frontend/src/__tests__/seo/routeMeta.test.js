@@ -10,7 +10,7 @@ describe('routeMeta', () => {
   });
 
   it('keeps Coming Soon pages out of search results', () => {
-    const meta = metaForPath('/reference/airports');
+    const meta = metaForPath('/insights/trends');
     expect(meta.title).toContain('Coming Soon');
     expect(meta.indexable).toBe(false);
   });
@@ -32,7 +32,7 @@ describe('routeMeta', () => {
     expect(paths).toContain('/');
     expect(paths).toContain('/trade-intelligence');
     expect(paths).toContain('/knowledge/incoterms');
-    expect(paths).not.toContain('/reference/airports');
+    expect(paths).not.toContain('/insights/trends');
     expect(paths.some((p) => p.startsWith('/dashboard'))).toBe(false);
   });
 });
