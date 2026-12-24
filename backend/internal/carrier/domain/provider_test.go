@@ -20,7 +20,7 @@ func TestCarrierProvider_ONE_CredentialFields(t *testing.T) {
 
 	provider.UnmarshalDBFields()
 
-	require.Len(t, provider.CredentialFields, 4, "ONE provider must declare exactly 4 credential fields")
+	require.Len(t, provider.CredentialFields, 5, "ONE provider must declare exactly 5 credential fields")
 
 	fieldMap := make(map[string]domain.CredentialField)
 	for _, f := range provider.CredentialFields {
@@ -51,6 +51,12 @@ func TestCarrierProvider_ONE_CredentialFields(t *testing.T) {
 	require.True(t, exists, "account_id field must be declared for ONE")
 	assert.Equal(t, "text", accountIDField.Type)
 	assert.False(t, accountIDField.Required)
+
+	// 5. base_url (optional text): override for UAT or private gateways
+	baseURLField, exists := fieldMap["base_url"]
+	require.True(t, exists, "base_url field must be declared for ONE")
+	assert.Equal(t, "text", baseURLField.Type)
+	assert.False(t, baseURLField.Required)
 }
 
 func TestCarrierProvider_ONE_CredentialMasking(t *testing.T) {
@@ -133,4 +139,3 @@ func TestCarrierProvider_ONE_EncryptionDecryptionRoundtrip(t *testing.T) {
 	assert.Equal(t, "one-prod-client-secret-987654321", restoredCreds.ClientSecret)
 	assert.Equal(t, "ONE-CUST-8833", restoredCreds.AccountID)
 }
-

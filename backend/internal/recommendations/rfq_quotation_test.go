@@ -234,13 +234,24 @@ func TestControlledActionPreview(t *testing.T) {
 	defer func() {
 		_, _ = db.ExecContext(ctx, "DELETE FROM ai_recommendations WHERE org_id = ?", testOrg)
 		_, _ = db.ExecContext(ctx, "DELETE FROM rfqs WHERE org_id = ?", testOrg)
+		_, _ = db.ExecContext(ctx, "DELETE FROM customers WHERE org_id = ?", testOrg)
 		_, _ = db.ExecContext(ctx, "DELETE FROM organizations WHERE id = ?", testOrg)
 	}()
 
+	// The RFQ needs a real customer (customer 105 only existed in old seed data).
+	cRes, err := db.ExecContext(ctx, `
+		INSERT INTO customers (org_id, name, status, created_at, updated_at)
+		VALUES (?, 'Preview Test Customer', 'Active', NOW(), NOW())
+	`, testOrg)
+	if err != nil {
+		t.Fatalf("Failed to insert customer: %v", err)
+	}
+	custID, _ := cRes.LastInsertId()
+
 	res, err := db.ExecContext(ctx, `
 		INSERT INTO rfqs (org_id, rfq_number, customer_id, origin, destination, incoterms, status, stage, created_at, updated_at)
-		VALUES (?, 'RFQ-TEST-PREVIEW', 105, 'INNSA', NULL, NULL, 'SUBMITTED', 'DRAFT', NOW(), NOW())
-	`, testOrg)
+		VALUES (?, 'RFQ-TEST-PREVIEW', ?, 'INNSA', NULL, NULL, 'SUBMITTED', 'DRAFT', NOW(), NOW())
+	`, testOrg, custID)
 	if err != nil {
 		t.Fatalf("Failed to insert RFQ: %v", err)
 	}

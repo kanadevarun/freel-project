@@ -205,7 +205,7 @@ func TestShipmentMultipleExceptionsDetection(t *testing.T) {
 	repo := NewRepository(db)
 	gen := NewGenerator(db, repo)
 	ctx := context.Background()
-	testOrg := int64(88894)
+	testOrg := int64(88791) // its own company: 88894 is also used by the contract compliance test
 
 	ensureTestOrg(ctx, db, testOrg)
 

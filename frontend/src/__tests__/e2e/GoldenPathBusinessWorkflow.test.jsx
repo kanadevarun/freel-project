@@ -22,6 +22,10 @@ describe('LogisticsHQ End-to-End Golden Path Business Workflow Audit', () => {
     if (typeof localStorage !== 'undefined' && typeof localStorage.clear === 'function') {
       localStorage.clear();
     }
+    // This walk-through runs against the demo workspace. Being signed out no
+    // longer means demo mode, so start a demo session the way the demo
+    // sign-in does.
+    localStorage.setItem('freel_access_token', 'test-token');
   });
 
   it('executes full 15-step business workflow maintaining data integrity, lineage, and idempotency', async () => {
@@ -104,6 +108,10 @@ describe('LogisticsHQ End-to-End Golden Path Business Workflow Audit', () => {
     expect(quote.gross_margin_pct).toBeGreaterThan(0);
     expect(quote.status).toBe('DRAFT');
 
+    // A draft is reviewed and approved before it can go to the customer.
+    await quotationService.submitForReview(quote.id);
+    await quotationService.approveQuotation(quote.id);
+
     // Send quotation
     await quotationService.sendQuotation(quote.id);
 
@@ -122,7 +130,9 @@ describe('LogisticsHQ End-to-End Golden Path Business Workflow Audit', () => {
       accepted_by: CONSORTIUM_CUSTOMER.contact_name,
       comments: 'All terms, demurrage terms, and validity approved.',
     });
-    const acceptedQuote = acceptRes.data || acceptRes;
+    // The server replies { quotation, pricing, activity, ... }.
+    const acceptBody = acceptRes.data || acceptRes;
+    const acceptedQuote = acceptBody.quotation || acceptBody;
     expect(acceptedQuote.status).toBe('ACCEPTED');
     expect(acceptedQuote.accepted_at).toBeDefined();
 
@@ -283,8 +293,10 @@ describe('LogisticsHQ End-to-End Golden Path Business Workflow Audit', () => {
       status: 'COMPLETED',
       actual_date: departureDate,
     });
-    expect(departRes.success).toBe(true);
-    expect(departRes.data.actual_date).toBe(departureDate);
+    // api.js unwraps { success, data }, so this is the milestone itself.
+    const departed = departRes.data || departRes;
+    expect(departed.status).toBe('COMPLETED');
+    expect(departed.actual_date).toBe(departureDate);
 
     // Verify shipment transitioned to IN_TRANSIT
     const shpAfterDepart = await api.get(`/api/v1/shipments/${shipment.id}`);
@@ -296,7 +308,7 @@ describe('LogisticsHQ End-to-End Golden Path Business Workflow Audit', () => {
       status: 'COMPLETED',
       actual_date: arrivalDate,
     });
-    expect(arriveRes.success).toBe(true);
+    expect((arriveRes.data || arriveRes).status).toBe('COMPLETED');
 
     const shpAfterArrive = await api.get(`/api/v1/shipments/${shipment.id}`);
     expect((shpAfterArrive.data || shpAfterArrive).status).toBe('ARRIVED');

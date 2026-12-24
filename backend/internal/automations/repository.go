@@ -401,6 +401,16 @@ func (r *repository) FindMatchingAutomations(ctx context.Context, orgID int64, t
 }
 
 func (r *repository) UpdateExecutionTimestamps(ctx context.Context, id int64, lastExec time.Time, nextExec *time.Time, status string, lastError string) error {
+	// No run happened (e.g. the automation was just switched on): only move the
+	// next run. Writing the zero time failed under MySQL's strict mode
+	// ("Incorrect datetime value: '0000-00-00'"), so the next run was never set.
+	if lastExec.IsZero() {
+		_, err := r.db.ExecContext(ctx,
+			`UPDATE ai_automations SET next_execution_at = ?, updated_at = NOW() WHERE id = ?`,
+			nextExec, id)
+		return err
+	}
+
 	var successUpdate, failureUpdate string
 	if status == ExecutionStatusCompleted {
 		successUpdate = ", last_successful_run = NOW()"

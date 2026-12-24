@@ -197,3 +197,34 @@ describe('authService', () => {
     });
   });
 });
+
+describe('login fallback to the demo workspace', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('demo builds open the demo workspace when there is no auth server', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'true');
+    vi.stubGlobal('fetch', mockFetchError({ message: 'Not Found' }, 404));
+    const result = await login({ email: 'review@logisticshq.in', password: 'Demo@2026!' });
+    const body = result?.data || result;
+    expect(body.access_token).toBe('test-token');
+  });
+
+  it('real builds show the error for a wrong password instead of the demo', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'false');
+    vi.stubGlobal('fetch', mockFetchError({ message: 'NotAuthorizedException' }, 401));
+    await expect(login({ email: 'a@b.com', password: 'wrong' })).rejects.toMatchObject({
+      code: 'NotAuthorizedException',
+    });
+  });
+
+  it('real builds report an unreachable server instead of opening the demo', async () => {
+    vi.stubEnv('VITE_DEMO_MODE', 'false');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+    await expect(login({ email: 'a@b.com', password: 'x' })).rejects.toMatchObject({
+      code: 'NETWORK_ERROR',
+    });
+  });
+});

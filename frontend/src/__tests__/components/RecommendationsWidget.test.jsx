@@ -54,21 +54,21 @@ describe('ModuleRecommendationsWidget', () => {
     expect(screen.getByText('0.95')).toBeInTheDocument();
   });
 
-  it('handles empty state cleanly with light design', async () => {
+  it('shows nothing when there are no suggestions', async () => {
     recommendationService.listBySource.mockResolvedValueOnce({
       success: true,
       data: { items: [] }
     });
 
-    render(
+    const { container } = render(
       <MemoryRouter>
         <ModuleRecommendationsWidget sourceType="shipment" sourceId={999} />
       </MemoryRouter>
     );
 
-    await waitFor(() => {
-      expect(screen.getByText(/No active AI recommendations for this shipment/i)).toBeInTheDocument();
-    });
+    // The widget hides itself rather than taking space with an empty box.
+    await waitFor(() => expect(recommendationService.listBySource).toHaveBeenCalledWith('shipment', 999));
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 });
 

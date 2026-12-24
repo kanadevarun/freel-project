@@ -714,8 +714,16 @@ func TestMSC_Referential_E2E_FullFlow_EquipmentActivities(t *testing.T) {
 	assert.Len(t, items, 2)
 	assert.Equal(t, float64(2), listData["total"])
 
-	// Verify nested DCSA and EDI mappings are completely intact
-	firstItem := items[0].(map[string]interface{})
+	// Verify nested DCSA and EDI mappings are completely intact. The table is
+	// shared reference data, so row order depends on earlier syncs: find the
+	// row by its description rather than its position.
+	var firstItem map[string]interface{}
+	for _, it := range items {
+		if m, ok := it.(map[string]interface{}); ok && m["description"] == "Loaded on ocean vessel for transit" {
+			firstItem = m
+		}
+	}
+	require.NotNil(t, firstItem, "the loaded-on-vessel activity must be listed")
 	assert.Equal(t, "Loaded on ocean vessel for transit", firstItem["description"])
 	assert.Equal(t, "EQUIPMENT", firstItem["event_type"])
 	assert.Equal(t, "LADEN", firstItem["equipment_status"])

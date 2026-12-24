@@ -126,7 +126,7 @@ describe('ShipmentDetail Workspace Tabs', () => {
     );
   };
 
-  it('renders all 6 workspace navigation tabs and shows Overview by default', async () => {
+  it('renders the 5 workspace tabs and shows Overview by default', async () => {
     renderComponent();
 
     await waitFor(() => {
@@ -139,7 +139,8 @@ describe('ShipmentDetail Workspace Tabs', () => {
     expect(screen.getByRole('tab', { name: /^problems/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /^documents/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /costs & billing/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /operations copilot & ai/i })).toBeInTheDocument();
+    // The Operations Copilot & AI tab was removed (commit 7fe57b5).
+    expect(screen.queryByRole('tab', { name: /operations copilot & ai/i })).not.toBeInTheDocument();
 
     // Default active tab is Overview
     expect(screen.getByText('Next Milestone')).toBeInTheDocument();
@@ -206,23 +207,6 @@ describe('ShipmentDetail Workspace Tabs', () => {
     await waitFor(() => {
       expect(screen.getByTestId('mock-fin-workspace')).toBeInTheDocument();
       expect(screen.getByTestId('mock-billing-workspace')).toBeInTheDocument();
-    });
-  });
-
-  it('switches to Operations Copilot & AI tab', async () => {
-    renderComponent();
-
-    await waitFor(() => {
-      expect(screen.getByText('Transit Journey')).toBeInTheDocument();
-    });
-
-    const aiTab = screen.getByRole('tab', { name: /operations copilot & ai/i });
-    fireEvent.click(aiTab);
-
-    await waitFor(() => {
-      expect(screen.getByTestId('mock-module-recommendations')).toBeInTheDocument();
-      expect(screen.getByTestId('mock-ops-copilot')).toBeInTheDocument();
-      expect(screen.getByTestId('mock-bi-card')).toBeInTheDocument();
     });
   });
 

@@ -52,7 +52,10 @@ func TestMSC_Test1_Capabilities(t *testing.T) {
 	assert.False(t, msc.SupportsCapability(domain.CapDocuments))
 
 	caps := msc.SupportedCapabilities()
-	assert.Len(t, caps, 7)
+	// Includes REFERENTIAL (port and location lookups) and REPORTING (usage reports).
+	assert.Len(t, caps, 8)
+	assert.Contains(t, caps, domain.CapReferential)
+	assert.Contains(t, caps, domain.CapReporting)
 	assert.Contains(t, caps, domain.CapTracking)
 	assert.Contains(t, caps, domain.CapBooking)
 	assert.Contains(t, caps, domain.CapCommercialSchedules)

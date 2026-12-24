@@ -63,7 +63,27 @@ var duplicateEntry = regexp.MustCompile(`(?i)duplicate entry`)
 // SafeErrorMessage returns the message to show for an error reply. Messages
 // written for people pass through; internal error text is logged and replaced
 // with a plain sentence.
+// awsSDKError matches errors from the AWS SDK ("operation error Cognito Identity
+// Provider: InitiateAuth, https response error StatusCode: 400, RequestID: ...").
+var awsSDKError = regexp.MustCompile(`(?i)operation error |https response error|RequestID:`)
+
+// awsExceptionName finds the service exception name, e.g. NotAuthorizedException.
+var awsExceptionName = regexp.MustCompile(`\b([A-Z][A-Za-z]+Exception)\b`)
+
 func SafeErrorMessage(status int, message string) string {
+	if message != "" && awsSDKError.MatchString(message) {
+		// Keep only the exception name: the sign-in screens turn names such as
+		// NotAuthorizedException into friendly text. The rest (request IDs,
+		// endpoints, configuration values) stays in the server log.
+		log.Printf("[http] %d reply hid AWS error detail: %s", status, message)
+		if names := awsExceptionName.FindAllStringSubmatch(message, -1); len(names) > 0 {
+			return names[len(names)-1][1]
+		}
+		if status >= 500 {
+			return "Something went wrong on our side. Please try again."
+		}
+		return "That request could not be completed. Please check the details and try again."
+	}
 	if message == "" || !internalDetail.MatchString(message) {
 		return message
 	}

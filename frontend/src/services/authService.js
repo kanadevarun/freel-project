@@ -80,7 +80,7 @@ export async function resendCode(data) {
   return { message: 'Verification code resent successfully.' };
 }
 
-import { handleMockRequest } from './demoInterceptor';
+import { handleMockRequest, demoSignInAllowed } from './demoInterceptor';
 
 // ── LOGIN ─────────────────────────────────────────────────────────────────────
 
@@ -90,21 +90,26 @@ import { handleMockRequest } from './demoInterceptor';
  * @param {{ email, password }} payload
  */
 export async function login(payload) {
+  let response;
   try {
-    const response = await fetch(`${API_BASE_URL}/auth/login`, {
+    response = await fetch(`${API_BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    if (response.ok) {
-      return handleResponse(response, 'login');
-    }
-  } catch (err) {
-    // Backend offline / standalone deployment
+  } catch {
+    // The server can't be reached. Only demo builds and preview hosts fall
+    // back to the demo workspace.
+    if (demoSignInAllowed()) return handleMockRequest('/auth/login', { body: payload });
+    throw { code: 'NETWORK_ERROR', message: "We couldn't reach the server. Check your connection and try again." };
   }
-
-  // Standalone review / demo session fallback: authenticate smoothly
-  return handleMockRequest('/auth/login', { body: payload });
+  // Demo builds (VITE_DEMO_MODE=true, preview hosts) have no auth server
+  // behind them, so the review credentials open the demo workspace. Everywhere
+  // else a wrong password used to do the same; it now shows the error.
+  if (!response.ok && demoSignInAllowed()) {
+    return handleMockRequest('/auth/login', { body: payload });
+  }
+  return handleResponse(response, 'login');
 }
 
 // ── FORGOT PASSWORD ───────────────────────────────────────────────────────────

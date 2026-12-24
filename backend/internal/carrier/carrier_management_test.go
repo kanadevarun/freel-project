@@ -63,9 +63,10 @@ func TestCarrierProviderRegistrySchemas(t *testing.T) {
 	assert.Contains(t, maersk.SupportedCapabilities, domain.CapBooking)
 	assert.Contains(t, maersk.SupportedCapabilities, domain.CapDocuments)
 
+	// ONE offers tracking, sailing schedules and contract rates through its API.
 	assert.Contains(t, one.SupportedCapabilities, domain.CapTracking)
-	assert.Contains(t, one.SupportedCapabilities, domain.CapRates)
-	assert.Contains(t, one.SupportedCapabilities, domain.CapBooking)
+	assert.Contains(t, one.SupportedCapabilities, domain.CapCommercialSchedules)
+	assert.Contains(t, one.SupportedCapabilities, domain.CapContractRates)
 }
 
 func TestCarrierConnectionManagementLifecycle(t *testing.T) {
@@ -81,7 +82,9 @@ func TestCarrierConnectionManagementLifecycle(t *testing.T) {
 	testServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status": "ok"}`))
+		// The Maersk connection signs in with OAuth2 first, so the gateway also
+		// answers as a token endpoint.
+		w.Write([]byte(`{"status": "ok", "access_token": "sandbox-access-token", "token_type": "Bearer", "expires_in": 3600}`))
 	}))
 	defer testServer.Close()
 

@@ -92,10 +92,13 @@ func TestTask21_Test3_OneCannotReportConnected(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, res)
 
-	assert.False(t, res.Success, "ONE must not report Success=true via BaseAdapter")
+	// ONE has a real connection check now: with only an API key it must not
+	// report connected, and it says which credentials are missing.
+	assert.False(t, res.Success, "ONE must not report connected without all credentials")
 	assert.NotEqual(t, 200, res.HTTPStatus)
 	assert.Equal(t, int64(0), res.LatencyMs)
-	assert.Contains(t, res.Message, "not yet implemented")
+	assert.Contains(t, res.Message, "client_id")
+	assert.Contains(t, res.Message, "client_secret")
 }
 
 // Test 4 — Evergreen
@@ -222,7 +225,9 @@ func TestTask21_Test8_MscCapabilities(t *testing.T) {
 
 	// Verify exact list
 	caps := msc.SupportedCapabilities()
-	assert.Len(t, caps, 6, "MSC must advertise exactly 6 capabilities")
+	assert.Len(t, caps, 8, "MSC must advertise exactly 8 capabilities")
+	assert.Contains(t, caps, domain.CapReferential)
+	assert.Contains(t, caps, domain.CapReporting)
 	assert.Contains(t, caps, domain.CapTracking)
 	assert.Contains(t, caps, domain.CapBooking)
 	assert.Contains(t, caps, domain.CapCommercialSchedules)

@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"net"
+	"os"
 	"sync"
 	"testing"
 	"time"
@@ -2270,6 +2272,7 @@ func TestTenantIsolationEnforcementShipmentOperations(t *testing.T) {
 }
 
 func TestLiveRealisticShipmentOperationsWorkflow(t *testing.T) {
+	requireAISidecar(t)
 	// Connect to real development MariaDB
 	db, err := sql.Open("mysql", "root:@tcp(127.0.0.1:3306)/freel_mysql?parseTime=true")
 	if err != nil {
@@ -2752,6 +2755,7 @@ func TestTenantIsolationCommercialWorkflows(t *testing.T) {
 }
 
 func TestLiveRealisticCommercialWorkflows(t *testing.T) {
+	requireAISidecar(t)
 	db, err := sql.Open("mysql", "root:@tcp(127.0.0.1:3306)/freel_mysql?parseTime=true")
 	if err != nil {
 		t.Skip("skipping live database test: database unreachable")
@@ -3138,6 +3142,7 @@ func TestRiskWorkflowsPromptInjectionResistance(t *testing.T) {
 }
 
 func TestLiveRealisticContractComplianceRiskWorkflow(t *testing.T) {
+	requireAISidecar(t)
 	db, err := sql.Open("mysql", "root:@tcp(127.0.0.1:3306)/freel_mysql?parseTime=true")
 	if err != nil {
 		t.Skip("skipping live database test: database unreachable")
@@ -3353,6 +3358,7 @@ func TestLearningOutcome_RecordingAndFeedback(t *testing.T) {
 }
 
 func TestLiveRealisticConflictResolutionAndLearning(t *testing.T) {
+	requireAISidecar(t)
 	db, err := sql.Open("mysql", "root:@tcp(127.0.0.1:3306)/freel_mysql?parseTime=true")
 	if err != nil {
 		t.Skip("skipping live database test: database unreachable")
@@ -3902,9 +3908,17 @@ func TestLivePhase69_CommandCenterAndAutonomy(t *testing.T) {
 	t.Logf("[Live Emergency Stop Cleared] Active stops remaining: %d", len(clearedStatus.ActiveStops))
 }
 
-
-
-
-
-
-
+// requireAISidecar skips a live workflow test when the Python AI service is not
+// running (the same way database tests skip without a database).
+func requireAISidecar(t *testing.T) {
+	t.Helper()
+	addr := os.Getenv("AI_SIDECAR_ADDR")
+	if addr == "" {
+		addr = "127.0.0.1:8090"
+	}
+	conn, err := net.DialTimeout("tcp", addr, 500*time.Millisecond)
+	if err != nil {
+		t.Skipf("AI sidecar not reachable at %s; start it to run live workflow tests", addr)
+	}
+	_ = conn.Close()
+}

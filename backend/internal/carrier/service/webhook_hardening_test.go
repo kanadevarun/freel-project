@@ -5,6 +5,7 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -83,10 +84,11 @@ func TestProcessWebhook_TenantResolutionByShipmentReference(t *testing.T) {
 		WithArgs(domain.WebhookStatusProcessed, sqlmock.AnyArg(), int64(20)).
 		WillReturnResult(sqlmock.NewResult(1, 1))
 
-	var syncedShipmentID int64
+	// The syncer runs in a background goroutine, so the value is shared safely.
+	var syncedShipmentID atomic.Int64
 	svc.SetTrackingSyncer(func(ctx context.Context, oID int64, sID int64) (int, error) {
 		assert.Equal(t, int64(20), oID)
-		syncedShipmentID = sID
+		syncedShipmentID.Store(sID)
 		return 1, nil
 	})
 
@@ -96,7 +98,7 @@ func TestProcessWebhook_TenantResolutionByShipmentReference(t *testing.T) {
 	assert.Equal(t, int64(20), evt.OrgID, "Webhook must be securely resolved to Org 20 based on container reference")
 
 	time.Sleep(100 * time.Millisecond)
-	assert.Equal(t, int64(999), syncedShipmentID, "Shipment #999 must be immediately synchronized upon webhook receipt")
+	assert.Equal(t, int64(999), syncedShipmentID.Load(), "Shipment #999 must be immediately synchronized upon webhook receipt")
 }
 
 func TestProcessWebhook_AmbiguousTenantRejection(t *testing.T) {

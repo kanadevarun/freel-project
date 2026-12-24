@@ -166,6 +166,11 @@ describe('ONE DCSA Track & Trace - Shipment Tracking Frontend', () => {
   });
 
   it('renders DCSA tracking milestones with clear distinction between actual and estimated events', async () => {
+    // The sample arrival is 20 Nov 2026; pin "today" before it so the next
+    // milestone reads ACTIVE rather than DELAYED whatever day the test runs.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
+    try {
     setupDefaultMocks();
 
     render(
@@ -196,6 +201,9 @@ describe('ONE DCSA Track & Trace - Shipment Tracking Frontend', () => {
     // Verify pending milestones show pending/active
     expect(screen.getByText('ACTIVE')).toBeInTheDocument(); // Next active node (VESSEL_ARRIVAL)
     expect(screen.getByText('PENDING')).toBeInTheDocument(); // DISCHARGED
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('triggers manual tracking synchronization on button click and displays success feedback', async () => {

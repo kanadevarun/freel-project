@@ -381,6 +381,8 @@ func (m *memoryBookingDL) ApplyCarrierWebhookBookingUpdate(ctx context.Context, 
 }
 
 func (m *memoryBookingDL) UpdateCarrierBookingDetails(ctx context.Context, orgID int32, bookingID int64, requestRef, carrierRef *string, carrierStatus string, amendmentStatus, cancellationStatus, confirmationRef, carrierError *string, bookedAt *time.Time, vesselName, voyageNum *string, etd, eta *time.Time, newStatus string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	b, ok := m.bookings[bookingID]
 	if !ok || b.OrgID != int64(orgID) {
 		return nil

@@ -334,11 +334,21 @@ func splitAlterTableAddColumns(stmt string) []string {
 	}
 
 	prefixCleaner := regexp.MustCompile(`(?i)^ADD\s+(?:COLUMN\s+)?`)
+	startsWithAdd := regexp.MustCompile(`(?i)^ADD\b`)
 	var stmts []string
-	for _, p := range parts {
+	for i, p := range parts {
+		// The regex consumed the first ADD, so parts[0] is always an addition.
+		// Later parts that are not ADD clauses (MODIFY, CHANGE, DROP, ALTER,
+		// RENAME...) are kept as they are; they used to become
+		// "ADD COLUMN MODIFY COLUMN ...", which fails on a fresh database.
+		if i > 0 && !startsWithAdd.MatchString(strings.TrimSpace(p)) {
+			stmts = append(stmts, fmt.Sprintf("ALTER TABLE %s %s", table, p))
+			continue
+		}
 		cleaned := prefixCleaner.ReplaceAllString(p, "")
 		upper := strings.ToUpper(strings.TrimSpace(cleaned))
-		if strings.HasPrefix(upper, "INDEX") || strings.HasPrefix(upper, "KEY") || strings.HasPrefix(upper, "UNIQUE") || strings.HasPrefix(upper, "CONSTRAINT") {
+		if strings.HasPrefix(upper, "INDEX") || strings.HasPrefix(upper, "KEY") || strings.HasPrefix(upper, "UNIQUE") || strings.HasPrefix(upper, "CONSTRAINT") ||
+			strings.HasPrefix(upper, "FOREIGN") || strings.HasPrefix(upper, "PRIMARY") || strings.HasPrefix(upper, "FULLTEXT") || strings.HasPrefix(upper, "SPATIAL") {
 			stmts = append(stmts, fmt.Sprintf("ALTER TABLE %s ADD %s", table, cleaned))
 		} else {
 			stmts = append(stmts, fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s", table, cleaned))

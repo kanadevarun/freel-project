@@ -254,6 +254,13 @@ async function request(path, opts = {}, isRetry = false) {
       if (newToken) {
         return request(path, opts, true);
       }
+      // The session can't be renewed: say so, so the app can send the person
+      // back to sign in (this used to come back as a generic API_ERROR).
+      throw {
+        code: 'UNAUTHORIZED',
+        message: 'Your session has expired. Please sign in again.',
+        status: 401,
+      };
     }
 
     // If demo session and mock is available:

@@ -149,6 +149,18 @@ function demoMissionControl() {
   });
 }
 
+/**
+ * Whether sign-in may fall back to the demo workspace when the server can't
+ * be reached: only builds that opt in (VITE_DEMO_MODE=true) or preview hosts.
+ */
+export function demoSignInAllowed() {
+  const override = getDemoModeOverride();
+  if (override !== null) return override;
+  if (typeof window === 'undefined') return false;
+  const host = (window.location.hostname || '').toLowerCase();
+  return DEMO_PREVIEW_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
 function getDemoModeOverride() {
   const raw = String(import.meta.env?.VITE_DEMO_MODE ?? '').trim().toLowerCase();
   if (raw === 'true') return true;

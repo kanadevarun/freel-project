@@ -1028,6 +1028,19 @@ func (s *carrierService) GetPointToPointRoutesByCarrier(ctx context.Context, org
 	return s.fetchAndPersistP2PRoutes(ctx, orgID, ci, adapter, creds, req)
 }
 
+// isPlainP2PSearch reports whether a route search is the plain first page for an
+// origin and destination, the only kind the saved-routes table can answer.
+func isPlainP2PSearch(req domain.PointToPointRoutesRequest) bool {
+	return strings.TrimSpace(req.Cursor) == "" &&
+		strings.TrimSpace(req.DepartureStartDate) == "" &&
+		strings.TrimSpace(req.DepartureEndDate) == "" &&
+		strings.TrimSpace(req.ArrivalStartDate) == "" &&
+		strings.TrimSpace(req.ArrivalEndDate) == "" &&
+		req.MaxTranshipment == nil &&
+		strings.TrimSpace(req.ReceiptTypeAtOrigin) == "" &&
+		strings.TrimSpace(req.DeliveryTypeAtDestination) == ""
+}
+
 func (s *carrierService) fetchAndPersistP2PRoutes(
 	ctx context.Context,
 	orgID int64,
@@ -1046,8 +1059,16 @@ func (s *carrierService) fetchAndPersistP2PRoutes(
 		}
 	}
 
-	// 2. Check persistent database cache
-	existingRec, dbErr := s.repo.GetPointToPointRoutes(ctx, orgID, carrierCode, req.PlaceOfReceipt, req.PlaceOfDelivery)
+	// 2. Check persistent database cache. Saved routes are stored per origin and
+	// destination only, so they stand in only for a plain first-page search:
+	// page 2, dated or filtered searches used to get the saved first page back
+	// (and skipped the request checks, such as not mixing departure and arrival dates).
+	plainSearch := isPlainP2PSearch(req)
+	var existingRec *domain.CarrierPointToPointRouteRecord
+	var dbErr error
+	if plainSearch {
+		existingRec, dbErr = s.repo.GetPointToPointRoutes(ctx, orgID, carrierCode, req.PlaceOfReceipt, req.PlaceOfDelivery)
+	}
 	if dbErr == nil && existingRec != nil && len(existingRec.Solutions) > 0 {
 		isFresh := time.Since(existingRec.FetchedAt) < 12*time.Hour && existingRec.SyncStatus == domain.DataStatusFresh
 		if isFresh {
@@ -1096,7 +1117,9 @@ func (s *carrierService) fetchAndPersistP2PRoutes(
 			SyncStatus:                domain.DataStatusFresh,
 			FetchedAt:                 now,
 		}
-		_ = s.repo.SavePointToPointRoutes(ctx, rec)
+		if plainSearch {
+			_ = s.repo.SavePointToPointRoutes(ctx, rec)
+		}
 
 		meta := &domain.CarrierScheduleSyncMetadata{
 			OrgID:                orgID,
