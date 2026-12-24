@@ -44,26 +44,26 @@ export default function ShipmentTracking() {
         {/* ─── Floating Enterprise Panels ─── */}
         <div className="tracking-panel panel-1">
           <Activity size={16} className="tracking-panel-icon" />
-          <span className="tracking-panel-label">Live ETA</span>
-          <span className="tracking-panel-value">2 Days 14 Hours</span>
+          <span className="tracking-panel-label">Latest ETA</span>
+          <span className="tracking-panel-value">From the carrier</span>
         </div>
 
         <div className="tracking-panel panel-2">
           <Package size={16} className="tracking-panel-icon" />
-          <span className="tracking-panel-label">Active Shipments</span>
-          <span className="tracking-panel-value">12,458</span>
+          <span className="tracking-panel-label">Carriers Connected</span>
+          <span className="tracking-panel-value">4</span>
         </div>
 
         <div className="tracking-panel panel-3">
           <Activity size={16} className="tracking-panel-icon" />
-          <span className="tracking-panel-label">On-Time Performance</span>
-          <span className="tracking-panel-value">98.7%</span>
+          <span className="tracking-panel-label">Status</span>
+          <span className="tracking-panel-value">On track</span>
         </div>
 
         <div className="tracking-panel panel-4">
           <Network size={16} className="tracking-panel-icon" />
-          <span className="tracking-panel-label">Global Routes</span>
-          <span className="tracking-panel-value">184 Countries</span>
+          <span className="tracking-panel-label">Problems</span>
+          <span className="tracking-panel-value">Flagged</span>
         </div>
 
         {/* ─── Main Content ─── */}

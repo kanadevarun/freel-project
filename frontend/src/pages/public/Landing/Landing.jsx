@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PageLoader, ScrollProgress, LogisticsCanvas, StaggerTitle, TiltCard, MagneticBtn, Timeline, StickyStackCards, Reveal, Counter, SectionHeader, StickyShowcase } from './LandingComponents';
+import { PageLoader, ScrollProgress, LogisticsCanvas, StaggerTitle, TiltCard, MagneticBtn, Timeline, StickyStackCards, Reveal, SectionHeader, StickyShowcase } from './LandingComponents';
 import CinematicHero from './CinematicHero';
 import GlobalScale from './GlobalScale';
 import HowFreightMoves from './HowFreightMoves';
@@ -8,8 +8,16 @@ import CommandCenter from './CommandCenter';
 import './PlatformPreview.css';
 import './Landing.css';
 
+const PREVIEW_SHOTS = {
+  rfqs: { src: '/images/product/rfqs.webp', alt: 'RFQs grouped by stage (sample data)' },
+  quotes: { src: '/images/product/quotations.webp', alt: 'Quotations with prices and margins (sample data)' },
+  bookings: { src: '/images/product/bookings.webp', alt: 'Carrier bookings with their status (sample data)' },
+  shipments: { src: '/images/product/shipment-detail.webp', alt: 'A shipment with its route and milestones (sample data)' },
+  invoices: { src: '/images/product/invoices.webp', alt: 'Invoices with balances and due dates (sample data)' },
+};
+
 export default function Landing() {
-  const [activeTab, setActiveTab] = useState('rates');
+  const [activeTab, setActiveTab] = useState('rfqs');
 
   return (
     <>
@@ -28,31 +36,22 @@ export default function Landing() {
       {/* ═══ COMMAND CENTER — Visibility & Control ═══ */}
       <CommandCenter />
 
-      {/* ═══ TRUST LOGOS — Marquee ═══ */}
-      <Reveal>
-        <section className="py-12 trust-section">
-          <div className="container-lg">
-            <p className="text-center text-xs font-semibold text-slate-400 uppercase tracking-widest mb-8">Trusted by logistics leaders across India</p>
-            <div style={{ overflow: 'hidden' }}>
-              <div className="trust-row">
-                {['SafeExpress', 'TCI Freight', 'VRL Logistics', 'Gati KWE', 'Delhivery', 'BlueDart', 'Rivigo', 'SafeExpress', 'TCI Freight', 'VRL Logistics', 'Gati KWE', 'Delhivery', 'BlueDart', 'Rivigo'].map((n, i) => (
-                  <span key={i} className="trust-logo">{n}</span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      </Reveal>
-
-      {/* ═══ ANIMATED COUNTERS ═══ */}
+      {/* ═══ WHAT'S INSIDE — real product facts ═══ */}
       <Reveal>
         <section className="counters-section">
           <div className="container-lg">
-            <div className="counters-grid">
-              <Counter end={500} suffix="+" label="Verified Transporters" />
-              <Counter end={15} suffix="L Cr" label="Freight Managed" />
-              <Counter end={98} suffix="%" label="On-Time Delivery" />
-              <Counter end={35} suffix="%" label="Cost Savings Avg" />
+            <div className="counters-grid facts-grid">
+              {[
+                ['Gmail & Outlook', 'Shared team inbox'],
+                ['MSC · Maersk · ONE · Hapag-Lloyd', 'Carrier connections'],
+                ['Approved', 'Before any quote goes out'],
+                ['Role by role', 'Access for every desk'],
+              ].map(([v, l]) => (
+                <div key={l}>
+                  <div className="counter-num fact-val">{v}</div>
+                  <div className="counter-label">{l}</div>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -62,18 +61,18 @@ export default function Landing() {
       <section className="section-padding bg-white border-t border-slate-100">
         <div className="container-lg">
           <Reveal>
-            <SectionHeader label="Our Services" title="Move Freight Across Any Mode"
-              subtitle="One platform for road, air, and sea logistics — with full customs compliance built in." />
+            <SectionHeader label="Every Mode" title="Run Air, Sea and Road Jobs in One Place"
+              subtitle="LogisticsHQ is software for freight forwarders. Every kind of job gets the same quotes, bookings, tracking and billing." />
           </Reveal>
           <div className="services-grid">
             {[
-              { img: '/images/air-freight/Figure_loading_mail_sacks_airplane_202606071514.jpeg', badge: 'Air Freight', title: 'Global Air Cargo', desc: 'Global air cargo with IATA-certified agents. Ship general, hazardous, pharma, and perishable cargo to 150+ airports.', s1: '150+', s1l: 'Airports', s2: '24hr', s2l: 'Express' },
-              { img: '/images/sea-freight/Figure_overlooking_container_ship_202606071550.jpeg', badge: 'Sea Freight', title: 'Ocean Freight FCL & LCL', desc: 'FCL & LCL shipments via top shipping lines. 20ft, 40ft, Reefer containers with HAZ cargo support.', s1: '50+', s1l: 'Shipping Lines', s2: '7-25', s2l: 'Days Transit' },
-              { img: '/images/road-freight/Figure_watching_semi_trucks_travel_202606071631.jpeg', badge: 'Road Transport', title: 'Pan-India Trucking', desc: 'Full Truck Load & Part Load across India with GPS tracking. 500+ verified transporters with real-time visibility.', s1: '500+', s1l: 'Transporters', s2: 'Pan India', s2l: 'Coverage' },
+              { img: '/images/air-freight/Figure_loading_mail_sacks_airplane_202606071514.jpeg', badge: 'Air Freight', title: 'Air jobs', desc: 'Quote, manage and bill air freight jobs alongside the rest of your work, with milestones you update as the cargo moves.', s1: 'Quotes', s1l: 'and bookings', s2: 'Milestones', s2l: 'by hand', to: '/services/air-freight' },
+              { img: '/images/sea-freight/Figure_overlooking_container_ship_202606071550.jpeg', badge: 'Sea Freight', title: 'Ocean FCL & LCL', desc: 'Book with MSC and Maersk, search MSC and ONE sailings, and track with MSC, Maersk, ONE and Hapag-Lloyd.', s1: 'Bookings', s1l: 'to the carrier', s2: 'Tracking', s2l: 'from the carrier', to: '/services/sea-freight' },
+              { img: '/images/road-freight/Figure_watching_semi_trucks_travel_202606071631.jpeg', badge: 'Road Transport', title: 'Road legs', desc: 'Truck legs and domestic moves on the same shipment as the main job, with documents and costs kept together.', s1: 'One', s1l: 'shipment record', s2: 'Costs', s2l: 'and invoices', to: '/services/road-transport' },
             ].map((s, i) => (
               <Reveal key={i} delay={`reveal-delay-${i + 1}`}>
                 <TiltCard>
-                  <div className="service-card">
+                  <Link to={s.to} className="service-card" style={{ display: 'block', textDecoration: 'none' }}>
                     <div className="service-card-image">
                       <img src={s.img} alt={s.title} />
                       <div className="service-badge">{s.badge}</div>
@@ -87,7 +86,7 @@ export default function Landing() {
                         <div><span className="font-bold text-brand-navy">{s.s2}</span> <span className="text-slate-500">{s.s2l}</span></div>
                       </div>
                     </div>
-                  </div>
+                  </Link>
                 </TiltCard>
               </Reveal>
             ))}
@@ -99,8 +98,8 @@ export default function Landing() {
       <section className="section-padding timeline-section">
         <div className="container-lg">
           <Reveal>
-            <SectionHeader label="How It Works" title="Simplified Logistics in 4 Steps"
-              subtitle="From onboarding to delivery, experience a seamless freight process." />
+            <SectionHeader label="How It Works" title="From First Email to Final Payment"
+              subtitle="Four steps your team already does every day, now in one place." />
           </Reveal>
           <Timeline />
         </div>
@@ -110,26 +109,26 @@ export default function Landing() {
       <section className="section-padding bg-slate-50" style={{ paddingBottom: 0 }}>
         <div className="container-lg">
           <Reveal>
-            <SectionHeader label="Global Reach" title="Multi-Modal Dominance"
-              subtitle="Move freight across any mode with unparalleled visibility and control." />
+            <SectionHeader label="Every Mode" title="One Workspace, Every Kind of Job"
+              subtitle="Road, ocean and air jobs share the same quotes, bookings, documents and invoices." />
           </Reveal>
         </div>
 
         <div style={{ width: '100%', padding: '0 20px', maxWidth: '1600px', margin: '0 auto' }}>
           <StickyStackCards cards={[
             {
-              title: "Road Transport Network",
-              desc: "Full Truck Load (FTL) and Part Truck Load (PTL) across India with live GPS tracking. Access over 500+ verified transporters for maximum reliability.",
+              title: "Road Transport",
+              desc: "Keep truck legs, FTL and part loads on the same shipment as the main job, with documents, costs and invoices in one record.",
               src: "/images/hero_logistics_hub_1779795325054.png"
             },
             {
-              title: "Global Ocean Freight",
-              desc: "FCL & LCL shipments via top shipping lines. Specialized containers with complete HAZ cargo support and digital customs clearance.",
+              title: "Ocean Freight",
+              desc: "FCL and LCL jobs with bookings sent to MSC and Maersk, sailing schedules from MSC and ONE, and tracking from four carriers.",
               src: "/images/hero_cargo_ship_1779795287924.png"
             },
             {
-              title: "Express Air Freight",
-              desc: "Global air cargo with IATA-certified agents. Ship general, hazardous, pharma, and perishable cargo to 150+ airports instantly.",
+              title: "Air Freight",
+              desc: "Quote and manage air jobs next to your ocean work, with milestones, documents and billing in the same place.",
               src: "/images/hero_cargo_plane_1779795307360.png"
             }
           ]} />
@@ -147,68 +146,29 @@ export default function Landing() {
           <Reveal>
             <div className="pp-header">
               <div className="pp-badge">Platform Preview</div>
-              <h2 className="pp-title">Run Your Entire Logistics Operation<br/>From One Intelligent Platform</h2>
+              <h2 className="pp-title">Run Your Forwarding Business<br/>From One Workspace</h2>
               <p className="pp-subtitle">
-                Compare freight rates, track shipments in real time, manage RFQs, handle compliance and monitor carrier performance from a single connected dashboard.
+                RFQs, quotes, carrier bookings, shipments and invoices, each handing over to the next. These are the real screens, shown with sample data.
               </p>
-            </div>
-          </Reveal>
-
-          {/* KPI Row */}
-          <Reveal delay="reveal-delay-1">
-            <div className="pp-kpi-row">
-              <div className="pp-kpi-card">
-                <div className="kpi-val"><Counter end={2847} suffix="+" /></div>
-                <div className="kpi-label">Active Shipments</div>
-              </div>
-              <div className="pp-kpi-card">
-                <div className="kpi-val"><Counter end={500} suffix="+" /></div>
-                <div className="kpi-label">Verified Carriers</div>
-              </div>
-              <div className="pp-kpi-card">
-                <div className="kpi-val"><Counter end={98} suffix=".2%" /></div>
-                <div className="kpi-label">On-Time Delivery</div>
-              </div>
-              <div className="pp-kpi-card">
-                <div className="kpi-val"><Counter end={42} suffix="+" /></div>
-                <div className="kpi-label">Countries Served</div>
-              </div>
             </div>
           </Reveal>
 
           <Reveal delay="reveal-delay-2">
             <div className="pp-dashboard-area">
               
-              {/* Floating Badges */}
-              <div className="pp-float-badge badge-tl">
-                <span className="b-val">2,847</span>
-                <span className="b-lbl">Shipments</span>
-              </div>
-              <div className="pp-float-badge badge-tr">
-                <span className="b-val">98.2%</span>
-                <span className="b-lbl">On-Time Rate</span>
-              </div>
-              <div className="pp-float-badge badge-bl">
-                <span className="b-val">24/7</span>
-                <span className="b-lbl">Monitoring</span>
-              </div>
-              <div className="pp-float-badge badge-br">
-                <span className="b-val">500+</span>
-                <span className="b-lbl">Carriers</span>
-              </div>
-
               {/* Status Indicator */}
               <div className="pp-status-indicator">
-                <span className="status-dot-green"></span> Platform Online <span className="text-slate-300 mx-2">|</span> Real-Time Logistics Network Active
+                <span className="status-dot-green"></span> The real app <span className="text-slate-300 mx-2">|</span> Sample data
               </div>
 
               {/* Tabs */}
               <div className="pp-tabs">
                 {[
-                  { id: 'rates', label: '📊 Rate Comparison' },
-                  { id: 'tracking', label: '📍 Live Tracking' },
-                  { id: 'rfq', label: '📦 RFQ System' },
-                  { id: 'compliance', label: '🛡️ Compliance' },
+                  { id: 'rfqs', label: '📋 RFQs' },
+                  { id: 'quotes', label: '💬 Quotes' },
+                  { id: 'bookings', label: '⚓ Bookings' },
+                  { id: 'shipments', label: '📍 Shipments' },
+                  { id: 'invoices', label: '🧾 Invoices' },
                 ].map(t => (
                   <button key={t.id} className={`pp-tab ${activeTab === t.id ? 'active' : ''}`}
                     onClick={() => setActiveTab(t.id)}>{t.label}</button>
@@ -222,63 +182,16 @@ export default function Landing() {
                     <span className="platform-dot" style={{ background: '#FF5F56' }} />
                     <span className="platform-dot" style={{ background: '#FFBD2E' }} />
                     <span className="platform-dot" style={{ background: '#27C93F' }} />
-                    <span className="text-xs text-slate-400 ml-4">🔒 logisticshq.in/dashboard/{activeTab}</span>
+                    <span className="text-xs text-slate-400 ml-4">🔒 app.logisticshq.in</span>
                   </div>
                   <div className="platform-content">
                     <div key={activeTab} className="tab-content-animate">
-                      {activeTab === 'rates' && (
-                        <div>
-                          <div className="flex gap-2 mb-4 flex-wrap">
-                            <span className="px-4 py-1.5 bg-brand-teal text-white rounded-md text-sm font-medium">🚛 Road</span>
-                            <span className="px-4 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-md text-sm transition-colors hover:bg-slate-50 cursor-pointer">✈️ Air</span>
-                            <span className="px-4 py-1.5 bg-white border border-slate-200 text-slate-600 rounded-md text-sm transition-colors hover:bg-slate-50 cursor-pointer">🚢 Sea</span>
-                          </div>
-                          <table className="w-full text-left text-sm">
-                            <thead><tr className="border-b border-slate-200 text-xs text-slate-500 uppercase">
-                              <th className="py-3 px-3">Vendor</th><th className="py-3 px-3">Rate</th><th className="py-3 px-3">Transit</th><th className="py-3 px-3">Tag</th>
-                            </tr></thead>
-                            <tbody>
-                              <tr className="border-b border-slate-100 stagger-row"><td className="py-3 px-3 font-medium">SafeExpress</td><td className="py-3 px-3 font-bold text-brand-teal">₹58,000</td><td className="py-3 px-3 text-slate-600">2 days</td><td className="py-3 px-3"><span className="tag tag-green">BEST</span></td></tr>
-                              <tr className="border-b border-slate-100 stagger-row"><td className="py-3 px-3 font-medium">TCI Freight</td><td className="py-3 px-3 font-bold">₹60,500</td><td className="py-3 px-3 text-slate-600">2 days</td><td className="py-3 px-3"><span className="tag tag-blue">FAST</span></td></tr>
-                              <tr className="stagger-row"><td className="py-3 px-3 font-medium">VRL Logistics</td><td className="py-3 px-3 font-bold">₹62,000</td><td className="py-3 px-3 text-slate-600">3 days</td><td className="py-3 px-3"><span className="tag tag-amber">RELIABLE</span></td></tr>
-                            </tbody>
-                          </table>
-                        </div>
-                      )}
-                      {activeTab === 'tracking' && (
-                        <div>
-                          <div className="grid grid-cols-3 gap-4 mb-4">
-                            <div className="bg-white border border-slate-200 rounded-lg p-3 flex justify-between items-center stagger-row"><span className="text-sm text-slate-600">On Road</span><span className="font-bold text-green-600">6 🚛</span></div>
-                            <div className="bg-white border border-slate-200 rounded-lg p-3 flex justify-between items-center stagger-row"><span className="text-sm text-slate-600">In Air</span><span className="font-bold text-blue-600">3 ✈️</span></div>
-                            <div className="bg-white border border-slate-200 rounded-lg p-3 flex justify-between items-center stagger-row"><span className="text-sm text-slate-600">At Sea</span><span className="font-bold text-amber-600">2 🚢</span></div>
-                          </div>
-                          <div className="bg-slate-100 rounded-lg h-48 flex items-center justify-center map-scan border border-slate-200 stagger-row" style={{ animationDelay: '0.4s' }}>
-                            <div className="text-center relative z-10">
-                              <div className="flex justify-center items-center gap-2 mb-2"><span className="live-pulse"></span><span className="text-4xl">🗺️</span></div>
-                              <div className="font-bold text-brand-navy">Live Global Tracking</div>
-                              <div className="text-xs text-slate-500 mt-1">GPS • AIS • FlightAware</div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                      {activeTab === 'rfq' && (
-                        <div className="space-y-3">
-                          <h3 className="font-bold text-brand-navy mb-3">📋 Active RFQs</h3>
-                          <div className="bg-white border border-slate-200 p-4 rounded-lg flex justify-between items-center stagger-row hover:-translate-y-1 transition-transform cursor-pointer shadow-sm"><div><div className="font-bold text-sm text-brand-indigo mb-1">#RFQ-089 · JNPT → Rotterdam</div><div className="text-xs text-slate-500">🚢 FCL 40ft · Chemicals (DG) · 6 vendors</div></div><span className="bg-amber-50 text-amber-700 border border-amber-200 text-xs px-3 py-1 rounded-full font-medium flex items-center gap-2"><span className="loading-spinner w-3 h-3 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></span> 4/6 Quotes</span></div>
-                          <div className="bg-white border border-slate-200 p-4 rounded-lg flex justify-between items-center stagger-row hover:-translate-y-1 transition-transform cursor-pointer shadow-sm"><div><div className="font-bold text-sm text-brand-indigo mb-1">#RFQ-088 · DEL → SIN</div><div className="text-xs text-slate-500">✈️ Air 800kg · Electronics · 4 vendors</div></div><span className="bg-green-50 text-green-700 border border-green-200 text-xs px-3 py-1 rounded-full font-medium">✓ Complete</span></div>
-                        </div>
-                      )}
-                      {activeTab === 'compliance' && (
-                        <div>
-                          <h3 className="font-bold text-brand-navy mb-3">🔍 HSN Code Lookup</h3>
-                          <input type="text" value="Methanol" readOnly className="w-full bg-white border border-brand-teal focus:ring-2 focus:ring-brand-teal/20 rounded-lg px-4 py-2.5 text-sm mb-4 outline-none transition-all" />
-                          <div className="bg-white border border-red-200 p-4 rounded-lg flex gap-4 items-start stagger-row bg-red-50/30">
-                            <div className="text-2xl animate-bounce">⚠️</div>
-                            <div><div className="font-bold text-sm text-red-700">2905.11 — Methanol</div><div className="text-xs text-red-600/80 mt-1">Duty: 7.5% | GST: 18% | Class 3 Flammable</div></div>
-                            <span className="tag tag-red ml-auto shadow-sm shadow-red-200">HAZ</span>
-                          </div>
-                        </div>
-                      )}
+                      <img
+                        src={PREVIEW_SHOTS[activeTab].src}
+                        alt={PREVIEW_SHOTS[activeTab].alt}
+                        className="preview-shot"
+                        loading="lazy"
+                      />
                     </div>
                   </div>
                 </div>
@@ -293,64 +206,61 @@ export default function Landing() {
         <div className="container-lg">
           <Reveal>
             <SectionHeader label="Why LogisticsHQ" labelColor="teal" title="Built for the Way Logistics Actually Works"
-              subtitle="We didn't build another marketplace. We built the command center logistics teams actually need." />
+              subtitle="Built with freight forwarders, around the work they already do: enquiries, quotes, bookings, shipments and invoices." />
           </Reveal>
 
           <StickyShowcase features={[
             {
-              id: 'broker',
-              title: 'Eliminate Broker Dependency',
-              desc: 'Transporters lose significant margin to broker commissions. LogisticsHQ connects you directly with verified shippers — no middlemen, no commission cuts.',
-              stats: [{ v: '100%', l: 'Direct Match' }, { v: '0%', l: 'Commission' }],
-              image: '/assets/broker_free.png'
+              id: 'inbox',
+              title: 'Enquiries Never Get Lost',
+              desc: 'Connect your Gmail or Outlook mailbox. Customer emails are linked to the right lead, and rate requests become RFQs with the route, cargo and dates picked out for you to check.',
+              stats: [{ v: 'Shared', l: 'Team inbox' }, { v: 'Checked', l: 'By you' }],
+              image: '/images/product/email.webp'
             },
             {
-              id: 'visibility',
-              title: 'Real-Time Visibility',
-              desc: 'GPS for trucks, AIS for vessels, FlightAware for air cargo. One dashboard, zero phone calls to ask "where\'s my shipment?"',
-              stats: [{ v: '3', l: 'Tracking Modes' }, { v: 'Live', l: 'Updates' }],
-              image: '/assets/smart_routing.png'
+              id: 'quotes',
+              title: 'Quotes With the Margin in View',
+              desc: 'Build quotes from charges and templates, see cost, sell and margin, and send nothing until it is approved. Customers can accept online.',
+              stats: [{ v: 'Approved', l: 'Before sending' }, { v: 'Online', l: 'Acceptance' }],
+              image: '/images/product/quotations.webp'
             },
             {
-              id: 'docs',
-              title: 'Digital Documentation',
-              desc: 'No more paper LRs that vanish. Digital Lorry Receipts, auto-generated PODs with QR codes, instant invoices — all searchable.',
-              stats: [{ v: '100%', l: 'Digital' }, { v: 'QR', l: 'Coded PODs' }],
-              image: '/assets/digital_platform_dashboard.png'
+              id: 'shipments',
+              title: 'Shipments You Can See',
+              desc: 'Bookings go to MSC and Maersk, tracking comes from MSC, Maersk, ONE and Hapag-Lloyd, and delays are flagged before the customer asks.',
+              stats: [{ v: 'Milestones', l: 'Booked to delivered' }, { v: 'Problems', l: 'Flagged early' }],
+              image: '/images/product/shipment-detail.webp'
             },
             {
-              id: 'payments',
-              title: 'Payments in 7 Days, Not 90',
-              desc: 'The industry average payment cycle is 30-90 days. LogisticsHQ\'s verified shipper network and digital contracts mean you get paid faster — always.',
-              stats: [{ v: '7', l: 'Day Payments' }, { v: '85%', l: 'Faster' }],
-              image: '/assets/fast_payments.png'
+              id: 'billing',
+              title: 'Invoices From the Shipment',
+              desc: 'Invoice straight from the shipment\'s charges, record part and full payments, and see what is overdue for every customer.',
+              stats: [{ v: 'Part', l: 'Or full payments' }, { v: 'Overdue', l: 'At a glance' }],
+              image: '/images/product/invoices.webp'
             }
           ]} />
         </div>
       </section>
 
-      {/* ═══ TESTIMONIALS ═══ */}
+      {/* ═══ FIRST FORWARDERS ═══ */}
       <section className="section-padding bg-white">
         <div className="container-lg">
           <Reveal>
-            <SectionHeader label="What They Say" title="Trusted by Fleet Owners & Forwarders"
-              subtitle="Real stories from logistics professionals using LogisticsHQ." />
+            <SectionHeader label="Early Access" title="Be One of Our First Forwarders"
+              subtitle="LogisticsHQ is new. We are onboarding our first freight forwarders now, and working closely with each one." />
           </Reveal>
           <div className="testimonial-grid">
             {[
-              { name: 'Rajesh Kumar', role: 'Fleet Owner · 45 trucks', text: 'Before LogisticsHQ, I was spending 3 hours every morning calling brokers. Now I get load matches in minutes. My trucks run 30% more loaded miles.', avatar: 'RK', color: '#00BFA5' },
-              { name: 'Priya Sharma', role: 'Freight Forwarder · Mumbai', text: 'Rate comparison across 500+ vendors in one click? That alone saved us ₹12 lakh last quarter. The RFQ system is a game-changer.', avatar: 'PS', color: '#5A4FCF' },
-              { name: 'Amit Patel', role: 'Shipper · Chemical Manufacturing', text: 'The compliance module handles HSN codes and MSDS documentation automatically. We cleared customs 40% faster on our last 50 shipments.', avatar: 'AP', color: '#F59E0B' },
+              { icon: '🤝', title: 'Set up with you', text: 'We set up your company with you: your team, your roles, your mailbox and your carrier accounts.' },
+              { icon: '🧭', title: 'Shape what comes next', text: 'Tell us what your desk needs. Early customers decide which carriers and features we add next.' },
+              { icon: '🔒', title: 'Your data stays yours', text: 'Each company\'s records are kept apart, and every request is checked against the person\'s role.' },
             ].map((t, i) => (
-              <Reveal key={i} delay={`reveal-delay-${i + 1}`}>
+              <Reveal key={t.title} delay={`reveal-delay-${i + 1}`}>
                 <TiltCard>
                   <div className="testimonial-card">
-                    <div className="testimonial-stars">★★★★★</div>
-                    <p className="testimonial-text">"{t.text}"</p>
-                    <div className="testimonial-author">
-                      <div className="testimonial-avatar" style={{ background: t.color }}>{t.avatar}</div>
-                      <div><div className="testimonial-name">{t.name}</div><div className="testimonial-role">{t.role}</div></div>
-                    </div>
+                    <div className="early-icon" aria-hidden="true">{t.icon}</div>
+                    <div className="testimonial-name" style={{ fontSize: '1.15rem', marginBottom: 8 }}>{t.title}</div>
+                    <p className="testimonial-text" style={{ fontStyle: 'normal' }}>{t.text}</p>
                   </div>
                 </TiltCard>
               </Reveal>
@@ -363,10 +273,10 @@ export default function Landing() {
       <section className="section-padding dark-cta">
         <div className="container-sm text-center relative z-10">
           <Reveal>
-            <h2 className="text-3xl md:text-4xl font-black mb-4">Ready to modernize your logistics?</h2>
-            <p className="max-w-lg mx-auto mb-8">Join 500+ fleet owners and freight forwarders who switched to LogisticsHQ. Create your account today.</p>
+            <h2 className="text-3xl md:text-4xl font-black mb-4">Ready to see it with your own lanes?</h2>
+            <p className="max-w-lg mx-auto mb-8">Book a demo and we will walk you through LogisticsHQ with your carriers and your kind of shipments.</p>
             <div className="flex flex-col sm:flex-row justify-center items-center gap-4">
-              <MagneticBtn><Link to="/signup" className="btn-primary">Get Started →</Link></MagneticBtn>
+              <MagneticBtn><Link to="/demo" className="btn-primary">Book a Demo →</Link></MagneticBtn>
               <MagneticBtn><Link to="/contact" className="btn-secondary" style={{ borderColor: '#94A3B8', color: '#94A3B8' }}>Talk to Sales</Link></MagneticBtn>
             </div>
           </Reveal>

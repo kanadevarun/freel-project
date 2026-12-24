@@ -520,3 +520,5 @@
     flex-wrap: wrap;
   }
 }
+
+.metric-number.metric-word { font-size: 1.05rem; letter-spacing: -0.01em; }

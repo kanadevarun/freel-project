@@ -218,23 +218,23 @@ export default function RequestDemoPage() {
           {/* Forwarder Authentic Metrics Ribbon */}
           <div className="ff-metrics-ribbon">
             <div className="ff-metric-item">
-              <span className="ff-metric-val">&lt; 5 Min</span>
-              <span className="ff-metric-lbl">Faster RFQ Turnaround to Shippers</span>
+              <span className="ff-metric-val">Email</span>
+              <span className="ff-metric-lbl">To RFQ, Without Retyping</span>
             </div>
             <div className="ff-metric-divider" />
             <div className="ff-metric-item">
-              <span className="ff-metric-val">120+</span>
-              <span className="ff-metric-lbl">Ocean Carriers & Air APIs Integrated</span>
+              <span className="ff-metric-val">4</span>
+              <span className="ff-metric-lbl">Ocean Carriers Connected</span>
             </div>
             <div className="ff-metric-divider" />
             <div className="ff-metric-item">
-              <span className="ff-metric-val">$0</span>
-              <span className="ff-metric-lbl">Uncontrolled D&D Margin Leaks</span>
+              <span className="ff-metric-val">Margin</span>
+              <span className="ff-metric-lbl">On Every Charge</span>
             </div>
             <div className="ff-metric-divider" />
             <div className="ff-metric-item">
-              <span className="ff-metric-val">100%</span>
-              <span className="ff-metric-lbl">Neutral — No Shipper Disintermediation</span>
+              <span className="ff-metric-val">Yours</span>
+              <span className="ff-metric-lbl">Your Customers Stay Yours</span>
             </div>
           </div>
         </div>
@@ -252,7 +252,7 @@ export default function RequestDemoPage() {
               <div className="ff-card-accent-bar-left" />
               <div className="ff-card-badge">
                 <Compass size={14} className="text-sky-600" />
-                <span>Tailored 30-Min Forwarder Sandbox</span>
+                <span>A walk-through with your own lanes</span>
               </div>
               <h2 className="ff-card-heading">What to Expect in Your Forwarding Demo</h2>
               <p className="ff-card-subheading">
@@ -268,11 +268,11 @@ export default function RequestDemoPage() {
                   </div>
                   <div className="ff-step-info">
                     <div className="ff-step-header">
-                      <h4>1. Multi-Carrier Spot & Contract Freight Procurement</h4>
-                      <span className="ff-tag">Ocean & Air</span>
+                      <h4>1. RFQs From Your Inbox</h4>
+                      <span className="ff-tag">Sales</span>
                     </div>
                     <p>
-                      Instant rate aggregation across 120+ ocean carriers (Maersk, MSC, CMA CGM, Hapag-Lloyd, Cosco, ONE) and IATA air networks. Watch dynamic forwarder margins and seasonal surcharges calculate automatically.
+                      Connect Gmail or Outlook, turn a customer's email into an RFQ, and see the checklist of what is still missing before you price it.
                     </p>
                   </div>
                 </div>
@@ -284,11 +284,11 @@ export default function RequestDemoPage() {
                   </div>
                   <div className="ff-step-info">
                     <div className="ff-step-header">
-                      <h4>2. Autonomous RFQ-to-Quotation Conversion</h4>
-                      <span className="ff-tag highlight">Speed Advantage</span>
+                      <h4>2. Quotes With Margins And Approval</h4>
+                      <span className="ff-tag highlight">Pricing</span>
                     </div>
                     <p>
-                      Forwarders win business on speed. Ingest shipper inquiry emails, generate branded multi-option proposals (Express Air vs Standard Ocean FCL/LCL), and include verified free-time buffers in seconds.
+                      Price each charge with a buy and a sell rate, check contract rates from MSC, Maersk and ONE, send the quote for approval, and record the customer's answer.
                     </p>
                   </div>
                 </div>
@@ -300,11 +300,11 @@ export default function RequestDemoPage() {
                   </div>
                   <div className="ff-step-info">
                     <div className="ff-step-header">
-                      <h4>3. Live Container Milestone & AIS Vessel Tower</h4>
+                      <h4>3. Carrier Bookings & Tracking</h4>
                       <span className="ff-tag">Visibility</span>
                     </div>
                     <p>
-                      Satellite AIS vessel tracking, transshipment rollover alerts, container gate-in/out timestamps, and predictive terminal dwell times to protect your forwarder margins from carrier demurrage.
+                      Send bookings to MSC and Maersk, search MSC and ONE schedules, and follow container milestones from MSC, Maersk, ONE and Hapag-Lloyd, with late shipments flagged.
                     </p>
                   </div>
                 </div>
@@ -316,11 +316,11 @@ export default function RequestDemoPage() {
                   </div>
                   <div className="ff-step-info">
                     <div className="ff-step-header">
-                      <h4>4. Automated MBL, HBL & Customs Filing Engine</h4>
+                      <h4>4. Documents On Every Shipment</h4>
                       <span className="ff-tag">Documentation</span>
                     </div>
                     <p>
-                      Generate Master & House Bills of Lading, Air Waybills (e-AWB), Arrival Notices, and packing lists with zero manual re-entry. Auto-validate US AMS/ISF, EU ICS2, and regional customs declarations.
+                      Keep invoices, packing lists, bills of lading and certificates on the shipment, approve or reject each one, and see holds and missing papers as problems.
                     </p>
                   </div>
                 </div>
@@ -332,11 +332,11 @@ export default function RequestDemoPage() {
                   </div>
                   <div className="ff-step-info">
                     <div className="ff-step-header">
-                      <h4>5. CargoWise, Magaya & Forwarder TMS Sync</h4>
-                      <span className="ff-tag">Interoperability</span>
+                      <h4>5. Invoices, Payments & Roles</h4>
+                      <span className="ff-tag">Control</span>
                     </div>
                     <p>
-                      Plug directly into your existing CargoWise One, Magaya, Descartes, or proprietary back-office. Synchronize jobs, invoices, container status, and bookings with zero disruption.
+                      Raise GST invoices from the job, record part and full payments, and give each person access only to what their role needs.
                     </p>
                   </div>
                 </div>
@@ -350,7 +350,7 @@ export default function RequestDemoPage() {
                 <ShieldCheck size={28} />
               </div>
               <div className="ff-sovereignty-text">
-                <h3>Our 100% Forwarder Sovereignty Pledge</h3>
+                <h3>Our Forwarder-First Pledge</h3>
                 <p>
                   We are strictly a software partner to freight forwarders. We do not operate assets, broker freight, or compete for your shipper clients. Your rates, shipper contacts, and margin data are encrypted and permanently sovereign.
                 </p>
@@ -361,13 +361,13 @@ export default function RequestDemoPage() {
             <div className="ff-card ff-quote-card">
               <div className="ff-quote-mark">“</div>
               <p className="ff-quote-body">
-                Our pricing desk previously spent 3 to 4 hours per transpacific spot quote. With LogisticsHQ, our operations team produces multi-tier FCL & LCL proposals with live carrier benchmarks in 6 minutes. It has fundamentally changed our win rate with enterprise shippers.
+                LogisticsHQ is new, and we are onboarding our first forwarders now. Early teams get set up with us directly, and what they tell us shapes what we build next.
               </p>
               <div className="ff-quote-footer">
-                <div className="ff-avatar">MV</div>
+                <div className="ff-avatar">HQ</div>
                 <div>
-                  <div className="ff-author-name">Marcus Vance</div>
-                  <div className="ff-author-title">VP of Ocean Freight Operations, TransPacific Global Forwarding</div>
+                  <div className="ff-author-name">The LogisticsHQ team</div>
+                  <div className="ff-author-title">Early access for freight forwarders</div>
                 </div>
               </div>
             </div>
@@ -407,13 +407,13 @@ export default function RequestDemoPage() {
                   )}
                   <div className="ff-summary-row highlight">
                     <span className="ff-summary-label">Target Response:</span>
-                    <span className="ff-summary-val text-sky-600 font-semibold">&lt; 2 Business Hours</span>
+                    <span className="ff-summary-val text-sky-600 font-semibold">Within 1 business day</span>
                   </div>
                 </div>
 
                 <div className="ff-success-actions">
-                  <Link to="/platform" className="ff-btn-primary">
-                    Explore Forwarder Platform Architecture <ArrowRight size={16} />
+                  <Link to="/services" className="ff-btn-primary">
+                    Explore the platform <ArrowRight size={16} />
                   </Link>
                   <Link to="/" className="ff-btn-ghost">
                     Return to Homepage

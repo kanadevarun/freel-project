@@ -7,29 +7,29 @@ const OUTCOMES = [
   {
     id: 1,
     title: "Reduce Delays",
-    description: "Predict issues before they impact delivery.",
-    metric: "42%",
+    description: "See late and stuck shipments before the customer calls.",
+    metric: "Early",
     icon: Zap
   },
   {
     id: 2,
     title: "Customer Visibility",
-    description: "Real-time updates across every shipment.",
-    metric: "98%",
+    description: "Answer \"where is my cargo?\" from one screen.",
+    metric: "One view",
     icon: MapPin
   },
   {
     id: 3,
     title: "Operational Efficiency",
-    description: "Centralize tracking workflows automatically.",
-    metric: "3x",
+    description: "No more checking each carrier's website one by one.",
+    metric: "Less copying",
     icon: Settings
   },
   {
     id: 4,
     title: "Optimize Spend",
-    description: "Identify inefficiencies and improve utilization.",
-    metric: "18%",
+    description: "Costs and invoices sit on the same shipment as the tracking.",
+    metric: "Same record",
     icon: DollarSign
   }
 ];
@@ -118,8 +118,8 @@ export default function BusinessImpact() {
                 animate={{ y: [0, -6, 0] }}
                 transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
               >
-                <span className="bi-fm-value">98.7%</span>
-                <span className="bi-fm-label">On-Time Delivery</span>
+                <span className="bi-fm-value">On track</span>
+                <span className="bi-fm-label">Sample shipment</span>
               </motion.div>
 
               <motion.div 
@@ -127,8 +127,8 @@ export default function BusinessImpact() {
                 animate={{ y: [0, 4, 0] }}
                 transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
               >
-                <span className="bi-fm-value">42%</span>
-                <span className="bi-fm-label">Fewer Exceptions</span>
+                <span className="bi-fm-value">1 problem</span>
+                <span className="bi-fm-label">Flagged for ops</span>
               </motion.div>
 
             </div>

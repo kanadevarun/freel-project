@@ -1,0 +1,73 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import {
+  CARRIER_CAPABILITIES, CARRIER_CONNECTIONS, MODULES, PRODUCT_PAGES, TEAMS, TOOL_PAGES, moduleById,
+} from '../../../pages/public/product/modules';
+import { metaForPath, sitemapPages } from '../../../seo/routeMeta';
+
+const root = globalThis.process.cwd();
+const appSource = readFileSync(resolve(root, 'src/App.jsx'), 'utf8');
+const iconSource = readFileSync(resolve(root, 'src/pages/public/product/ProductIcon.jsx'), 'utf8');
+const iconBlock = iconSource.slice(iconSource.indexOf('const ICONS = {'), iconSource.indexOf('};', iconSource.indexOf('const ICONS = {')));
+
+// Unproven marketing figures the site must not show (see the launch plan).
+const INVENTED = /\b\d[\d,.]*\s?(\+|%)|24\/7|\b\d+x\b/;
+
+describe('product pages (Services and Solutions)', () => {
+  it('has unique ids and paths', () => {
+    const ids = PRODUCT_PAGES.map((p) => p.id);
+    const paths = PRODUCT_PAGES.map((p) => p.path);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(new Set(paths).size).toBe(paths.length);
+  });
+
+  it('routes every page in App.jsx', () => {
+    expect(appSource).toContain('{MODULES.map(');
+    expect(appSource).toContain('{[CARRIER_CONNECTIONS, ...TOOL_PAGES, ...TEAMS].map(');
+    MODULES.forEach((m) => expect(m.path.startsWith('/services/')).toBe(true));
+    [CARRIER_CONNECTIONS, ...TOOL_PAGES, ...TEAMS].forEach((m) => expect(m.path.startsWith('/solutions/')).toBe(true));
+  });
+
+  it('gives every page its own indexable title and a sitemap entry', () => {
+    const sitemap = sitemapPages().map((p) => p.path);
+    PRODUCT_PAGES.forEach((p) => {
+      const meta = metaForPath(p.path);
+      expect(meta.indexable, p.path).toBe(true);
+      expect(meta.title).toContain(p.metaTitle);
+      expect(sitemap).toContain(p.path);
+    });
+  });
+
+  it('uses only icons that ProductIcon knows', () => {
+    const names = PRODUCT_PAGES.flatMap((p) => [p.icon, ...p.features.map((f) => f.icon)]);
+    names.forEach((n) => expect(iconBlock, n).toMatch(new RegExp(`\\b${n}\\b`)));
+  });
+
+  it('links related cards only to pages that exist', () => {
+    PRODUCT_PAGES.forEach((p) => (p.related || []).forEach((id) => expect(moduleById(id), `${p.id} -> ${id}`).toBeTruthy()));
+  });
+
+  it('uses screenshots that are in the repo', () => {
+    PRODUCT_PAGES.forEach((p) => {
+      [p.image, p.secondImage].filter(Boolean).forEach((img) => expect(existsSync(resolve(root, 'public', `.${img}`)), img).toBe(true));
+    });
+  });
+
+  it('makes no unproven numeric claims', () => {
+    PRODUCT_PAGES.forEach((p) => {
+      const text = [p.subtitle, p.lead, p.accent, ...p.facts.map((f) => f.value), ...p.features.map((f) => f.text)].join(' ');
+      expect(text, p.id).not.toMatch(INVENTED);
+    });
+  });
+
+  it('claims only the carriers that are really connected', () => {
+    expect(CARRIER_CAPABILITIES.rows.map((r) => r.carrier.split(' ')[0])).toEqual(['MSC', 'Maersk', 'ONE', 'Hapag-Lloyd']);
+    const all = JSON.stringify(PRODUCT_PAGES);
+    ['CMA CGM', 'COSCO', 'Evergreen'].forEach((c) => expect(all).not.toContain(c));
+  });
+
+  it('has a page for every team in the Solutions menu', () => {
+    expect(TEAMS.map((t) => t.id)).toEqual(['for-sales', 'for-pricing', 'for-operations', 'for-finance', 'for-owners']);
+  });
+});

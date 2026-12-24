@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import LazyVideo from '../../../components/LazyVideo';
 import './AirFreight.css';
@@ -39,46 +39,6 @@ function AmbientRoutes() {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════ */
-/*             COUNT UP HELPER                               */
-/* ═══════════════════════════════════════════════════════════ */
-const CountUp = ({ end, duration = 2000, decimals = 0 }) => {
-  const [count, setCount] = useState(0);
-  const ref = useRef(null);
-
-  useEffect(() => {
-    let startTimestamp = null;
-    let observer;
-    let hasAnimated = false;
-    let animationFrameId;
-
-    const step = (timestamp) => {
-      if (!startTimestamp) startTimestamp = timestamp;
-      const progress = Math.min((timestamp - startTimestamp) / duration, 1);
-      const easeProgress = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
-      setCount(easeProgress * end);
-      if (progress < 1) {
-        animationFrameId = window.requestAnimationFrame(step);
-      }
-    };
-
-    observer = new IntersectionObserver((entries) => {
-      if (entries[0].isIntersecting && !hasAnimated) {
-        hasAnimated = true;
-        animationFrameId = window.requestAnimationFrame(step);
-      }
-    }, { threshold: 0.1 });
-
-    if (ref.current) observer.observe(ref.current);
-
-    return () => {
-      if (observer) observer.disconnect();
-      if (animationFrameId) window.cancelAnimationFrame(animationFrameId);
-    };
-  }, [end, duration]);
-
-  return <span ref={ref}>{count.toFixed(decimals)}</span>;
-};
 
 /* ═══════════════════════════════════════════════════════════ */
 /*             AIR FREIGHT PAGE                              */
@@ -135,7 +95,7 @@ export default function AirFreight() {
           {/* Eyebrow Badge */}
           <div className="af-badge af-anim-badge">
             <span className="af-badge__icon">✈</span>
-            GLOBAL AIR FREIGHT NETWORK
+            AIR FREIGHT IN LOGISTICSHQ
           </div>
 
           {/* Main Headline — Dominant first line */}
@@ -145,20 +105,20 @@ export default function AirFreight() {
 
           {/* Sub-headline — Smaller, lighter */}
           <p className="af-headline--sub af-anim-headline">
-            Moving The World's<br />
-            Most Critical Cargo.
+            Every Air Job,<br />
+            In One Place.
           </p>
 
           {/* Subtext */}
           <p className="af-subtext af-anim-subtext">
-            Move critical cargo across continents through a connected network
-            of airlines, airports and logistics partners.
+            Quote, manage and bill your air freight jobs in LogisticsHQ, alongside
+            your ocean and road work, with every document and milestone kept on the job.
           </p>
 
           {/* CTAs */}
           <div className="af-ctas af-anim-ctas">
-            <Link to="/contact" className="af-btn-primary">
-              Request Air Quote
+            <Link to="/demo" className="af-btn-primary">
+              Book a demo
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12" />
                 <polyline points="12 5 19 12 12 19" />
@@ -177,7 +137,7 @@ export default function AirFreight() {
         {/* Floating Caption — Lower Right */}
         <div className="af-caption af-anim-caption">
           <span className="af-caption__dot" />
-          150+ Airports Connected Worldwide
+          Quotes · Milestones · Invoices
         </div>
 
         {/* Scroll Indicator */}
@@ -210,26 +170,26 @@ export default function AirFreight() {
 
             {/* Overlaid Header */}
             <div className="af-network__header">
-              <div className="af-network__label">GLOBAL AIR FREIGHT NETWORK</div>
+              <div className="af-network__label">ONE RECORD PER JOB</div>
               <h2 className="af-network__title">
-                Every Flight.<br />
-                Every Airport.<br />
-                One Connected System.
+                Every Quote.<br />
+                Every Milestone.<br />
+                One Connected Record.
               </h2>
               <p className="af-network__desc">
-                LogisticsHQ continuously orchestrates air cargo
-                across global airline and airport networks
-                in real time.
+                Each air job keeps its quote, booking, documents,
+                milestones and invoice together, so anyone
+                on your team can pick it up.
               </p>
             </div>
 
             {/* Floating Glassmorphism Pills */}
-            <div className="af-pill af-pill--1">150+ Airports</div>
-            <div className="af-pill af-pill--2">Live Capacity</div>
-            <div className="af-pill af-pill--3">24 Hour Movement</div>
-            <div className="af-pill af-pill--4">Temperature Controlled</div>
-            <div className="af-pill af-pill--5">Dangerous Goods</div>
-            <div className="af-pill af-pill--6">Real Time Visibility</div>
+            <div className="af-pill af-pill--1">Air Quotes</div>
+            <div className="af-pill af-pill--2">Approvals</div>
+            <div className="af-pill af-pill--3">Milestones</div>
+            <div className="af-pill af-pill--4">Documents</div>
+            <div className="af-pill af-pill--5">Costs &amp; Margin</div>
+            <div className="af-pill af-pill--6">Invoices</div>
           </div>
           
         </div>
@@ -246,8 +206,8 @@ export default function AirFreight() {
           <h2 className="af-storyboard__title">How Cargo Moves.</h2>
           <p className="af-storyboard__desc">
             Four stages.<br />
-            Thousands of flights.<br />
-            One connected network.
+            One job record.<br />
+            Every step visible to your team.
           </p>
         </div>
 
@@ -314,38 +274,38 @@ export default function AirFreight() {
             </div>
 
             {/* Floating Badges */}
-            <div className="af-badge af-badge--1">98% On-Time</div>
-            <div className="af-badge af-badge--2">Live Capacity</div>
-            <div className="af-badge af-badge--3">Customs Cleared</div>
-            <div className="af-badge af-badge--4">Temperature Controlled</div>
-            <div className="af-badge af-badge--5">Dangerous Goods</div>
-            <div className="af-badge af-badge--6">24/7 Monitoring</div>
+            <div className="af-badge af-badge--1">Milestones</div>
+            <div className="af-badge af-badge--2">Problems Flagged</div>
+            <div className="af-badge af-badge--3">Documents</div>
+            <div className="af-badge af-badge--4">Costs</div>
+            <div className="af-badge af-badge--5">Approvals</div>
+            <div className="af-badge af-badge--6">Invoices</div>
           </div>
 
           {/* Right Side: Content */}
           <div className="af-control__content af-reveal">
-            <div className="af-control__label">OPERATIONS CONTROL TOWER</div>
-            <h2 className="af-control__title">One View Of The Entire Network.</h2>
+            <div className="af-control__label">SHIPMENTS &amp; TRACKING</div>
+            <h2 className="af-control__title">One View Of Every Air Job.</h2>
             <p className="af-control__desc">
-              Monitor flights, capacity, cargo status and airport operations across a connected global network in real time.
+              See each air shipment's milestones, documents and problems in one place. Airline tracking isn't connected yet, so your team updates air milestones as the cargo moves.
             </p>
 
             <div className="af-control__stats">
               <div className="af-control__stat">
-                <div className="af-control__stat-value">150+</div>
-                <div className="af-control__stat-label">Airports</div>
+                <div className="af-control__stat-value af-word">Quote</div>
+                <div className="af-control__stat-label">to invoice</div>
               </div>
               <div className="af-control__stat">
-                <div className="af-control__stat-value">24/7</div>
-                <div className="af-control__stat-label">Monitoring</div>
+                <div className="af-control__stat-value af-word">Docs</div>
+                <div className="af-control__stat-label">with the job</div>
               </div>
               <div className="af-control__stat">
-                <div className="af-control__stat-value">10M+</div>
-                <div className="af-control__stat-label">Shipments</div>
+                <div className="af-control__stat-value af-word">Roles</div>
+                <div className="af-control__stat-label">per person</div>
               </div>
               <div className="af-control__stat">
-                <div className="af-control__stat-value">98%</div>
-                <div className="af-control__stat-label">On-Time</div>
+                <div className="af-control__stat-value af-word">Approved</div>
+                <div className="af-control__stat-label">before sending</div>
               </div>
             </div>
           </div>
@@ -361,10 +321,10 @@ export default function AirFreight() {
           
           {/* Header */}
           <div className="af-capabilities__header af-reveal">
-            <div className="af-capabilities__label">CARGO CAPABILITIES</div>
-            <h2 className="af-capabilities__title">Built For Every Type Of Critical Freight.</h2>
+            <div className="af-capabilities__label">THE JOBS YOU RUN</div>
+            <h2 className="af-capabilities__title">Every Kind Of Air Job, Kept In Order.</h2>
             <p className="af-capabilities__desc">
-              From temperature-sensitive pharmaceuticals to emergency humanitarian aid, the network adapts to every cargo requirement.
+              Pharma, e-commerce, relief and high-value cargo each come with their own paperwork and deadlines. Keep them with the job in LogisticsHQ.
             </p>
           </div>
 
@@ -387,7 +347,7 @@ export default function AirFreight() {
               <LazyVideo className="af-capabilities__video" src="/videos/air-freight/Drone_push_toward_airport_cargo_202606071523.mp4" />
               <div className="af-capabilities__gradient"></div>
               <div className="af-capabilities__content">
-                <div className="af-capabilities__badge">24 Hour Movement</div>
+                <div className="af-capabilities__badge">Fast Turnaround</div>
                 <h3 className="af-capabilities__card-title">E-Commerce Fulfillment</h3>
                 <p className="af-capabilities__card-desc">High-frequency shipments supporting modern retail and direct-to-consumer delivery.</p>
               </div>
@@ -409,7 +369,7 @@ export default function AirFreight() {
               <LazyVideo className="af-capabilities__video" src="/videos/air-freight/Air_cargo_hub_loading_freighter_202606071526.mp4" />
               <div className="af-capabilities__gradient"></div>
               <div className="af-capabilities__content">
-                <div className="af-capabilities__badge">24/7 Security</div>
+                <div className="af-capabilities__badge">Extra Checks</div>
                 <h3 className="af-capabilities__card-title">High Value Cargo</h3>
                 <p className="af-capabilities__card-desc">Secure transport of electronics, aerospace components and mission-critical freight.</p>
               </div>
@@ -426,10 +386,10 @@ export default function AirFreight() {
         
         {/* Header */}
         <div className="af-performance__header af-reveal">
-          <div className="af-performance__label">NETWORK PERFORMANCE</div>
-          <h2 className="af-performance__title">Built For Reliability At Global Scale.</h2>
+          <div className="af-performance__label">HOW IT HELPS</div>
+          <h2 className="af-performance__title">Built For The Way Forwarders Work.</h2>
           <p className="af-performance__desc">
-            Every route, airport and shipment is continuously optimized to keep freight moving.
+            Air jobs follow the same steps as the rest of your business, from the first quote to the final payment.
           </p>
         </div>
 
@@ -439,16 +399,16 @@ export default function AirFreight() {
           {/* Left Metrics */}
           <div className="af-performance__column">
             <div className="af-performance__metric">
-              <div className="af-performance__number"><CountUp end={98.7} decimals={1} /><span className="af-performance__symbol">%</span></div>
-              <div className="af-performance__text">On-Time Performance</div>
+              <div className="af-performance__number af-word">Quote</div>
+              <div className="af-performance__text">to invoice in one record</div>
             </div>
             <div className="af-performance__metric">
-              <div className="af-performance__number"><CountUp end={150} /><span className="af-performance__symbol">+</span></div>
-              <div className="af-performance__text">Airport Partners</div>
+              <div className="af-performance__number af-word">Approved</div>
+              <div className="af-performance__text">before any quote goes out</div>
             </div>
             <div className="af-performance__metric">
-              <div className="af-performance__number"><CountUp end={10} /><span className="af-performance__symbol">M+</span></div>
-              <div className="af-performance__text">Shipments Managed</div>
+              <div className="af-performance__number af-word">Flagged</div>
+              <div className="af-performance__text">problems on the job</div>
             </div>
           </div>
 
@@ -463,16 +423,16 @@ export default function AirFreight() {
           {/* Right Metrics */}
           <div className="af-performance__column">
             <div className="af-performance__metric">
-              <div className="af-performance__number"><CountUp end={24} /><span className="af-performance__symbol">/7</span></div>
-              <div className="af-performance__text">Monitoring</div>
+              <div className="af-performance__number af-word">Docs</div>
+              <div className="af-performance__text">kept with the shipment</div>
             </div>
             <div className="af-performance__metric">
-              <div className="af-performance__number"><CountUp end={99.99} decimals={2} /><span className="af-performance__symbol">%</span></div>
-              <div className="af-performance__text">Platform Availability</div>
+              <div className="af-performance__number af-word">Roles</div>
+              <div className="af-performance__text">access for each person</div>
             </div>
             <div className="af-performance__metric">
-              <div className="af-performance__number"><CountUp end={48} /><span className="af-performance__symbol af-performance__symbol--text">Hours</span></div>
-              <div className="af-performance__text">Average Global Transit</div>
+              <div className="af-performance__number af-word">Manual</div>
+              <div className="af-performance__text">air milestone updates, for now</div>
             </div>
           </div>
 
@@ -489,25 +449,25 @@ export default function AirFreight() {
         <div className="af-takeoff__gradient"></div>
 
         <div className="af-takeoff__content">
-          <div className="af-takeoff__label af-reveal">GLOBAL AIR FREIGHT PLATFORM</div>
+          <div className="af-takeoff__label af-reveal">SOFTWARE FOR FREIGHT FORWARDERS</div>
           <h2 className="af-takeoff__title af-reveal">The World Doesn't Wait.<br/>Neither Should Your Freight.</h2>
           <p className="af-takeoff__desc af-reveal">
-            Connect airlines, airports and logistics partners through one intelligent operating system.
+            Run air jobs, ocean jobs and road legs from one workspace built for freight forwarders.
           </p>
 
           <div className="af-takeoff__actions af-reveal">
-            <Link to="/signup" className="af-takeoff__btn af-takeoff__btn--primary">Get Started</Link>
-            <Link to="/demo" className="af-takeoff__btn af-takeoff__btn--secondary">Book Demo</Link>
+            <Link to="/demo" className="af-takeoff__btn af-takeoff__btn--primary">Book a Demo</Link>
+            <Link to="/services" className="af-takeoff__btn af-takeoff__btn--secondary">See the Platform</Link>
           </div>
 
           <div className="af-takeoff__trust">
-            <div className="af-takeoff__trust-item af-reveal">150+ Airports</div>
+            <div className="af-takeoff__trust-item af-reveal">Quotes</div>
             <div className="af-takeoff__trust-divider af-reveal"></div>
-            <div className="af-takeoff__trust-item af-reveal">24/7 Monitoring</div>
+            <div className="af-takeoff__trust-item af-reveal">Milestones</div>
             <div className="af-takeoff__trust-divider af-reveal"></div>
-            <div className="af-takeoff__trust-item af-reveal">10M+ Shipments</div>
+            <div className="af-takeoff__trust-item af-reveal">Documents</div>
             <div className="af-takeoff__trust-divider af-reveal"></div>
-            <div className="af-takeoff__trust-item af-reveal">98% On-Time</div>
+            <div className="af-takeoff__trust-item af-reveal">Invoices</div>
           </div>
         </div>
       </section>

@@ -220,18 +220,18 @@ export default function GlobalScale() {
           </h2>
 
           <p className="gs-body">
-            Global trade moves through a vast network of ports, airports,
-            carriers and distribution hubs. LogisticsHQ connects it all in one platform.
+            Every shipment touches customers, carriers, ports and paperwork.
+            LogisticsHQ keeps the whole job in one record, from the first email to the final payment.
           </p>
 
           <div className="gs-meta-row">
-            <span className="gs-meta">150+ Countries</span>
+            <span className="gs-meta">Enquiries</span>
             <span className="gs-meta-dot" />
-            <span className="gs-meta">10K+ Trade Lanes</span>
+            <span className="gs-meta">Quotes &amp; Bookings</span>
             <span className="gs-meta-dot" />
-            <span className="gs-meta">Real-Time Visibility</span>
+            <span className="gs-meta">Shipments</span>
             <span className="gs-meta-dot" />
-            <span className="gs-meta">24/7 Operations</span>
+            <span className="gs-meta">Invoices</span>
           </div>
         </div>
       </div>

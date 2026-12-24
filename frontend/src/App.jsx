@@ -5,16 +5,15 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import SplashScreen from './components/Splash/SplashScreen';
 import PublicLayout from './layouts/PublicLayout/PublicLayout';
 import Landing from './pages/public/Landing/Landing';
-const Services = lazyWithRetry(() => import('./pages/public/Services/Services'));
+const ProductHub = lazyWithRetry(() => import('./pages/public/product/ProductHub'));
+const ProductPage = lazyWithRetry(() => import('./pages/public/product/ProductPage'));
+import { CARRIER_CONNECTIONS, MODULES, TEAMS, TOOL_PAGES } from './pages/public/product/modules';
 const AirFreight = lazyWithRetry(() => import('./pages/public/Services/AirFreight'));
 const SeaFreight = lazyWithRetry(() => import('./pages/public/Services/SeaFreight'));
 const RoadTransport = lazyWithRetry(() => import('./pages/public/Services/RoadTransport'));
 const CustomsBrokerage = lazyWithRetry(() => import('./pages/public/Services/CustomsBrokerage'));
-const Solutions = lazyWithRetry(() => import('./pages/public/Solutions/Solutions'));
 const RFQLanding = lazyWithRetry(() => import('./pages/public/Solutions/RFQLanding'));
-const RateComparison = lazyWithRetry(() => import('./pages/public/Solutions/RateComparison'));
 const ShipmentTracking = lazyWithRetry(() => import('./pages/public/Solutions/ShipmentTracking'));
-const Compliance = lazyWithRetry(() => import('./pages/public/Solutions/Compliance'));
 
 // Trade Intelligence - Guides
 const IncotermsPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/guides/incoterms/Page'));
@@ -48,7 +47,6 @@ const DesignBlog = lazyWithRetry(() => import('./pages/public/Blog/DesignBlog'))
 const IndustryBlog = lazyWithRetry(() => import('./pages/public/Blog/IndustryBlog'));
 const About = lazyWithRetry(() => import('./pages/public/About/About'));
 const Contact = lazyWithRetry(() => import('./pages/public/Contact/Contact'));
-const Platform = lazyWithRetry(() => import('./pages/public/Platform/Platform'));
 const RequestDemoPage = lazyWithRetry(() => import('./pages/public/Demo/RequestDemoPage'));
 import ScrollToTop from './components/ScrollToTop';
 import { Link } from 'react-router-dom';
@@ -461,7 +459,8 @@ export default function App() {
               <Route path="/" element={<RootRedirect />} />
 
               {/* Services */}
-              <Route path="/services" element={<Services />} />
+              <Route path="/services" element={<ProductHub kind="services" />} />
+              {MODULES.map((m) => <Route key={m.path} path={m.path} element={<ProductPage path={m.path} />} />)}
               <Route path="/services/air-freight" element={<AirFreight />} />
               <Route path="/services/sea-freight" element={<SeaFreight />} />
               <Route path="/services/road-transport" element={<RoadTransport />} />
@@ -473,11 +472,10 @@ export default function App() {
               <Route path="/coverage" element={<ComingSoonPage title="Coverage Map" icon="🌍" category="Resources" />} />
 
               {/* Solutions */}
-              <Route path="/solutions" element={<Solutions />} />
+              <Route path="/solutions" element={<ProductHub kind="solutions" />} />
+              {[CARRIER_CONNECTIONS, ...TOOL_PAGES, ...TEAMS].map((m) => <Route key={m.path} path={m.path} element={<ProductPage path={m.path} />} />)}
               <Route path="/solutions/rfq" element={<RFQLanding />} />
-              <Route path="/solutions/rate-comparison" element={<RateComparison />} />
               <Route path="/solutions/tracking" element={<ShipmentTracking />} />
-              <Route path="/solutions/compliance" element={<Compliance />} />
               <Route path="/solutions/procurement" element={<ComingSoonPage title="Procurement" icon="🛒" category="Solutions" />} />
               <Route path="/solutions/route" element={<ComingSoonPage title="Route Optimization" icon="🛣️" category="Solutions" />} />
               <Route path="/solutions/analytics" element={<ComingSoonPage title="Analytics" icon="📊" category="Solutions" />} />
@@ -496,7 +494,7 @@ export default function App() {
               {/* Company */}
               <Route path="/about" element={<About />} />
               <Route path="/contact" element={<Contact />} />
-              <Route path="/platform" element={<Platform />} />
+              <Route path="/platform" element={<Navigate to="/services" replace />} />
               <Route path="/demo" element={<RequestDemoPage />} />
               <Route path="/request-demo" element={<Navigate to="/demo" replace />} />
 

@@ -7,18 +7,18 @@ const CAPABILITIES = [
   {
     id: 1,
     badge: "Live Tracking",
-    title: "Live Location Tracking",
-    description: "Track every shipment movement across road, ocean, air, and warehouse networks in real time.",
-    features: ["Live GPS Data", "Route Monitoring", "Carrier Visibility"],
+    title: "Carrier Milestones",
+    description: "Container milestones from MSC, Maersk, ONE and Hapag-Lloyd, refreshed onto each shipment.",
+    features: ["Container Events", "Vessel & Voyage", "Carrier Refresh"],
     media: "/videos/shipment-tracking/Global_visibility_trade_routes_a…_202606161858.mp4",
     type: "video"
   },
   {
     id: 2,
     badge: "ETA Intelligence",
-    title: "Predictive ETA Engine",
-    description: "AI continuously recalculates delivery estimates based on traffic, weather, port congestion, and operational conditions.",
-    features: ["Dynamic ETA", "Delay Prediction", "Route Optimization"],
+    title: "Arrival Dates",
+    description: "Planned and latest arrival dates side by side, with a days-late flag when a shipment slips.",
+    features: ["Planned ETA", "Latest ETA", "Days Late"],
     media: "/videos/shipment-tracking/Logistics_dashboard_with_animate…_202606161822.mp4",
     type: "video"
   },
@@ -26,26 +26,26 @@ const CAPABILITIES = [
     id: 3,
     badge: "Exception Control",
     title: "Exception Management",
-    description: "Identify disruptions before they impact delivery performance and respond proactively.",
-    features: ["Delay Detection", "Weather Alerts", "Escalation Workflows"],
+    description: "Delays, holds and missing documents raised as problems, open until someone resolves them.",
+    features: ["Late Flags", "Customs Holds", "Resolve & Close"],
     media: "/images/shipment-tracking/Featureless_figure_reviewing_log…_202606161832.jpeg",
     type: "image"
   },
   {
     id: 4,
-    badge: "Customer Updates",
-    title: "Customer Notifications",
-    description: "Automatically inform customers and stakeholders at every shipment milestone.",
-    features: ["SMS Updates", "Email Alerts", "Milestone Notifications"],
+    badge: "Team Updates",
+    title: "Team Notifications",
+    description: "Your team is notified in LogisticsHQ when a shipment needs attention, so updates reach the customer sooner.",
+    features: ["In-App Alerts", "Problem Alerts", "Milestone Updates"],
     media: "/videos/shipment-tracking/Customer_visibility_shipment_tra…_202606161853.mp4",
     type: "video"
   },
   {
     id: 5,
     badge: "Control Tower",
-    title: "Control Tower Analytics",
-    description: "Monitor global freight operations from a centralized logistics command center.",
-    features: ["Global Visibility", "KPI Monitoring", "Performance Analytics"],
+    title: "One Shipment List",
+    description: "Every shipment in one list, filtered by status, carrier and date, with an export to spreadsheet.",
+    features: ["Status Filters", "Carrier Filters", "CSV Export"],
     media: "/videos/shipment-tracking/Control_tower_monitoring_dashboa…_202606161854.mp4",
     type: "video"
   },
@@ -53,8 +53,8 @@ const CAPABILITIES = [
     id: 6,
     badge: "Delivery Verification",
     title: "Proof Of Delivery",
-    description: "Capture delivery confirmation and maintain a complete shipment audit trail.",
-    features: ["Digital POD", "Signature Capture", "Audit Records"],
+    description: "Upload proof of delivery to the shipment and keep a full history of who changed what.",
+    features: ["POD Upload", "Document Checks", "Change History"],
     media: "/videos/shipment-tracking/Delivery_agent_confirms_package_…_202606161851.mp4",
     type: "video"
   }
@@ -76,9 +76,9 @@ export default function TrackingCapabilities() {
           </p>
           
           <div className="tc-trust-metrics">
-            <div className="tc-trust-pill">12,458 Active Shipments</div>
-            <div className="tc-trust-pill">184 Countries Connected</div>
-            <div className="tc-trust-pill">98.7% On-Time Performance</div>
+            <div className="tc-trust-pill">MSC · Maersk · ONE · Hapag-Lloyd</div>
+            <div className="tc-trust-pill">Problems flagged</div>
+            <div className="tc-trust-pill">Sample data shown</div>
           </div>
         </div>
 

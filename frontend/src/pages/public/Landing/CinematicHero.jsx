@@ -157,19 +157,19 @@ export default function CinematicHero() {
           {/* Badge */}
           <div ref={badgeRef} className="cin-badge">
             <span className="cin-badge-dot" />
-            <span>AI-Powered Logistics OS</span>
+            <span>Software for freight forwarders</span>
           </div>
 
           {/* Title */}
           <h1 ref={titleRef} className="cin-title">
             <span className="cin-title-line">The Operating System For</span>
-            <span className="cin-title-line cin-title-accent">Global Freight</span>
+            <span className="cin-title-line cin-title-accent">Freight Forwarders</span>
           </h1>
 
           {/* Subtitle */}
           <p ref={subRef} className="cin-subtitle">
-            AI-powered logistics operating system connecting manufacturers,
-            freight forwarders, and shipping lines across the globe.
+            Enquiries, quotes, carrier bookings, shipments and invoices in one
+            workspace, built for freight forwarders.
           </p>
 
           {/* CTA */}
@@ -183,7 +183,7 @@ export default function CinematicHero() {
               </Link>
             </MagneticBtn>
             <MagneticBtn>
-              <Link to="/platform" className="cin-btn-secondary">
+              <Link to="/services" className="cin-btn-secondary">
                 Explore Platform
               </Link>
             </MagneticBtn>
@@ -192,23 +192,23 @@ export default function CinematicHero() {
           {/* Stats */}
           <div ref={statsRef} className="cin-stats">
             <div className="cin-stat">
-              <span className="cin-stat-num">500+</span>
-              <span className="cin-stat-label">Verified Carriers</span>
+              <span className="cin-stat-num cin-stat-word">Enquiry</span>
+              <span className="cin-stat-label">to invoice</span>
             </div>
             <div className="cin-stat-divider" />
             <div className="cin-stat">
-              <span className="cin-stat-num">150+</span>
-              <span className="cin-stat-label">Global Ports</span>
+              <span className="cin-stat-num cin-stat-word">Gmail</span>
+              <span className="cin-stat-label">& Outlook inbox</span>
             </div>
             <div className="cin-stat-divider" />
             <div className="cin-stat">
-              <span className="cin-stat-num">10K+</span>
-              <span className="cin-stat-label">Trade Lanes</span>
+              <span className="cin-stat-num cin-stat-word">MSC · Maersk</span>
+              <span className="cin-stat-label">ONE · Hapag-Lloyd</span>
             </div>
             <div className="cin-stat-divider" />
             <div className="cin-stat">
-              <span className="cin-stat-num">98%</span>
-              <span className="cin-stat-label">On-Time Rate</span>
+              <span className="cin-stat-num cin-stat-word">Role</span>
+              <span className="cin-stat-label">by role access</span>
             </div>
           </div>
         </div>

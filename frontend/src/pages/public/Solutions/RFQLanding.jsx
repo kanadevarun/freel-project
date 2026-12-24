@@ -57,37 +57,14 @@ function Counter({ to, decimals = 0, prefix = '', suffix = '' }) {
    LIVE AUCTION PANEL
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 const SEED_BIDS = [
-  { id: 1, name: 'Vendor A', rate: 48500 },
-  { id: 2, name: 'Vendor B', rate: 47900 },
-  { id: 3, name: 'Vendor C', rate: 46200 },
+  { id: 1, name: 'Transporter A', rate: 48500 },
+  { id: 2, name: 'Transporter B', rate: 47900 },
+  { id: 3, name: 'Transporter C', rate: 46200 },
 ];
 
 function LivePanel() {
-  const [bids, setBids] = useState(SEED_BIDS.map(b => ({ ...b, flash: false, prevRate: b.rate })));
-  const [timer, setTimer] = useState({ m: 7, s: 22 });
-
-  useEffect(() => {
-    const cd = setInterval(() => setTimer(p => p.s === 0 ? { m: Math.max(0, p.m - 1), s: 59 } : { ...p, s: p.s - 1 }), 1000);
-    return () => clearInterval(cd);
-  }, []);
-
-  useEffect(() => {
-    const t = setInterval(() => {
-      setBids(prev => {
-        const i = Math.floor(Math.random() * prev.length);
-        const cur = prev[i].rate;
-        const delta = Math.floor(Math.random() * 500) + 100;
-        const next = Math.max(43000, cur - delta);
-        const updated = prev.map((b, idx) => idx === i
-          ? { ...b, prevRate: cur, rate: next, flash: true }
-          : { ...b, flash: false }
-        );
-        const sorted = [...updated].sort((a, b) => a.rate - b.rate);
-        return sorted;
-      });
-    }, 2800);
-    return () => clearInterval(t);
-  }, []);
+  // A static sample: the buy rates a forwarder has collected for one RFQ, cheapest first.
+  const bids = [...SEED_BIDS].sort((x, y) => x.rate - y.rate);
 
   const best = bids[0]?.rate || 46200;
   const worst = bids[bids.length - 1]?.rate || 48500;
@@ -102,10 +79,10 @@ function LivePanel() {
           <span style={{ background: '#f59e0b' }} />
           <span style={{ background: '#22c55e' }} />
         </div>
-        <div className="r3-chrome-url">logisticshq.in / rfq / #9921 / bids</div>
+        <div className="r3-chrome-url">logisticshq.in / rfq / #9921 / rates</div>
         <div className="r3-panel-live-tag">
           <span className="r3-panel-live-dot" />
-          Live
+          Sample
         </div>
       </div>
 
@@ -121,32 +98,31 @@ function LivePanel() {
             </div>
           </div>
           <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--r3-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '4px' }}>Auction</div>
+            <div style={{ fontSize: '0.65rem', fontWeight: 700, color: 'var(--r3-muted)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '4px' }}>Quote due</div>
             <div style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--r3-blue-d)' }}>
-              {timer.m}m {String(timer.s).padStart(2, '0')}s
+              Today
             </div>
           </div>
         </div>
 
         {/* Bids */}
         <div className="r3-panel-bids-label">
-          <span>Live Quotes · {bids.length} vendors</span>
-          <span className="r3-panel-timer">Closes in {timer.m}m {String(timer.s).padStart(2, '0')}s</span>
+          <span>Buy rates · {bids.length} transporters</span>
+          <span className="r3-panel-timer">Quote due today</span>
         </div>
         <div className="r3-bid-list">
           {bids.map((b, i) => (
             <div
               key={b.id}
-              className={`r3-bid-row ${i === 0 ? 'r3-bid-winner' : ''} ${b.flash ? 'r3-bid-flash' : ''}`}
+              className={`r3-bid-row ${i === 0 ? 'r3-bid-winner' : ''}`}
             >
               <div>
                 <div className="r3-bid-vendor">{b.name}</div>
-                <div className="r3-bid-time">Rank #{i + 1}</div>
+                <div className="r3-bid-time">{i === 0 ? 'Cheapest' : `+₹${(b.rate - bids[0].rate).toLocaleString('en-IN')}`}</div>
               </div>
               <div className="r3-bid-right">
                 <div className="r3-bid-price">₹{b.rate.toLocaleString('en-IN')}</div>
-                {i === 0 && <span className="r3-bid-badge r3-bid-best">Best Rate</span>}
-                {b.flash && i !== 0 && <span className="r3-bid-badge r3-bid-updated">Updated</span>}
+                {i === 0 && <span className="r3-bid-badge r3-bid-best">Use this</span>}
               </div>
             </div>
           ))}
@@ -155,8 +131,8 @@ function LivePanel() {
         {/* Savings */}
         <div className="r3-panel-savings">
           <div>
-            <div className="r3-panel-savings-label">Market savings on this shipment</div>
-            <div style={{ fontSize: '0.65rem', color: 'var(--r3-muted)', marginTop: '2px' }}>vs. first quote received</div>
+            <div className="r3-panel-savings-label">Spread between buy rates</div>
+            <div style={{ fontSize: '0.65rem', color: 'var(--r3-muted)', marginTop: '2px' }}>Sample data</div>
           </div>
           <div className="r3-panel-savings-val">↓ {savings}%</div>
         </div>
@@ -164,17 +140,17 @@ function LivePanel() {
 
       {/* Floating badges */}
       <div className="r3-float-badge" style={{ bottom: -18, left: -24 }}>
-        <div className="r3-float-badge-icon" style={{ background: 'rgba(13,148,136,0.1)' }}>📉</div>
+        <div className="r3-float-badge-icon" style={{ background: 'rgba(13,148,136,0.1)' }}>💰</div>
         <div>
-          <div className="r3-float-badge-val">14.2% Saved</div>
-          <div className="r3-float-badge-sub">Avg. across all RFQs</div>
+          <div className="r3-float-badge-val">Margin shown</div>
+          <div className="r3-float-badge-sub">Buy vs sell, per charge</div>
         </div>
       </div>
       <div className="r3-float-badge" style={{ top: 60, right: -28 }}>
-        <div className="r3-float-badge-icon" style={{ background: 'rgba(14,165,233,0.1)' }}>⚡</div>
+        <div className="r3-float-badge-icon" style={{ background: 'rgba(14,165,233,0.1)' }}>✅</div>
         <div>
-          <div className="r3-float-badge-val">15 Min</div>
-          <div className="r3-float-badge-sub">Avg. response time</div>
+          <div className="r3-float-badge-val">Approved</div>
+          <div className="r3-float-badge-sub">Before it is sent</div>
         </div>
       </div>
     </div>
@@ -185,28 +161,16 @@ function LivePanel() {
    VENDOR RACE (WOW SECTION)
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 const RACE_INIT = [
-  { name: 'Gati KWE',      rate: 52000 },
-  { name: 'VRL Logistics', rate: 49500 },
-  { name: 'TCI Freight',   rate: 48000 },
-  { name: 'SafeExpress',   rate: 46200 },
+  { name: 'Transporter D', rate: 52000 },
+  { name: 'Transporter B', rate: 49500 },
+  { name: 'Transporter C', rate: 48000 },
+  { name: 'Transporter A', rate: 46200 },
 ];
 
 function VendorRace() {
-  const [rates, setRates] = useState(RACE_INIT.map(r => r.rate));
+  // A static sample of buy rates for one lane, cheapest first.
   const maxR = 52000;
-
-  useEffect(() => {
-    const t = setInterval(() => {
-      setRates(prev => prev.map((r, i) => {
-        if (Math.random() > 0.45) return r;
-        return Math.max(43000, r - Math.floor(Math.random() * 450 + 80));
-      }));
-    }, 2600);
-    return () => clearInterval(t);
-  }, []);
-
-  const pairs = RACE_INIT.map((v, i) => ({ ...v, rate: rates[i] }))
-    .sort((a, b) => a.rate - b.rate);
+  const pairs = [...RACE_INIT].sort((a, b) => a.rate - b.rate);
 
   return (
     <div className="r3-race">
@@ -217,7 +181,7 @@ function VendorRace() {
             <div className="r3-race-bar" style={{ width: `${pct}%` }} />
             <span className="r3-race-name">{v.name}</span>
             <span className="r3-race-price">₹{v.rate.toLocaleString('en-IN')}</span>
-            {i === 0 && <span className="r3-race-win-badge">Best Rate</span>}
+            {i === 0 && <span className="r3-race-win-badge">Cheapest</span>}
           </div>
         );
       })}
@@ -229,21 +193,21 @@ function VendorRace() {
    HOW IT WORKS STEPS (WITH IMAGES)
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 const STEPS = [
-  { img: 'https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?auto=format&fit=crop&w=600&q=80', n: 'Step 01', title: 'Create RFQ', desc: 'Enter shipment details in seconds.' },
-  { img: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=600&q=80', n: 'Step 02', title: 'Invite Vendors', desc: 'Thousands notified instantly.' },
-  { img: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=600&q=80', n: 'Step 03', title: 'Compare Quotes', desc: 'Price, time, and ratings — live.' },
-  { img: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=600&q=80', n: 'Step 04', title: 'Award Shipment', desc: 'Done in minutes. Not days.' },
+  { img: 'https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?auto=format&fit=crop&w=600&q=80', n: 'Step 01', title: 'Capture the RFQ', desc: 'From an email or typed in, with a checklist of what is missing.' },
+  { img: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=600&q=80', n: 'Step 02', title: 'Price it', desc: 'Add buy and sell rates per charge and see your margin.' },
+  { img: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=600&q=80', n: 'Step 03', title: 'Approve & send', desc: 'A manager approves before the quote goes out.' },
+  { img: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=600&q=80', n: 'Step 04', title: 'Book it', desc: 'An accepted quote becomes a booking.' },
 ];
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    AUTOMATION STEPS
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 const AUTO_STEPS = [
-  { icon: '📋', title: 'RFQ Created', sub: 'You fill in shipment details. That\'s it.' },
-  { icon: '📧', title: 'Emails Sent', sub: 'Platform notifies all selected vendors.' },
-  { icon: '💬', title: 'WhatsApp Sent', sub: 'Vendors receive mobile-friendly bid links.' },
-  { icon: '🔔', title: 'Reminders Sent', sub: 'Auto follow-ups to non-responding vendors.' },
-  { icon: '📥', title: 'Quotes Collected', sub: 'All responses organized in one dashboard.' },
+  { icon: '📧', title: 'Email arrives', sub: 'A customer\'s enquiry lands in your Gmail or Outlook inbox.' },
+  { icon: '📋', title: 'RFQ created', sub: 'Turn the email into an RFQ without retyping it.' },
+  { icon: '☑️', title: 'Gaps flagged', sub: 'A checklist shows what is still missing: cargo, dates, Incoterm.' },
+  { icon: '💰', title: 'Quote priced', sub: 'Charges with buy and sell rates, and the margin on each.' },
+  { icon: '✅', title: 'Approved & sent', sub: 'A manager approves; the customer\'s answer is recorded.' },
 ];
 
 
@@ -273,22 +237,22 @@ export default function RFQLanding() {
             <R>
               <div className="r3-eyebrow">
                 <span className="r3-eyebrow-dot" />
-                Freight Procurement
+                RFQ Management
               </div>
               <h1 className="r3-hero-h1">
-                Stop Chasing<br />
-                <span className="r3-grad">Transporters.</span>
+                Every RFQ,<br />
+                <span className="r3-grad">Answered.</span>
               </h1>
               <p className="r3-hero-sub">
-                <span><strong>Create one RFQ.</strong> Reach thousands of verified carriers.</span>
-                <span><strong>Compare rates instantly.</strong> Award freight in minutes.</span>
+                <span><strong>Capture every enquiry.</strong> From email or typed in.</span>
+                <span><strong>Price, approve and send.</strong> Then book what is won.</span>
               </p>
               <div className="r3-ctas">
-                <Link to="/contact" className="r3-btn r3-btn-primary">
-                  Start RFQ →
+                <Link to="/demo" className="r3-btn r3-btn-primary">
+                  Book a demo →
                 </Link>
                 <a href="#rfq-wow" className="r3-btn r3-btn-ghost">
-                  Watch Live Procurement ↓
+                  See how pricing works ↓
                 </a>
               </div>
             </R>
@@ -311,9 +275,9 @@ export default function RFQLanding() {
           <R>
             <span className="r3-section-kicker">Why LogisticsHQ</span>
             <h2 className="r3-compare-headline">
-              Why Manage Vendors Manually<br />When Vendors Can Compete For You?
+              Why Juggle Enquiries In Inboxes<br />And Spreadsheets?
             </h2>
-            <p className="r3-compare-sub">Let the market find your best rate.</p>
+            <p className="r3-compare-sub">Keep every RFQ, rate and quote in one place.</p>
           </R>
 
           <div className="r3-compare-grid">
@@ -323,19 +287,19 @@ export default function RFQLanding() {
                 <span className="r3-compare-tag old" style={{ marginBottom: 0 }}>The Old Way</span>
                 <div className="r3-styled-old-time">
                   <span>Average Time</span>
-                  <strong>72+ Hours</strong>
+                  <strong>Slow & scattered</strong>
                 </div>
               </div>
               
               <div className="r3-styled-old-body">
-                <p className="r3-styled-old-desc">Manual procurement creates endless friction, data silos, and missed savings.</p>
+                <p className="r3-styled-old-desc">Enquiries scattered across inboxes, rates in spreadsheets, and quotes nobody checked.</p>
                 
                 <div className="r3-styled-old-list">
                   {[
-                    { icon: '📧', val: '43', label: 'Emails sent per RFQ', color: 'r3-c-amber' },
-                    { icon: '📞', val: '27', label: 'Phone calls made', color: 'r3-c-red' },
-                    { icon: '📊', val: '12', label: 'Spreadsheets managed', color: 'r3-c-gray' },
-                    { icon: '🤦', val: '∞', label: 'Manual follow-ups', color: 'r3-c-red' },
+                    { icon: '📧', val: '✉', label: 'Enquiries lost in inboxes', color: 'r3-c-amber' },
+                    { icon: '📞', val: '☎', label: 'Calls to chase rates', color: 'r3-c-red' },
+                    { icon: '📊', val: '▦', label: 'Rates in spreadsheets', color: 'r3-c-gray' },
+                    { icon: '🤦', val: '?', label: 'Quotes sent unchecked', color: 'r3-c-red' },
                   ].map((item, i) => (
                     <div key={i} className="r3-styled-old-item">
                       <div className={`r3-styled-old-icon ${item.color}`}>{item.icon}</div>
@@ -363,9 +327,9 @@ export default function RFQLanding() {
               <div className="r3-new-flow">
                 {[
                   { icon: '📋', text: 'One RFQ', sub: 'Enter shipment details once' },
-                  { icon: '⚡', text: '500+ Quotes', sub: 'Vendors compete automatically' },
-                  { icon: '⚖️', text: 'Compare', sub: 'Live side-by-side dashboard' },
-                  { icon: '✅', text: 'Award', sub: 'Click. Done. Ship.' },
+                  { icon: '💰', text: 'Price', sub: 'Buy and sell rates per charge' },
+                  { icon: '✅', text: 'Approve', sub: 'Checked before it goes out' },
+                  { icon: '📦', text: 'Book', sub: 'Won quotes become bookings' },
                 ].map((item, i) => (
                   <div key={i} className="r3-new-flow-item">
                     <div className="r3-new-flow-icon">{item.icon}</div>
@@ -385,7 +349,7 @@ export default function RFQLanding() {
               }}>
                 <div>
                   <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'rgba(20,184,166,0.8)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '4px' }}>Time saved per shipment</div>
-                  <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#5eead4', letterSpacing: '-0.04em' }}>3 days → 15 min</div>
+                  <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#5eead4', letterSpacing: '-0.04em' }}>Inbox → quote → booking</div>
                 </div>
                 <div style={{ fontSize: '2rem' }}>🏆</div>
               </div>
@@ -402,7 +366,7 @@ export default function RFQLanding() {
           <R className="r3-steps-header">
             <span className="r3-section-kicker">How It Works</span>
             <h2 className="r3-section-title">One RFQ. Four Simple Steps.</h2>
-            <p className="r3-section-sub">From shipment details to carrier awarded — in under 15 minutes.</p>
+            <p className="r3-section-sub">From the customer's email to a booking, in one record.</p>
           </R>
           <div className="r3-steps-track">
             {STEPS.map((s, i) => (
@@ -431,9 +395,9 @@ export default function RFQLanding() {
         <div className="r3-wow-glow" />
         <div className="r3-wrap" style={{ position: 'relative', zIndex: 1 }}>
           <R>
-            <span className="r3-section-kicker" style={{ color: 'rgba(14,165,233,0.8)', justifyContent: 'center', display: 'flex' }}>Live Savings</span>
-            <h2 className="r3-wow-headline">Watch Costs Drop<br />In Real Time.</h2>
-            <p className="r3-wow-sub">When you post an RFQ, the market responds. Prices drop as carriers compete for your shipment.</p>
+            <span className="r3-section-kicker" style={{ color: 'rgba(14,165,233,0.8)', justifyContent: 'center', display: 'flex' }}>Buy Rates</span>
+            <h2 className="r3-wow-headline">Compare Your Buy Rates<br />Before You Quote.</h2>
+            <p className="r3-wow-sub">Enter the rates your transporters and carriers give you, see which is cheapest, and set your sell price with the margin in view.</p>
           </R>
 
           {/* Cinematic Freight Banner */}
@@ -448,13 +412,13 @@ export default function RFQLanding() {
           <R d="r3-d2">
             <div className="r3-cascade">
               {[
-                { price: '₹52,000', label: 'Opening', old: true },
+                { price: '₹52,000', label: 'Rate 1', old: true },
                 { arrow: '→' },
-                { price: '₹49,500', label: 'Counter', old: true },
+                { price: '₹49,500', label: 'Rate 2', old: true },
                 { arrow: '→' },
-                { price: '₹48,000', label: 'Third Offer', old: true },
+                { price: '₹48,000', label: 'Rate 3', old: true },
                 { arrow: '→' },
-                { price: '₹46,200', label: 'Best Rate ✓', winner: true },
+                { price: '₹46,200', label: 'Cheapest ✓', winner: true },
               ].map((item, i) => item.arrow ? (
                 <span key={i} className="r3-cascade-arrow">{item.arrow}</span>
               ) : (
@@ -477,11 +441,11 @@ export default function RFQLanding() {
           <R d="r3-d4">
             <div className="r3-savings-callout">
               <div>
-                <div className="r3-savings-meta-title">Average market savings achieved</div>
-                <div className="r3-savings-meta-sub">Across all LogisticsHQ RFQ shipments in FY2024</div>
+                <div className="r3-savings-meta-title">Spread on this sample RFQ</div>
+                <div className="r3-savings-meta-sub">Cheapest vs highest buy rate · sample data</div>
               </div>
               <div className="r3-savings-main">
-                <Counter to={14.2} decimals={1} suffix="%" />
+                <Counter to={11.2} decimals={1} suffix="%" />
               </div>
             </div>
           </R>
@@ -497,7 +461,7 @@ export default function RFQLanding() {
             <span className="r3-section-kicker">The Platform</span>
             <h2 className="r3-section-title">Everything In One Place.</h2>
             <div className="r3-product-pills">
-              {['RFQs', 'Live Quotes', 'Margin Calculator', 'Approvals', 'Tracking', 'Analytics'].map((p, i) => (
+              {['RFQs', 'Quotes', 'Margins', 'Approvals', 'Bookings', 'Reports'].map((p, i) => (
                 <span key={i} className="r3-product-pill">{p}</span>
               ))}
             </div>
@@ -541,7 +505,7 @@ export default function RFQLanding() {
                       { icon: '⚖️', label: 'Compare', badge: null, active: false },
                       { icon: '✅', label: 'Awarded', badge: null, active: false },
                       { icon: '📡', label: 'Tracking', badge: null, active: false },
-                      { icon: '📊', label: 'Analytics', badge: null, active: false },
+                      { icon: '📊', label: 'Reports', badge: null, active: false },
                     ].map((item, i) => (
                       <div key={i} className={`r3-dash-nav-item ${item.active ? 'active' : ''}`}>
                         <span className="r3-dash-nav-icon">{item.icon}</span>
@@ -559,9 +523,9 @@ export default function RFQLanding() {
                     </div>
                     <div className="r3-dash-stats-row">
                       {[
-                        { val: '₹1.2Cr', label: 'Savings This Month' },
-                        { val: '98%', label: 'Quote Response Rate' },
-                        { val: '12 min', label: 'Avg. Procurement Time' },
+                        { val: '3', label: 'Open RFQs' },
+                        { val: '2', label: 'Waiting For Approval' },
+                        { val: '1', label: 'Won This Week' },
                       ].map((s, i) => (
                         <div key={i} className="r3-dash-stat">
                           <div className="r3-dash-stat-val">{s.val}</div>
@@ -571,9 +535,9 @@ export default function RFQLanding() {
                     </div>
                     <div className="r3-dash-rfq-list">
                       {[
-                        { id: '#RFQ-9924', route: 'Mumbai → Pune', meta: 'FTL · 18T', status: 'r3-status-live', label: 'Live · 8 quotes' },
-                        { id: '#RFQ-9923', route: 'Delhi → Surat', meta: 'LTL · 4T', status: 'r3-status-pending', label: 'Awaiting · 3/8' },
-                        { id: '#RFQ-9921', route: 'Mumbai → Chennai', meta: 'FTL · 22T', status: 'r3-status-done', label: 'Awarded ✓' },
+                        { id: '#RFQ-9924', route: 'Mumbai → Pune', meta: 'FTL · 18T', status: 'r3-status-live', label: 'Pricing' },
+                        { id: '#RFQ-9923', route: 'Delhi → Surat', meta: 'LTL · 4T', status: 'r3-status-pending', label: 'Waiting for approval' },
+                        { id: '#RFQ-9921', route: 'Mumbai → Chennai', meta: 'FTL · 22T', status: 'r3-status-done', label: 'Won ✓' },
                       ].map((r, i) => (
                         <div key={i} className="r3-dash-rfq-row">
                           <div className="r3-dash-rfq-id">{r.id}</div>
@@ -589,12 +553,12 @@ export default function RFQLanding() {
 
                   {/* Right panel */}
                   <div className="r3-dash-panel">
-                    <div className="r3-dash-panel-title">Quote Comparison · #RFQ-9921</div>
+                    <div className="r3-dash-panel-title">Buy rates · #RFQ-9921 · sample</div>
                     <div className="r3-dash-bid-preview">
                       {[
-                        { v: 'SafeExpress', p: '₹46,200', best: true },
-                        { v: 'TCI Freight', p: '₹47,800', best: false },
-                        { v: 'VRL Logistics', p: '₹49,500', best: false },
+                        { v: 'Transporter A', p: '₹46,200', best: true },
+                        { v: 'Transporter C', p: '₹47,800', best: false },
+                        { v: 'Transporter B', p: '₹49,500', best: false },
                       ].map((b, i) => (
                         <div key={i} className={`r3-dash-bid-preview-row ${b.best ? 'best' : ''}`}>
                           <span className="r3-dash-bid-v">{b.v}</span>
@@ -608,7 +572,7 @@ export default function RFQLanding() {
                         <div className="r3-dash-margin-fill" style={{ width: '28%' }} />
                       </div>
                       <div className="r3-dash-margin-label">
-                        <span>Vendor Cost</span>
+                        <span>Buy rate</span>
                         <span style={{ color: 'var(--r3-teal)', fontWeight: 700 }}>+18.4%</span>
                       </div>
                     </div>
@@ -633,14 +597,14 @@ export default function RFQLanding() {
           <R>
             <div className="r3-stats-grid">
               {[
-                { val: 10000, suffix: '+', label: 'Carrier Network', color: 'r3-c-navy', decimals: 0 },
-                { val: 15, suffix: ' Min', label: 'Average Response Time', color: 'r3-c-blue', decimals: 0 },
-                { val: 14.2, suffix: '%', label: 'Average Savings', color: 'r3-c-teal', decimals: 1 },
-                { val: 98, suffix: '%', label: 'RFQ Visibility', color: 'r3-c-indigo', decimals: 0 },
+                { word: 'Email', label: 'RFQs From Your Inbox', color: 'r3-c-navy' },
+                { word: 'Per charge', label: 'Buy, Sell & Margin', color: 'r3-c-blue' },
+                { word: 'Approved', label: 'Before Quotes Go Out', color: 'r3-c-teal' },
+                { word: 'Booked', label: 'When The Customer Says Yes', color: 'r3-c-indigo' },
               ].map((s, i) => (
                 <div key={i} className="r3-stat-cell">
-                  <div className={`r3-stat-number ${s.color}`}>
-                    <Counter to={s.val} decimals={s.decimals} suffix={s.suffix} />
+                  <div className={`r3-stat-number r3-stat-word ${s.color}`}>
+                    {s.word}
                   </div>
                   <div className="r3-stat-label">{s.label}</div>
                 </div>
@@ -663,7 +627,7 @@ export default function RFQLanding() {
                 <img src="https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&w=1200&q=80" alt="Logistics Command Center" />
                 <div className="r3-auto-image-badge">
                   <span className="r3-auto-badge-icon">🤖</span>
-                  <span className="r3-auto-badge-text">Automated<br/>Dispatch Operations</span>
+                  <span className="r3-auto-badge-text">From Inbox<br/>To Quote</span>
                 </div>
               </div>
             </R>
@@ -672,10 +636,10 @@ export default function RFQLanding() {
             <R d="r3-d2">
               <span className="r3-section-kicker">Automation</span>
               <h2 className="r3-auto-headline">
-                Your Team Should Focus<br />On Growth.<br />Not Follow-Ups.
+                Your Team Should Quote,<br />Not Retype.
               </h2>
               <p className="r3-auto-sub">
-                Every step from vendor notification to quote collection happens automatically. Your operations team goes from chasing transporters to reviewing the best rates.
+                A customer's email becomes an RFQ, the RFQ becomes a priced quote, and a won quote becomes a booking. Nobody copies details from one tool to another.
               </p>
               
               <div className="r3-auto-flow" style={{ marginTop: '32px' }}>
@@ -710,22 +674,22 @@ export default function RFQLanding() {
         <div className="r3-wrap-sm">
           <R>
             <h2 className="r3-cta-headline">
-              Let Vendors Compete.<br />
-              <span className="r3-cta-accent">You Keep The Savings.</span>
+              Answer Every RFQ.<br />
+              <span className="r3-cta-accent">Win More Of Them.</span>
             </h2>
             <p className="r3-cta-sub">
-              Create your first RFQ in minutes and discover better freight rates instantly. Join a nationwide logistics network.
+              See how LogisticsHQ turns customer enquiries into priced, approved quotes and bookings. We are onboarding our first forwarders now.
             </p>
             <div className="r3-cta-buttons">
-              <Link to="/contact" className="r3-btn-cta-primary">
-                Start Your First RFQ →
+              <Link to="/demo" className="r3-btn-cta-primary">
+                Book a demo →
               </Link>
-              <Link to="/contact" className="r3-btn-cta-ghost">
-                Book Demo
+              <Link to="/services/quotes" className="r3-btn-cta-ghost">
+                RFQs &amp; Quotes
               </Link>
             </div>
             <div className="r3-cta-trust">
-              {['No setup fees', 'No lengthy onboarding', 'Results from day one'].map((t, i) => (
+              {['Email to RFQ', 'Margin on every charge', 'Approval before sending'].map((t, i) => (
                 <span key={i} className="r3-cta-trust-item">{t}</span>
               ))}
             </div>

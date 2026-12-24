@@ -44,13 +44,6 @@ function RevealRight({ children, className = '', delay = '' }) {
   return <div ref={ref} className={`transition-all duration-1000 opacity-0 translate-x-16 ${delay} ${className}`}>{children}</div>;
 }
 
-const stats = [
-  { value: '50+', label: 'Shipping Lines' },
-  { value: '150+', label: 'Global Ports' },
-  { value: 'FCL/LCL', label: 'Load Types' },
-  { value: 'AIS', label: 'Vessel Tracking' },
-];
-
 const containers = [
   { icon: '📦', title: '20ft / 40ft Standard', desc: 'Ideal for heavy or volume cargo. Electronics, textiles, and consumer goods.', color: 'from-blue-400 to-blue-600' },
   { icon: '❄️', title: 'Reefer Container', desc: 'Active temp control (-25°C to +25°C) for pharma, food, and chemicals.', color: 'from-cyan-400 to-cyan-600' },
@@ -91,12 +84,6 @@ export default function SeaFreight() {
     return () => obs.disconnect();
   }, []);
 
-  const vessels = [
-    { name: 'MSC ANNA', route: 'Nhava Sheva → Rotterdam', status: 'In Transit', progress: '45%' },
-    { name: 'MAERSK MC-KINNEY', route: 'Mundra → Jebel Ali', status: 'Docking', progress: '95%' },
-    { name: 'CMA CGM JACQUES', route: 'Chennai → Singapore', status: 'Departed', progress: '15%' },
-  ];
-
   return (
     <div className="bg-white min-h-screen">
       
@@ -125,7 +112,7 @@ export default function SeaFreight() {
           {/* Eyebrow Label */}
           <div className="sf-eyebrow">
             <span className="sf-eyebrow-icon">🌊</span>
-            SEA FREIGHT NETWORK
+            SEA FREIGHT IN LOGISTICSHQ
           </div>
 
           {/* Headline */}
@@ -136,39 +123,39 @@ export default function SeaFreight() {
 
           {/* Description */}
           <p className="sf-description sf-anim-description">
-            For centuries, ships connected civilizations.<br />
-            Today they power global commerce, moving over<br />
-            90% of the world's trade across oceans.
+            Ships carry most of the world's trade.<br />
+            LogisticsHQ helps forwarders run those jobs:<br />
+            bookings, tracking, documents and invoices in one place.
           </p>
 
           {/* CTA Buttons */}
           <div className="sf-ctas sf-anim-ctas">
-            <Link to="/contact" className="sf-btn-primary">
-              Start Shipping &rarr;
+            <Link to="/demo" className="sf-btn-primary">
+              Book a demo &rarr;
             </Link>
-            <a href="#ais-tracking" className="sf-btn-secondary">
-              Explore Global Routes
-            </a>
+            <Link to="/solutions/carrier-connections" className="sf-btn-secondary">
+              See connected carriers
+            </Link>
           </div>
         </div>
 
         {/* Statistics Bar */}
         <div className="sf-stats-bar sf-anim-stats">
           <div className="sf-stat">
-            <div className="sf-stat-value">90%</div>
-            <div className="sf-stat-label">Global Trade</div>
+            <div className="sf-stat-value sf-word">FCL · LCL</div>
+            <div className="sf-stat-label">Ocean jobs</div>
           </div>
           <div className="sf-stat">
-            <div className="sf-stat-value">150+</div>
-            <div className="sf-stat-label">Ports Connected</div>
+            <div className="sf-stat-value sf-word">MSC · Maersk</div>
+            <div className="sf-stat-label">Bookings sent</div>
           </div>
           <div className="sf-stat">
-            <div className="sf-stat-value">50+</div>
-            <div className="sf-stat-label">Carrier Partners</div>
+            <div className="sf-stat-value sf-word">MSC · ONE</div>
+            <div className="sf-stat-label">Sailing schedules</div>
           </div>
           <div className="sf-stat">
-            <div className="sf-stat-value">24/7</div>
-            <div className="sf-stat-label">Cargo Visibility</div>
+            <div className="sf-stat-value sf-word">4 carriers</div>
+            <div className="sf-stat-label">Tracking connected</div>
           </div>
         </div>
       </section>
@@ -599,8 +586,8 @@ export default function SeaFreight() {
                 <div className="sf-era-card sf-era-card--active sf-era-green" data-era="ai">
                   <div className="sf-era-card__icon">🤖</div>
                   <div className="sf-era-card__body">
-                    <div className="sf-era-card__title">AI Era</div>
-                    <div className="sf-era-card__desc">Predictive visibility. Forecast delays before they happen.</div>
+                    <div className="sf-era-card__title">Today</div>
+                    <div className="sf-era-card__desc">Milestones, delays and problems in one view, so teams act sooner.</div>
                   </div>
                 </div>
                 
@@ -609,12 +596,12 @@ export default function SeaFreight() {
               {/* STATISTICS */}
               <div className="sf-digital__stats-row">
                 <div className="sf-digital__stat-card">
-                  <div className="sf-digital__stat-value">95%</div>
-                  <div className="sf-digital__stat-label">Visibility</div>
+                  <div className="sf-digital__stat-value sf-word">Milestones</div>
+                  <div className="sf-digital__stat-label">From the carrier</div>
                 </div>
                 <div className="sf-digital__stat-card">
-                  <div className="sf-digital__stat-value">24/7</div>
-                  <div className="sf-digital__stat-label">Monitoring</div>
+                  <div className="sf-digital__stat-value sf-word">Flagged</div>
+                  <div className="sf-digital__stat-label">Delays &amp; problems</div>
                 </div>
               </div>
 
@@ -643,7 +630,7 @@ export default function SeaFreight() {
                   <div className="sf-overlay-dot sf-pulse-blue"></div> Connected
                 </div>
                 <div className={`sf-digital__badge sf-badge-ai ${activeDigitalEra === 'ai' ? 'sf-badge--visible' : ''}`}>
-                  <div className="sf-overlay-dot sf-pulse-green"></div> ETA Accuracy 98%
+                  <div className="sf-overlay-dot sf-pulse-green"></div> Delays Flagged
                 </div>
               </div>
             </div>
@@ -723,12 +710,12 @@ export default function SeaFreight() {
           </h2>
           
           <p className="sf-grand-finale__desc">
-            One Network. Infinite Possibilities.
+            Bookings, tracking and billing for every ocean job, in one workspace for freight forwarders.
           </p>
 
           <div className="sf-grand-finale__actions">
-            <Link to="/contact" className="sf-grand-finale__btn sf-grand-finale__btn--primary">Get Quote</Link>
-            <Link to="/demo" className="sf-grand-finale__btn sf-grand-finale__btn--secondary">Book Demo</Link>
+            <Link to="/demo" className="sf-grand-finale__btn sf-grand-finale__btn--primary">Book a Demo</Link>
+            <Link to="/services/carrier-bookings" className="sf-grand-finale__btn sf-grand-finale__btn--secondary">Bookings &amp; Schedules</Link>
           </div>
         </Reveal>
 

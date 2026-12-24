@@ -40,20 +40,20 @@ export default function TrackingCTA() {
           transition={{ duration: 0.8, delay: 0.2 }}
         >
           <div className="tcta-stat-item">
-            <span className="tcta-stat-val">98%</span>
-            <span className="tcta-stat-lbl">ETA Accuracy</span>
+            <span className="tcta-stat-val">4</span>
+            <span className="tcta-stat-lbl">Carriers Connected</span>
           </div>
           <div className="tcta-stat-item">
-            <span className="tcta-stat-val">24/7</span>
-            <span className="tcta-stat-lbl">Shipment Visibility</span>
+            <span className="tcta-stat-val">ETA</span>
+            <span className="tcta-stat-lbl">Planned vs Latest</span>
           </div>
           <div className="tcta-stat-item">
-            <span className="tcta-stat-val">42%</span>
-            <span className="tcta-stat-lbl">Fewer Delays</span>
+            <span className="tcta-stat-val">Late</span>
+            <span className="tcta-stat-lbl">Flagged In Days</span>
           </div>
           <div className="tcta-stat-item">
-            <span className="tcta-stat-val">10M+</span>
-            <span className="tcta-stat-lbl">Tracking Events</span>
+            <span className="tcta-stat-val">One</span>
+            <span className="tcta-stat-lbl">Record Per Job</span>
           </div>
         </motion.div>
 

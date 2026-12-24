@@ -552,10 +552,10 @@ export function Counter({ end, suffix = '', label }) {
 
 /* ═══ Timeline Section ═══ */
 const timelineSteps = [
-  { n: '1', title: 'Sign Up Free', desc: 'Create your account with GST verification in under 2 minutes.', icon: '🚀', tag: 'Quick Start' },
-  { n: '2', title: 'Request Quotes', desc: 'Send RFQs to multiple vendors or compare instant rates across 500+ carriers.', icon: '📋', tag: 'Multi-Vendor' },
-  { n: '3', title: 'Compare & Book', desc: 'Pick the best rate with margin visibility and generate branded quotes.', icon: '⚖️', tag: 'Smart Select' },
-  { n: '4', title: 'Ship & Track', desc: 'Monitor shipments live. GPS for trucks, AIS for vessels, FlightAware for air.', icon: '📍', tag: 'Real-Time' },
+  { n: '1', title: 'Set up your company', desc: 'Invite your team, give each person a role, and connect your mailbox and carrier accounts.', icon: '🚀', tag: 'With our help' },
+  { n: '2', title: 'Capture enquiries', desc: 'Customer emails become RFQs, with route, cargo and dates picked out for you to check.', icon: '📋', tag: 'Gmail & Outlook' },
+  { n: '3', title: 'Quote & book', desc: 'Price line by line, get the quote approved, and turn the accepted quote into a carrier booking.', icon: '⚖️', tag: 'Margin in view' },
+  { n: '4', title: 'Track & bill', desc: 'Follow milestones and problems, then invoice the shipment and record payments.', icon: '📍', tag: 'Enquiry to payment' },
 ];
 
 export function Timeline() {

@@ -6,37 +6,37 @@ import './LogisticsIntelligence.css';
 const CAPABILITIES = [
   {
     id: 1,
-    title: "Predictive ETA",
-    description: "AI continuously recalculates arrival times based on live operational conditions.",
-    metric: "98% Accuracy",
+    title: "Latest ETA",
+    description: "Arrival dates refresh from the carrier, next to the date you planned.",
+    metric: "From the carrier",
     icon: Clock
   },
   {
     id: 2,
     title: "Delay Detection",
-    description: "Identify disruptions before they impact delivery commitments.",
-    metric: "42% Faster Response",
+    description: "A shipment past its planned date is flagged as late, with the number of days.",
+    metric: "Days late shown",
     icon: AlertTriangle
   },
   {
     id: 3,
-    title: "Route Optimization",
-    description: "Recommend better routing options using real-time logistics intelligence.",
-    metric: "18% Cost Savings",
+    title: "Sailing Schedules",
+    description: "Search MSC and ONE sailings for a lane before you quote or book.",
+    metric: "MSC · ONE",
     icon: Route
   },
   {
     id: 4,
     title: "Exception Monitoring",
-    description: "Automatically surface critical shipment risks and operational issues.",
-    metric: "24/7 Monitoring",
+    description: "Problems stay open on the shipment, and on the dashboard, until someone resolves them.",
+    metric: "Until resolved",
     icon: ShieldAlert
   },
   {
     id: 5,
     title: "Smart Recommendations",
-    description: "Receive actionable recommendations instead of raw shipment data.",
-    metric: "Instant Insights",
+    description: "Suggested next steps on shipments that need attention, for your team to accept or dismiss.",
+    metric: "You decide",
     icon: Sparkles
   }
 ];
@@ -60,7 +60,7 @@ export default function LogisticsIntelligence() {
           <div className="lintel-eyebrow">INTELLIGENCE LAYER</div>
           <h2 className="lintel-headline">The Intelligence Behind Every Shipment</h2>
           <p className="lintel-subheading">
-            Transform millions of shipment events into actionable insights, predictive alerts, and operational recommendations.
+            Turn carrier milestones into clear statuses, late flags and next steps your team can act on.
           </p>
         </motion.div>
 

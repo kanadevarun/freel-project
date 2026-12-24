@@ -177,16 +177,16 @@ export default function AirFreightPage() {
           <div className="af-trust-text">
             <div className="af-trust-shield"><ShieldCheck size={24} /></div>
             <div className="af-trust-info">
-              <span className="af-trust-title">Trusted by Global Logistics Professionals</span>
-              <span className="af-trust-desc">Join thousands of importers, exporters, freight forwarders and supply chain teams.</span>
+              <span className="af-trust-title">Free For Every Shipper</span>
+              <span className="af-trust-desc">Written for importers, exporters and freight forwarders. No sign-up needed.</span>
             </div>
           </div>
           <div className="af-logos">
-            <span className="af-logo" style={{fontWeight: 900, fontSize: '1.2rem', letterSpacing: '-1px'}}>DHL</span>
-            <span className="af-logo" style={{fontWeight: 700, fontSize: '1rem'}}>KUEHNE+NAGEL</span>
-            <span className="af-logo" style={{fontWeight: 800, fontSize: '1.1rem'}}>DB SCHENKER</span>
-            <span className="af-logo" style={{fontWeight: 800, fontSize: '1.1rem', color: '#4d148c'}}>Fed<span style={{color:'#ff6200'}}>Ex</span></span>
-            <span className="af-logo" style={{fontWeight: 800, fontSize: '1rem', letterSpacing: '1px'}}>* MAERSK</span>
+            <span className="af-logo" style={{fontWeight: 800, fontSize: '1.05rem'}}>AWB</span>
+            <span className="af-logo" style={{fontWeight: 800, fontSize: '1.05rem'}}>ULD</span>
+            <span className="af-logo" style={{fontWeight: 800, fontSize: '1.05rem'}}>DGR</span>
+            <span className="af-logo" style={{fontWeight: 800, fontSize: '1.05rem'}}>CHARGEABLE WEIGHT</span>
+            <span className="af-logo" style={{fontWeight: 800, fontSize: '1.05rem'}}>INCOTERMS</span>
           </div>
         </div>
       </section>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
 /* ─── Scroll Reveal ─── */
@@ -35,21 +35,21 @@ function Reveal({ children, className = '', delay = '' }) {
 
 
 const vehicleTypes = [
-  { icon: '🚛', title: 'Full Truck Load (FTL)', desc: 'Dedicated trucks from 1T to 40T. Open body, container, trailer. Direct door-to-door with optimized toll routes.', color: 'from-amber-400 to-amber-600' },
-  { icon: '📦', title: 'Less Than Truck (LTL)', desc: 'Share truck space, pay only for your cargo. Ideal for 100kg to 5T shipments. High-speed hub-to-hub network.', color: 'from-blue-400 to-blue-600' },
-  { icon: '🏗️', title: 'ODC & Heavy Haulage', desc: 'Oversized cargo on low-bed trailers. Heavy machinery, industrial boilers. Feasibility and route survey included.', color: 'from-purple-400 to-purple-600' },
-  { icon: '⚡', title: 'Express Freight', desc: 'Same-day and next-day deliveries between industrial hubs. Dedicated dual-driver long-haul vehicles.', color: 'from-red-400 to-red-600' },
-  { icon: '❄️', title: 'Cold Chain / Reefer', desc: 'Temperature-controlled trucks for pharma, perishables, and specialty chemicals. Active GDP-compliant logging.', color: 'from-teal-400 to-teal-600' },
-  { icon: '📋', title: 'Paperless Lorry Receipt', desc: 'Instant, secure E-POD with QR-code verification, digital signatures, and immediate client notification.', color: 'from-indigo-400 to-indigo-600' },
+  { icon: '🚛', title: 'Full Truck Load (FTL)', desc: 'A dedicated truck for one customer\'s cargo. Keep the truck, route, documents and costs on the shipment.', color: 'from-amber-400 to-amber-600' },
+  { icon: '📦', title: 'Part Load (LTL)', desc: 'Shared truck space for smaller loads. Record each consignment on its own shipment, with its own charges.', color: 'from-blue-400 to-blue-600' },
+  { icon: '🏗️', title: 'ODC & Heavy Haulage', desc: 'Oversized cargo with permits and route surveys. Keep the paperwork with the job so nothing is missed.', color: 'from-purple-400 to-purple-600' },
+  { icon: '⚡', title: 'Port Shuttles', desc: 'Truck legs to and from the port, on the same shipment as the ocean booking, so the whole move is in one record.', color: 'from-red-400 to-red-600' },
+  { icon: '❄️', title: 'Cold Chain / Reefer', desc: 'Temperature-controlled moves for pharma and perishables. Note the set temperature and keep the logs as documents.', color: 'from-teal-400 to-teal-600' },
+  { icon: '📋', title: 'Documents on the job', desc: 'Upload lorry receipts, e-way bills and proof of delivery to the shipment, and approve or reject each one.', color: 'from-indigo-400 to-indigo-600' },
 ];
 
 const topLanes = [
-  { from: 'Delhi NCR', to: 'Mumbai (JNPT)', dist: '1,400 km', time: '24-28 hrs', rate: 'Optimized Tolls' },
-  { from: 'Mumbai', to: 'Bengaluru', dist: '980 km', time: '18-22 hrs', rate: 'High Frequency' },
-  { from: 'Delhi', to: 'Kolkata', dist: '1,500 km', time: '28-32 hrs', rate: 'Eastern Corridor' },
-  { from: 'Chennai', to: 'Hyderabad', dist: '630 km', time: '12-14 hrs', rate: 'Express Transit' },
-  { from: 'Pune', to: 'JNPT Port', dist: '160 km', time: '4-5 hrs', rate: 'Port Shuttles' },
-  { from: 'Ahmedabad', to: 'Delhi', dist: '940 km', time: '16-20 hrs', rate: 'Industrial Direct' },
+  { from: 'Delhi NCR', to: 'Mumbai (JNPT)', dist: '1,400 km', time: '24-28 hrs', rate: 'Port lane' },
+  { from: 'Mumbai', to: 'Bengaluru', dist: '980 km', time: '18-22 hrs', rate: 'Metro to metro' },
+  { from: 'Delhi', to: 'Kolkata', dist: '1,500 km', time: '28-32 hrs', rate: 'Eastern corridor' },
+  { from: 'Chennai', to: 'Hyderabad', dist: '630 km', time: '12-14 hrs', rate: 'Southern lane' },
+  { from: 'Pune', to: 'JNPT Port', dist: '160 km', time: '4-5 hrs', rate: 'Port shuttle' },
+  { from: 'Ahmedabad', to: 'Delhi', dist: '940 km', time: '16-20 hrs', rate: 'Industrial lane' },
 ];
 
 import CinematicShipmentJourney from './CinematicShipmentJourney';
@@ -63,7 +63,6 @@ import './RoadTransport.css';
 /*           ROAD TRANSPORT PAGE              */
 /* ═══════════════════════════════════════════ */
 export default function RoadTransport() {
-  const [activeLane, setActiveLane] = useState(0);
 
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
@@ -79,51 +78,6 @@ export default function RoadTransport() {
 
     return () => observer.disconnect();
   }, []);
-
-  const trackingLanes = [
-    {
-      from: 'DEL',
-      to: 'BOM',
-      laneName: 'Delhi NCR → Mumbai (JNPT)',
-      vehicle: 'Tata Prima 4925.S (40T Container)',
-      driver: 'Satnam Singh (ID: FR-9082)',
-      speed: '74 km/h',
-      location: 'Near Jaipur Bypass, NH-48',
-      status: 'In Transit (On Time)',
-      progress: '38%',
-      eta: '18h 45m remaining',
-      compliance: 'E-Way Bill Verified',
-      temp: 'Dry Cargo',
-    },
-    {
-      from: 'BOM',
-      to: 'BLR',
-      laneName: 'Mumbai → Bengaluru Hub',
-      vehicle: 'Ashok Leyland Ecomet (14T Reefer)',
-      driver: 'Ramesh Gowda (ID: FR-4112)',
-      speed: '68 km/h',
-      location: 'Near Kolhapur Toll Plaza, NH-4',
-      status: 'Cold Chain Active',
-      progress: '62%',
-      eta: '8h 20m remaining',
-      compliance: 'GDP Compliant',
-      temp: '4.2°C (Set: 4.0°C)',
-    },
-    {
-      from: 'PUN',
-      to: 'JNP',
-      laneName: 'Pune → JNPT Port Terminal',
-      vehicle: 'Mahindra Blazo X (ODC 12-Axle)',
-      driver: 'Vilas Patil (ID: FR-0239)',
-      speed: '45 km/h',
-      location: 'Expressway, Khopoli Ghat Section',
-      status: 'Heavy Haul (Escort Active)',
-      progress: '85%',
-      eta: '1h 15m remaining',
-      compliance: 'RTO Permission Cleared',
-      temp: 'Industrial Turbine',
-    },
-  ];
 
   return (
     <div>
@@ -151,7 +105,7 @@ export default function RoadTransport() {
         {/* Floating Caption (Replacing huge glass stats) */}
         <div className="rt-caption">
           <div className="rt-caption__dot"></div>
-          500+ VERIFIED TRANSPORTERS ACROSS INDIA
+          TRUCK LEGS ON THE SAME SHIPMENT
         </div>
 
         {/* ─── Content ─── */}
@@ -160,7 +114,7 @@ export default function RoadTransport() {
           {/* Eyebrow Badge */}
           <div className="rt-badge rt-anim-badge">
             <span className="rt-badge__icon">🚛</span>
-            ROAD FREIGHT NETWORK
+            ROAD TRANSPORT IN LOGISTICSHQ
           </div>
 
           {/* Main Headline */}
@@ -170,39 +124,36 @@ export default function RoadTransport() {
 
           {/* Sub-headline */}
           <p className="rt-headline--sub rt-anim-headline">
-            Connecting Every City.<br />
-            Delivering Every Mile.
+            Every Truck Leg,<br />
+            On The Same Job.
           </p>
 
           {/* Subtext */}
           <p className="rt-subtext rt-anim-subtext">
-            From factory gates and distribution hubs to ports and retail shelves,
-            road freight forms the backbone of modern commerce,
-            moving goods across every corner of the nation.
+            From the factory gate to the port and on to the customer, keep road legs,
+            FTL and part loads on the same shipment as the main job, with documents,
+            costs and invoices in one record.
           </p>
 
           {/* CTAs */}
           <div className="rt-ctas rt-anim-ctas">
-            <Link to="/contact" className="rt-btn-primary">
-              Request Road Quote
+            <Link to="/demo" className="rt-btn-primary">
+              Book a demo
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                 <line x1="5" y1="12" x2="19" y2="12" />
                 <polyline points="12 5 19 12 12 19" />
               </svg>
             </Link>
-            <button className="rt-btn-secondary" type="button" onClick={() => document.getElementById('gps-tracking-demo').scrollIntoView({ behavior: 'smooth' })}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                <polygon points="5 3 19 12 5 21 5 3" />
-              </svg>
-              Watch Journey
-            </button>
+            <Link to="/services/shipments" className="rt-btn-secondary">
+              Shipments &amp; tracking
+            </Link>
           </div>
 
         </div>
 
         {/* Scroll Indicator */}
         <div className="rt-scroll-indicator">
-          EXPLORE NETWORK
+          SCROLL
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <line x1="12" y1="5" x2="12" y2="19" />
             <polyline points="19 12 12 19 5 12" />
@@ -227,13 +178,13 @@ export default function RoadTransport() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center mb-20">
             <span className="text-amber-500 font-bold tracking-widest uppercase text-sm mb-3 block">
-              Fleet Capabilities
+              Every Kind Of Road Job
             </span>
             <h2 className="text-4xl md:text-5xl font-extrabold text-brand-navy mb-4 leading-tight">
-              Designed For Any Cargo Profile
+              Run Any Kind Of Road Job
             </h2>
             <p className="text-slate-500 text-lg max-w-2xl mx-auto">
-              From high-capacity container shipping to cold chain pharmaceuticals, our diverse pre-vetted fleet is ready to deploy on demand.
+              Whoever owns the trucks, your team keeps each road job's documents, costs and milestones in LogisticsHQ.
             </p>
           </div>
 
@@ -251,7 +202,7 @@ export default function RoadTransport() {
                     <p className="text-slate-500 text-sm leading-relaxed mb-6">{v.desc}</p>
                   </div>
                   <div className="inline-flex items-center text-xs font-bold text-brand-indigo group-hover:translate-x-1.5 transition-transform cursor-pointer">
-                    Spec Sheets Available <span className="ml-1">→</span>
+                    In LogisticsHQ <span className="ml-1">→</span>
                   </div>
                 </div>
               </Reveal>
@@ -268,20 +219,20 @@ export default function RoadTransport() {
           <div className="flex flex-col md:flex-row justify-between items-end mb-16">
             <div>
               <span className="text-amber-500 font-bold tracking-widest uppercase text-sm mb-3 block">
-                Popular Lanes
+                Common Indian Lanes
               </span>
               <h2 className="text-4xl md:text-5xl font-extrabold text-brand-navy mb-4 leading-tight">
-                High-Frequency Corridors
+                Typical Road Corridors
               </h2>
               <p className="text-slate-500 text-lg max-w-2xl">
-                Daily departures with guaranteed space allocation, pre-cleared toll passes, and standardized pricing models.
+                Typical distances and driving times on busy Indian lanes, for planning. Real times depend on the truck, the route and the stops.
               </p>
             </div>
             <Link
-              to="/services"
+              to="/tools/transit-time"
               className="mt-6 md:mt-0 text-brand-indigo font-bold hover:text-amber-500 transition-colors inline-flex items-center gap-1"
             >
-              View Full Route Network <span>→</span>
+              Estimate transit time <span>→</span>
             </Link>
           </div>
 

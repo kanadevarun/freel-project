@@ -57,32 +57,32 @@ export default function WhyChooseFreel() {
 
   const valueBlocks = [
     {
-      icon: "🚚",
-      target: 500,
-      suffix: "+",
-      titleSuffix: " Verified Transporters",
-      desc: "Every transporter is vetted, audited, and performance monitored."
+      icon: "🧾",
+      target: 0,
+      suffix: "",
+      titleSuffix: "One Record Per Job",
+      desc: "Quote, booking, truck legs, documents and invoice on the same shipment."
     },
     {
       icon: "📍",
       target: 0,
       suffix: "",
-      titleSuffix: "Real-Time Tracking",
-      desc: "Track shipments from pickup to proof-of-delivery."
+      titleSuffix: "Milestones & Problems",
+      desc: "Update milestones as the truck moves; delays and holds are flagged for your team."
     },
     {
       icon: "📄",
-      target: 100,
-      suffix: "%",
-      titleSuffix: " Digital Compliance",
-      desc: "Instant LR, E-Way Bill, and POD workflows."
+      target: 0,
+      suffix: "",
+      titleSuffix: "Documents Checked",
+      desc: "Lorry receipts, e-way bills and proof of delivery uploaded and approved on the job."
     },
     {
       icon: "🛡",
-      target: "24/7",
+      target: 0,
       suffix: "",
-      titleSuffix: " Control Tower",
-      desc: "Continuous monitoring, exception management, and operational support."
+      titleSuffix: "Access By Role",
+      desc: "Operations, finance and sales each see what they need, and nothing more."
     }
   ];
 
@@ -92,10 +92,10 @@ export default function WhyChooseFreel() {
         
         {/* Header */}
         <div className="mb-16">
-          <span className="wcf-eyebrow">Trusted Operations</span>
-          <h2 className="wcf-headline">Why Modern Supply Chains Choose LogisticsHQ</h2>
+          <span className="wcf-eyebrow">Why LogisticsHQ</span>
+          <h2 className="wcf-headline">Road Jobs Without The Paper Chase</h2>
           <p className="wcf-subheadline">
-            Built for reliability, visibility, compliance, and scale — everything modern freight operations need in one network.
+            Software for freight forwarders: keep every road leg in the same workspace as the rest of the job.
           </p>
         </div>
 

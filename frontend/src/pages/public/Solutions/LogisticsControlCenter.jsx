@@ -6,34 +6,34 @@ import './LogisticsControlCenter.css';
 const CARDS = [
   {
     id: 1,
-    title: "Live Tracking",
-    description: "Track every shipment across air, sea, road, and warehouse networks in real time.",
-    metric: "10M+",
-    metricSub: "Location Events",
+    title: "Carrier Tracking",
+    description: "Container milestones from MSC, Maersk, ONE and Hapag-Lloyd land on the shipment.",
+    metric: "4",
+    metricSub: "Carriers Connected",
     icon: MapPin
   },
   {
     id: 2,
-    title: "Predictive ETA",
-    description: "AI forecasts delivery times using live traffic, weather, and operational conditions.",
-    metric: "98%",
-    metricSub: "ETA Accuracy",
+    title: "Arrival Dates",
+    description: "Planned and latest arrival dates side by side, so a slipping ETA is easy to spot.",
+    metric: "ETA",
+    metricSub: "Planned vs latest",
     icon: Clock
   },
   {
     id: 3,
     title: "Exception Management",
-    description: "Identify disruptions early and resolve issues before they impact customers.",
-    metric: "42%",
-    metricSub: "Fewer Delays",
+    description: "Delays, holds and missing documents are raised as problems on the shipment until someone resolves them.",
+    metric: "Flagged",
+    metricSub: "Open problems",
     icon: AlertTriangle
   },
   {
     id: 4,
     title: "Control Tower",
-    description: "Centralized visibility across shipments, carriers, warehouses, and customers.",
-    metric: "24/7",
-    metricSub: "Visibility",
+    description: "One list of every shipment, filtered by status, carrier and date, with the ones needing attention on top.",
+    metric: "One",
+    metricSub: "List of every job",
     icon: Activity
   }
 ];

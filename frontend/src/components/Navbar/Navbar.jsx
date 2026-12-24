@@ -2,42 +2,29 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import LogisticsHQLogo from '../Brand/LogisticsHQLogo';
 import TradeIntelMenu from './TradeIntelMenu';
-import {
-  Plane, Ship, Truck, Scroll, ShieldCheck, BookOpen,
-  Globe, ClipboardList, Navigation, BarChart3, Shield,
-  Blocks, LayoutDashboard, ArrowRight, Box
-} from 'lucide-react';
+import ProductMegaMenu from './ProductMegaMenu';
+import { CARRIER_CONNECTIONS, MODULES, TEAMS, TOOL_PAGES } from '../../pages/public/product/modules';
 import {
   TI_HUB_PATH, liveItems,
 } from '../../pages/public/trade-intelligence/catalog';
 import '../../pages/public/trade-intelligence/shared/knowledge.css';
 import './Navbar.css';
 
-// Live Trade Intelligence pages shown under Services › Tools & Resources:
-// tools and references first once they ship, then guides.
-function featuredResources(limit = 3) {
-  const order = ['calculators', 'references', 'guides', 'insights'];
-  return liveItems()
-    .sort((a, b) => order.indexOf(a.section.id) - order.indexOf(b.section.id))
-    .slice(0, limit);
-}
-
-function SoonPill() {
-  return <span className="kn-soon-pill ti-pill-soon">Soon</span>;
-}
-
+// Mobile drawer lists (the desktop mega menus are in ProductMegaMenu).
 const servicesDropdown = [
-  { icon: '✈️', title: 'Air Freight', desc: 'Global air cargo via IATA network', path: '/services/air-freight' },
-  { icon: '🚢', title: 'Sea Freight', desc: 'FCL/LCL via major shipping lines', path: '/services/sea-freight' },
-  { icon: '🚛', title: 'Road Transport', desc: 'FTL/LTL with GPS tracking across India', path: '/services/road-transport' },
-  { icon: '📜', title: 'Customs Brokerage', desc: 'End-to-end customs clearance', path: '/services/customs' },
+  { icon: '🧭', title: 'The platform', path: '/services' },
+  ...MODULES.map((m) => ({ icon: '•', title: m.menuTitle, path: m.path })),
+  { icon: '✈️', title: 'Air freight jobs', path: '/services/air-freight' },
+  { icon: '🚢', title: 'Sea freight jobs', path: '/services/sea-freight' },
+  { icon: '🚛', title: 'Road transport jobs', path: '/services/road-transport' },
+  { icon: '📜', title: 'Customs work', path: '/services/customs' },
 ];
 
 const solutionsDropdown = [
-  { icon: '📋', title: 'RFQ Management', desc: 'Automate vendor bidding & rate collection', path: '/solutions/rfq' },
-  { icon: '📈', title: 'Rate Comparison', desc: 'Compare 500+ vendor rates instantly', path: '/solutions/rate-comparison' },
-  { icon: '📍', title: 'Shipment Tracking', desc: 'Real-time GPS, AIS & flight tracking', path: '/solutions/tracking' },
-  { icon: '🛡️', title: 'Compliance & KYC', desc: 'HSN, MSDS, and document verification', path: '/solutions/compliance' },
+  { icon: '🧭', title: 'All solutions', path: '/solutions' },
+  ...[...TEAMS, CARRIER_CONNECTIONS, ...TOOL_PAGES].map((m) => ({ icon: '•', title: m.menuTitle, path: m.path })),
+  { icon: '•', title: 'RFQ management', path: '/solutions/rfq' },
+  { icon: '•', title: 'Shipment tracking', path: '/solutions/tracking' },
 ];
 
 const blogsDropdown = [
@@ -116,105 +103,7 @@ export default function Navbar() {
               className={`mega-menu-panel ${servicesOpen ? 'open' : ''}`}
               onClick={() => setServicesOpen(false)}
             >
-              <div className="mm-layout">
-                {/* Left Hero Card */}
-                <div className="mm-hero-card services">
-                  <div className="mm-hero-img-bg" style={{backgroundImage: "url('/images/hero_cargo_plane_1779795307360.png')"}}></div>
-                  <div className="mm-hero-content">
-                    <h3>Freight Services</h3>
-                    <p>Move cargo globally across air, ocean, road and rail with one logistics operating system.</p>
-                    <Link to="/services" className="mm-hero-btn">Explore Services <ArrowRight size={16} /></Link>
-                  </div>
-                  <div className="mm-hero-stats">
-                    <div className="mm-stat"><strong>10M+</strong><span>Shipments</span></div>
-                    <div className="mm-stat"><strong>150+</strong><span>Countries</span></div>
-                    <div className="mm-stat"><strong>24/7</strong><span>Support</span></div>
-                  </div>
-                </div>
-
-                {/* Right Columns Grid */}
-                <div className="mm-columns">
-                  
-                  {/* Column 1 */}
-                  <div className="mm-col">
-                    <div className="mm-col-header"><Box size={16} className="mm-col-icon"/> Core Services</div>
-                    
-                    <Link to="/services/air-freight" className="mm-item">
-                      <div className="mm-item-icon-box"><Plane size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Air Freight</div>
-                        <div className="mm-item-desc">Global cargo via IATA network</div>
-                      </div>
-                    </Link>
-                    <Link to="/services/sea-freight" className="mm-item">
-                      <div className="mm-item-icon-box"><Ship size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Sea Freight</div>
-                        <div className="mm-item-desc">FCL / LCL shipping</div>
-                      </div>
-                    </Link>
-                    <Link to="/services/road-transport" className="mm-item">
-                      <div className="mm-item-icon-box"><Truck size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Road Transport</div>
-                        <div className="mm-item-desc">FTL / LTL transportation</div>
-                      </div>
-                    </Link>
-                  </div>
-
-                  {/* Column 2 */}
-                  <div className="mm-col">
-                    <div className="mm-col-header"><ShieldCheck size={16} className="mm-col-icon" style={{color:'#f59e0b'}}/> Customs &amp; Compliance</div>
-                    
-                    <Link to="/services/customs" className="mm-item">
-                      <div className="mm-item-icon-box orange"><Scroll size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Customs Brokerage</div>
-                        <div className="mm-item-desc">End-to-end customs clearance</div>
-                      </div>
-                    </Link>
-                    <Link to="/solutions/compliance" className="mm-item">
-                      <div className="mm-item-icon-box purple"><Shield size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Compliance</div>
-                        <div className="mm-item-desc">HSN &amp; document checks</div>
-                      </div>
-                    </Link>
-                  </div>
-
-                  {/* Column 3 */}
-                  <div className="mm-col">
-                    <div className="mm-col-header"><BarChart3 size={16} className="mm-col-icon" style={{color:'#8b5cf6'}}/> Tools &amp; Resources</div>
-                    
-                    {featuredResources().map((item) => (
-                      <Link key={item.id} to={item.path} className="mm-item">
-                        <div className="mm-item-icon-box green"><span aria-hidden="true">{item.icon}</span></div>
-                        <div className="mm-item-content">
-                          <div className="mm-item-title">{item.title}</div>
-                          <div className="mm-item-desc">{item.section.singular}</div>
-                        </div>
-                      </Link>
-                    ))}
-                    <Link to={TI_HUB_PATH} className="mm-item">
-                      <div className="mm-item-icon-box"><BookOpen size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Trade Intelligence</div>
-                        <div className="mm-item-desc">All guides, tools &amp; references</div>
-                      </div>
-                    </Link>
-                  </div>
-
-                </div>
-              </div>
-              
-              {/* Bottom Strip */}
-              <div className="mm-bottom-strip">
-                <div className="mm-bottom-content">
-                  <h4><Globe size={18} style={{color:'#2563eb'}}/> Reliable. Transparent. Efficient.</h4>
-                  <p>Move your cargo safely and on time through a unified freight operating platform.</p>
-                </div>
-                <Link to="/solutions/rfq" className="mm-bottom-btn">Get A Quote <ArrowRight size={16} style={{display:'inline', verticalAlign:'middle', marginLeft:'4px'}}/></Link>
-              </div>
+              <ProductMegaMenu kind="services" />
             </div>
           </div>
 
@@ -232,100 +121,9 @@ export default function Navbar() {
               className={`mega-menu-panel ${solutionsOpen ? 'open' : ''}`}
               onClick={() => setSolutionsOpen(false)}
             >
-              <div className="mm-layout">
-                {/* Left Hero Card */}
-                <div className="mm-hero-card solutions">
-                  <div className="mm-hero-img-bg" style={{backgroundImage: "url('/images/hero_logistics_hub_1779795325054.png')"}}></div>
-                  <div className="mm-hero-content">
-                    <h3>Logistics Solutions</h3>
-                    <p>Optimize procurement, visibility, compliance and analytics from a single platform.</p>
-                    <Link to="/solutions" className="mm-hero-btn">Explore Solutions <ArrowRight size={16} /></Link>
-                  </div>
-                  <div className="mm-hero-stats">
-                    <div className="mm-stat"><strong>500+</strong><span>Customers</span></div>
-                    <div className="mm-stat"><strong>30%</strong><span>Cost Savings</span></div>
-                    <div className="mm-stat"><strong>99.9%</strong><span>Uptime</span></div>
-                  </div>
-                </div>
-
-                {/* Right Columns Grid */}
-                <div className="mm-columns">
-                  
-                  {/* Column 1 */}
-                  <div className="mm-col">
-                    <div className="mm-col-header"><ClipboardList size={16} className="mm-col-icon" style={{color:'#10b981'}}/> Operations</div>
-                    
-                    <Link to="/solutions/rfq" className="mm-item">
-                      <div className="mm-item-icon-box"><ClipboardList size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">RFQ Management</div>
-                        <div className="mm-item-desc">Automated vendor bidding</div>
-                      </div>
-                    </Link>
-                    <Link to="/solutions/tracking" className="mm-item">
-                      <div className="mm-item-icon-box orange"><Navigation size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Shipment Tracking</div>
-                        <div className="mm-item-desc">Real-time visibility</div>
-                      </div>
-                    </Link>
-                  </div>
-
-                  {/* Column 2 */}
-                  <div className="mm-col">
-                    <div className="mm-col-header"><BarChart3 size={16} className="mm-col-icon" style={{color:'#3b82f6'}}/> Intelligence</div>
-                    
-                    <Link to="/solutions/rate-comparison" className="mm-item">
-                      <div className="mm-item-icon-box green"><BarChart3 size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Rate Comparison</div>
-                        <div className="mm-item-desc">Compare vendor rates</div>
-                      </div>
-                    </Link>
-                    <Link to="/solutions/compliance" className="mm-item">
-                      <div className="mm-item-icon-box purple"><Shield size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Compliance</div>
-                        <div className="mm-item-desc">HSN & document check</div>
-                      </div>
-                    </Link>
-                  </div>
-
-                  {/* Column 3 */}
-                  <div className="mm-col">
-                    <div className="mm-col-header"><Blocks size={16} className="mm-col-icon" style={{color:'#8b5cf6'}}/> Platform</div>
-                    
-                    <Link to="/platform" className="mm-item">
-                      <div className="mm-item-icon-box purple"><LayoutDashboard size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Platform Overview</div>
-                        <div className="mm-item-desc">One workspace for every shipment</div>
-                      </div>
-                    </Link>
-                    <Link to="/contact" className="mm-item">
-                      <div className="mm-item-icon-box green"><Blocks size={20} /></div>
-                      <div className="mm-item-content">
-                        <div className="mm-item-title">Integrations <SoonPill /></div>
-                        <div className="mm-item-desc">API, ERP &amp; EDI. Tell us what you need.</div>
-                      </div>
-                    </Link>
-                  </div>
-
-                </div>
-              </div>
-              
-              {/* Bottom Strip */}
-              <div className="mm-bottom-strip purple">
-                <div className="mm-bottom-content">
-                  <h4><Shield size={18} style={{color:'#7c3aed'}}/> Smarter Decisions. Better Outcomes.</h4>
-                  <p>Use real-time intelligence to optimize freight procurement, tracking and compliance.</p>
-                </div>
-                <Link to="/demo" className="mm-bottom-btn">Request Demo <ArrowRight size={16} style={{display:'inline', verticalAlign:'middle', marginLeft:'4px'}}/></Link>
-              </div>
+              <ProductMegaMenu kind="solutions" />
             </div>
           </div>
-
-          <Link to="/platform" className="nav-link">Platform</Link>
 
           {/* Trade Intelligence mega menu (built from trade-intelligence/catalog.js) */}
           <div
@@ -425,7 +223,6 @@ export default function Navbar() {
           </div>
 
           <Link to="/about" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>About Us</Link>
-          <Link to="/platform" className="mobile-nav-link" onClick={() => setMobileOpen(false)}>Platform</Link>
 
           <div className="mobile-nav-section">
             <button onClick={() => toggleMobileDropdown('blogs')} className="mobile-nav-trigger">

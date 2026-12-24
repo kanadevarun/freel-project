@@ -3,19 +3,18 @@ import { Link } from 'react-router-dom';
 import './RoadFreightCTA.css';
 
 const trustItems = [
-  '500+ Verified Transporters',
-  '24/7 Operations Visibility',
-  '100% Digital Compliance',
-  'Nationwide Coverage',
-  'Real-Time Tracking',
+  'Quotes & approvals',
+  'Truck legs on the job',
+  'Documents checked',
+  'Invoices & payments',
 ];
 
 const supportItems = [
-  'Transporters',
-  'Warehouses',
-  'Control Towers',
-  'Tracking',
-  'Compliance',
+  'Quotes',
+  'Bookings',
+  'Milestones',
+  'Documents',
+  'Invoices',
 ];
 
 export default function RoadFreightCTA() {
@@ -45,12 +44,12 @@ export default function RoadFreightCTA() {
       <div className="cta-content">
 
         {/* Eyebrow */}
-        <span className="cta-eyebrow">The Operating System Of Freight</span>
+        <span className="cta-eyebrow">Software For Freight Forwarders</span>
 
         {/* Headline */}
         <h2 className="cta-headline">
-          The Trucks Move Freight.<br />
-          LogisticsHQ Moves The Entire Network.
+          The Trucks Move The Freight.<br />
+          LogisticsHQ Keeps The Job Together.
         </h2>
 
         {/* Supporting text */}
@@ -66,17 +65,17 @@ export default function RoadFreightCTA() {
             ))}
           </div>
           <p className="cta-support-tagline">
-            One platform connecting every moving part of road logistics.
+            One workspace for every part of the job, from the first quote to the final payment.
           </p>
         </div>
 
         {/* CTA Buttons */}
         <div className="cta-buttons">
-          <Link to="/contact" className="cta-btn-primary">
-            Start Shipping →
+          <Link to="/demo" className="cta-btn-primary">
+            Book A Demo →
           </Link>
-          <Link to="/contact" className="cta-btn-secondary">
-            Book A Demo
+          <Link to="/services" className="cta-btn-secondary">
+            See The Platform
           </Link>
         </div>
 

@@ -598,3 +598,5 @@
   .r3-cascade { flex-direction: column; }
   .r3-cta-headline { letter-spacing: -0.03em; }
 }
+
+.r3-stat-word { font-size: clamp(1.6rem, 2.6vw, 2.4rem) !important; }

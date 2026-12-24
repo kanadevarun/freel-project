@@ -6,27 +6,25 @@
  * are indexed and listed in the sitemap, Coming Soon pages are not.
  */
 import { allItems, isLive, TI_HUB_PATH } from '../pages/public/trade-intelligence/catalog.js';
+import { PRODUCT_PAGES } from '../pages/public/product/modules.js';
 
 export const SITE_URL = 'https://www.logisticshq.in';
 export const SITE_NAME = 'LogisticsHQ';
-export const DEFAULT_TITLE = 'LogisticsHQ | The Operating System for Modern Logistics';
+export const DEFAULT_TITLE = 'LogisticsHQ | Software for Freight Forwarders';
 export const DEFAULT_DESCRIPTION =
-  'LogisticsHQ — The Operating System for Modern Logistics. Compare freight rates across Road, Air & Sea. Track shipments in real-time.';
+  'LogisticsHQ is software for freight forwarders: enquiries, RFQs, quotes, carrier bookings, shipments and invoices in one workspace.';
 
 // Built marketing pages. Title is shown as "<title> | LogisticsHQ" unless fullTitle is set.
 const STATIC_PAGES = [
   { path: '/', fullTitle: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, priority: 1.0 },
-  { path: '/services', title: 'Freight Services', description: 'Air, sea and road freight plus customs brokerage, managed from one logistics operating system.' },
-  { path: '/services/air-freight', title: 'Air Freight Services', description: 'Book and manage global air cargo through the IATA network with live tracking and transparent rates.' },
-  { path: '/services/sea-freight', title: 'Sea Freight Services', description: 'FCL and LCL ocean freight through major shipping lines, with booking, documents and tracking in one place.' },
-  { path: '/services/road-transport', title: 'Road Transport Services', description: 'FTL and LTL road freight across India with GPS tracking and digital proof of delivery.' },
-  { path: '/services/customs', title: 'Customs Brokerage', description: 'End-to-end customs clearance for imports and exports, with HSN classification and document checks.' },
-  { path: '/solutions', title: 'Logistics Solutions', description: 'RFQ management, rate comparison, shipment tracking and compliance tools for freight teams.' },
-  { path: '/solutions/rfq', title: 'RFQ Management', description: 'Send freight RFQs to carriers and vendors, collect quotes and compare them in one workspace.' },
-  { path: '/solutions/rate-comparison', title: 'Freight Rate Comparison', description: 'Compare air, sea and road freight rates across vendors side by side before you book.' },
-  { path: '/solutions/tracking', title: 'Shipment Tracking', description: 'Real-time visibility for air, ocean and road shipments, with milestone alerts in one dashboard.' },
-  { path: '/solutions/compliance', title: 'Compliance & KYC', description: 'HSN classification, MSDS and shipping document checks to keep every shipment compliant.' },
-  { path: '/platform', title: 'Platform Overview', description: 'One workspace for quotes, bookings, shipments, documents and invoices across every mode.' },
+  { path: '/services', title: 'The Platform for Freight Forwarders', description: 'Sales and CRM, RFQs and quotes, carrier bookings, shipments, billing and team control: the modules of LogisticsHQ.' },
+  { path: '/services/air-freight', title: 'Air Freight Software for Forwarders', description: 'Quote, manage and bill air freight jobs in LogisticsHQ, alongside your sea and road shipments.' },
+  { path: '/services/sea-freight', title: 'Sea Freight Software for Forwarders', description: 'Run FCL and LCL jobs in LogisticsHQ, with MSC and Maersk bookings and tracking from MSC, Maersk, ONE and Hapag-Lloyd.' },
+  { path: '/services/road-transport', title: 'Road Transport Software for Forwarders', description: 'Manage truck legs and domestic road moves in LogisticsHQ, on the same shipment as the rest of the job.' },
+  { path: '/services/customs', title: 'Customs Work in LogisticsHQ', description: 'Keep customs documents, HSN codes and checks with each import and export job in LogisticsHQ.' },
+  { path: '/solutions', title: 'Solutions for Every Desk in a Forwarding Company', description: 'LogisticsHQ for sales, pricing, operations, finance and management, plus carrier connections and focused tools.' },
+  { path: '/solutions/rfq', title: 'RFQ Management', description: 'Manage every freight rate request from enquiry to won, and turn it into a quote in one workspace.' },
+  { path: '/solutions/tracking', title: 'Shipment Tracking', description: 'Follow every shipment by milestone, with carrier tracking from MSC, Maersk, ONE and Hapag-Lloyd.' },
   { path: '/about', title: 'About Us', description: 'The team building LogisticsHQ, the operating system for modern freight forwarding.' },
   { path: '/contact', title: 'Contact Us', description: 'Talk to the LogisticsHQ team about freight, the platform or partnerships.' },
   { path: '/demo', title: 'Request a Demo', description: 'See how LogisticsHQ runs quotes, bookings and tracking for freight forwarders. Book a guided demo.' },
@@ -65,8 +63,12 @@ function tradeIntelPages() {
   }));
 }
 
+function productPages() {
+  return PRODUCT_PAGES.map((m) => ({ path: m.path, title: m.metaTitle, description: m.metaDescription, priority: 0.9 }));
+}
+
 export function publicPages() {
-  return [...STATIC_PAGES.map((p) => ({ indexable: true, ...p })), ...tradeIntelPages()];
+  return [...STATIC_PAGES.map((p) => ({ indexable: true, ...p })), ...productPages().map((p) => ({ indexable: true, ...p })), ...tradeIntelPages()];
 }
 
 function normalise(pathname) {

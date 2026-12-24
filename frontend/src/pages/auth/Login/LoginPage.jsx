@@ -84,40 +84,40 @@ export default function LoginPage() {
 
         <div className="login-left-content">
           <div className="login-left-main">
-            <span className="login-badge">GLOBAL FREIGHT PLATFORM</span>
+            <span className="login-badge">SOFTWARE FOR FREIGHT FORWARDERS</span>
             <h1 className="login-heading">Welcome Back To LogisticsHQ</h1>
             <p className="login-description">
-              Manage shipments, compare freight rates, collaborate with your logistics team, and monitor global cargo movements from a single platform.
+              Pick up where you left off: enquiries, quotes, bookings, shipments and invoices, all in one workspace.
             </p>
 
             <div className="login-trust-metrics">
               <div className="login-metric-card">
-                <span className="metric-number">220+</span>
-                <span className="metric-label">Countries<br/>Connected</span>
+                <span className="metric-number metric-word">Quotes</span>
+                <span className="metric-label">Priced &amp;<br/>approved</span>
               </div>
               <div className="login-metric-card">
-                <span className="metric-number">500+</span>
-                <span className="metric-label">Airlines</span>
+                <span className="metric-number metric-word">Bookings</span>
+                <span className="metric-label">MSC &amp;<br/>Maersk</span>
               </div>
               <div className="login-metric-card">
-                <span className="metric-number">150+</span>
-                <span className="metric-label">Ocean<br/>Carriers</span>
+                <span className="metric-number metric-word">Tracking</span>
+                <span className="metric-label">4 carriers<br/>connected</span>
               </div>
               <div className="login-metric-card">
-                <span className="metric-number">24/7</span>
-                <span className="metric-label">Shipment<br/>Visibility</span>
+                <span className="metric-number metric-word">Invoices</span>
+                <span className="metric-label">Payments<br/>recorded</span>
               </div>
             </div>
           </div>
 
           <div className="login-left-bottom">
-            <p className="trusted-by-text">Trusted by logistics teams worldwide</p>
+            <p className="trusted-by-text">Software for freight forwarders</p>
             <div className="trusted-logos">
-              <span>DHL</span>
-              <span>FedEx</span>
-              <span>Maersk</span>
-              <span>Kuehne+Nagel</span>
-              <span>DB Schenker</span>
+              <span>Enquiries</span>
+              <span>Quotes</span>
+              <span>Bookings</span>
+              <span>Shipments</span>
+              <span>Invoices</span>
             </div>
           </div>
         </div>
@@ -277,13 +277,11 @@ export default function LoginPage() {
 
         {/* Security Badges */}
         <div className="login-security-badges">
-          <span>🔒 SOC2 Certified</span>
+          <span>🔒 Encrypted connection</span>
           <span className="badge-dot">•</span>
-          <span>🛡️ 256-bit Encryption</span>
+          <span>👥 Access by role</span>
           <span className="badge-dot">•</span>
-          <span>☁️ AWS Hosted</span>
-          <span className="badge-dot">•</span>
-          <span>⚡ 99.99% Uptime</span>
+          <span>🧾 Change history</span>
         </div>
       </div>
 

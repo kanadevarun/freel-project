@@ -1266,3 +1266,16 @@
     left: 200%;
   }
 }
+/* Real product facts in place of the counters */
+.facts-grid .fact-val { font-size: 1.35rem; line-height: 1.25; text-shadow: none; }
+.preview-shot { display: block; width: 100%; height: auto; border-radius: 0 0 12px 12px; }
+.early-icon { font-size: 2rem; margin-bottom: 14px; }
+
+/* Showcase stats are words now (not big numbers): smaller, and they wrap on phones */
+.showcase-stats { flex-wrap: wrap; gap: 20px 36px; }
+.s-val { font-size: clamp(1.5rem, 2.6vw, 2.2rem); line-height: 1.1; }
+@media (max-width: 640px) {
+  .s-label { letter-spacing: 1px; }
+}
+/* App screenshots in the "Why LogisticsHQ" showcase: show the whole screen, not a crop */
+.showcase-img[src^="/images/product/"] { object-fit: contain; object-position: center; background: linear-gradient(160deg, #f8fafc, #eef2f7); padding: 24px; }

@@ -39,7 +39,7 @@ export default function CommandCenter() {
           <div className="cc-content">
             <div className="cc-eyebrow">
               <span className="cc-pulse-dot"></span>
-              Operating Global Logistics
+              Shipments & tracking
             </div>
             
             <h2 className="cc-title">
@@ -49,13 +49,13 @@ export default function CommandCenter() {
             
             <div className="cc-body">
               <p>
-                Track shipments, carriers, ports and routes from a single connected platform.
+                See every shipment, its booking, its milestones and its problems in one place.
               </p>
               <p>
-                LogisticsHQ brings every moving part of global logistics into one real-time operational view.
+                Carrier tracking updates the milestones, and anything late or held is flagged for your team.
               </p>
               <p>
-                From air cargo and ocean freight to warehousing and final-mile delivery, every shipment stays visible from origin to destination.
+                Ocean, air and road jobs share the same record, from booking to delivery and billing.
               </p>
             </div>
           </div>
@@ -95,23 +95,23 @@ export default function CommandCenter() {
         {/* ─── BOTTOM KPI STRIP ─── */}
         <div className="cc-kpi-strip">
           <div className="cc-kpi-item">
-            <div className="cc-kpi-val">500+</div>
-            <div className="cc-kpi-label">Verified Carriers</div>
+            <div className="cc-kpi-val cc-kpi-word">MSC · Maersk</div>
+            <div className="cc-kpi-label">Book with the carrier</div>
           </div>
           <div className="cc-kpi-divider"></div>
           <div className="cc-kpi-item">
-            <div className="cc-kpi-val">150+</div>
-            <div className="cc-kpi-label">Global Ports</div>
+            <div className="cc-kpi-val cc-kpi-word">4 carriers</div>
+            <div className="cc-kpi-label">Tracking connected</div>
           </div>
           <div className="cc-kpi-divider"></div>
           <div className="cc-kpi-item">
-            <div className="cc-kpi-val">10K+</div>
-            <div className="cc-kpi-label">Trade Lanes</div>
+            <div className="cc-kpi-val cc-kpi-word">MSC · ONE</div>
+            <div className="cc-kpi-label">Sailing schedules</div>
           </div>
           <div className="cc-kpi-divider"></div>
           <div className="cc-kpi-item">
-            <div className="cc-kpi-val text-green">98%</div>
-            <div className="cc-kpi-label">On-Time Rate</div>
+            <div className="cc-kpi-val cc-kpi-word text-green">Flagged</div>
+            <div className="cc-kpi-label">Delays and exceptions</div>
           </div>
         </div>
 

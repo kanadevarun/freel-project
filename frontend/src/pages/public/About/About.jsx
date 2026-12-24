@@ -76,7 +76,7 @@ export default function About() {
                 className="text-[#64748B] mb-8"
                 style={{ fontSize: '16px', lineHeight: 1.7, maxWidth: '440px' }}
               >
-                Freight operations, compliance, shipment visibility, and rate discovery — unified in one intelligent platform built for logistics teams.
+                Enquiries, quotes, bookings, shipments, documents and invoices, in one workspace built for freight forwarders.
               </motion.p>
 
               {/* CTAs */}
@@ -84,17 +84,17 @@ export default function About() {
                 initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, delay: 0.3 }}
                 className="flex items-center gap-3 mb-7"
               >
-                <Link to="/platform"
+                <Link to="/services"
                   className="flex items-center justify-center px-7 rounded-full font-bold text-white text-[15px] transition-all hover:-translate-y-0.5"
                   style={{ height: '50px', background: 'linear-gradient(135deg,#14B8A6,#2563EB)', boxShadow: '0 8px 28px rgba(37,99,235,0.28)' }}
                 >
                   Explore Platform
                 </Link>
-                <a href="#video"
+                <a href="/demo"
                   className="flex items-center justify-center px-7 rounded-full font-bold text-slate-700 text-[15px] bg-white border border-slate-200 transition-all hover:-translate-y-0.5 hover:shadow-md"
                   style={{ height: '50px' }}
                 >
-                  Watch Story →
+                  Book a demo →
                 </a>
               </motion.div>
 
@@ -104,7 +104,7 @@ export default function About() {
                 className="flex items-center gap-2"
               >
                 <div className="w-2 h-2 rounded-full bg-emerald-500"/>
-                <span className="text-[13px] text-slate-500 font-medium">Built by logistics operators who lived the problem.</span>
+                <span className="text-[13px] text-slate-500 font-medium">Built for the people who run freight every day.</span>
               </motion.div>
             </div>
 
@@ -139,8 +139,8 @@ export default function About() {
                   <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
                 </div>
                 <div>
-                  <div className="text-[10px] text-slate-400 font-semibold uppercase tracking-wide leading-none">KYC</div>
-                  <div className="text-[12px] font-bold text-slate-800">Verified</div>
+                  <div className="text-[10px] text-slate-400 font-semibold uppercase tracking-wide leading-none">Quote</div>
+                  <div className="text-[12px] font-bold text-slate-800">Approved</div>
                 </div>
               </motion.div>
 
@@ -199,9 +199,9 @@ export default function About() {
                 <div className="grid grid-cols-4 gap-3 px-5 pt-4 pb-3">
                   {[
                     { label: 'Active Shipments', val: '127', color: '#0F172A' },
-                    { label: 'Compliance', val: 'Verified', color: '#14B8A6' },
+                    { label: 'Documents', val: 'Checked', color: '#14B8A6' },
                     { label: 'Rate Requests', val: '18', color: '#0F172A' },
-                    { label: 'ETA Accuracy', val: '98%', color: '#2563EB' },
+                    { label: 'Problems', val: 'Flagged', color: '#2563EB' },
                   ].map(({ label, val, color }) => (
                     <div key={label} className="rounded-xl p-3 border border-slate-100" style={{ background: '#F8FAFC' }}>
                       <div className="text-[9px] font-bold uppercase tracking-wider text-slate-400 mb-1 leading-tight">{label}</div>
@@ -310,15 +310,15 @@ export default function About() {
                 <div className="flex flex-col gap-2 pt-1">
                   <div className="flex items-center gap-2.5 w-fit px-4 py-2 rounded-full bg-slate-50 border border-slate-200">
                     <span className="text-base">💬</span>
-                    <span className="text-slate-700 text-[13px] font-semibold">200+ messages per shipment</span>
+                    <span className="text-slate-700 text-[13px] font-semibold">Dozens of messages per shipment</span>
                   </div>
                   <div className="flex items-center gap-2.5 w-fit px-4 py-2 rounded-full bg-slate-50 border border-slate-200">
                     <span className="text-base">👥</span>
-                    <span className="text-slate-700 text-[13px] font-semibold">15 vendor groups, zero visibility</span>
+                    <span className="text-slate-700 text-[13px] font-semibold">A group per vendor, no single view</span>
                   </div>
                   <div className="flex items-center gap-2.5 w-fit px-4 py-2 rounded-full bg-slate-50 border border-slate-200">
                     <span className="text-base">⏳</span>
-                    <span className="text-slate-700 text-[13px] font-semibold">4+ hours lost chasing updates daily</span>
+                    <span className="text-slate-700 text-[13px] font-semibold">Hours lost chasing updates</span>
                   </div>
                 </div>
               </div>
@@ -383,9 +383,9 @@ export default function About() {
               {/* Pain Metric Pills */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '4px' }}>
                 {[
-                  { icon: '📊', text: '500+ quotes compared monthly' },
-                  { icon: '⏰', text: '2 days average vendor response time' },
-                  { icon: '🗂️', text: '12 browser tabs open daily' },
+                  { icon: '📊', text: 'Quotes compared by hand' },
+                  { icon: '⏰', text: 'Days waiting on vendor replies' },
+                  { icon: '🗂️', text: 'A browser tab per carrier' },
                 ].map(({ icon, text }) => (
                   <div key={text} style={{ display: 'flex', alignItems: 'center', gap: '10px', width: 'fit-content', padding: '8px 16px', borderRadius: '999px', background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
                     <span style={{ fontSize: '14px' }}>{icon}</span>
@@ -487,7 +487,7 @@ export default function About() {
                           onMouseEnter={e => { e.currentTarget.style.background = '#F0FDF4'; e.currentTarget.style.transform = 'translateX(4px)'; }}
                           onMouseLeave={e => { e.currentTarget.style.background = 'rgba(34,197,94,0.05)'; e.currentTarget.style.transform = 'translateX(0)'; }}>
                           <td style={{ padding: '11px 14px', fontWeight: 700, color: '#166534', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                            DHL
+                            Carrier X
                             <span style={{ background: '#22c55e', color: 'white', fontSize: '9px', fontWeight: 800, padding: '2px 6px', borderRadius: '4px', letterSpacing: '0.5px' }}>BEST RATE</span>
                           </td>
                           <td style={{ padding: '11px 14px', fontWeight: 700, color: '#166534' }}>$2,400</td>
@@ -497,7 +497,7 @@ export default function About() {
                         </tr>
                         {/* Normal row */}
                         {[
-                          { vendor: 'Maersk', rate: '$2,550', transit: '20 Days', status: 'Quoted', statusColor: '#DCFCE7', statusText: '#166534', updated: '3 hrs ago', rowBg: 'white' },
+                          { vendor: 'Carrier Y', rate: '$2,550', transit: '20 Days', status: 'Quoted', statusColor: '#DCFCE7', statusText: '#166534', updated: '3 hrs ago', rowBg: 'white' },
                         ].map(r => (
                           <tr key={r.vendor} style={{ background: r.rowBg, transition: 'all 0.3s ease', cursor: 'default', borderBottom: '1px solid #F1F5F9' }}
                             onMouseEnter={e => { e.currentTarget.style.background = '#F8FAFC'; e.currentTarget.style.transform = 'translateX(4px)'; }}
@@ -598,7 +598,7 @@ export default function About() {
                   <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#8B5CF6', boxShadow: '0 0 8px rgba(139,92,246,0.5)' }}/>
                   <span style={{ fontWeight: 700, color: '#0F172A', fontSize: '13px' }}>Quote Updated Again</span>
                 </div>
-                <div style={{ fontSize: '11px', color: '#64748B', marginLeft: '16px' }}>Maersk revised pricing</div>
+                <div style={{ fontSize: '11px', color: '#64748B', marginLeft: '16px' }}>Carrier Y revised pricing</div>
               </motion.div>
 
               {/* Card 4: Bottom Right */}
@@ -613,7 +613,7 @@ export default function About() {
                   <div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#DC2626', boxShadow: '0 0 8px rgba(220,38,38,0.5)' }}/>
                   <span style={{ fontWeight: 700, color: '#DC2626', fontSize: '13px' }}>Rate Expires in 6hrs</span>
                 </div>
-                <div style={{ fontSize: '11px', color: '#64748B', marginLeft: '16px' }}>DHL quote validity ending</div>
+                <div style={{ fontSize: '11px', color: '#64748B', marginLeft: '16px' }}>Carrier X quote validity ending</div>
               </motion.div>
 
               {/* Card 5: Bottom Left */}
@@ -693,9 +693,9 @@ export default function About() {
               {/* Metric Pills */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '4px' }}>
                 {[
-                  { icon: '📞', text: '25+ Status Requests Per Shipment' },
-                  { icon: '👥', text: '7 Stakeholders Involved' },
-                  { icon: '⏱️', text: '4 Hours Lost Daily' },
+                  { icon: '📞', text: 'Status Calls On Every Shipment' },
+                  { icon: '👥', text: 'Many People, No Shared View' },
+                  { icon: '⏱️', text: 'Hours Lost Every Day' },
                 ].map(({ icon, text }) => (
                   <div key={text} style={{
                     display: 'flex', alignItems: 'center', gap: '12px',
@@ -796,8 +796,8 @@ export default function About() {
               {/* Stat Pills */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '4px' }}>
                 {[
-                  '30% of shipments require document corrections',
-                  'Customs delays can cost thousands per day',
+                  'Documents often need corrections',
+                  'Customs delays cost money every day',
                   'Compliance data scattered across multiple systems',
                 ].map((text, i) => (
                   <div key={i} style={{
@@ -1315,7 +1315,7 @@ export default function About() {
                     <div className="flex items-center justify-between text-[10px] text-slate-600"><div className="flex items-center gap-1.5"><Phone className="w-2.5 h-2.5"/> Customer Call</div><span>2:15 PM</span></div>
                     <div className="flex items-center justify-between text-[10px] text-slate-600"><div className="flex items-center gap-1.5"><Phone className="w-2.5 h-2.5"/> Carrier Call</div><span>2:45 PM</span></div>
                     <div className="flex items-center justify-between text-[10px] text-slate-600"><div className="flex items-center gap-1.5"><Phone className="w-2.5 h-2.5"/> Warehouse Call</div><span>3:20 PM</span></div>
-                    <div className="bg-red-500 text-white text-[9px] font-bold rounded px-2 py-0.5 self-end mt-1">18+ calls</div>
+                    <div className="bg-red-500 text-white text-[9px] font-bold rounded px-2 py-0.5 self-end mt-1">Calls all day</div>
                   </div>
                 </div>
 
@@ -1402,7 +1402,7 @@ export default function About() {
                 <div className="text-white text-[11px] font-bold tracking-widest uppercase px-5 py-1.5 rounded-full mb-6 shadow-sm" style={{ background: 'linear-gradient(135deg, #14B8A6, #2563EB)' }}>
                   With LogisticsHQ
                 </div>
-                <h3 className="text-2xl font-black text-slate-800 tracking-tight">Connected. Automated. Reliable.</h3>
+                <h3 className="text-2xl font-black text-slate-800 tracking-tight">Connected. Clear. Checked.</h3>
               </div>
 
               {/* Cards Container */}
@@ -1446,7 +1446,7 @@ export default function About() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-slate-800 text-[15px] mb-1">Automated Updates</div>
-                    <div className="text-slate-500 text-[13px] leading-snug xl:pr-4">Proactive alerts and notifications keep everyone informed.</div>
+                    <div className="text-slate-500 text-[13px] leading-snug xl:pr-4">Problems and changes are flagged, so your team can update the customer.</div>
                   </div>
                   {/* Mini Visual */}
                   <div className="shrink-0 w-full xl:w-[160px] bg-slate-50 rounded-lg border border-slate-100 p-2.5 relative mt-2 xl:mt-0">
@@ -1501,13 +1501,13 @@ export default function About() {
                     <ShieldCheck className="w-5 h-5 text-teal-600" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-bold text-slate-800 text-[15px] mb-1">Built-in Compliance</div>
-                    <div className="text-slate-500 text-[13px] leading-snug xl:pr-4">Automated validations. Fewer errors. Faster clearance.</div>
+                    <div className="font-bold text-slate-800 text-[15px] mb-1">Document Checks</div>
+                    <div className="text-slate-500 text-[13px] leading-snug xl:pr-4">Each document approved or rejected with a reason, on the shipment.</div>
                   </div>
                   {/* Mini Visual */}
                   <div className="shrink-0 w-full xl:w-[160px] flex flex-col justify-between h-auto gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-100 mt-2 xl:mt-0">
                     <div className="flex justify-between items-center"><div className="text-[10px] font-bold text-slate-800">Compliance Check</div><CheckCircle2 className="w-4 h-4 text-teal-500"/></div>
-                    <div className="flex justify-between items-center"><div className="text-[9px] text-slate-500 w-[70px] leading-tight">All documents verified</div><div className="bg-teal-50 text-teal-700 px-2 py-1 rounded text-[9px] font-bold border border-teal-100">Success</div></div>
+                    <div className="flex justify-between items-center"><div className="text-[9px] text-slate-500 w-[70px] leading-tight">Documents approved</div><div className="bg-teal-50 text-teal-700 px-2 py-1 rounded text-[9px] font-bold border border-teal-100">Success</div></div>
                   </div>
                 </div>
 
@@ -1588,11 +1588,11 @@ export default function About() {
               initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.8, delay: 0.5 }}
               className="flex flex-col sm:flex-row items-center justify-center gap-4 w-full mb-12"
             >
-              <Link to="/contact" className="h-[64px] px-[36px] rounded-full flex items-center justify-center text-white font-bold text-lg transition-transform hover:scale-105 duration-300" style={{ background: 'linear-gradient(135deg, #14B8A6, #2563EB)' }}>
-                Join LogisticsHQ
+              <Link to="/demo" className="h-[64px] px-[36px] rounded-full flex items-center justify-center text-white font-bold text-lg transition-transform hover:scale-105 duration-300" style={{ background: 'linear-gradient(135deg, #14B8A6, #2563EB)' }}>
+                Book a Demo
               </Link>
-              <Link to="/contact" className="h-[64px] px-[36px] rounded-full flex items-center justify-center text-white font-bold text-lg transition-colors hover:bg-white/10 duration-300" style={{ background: 'rgba(255,255,255,0.08)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.2)' }}>
-                Book Demo
+              <Link to="/services" className="h-[64px] px-[36px] rounded-full flex items-center justify-center text-white font-bold text-lg transition-colors hover:bg-white/10 duration-300" style={{ background: 'rgba(255,255,255,0.08)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', border: '1px solid rgba(255,255,255,0.2)' }}>
+                See The Platform
               </Link>
             </motion.div>
 
@@ -1601,13 +1601,13 @@ export default function About() {
               initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.8, delay: 0.6 }}
               className="flex flex-wrap justify-center items-center gap-x-6 gap-y-4 text-white/90 text-sm font-medium tracking-wide"
             >
-              <div>500+ Businesses</div>
+              <div>Quotes</div>
               <div className="w-[1px] h-4 bg-white/30 hidden sm:block" />
-              <div>150+ Ports</div>
+              <div>Bookings</div>
               <div className="w-[1px] h-4 bg-white/30 hidden sm:block" />
-              <div>10K+ Trade Lanes</div>
+              <div>Shipments</div>
               <div className="w-[1px] h-4 bg-white/30 hidden md:block" />
-              <div>24/7 Operations</div>
+              <div>Invoices</div>
             </motion.div>
           </div>
         </motion.div>

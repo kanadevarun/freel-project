@@ -33,19 +33,19 @@ function Reveal({ children, className = '', delay = '' }) {
 }
 
 const chaStats = [
-  { value: '50+', label: 'Ports Integrated', desc: 'Active customs clearances at all major ICDs, Airports & Sea Ports' },
-  { value: '< 12 Hrs', label: 'Avg. Air Clearance', desc: 'Rapid clearance and customs assessment turnaround' },
-  { value: '99.8%', label: 'First-Time-Right', desc: 'Minimizing amendment queries and query memos' },
-  { value: 'AEO Certified', label: 'Trust Status', desc: 'Secure supply chain trust status by CBIC / Customs' },
+  { value: 'Docs', label: 'Kept with the job', desc: 'Bills of entry, shipping bills, invoices and certificates on the shipment' },
+  { value: 'Checked', label: 'Approve or reject', desc: 'Every document approved or rejected with a reason' },
+  { value: 'HSN', label: 'Codes to hand', desc: 'Free HSN reference for quotes and shipments' },
+  { value: 'Duty', label: 'Estimate first', desc: 'Free duty calculator before you quote' },
 ];
 
 const customsCapabilities = [
-  { icon: '📜', title: 'Bill of Entry & Shipping Bills', desc: 'Direct electronic filing of import and export bills via ICEGATE. Optimized for speed and tariff compliance.', color: 'from-amber-400 to-amber-600' },
-  { icon: '🏛️', title: 'In-House CHA Network', desc: 'Direct liaisons with Custom House Agents at major air complexes (IGI, BOM, BLR) and sea ports (JNPT, Mundra, Chennai).', color: 'from-blue-400 to-blue-600' },
-  { icon: '📦', title: 'Bonded Warehousing', desc: 'Seamless cargo shifting to public or private bonded warehouses under Section 59 / 60 bonds, deferring duty payment.', color: 'from-purple-400 to-purple-600' },
-  { icon: '🛡️', title: 'AEO / Authorized Shippers', desc: 'Fast-track green channel clearances for clients under AEO Tier-1 & Tier-2 programs, reducing port examination frequency.', color: 'from-teal-400 to-teal-600' },
-  { icon: '💰', title: 'Duty Drawback & Refund claims', desc: 'Automated processing and tracking of Drawback (DBK) claims, MEIS/RODTEP schemes, and GST refund reconciliations.', color: 'from-green-400 to-green-600' },
-  { icon: '✈️', title: 'Direct Port Delivery (DPD)', desc: 'Facilitating immediate container transit directly from ship-to-factory for pre-approved corporate importers, saving port demurrage.', color: 'from-indigo-400 to-indigo-600' },
+  { icon: '📂', title: 'Customs documents on the job', desc: 'Upload bills of entry, shipping bills, invoices, packing lists and certificates to the shipment they belong to.', color: 'from-amber-400 to-amber-600' },
+  { icon: '✅', title: 'Document checks', desc: 'Approve or reject each document with a reason, so nothing goes to your broker or to customs unchecked.', color: 'from-blue-400 to-blue-600' },
+  { icon: '🔢', title: 'HSN codes to hand', desc: 'Look up HS headings in the free HSN reference and keep the code with the quote and the shipment.', color: 'from-purple-400 to-purple-600' },
+  { icon: '🧮', title: 'Duty before you quote', desc: 'Estimate BCD, SWS and IGST with the free duty calculator, then add the costs to the quote as charges.', color: 'from-teal-400 to-teal-600' },
+  { icon: '🚨', title: 'Holds flagged', desc: 'A customs hold or examination is raised as a problem on the shipment and stays on the dashboard until it is resolved.', color: 'from-green-400 to-green-600' },
+  { icon: '🤝', title: 'Works with your CHA', desc: 'LogisticsHQ does not file with ICEGATE. Your customs broker files; your team keeps the job, documents and costs together.', color: 'from-indigo-400 to-indigo-600' },
 ];
 
 const calculatorCommodities = [
@@ -112,80 +112,67 @@ export default function CustomsBrokerage() {
             <Reveal>
               <div>
                 <div className="inline-flex items-center justify-center px-4 py-1.5 mb-6 text-xs font-bold text-brand-indigo bg-brand-indigo/10 rounded-full border border-brand-indigo/20 tracking-widest uppercase">
-                  <span className="mr-2">📜</span> Customs CHA Services
+                  <span className="mr-2">📜</span> Customs in LogisticsHQ
                 </div>
                 <h1 className="text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-tight mb-6 leading-tight text-slate-900">
-                  Friction-Free <br />
+                  Customs Work, <br />
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-brand-indigo to-brand-teal">
-                    Customs Clearance
+                    Kept With The Job
                   </span>
                 </h1>
                 <p className="text-xl text-slate-600 max-w-2xl font-light leading-relaxed mb-10">
-                  End-to-end Customs House Brokerage (CHA) in India. Experienced filings under all export-import schemes, direct port delivery (DPD) agreements, and integrated duty assessment models.
+                  LogisticsHQ keeps customs documents, HSN codes, duty estimates and holds on the shipment they belong to, so your team and your customs broker work from the same record.
                 </p>
 
                 <div className="flex flex-wrap gap-4">
                   <Link
-                    to="/contact"
+                    to="/demo"
                     className="px-8 py-4 bg-brand-indigo hover:bg-indigo-700 text-white font-bold rounded-full transition-colors shadow-[0_0_20px_rgba(90,79,207,0.3)]"
                   >
-                    Consult Customs CHA Expert
+                    Book a demo
                   </Link>
                   <a
                     href="#duty-calculator-demo"
                     className="px-8 py-4 bg-white/80 border border-slate-200 text-slate-700 font-bold rounded-full hover:bg-slate-100 hover:border-slate-300 transition-colors shadow-sm backdrop-blur-md"
                   >
-                    Landed Cost Calculator
+                    Estimate duty
                   </a>
                 </div>
               </div>
             </Reveal>
 
-            {/* Visual Hero Element - Simulated Bill of Entry Status Card */}
+            {/* Visual Hero Element - a shipment's customs documents (sample data) */}
             <Reveal delay="delay-200">
-              <div className="relative h-[400px] bg-white/80 rounded-3xl border border-slate-200/80 backdrop-blur-md p-6 shadow-2xl flex flex-col justify-between overflow-hidden">
+              <div className="relative bg-white/80 rounded-3xl border border-slate-200/80 backdrop-blur-md p-6 shadow-2xl overflow-hidden">
                 <div className="absolute -top-32 -right-32 w-64 h-64 bg-brand-teal/10 rounded-full blur-[80px]"></div>
-
-                <div className="flex justify-between items-center relative z-10">
+                <div className="flex justify-between items-center relative z-10 mb-5">
                   <div>
-                    <div className="text-sm text-slate-500 mb-1">ICEGATE Portal</div>
-                    <div className="text-slate-800 font-bold text-xl flex items-center gap-2">
-                      <span className="w-2.5 h-2.5 rounded-full bg-green-500 animate-pulse"></span> OOC Granted
-                    </div>
+                    <div className="text-sm text-slate-500 mb-1">Shipment documents</div>
+                    <div className="text-slate-800 font-bold text-xl">Nhava Sheva → Jebel Ali</div>
                   </div>
-                  <div className="text-right">
-                    <div className="text-sm text-slate-500 mb-1">Bill of Entry No.</div>
-                    <div className="text-slate-800 font-bold text-xl font-mono">BOE-5892019</div>
+                  <span className="text-xs font-bold px-3 py-1.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">1 problem</span>
+                </div>
+                <div className="relative z-10 space-y-3">
+                  <div className="flex items-center justify-between gap-3 bg-slate-50/80 border border-slate-100 rounded-xl px-4 py-3">
+                    <span className="font-semibold text-slate-800 text-sm">Commercial invoice</span>
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full border bg-green-50 text-green-700 border-green-200">✓ Approved</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 bg-slate-50/80 border border-slate-100 rounded-xl px-4 py-3">
+                    <span className="font-semibold text-slate-800 text-sm">Packing list</span>
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full border bg-green-50 text-green-700 border-green-200">✓ Approved</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 bg-slate-50/80 border border-slate-100 rounded-xl px-4 py-3">
+                    <span className="font-semibold text-slate-800 text-sm">Bill of entry</span>
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full border bg-amber-50 text-amber-700 border-amber-200">⏳ Waiting for broker</span>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 bg-slate-50/80 border border-slate-100 rounded-xl px-4 py-3">
+                    <span className="font-semibold text-slate-800 text-sm">Certificate of origin</span>
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full border bg-red-50 text-red-700 border-red-200">✗ Rejected: wrong consignee</span>
                   </div>
                 </div>
-
-                <div className="relative z-10 py-8">
-                  <div className="flex justify-between text-3xl font-black mb-2 text-slate-800">
-                    <span>MUNDRA SEA</span>
-                    <span className="text-brand-indigo">📜</span>
-                    <span>FACTORY DPD</span>
-                  </div>
-
-                  <div className="relative h-2 bg-slate-200 rounded-full mt-4">
-                    <div className="absolute top-0 left-0 h-full bg-gradient-to-r from-brand-indigo to-brand-teal rounded-full w-[100%]">
-                      <div className="absolute -right-2 -top-1 w-4 h-4 bg-green-500 border-2 border-white rounded-full shadow-[0_0_10px_rgba(0,0,0,0.15)]"></div>
-                    </div>
-                  </div>
-                  <div className="flex justify-between text-xs text-slate-500 mt-2 font-mono">
-                    <span>Customs Port: INMUN1</span>
-                    <span>Out of Charge (OOC) Issued</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4 relative z-10">
-                  <div className="bg-slate-50/80 border border-slate-100 rounded-xl p-3">
-                    <div className="text-xs text-slate-500">Duty Assessment</div>
-                    <div className="text-md font-bold text-slate-800">₹4,23,590 Paid</div>
-                  </div>
-                  <div className="bg-slate-50/80 border border-slate-100 rounded-xl p-3">
-                    <div className="text-xs text-slate-500">CHA Facilitator</div>
-                    <div className="text-md font-bold text-green-600">LogisticsHQ CHA Tier-1</div>
-                  </div>
+                <div className="relative z-10 mt-5 flex justify-between text-xs text-slate-400">
+                  <span>HSN 8507.60 on the quote</span>
+                  <span>Sample data</span>
                 </div>
               </div>
             </Reveal>
@@ -215,13 +202,13 @@ export default function CustomsBrokerage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center mb-20">
             <span className="text-brand-indigo font-bold tracking-widest uppercase text-sm mb-3 block">
-              Operational Customs
+              Customs in LogisticsHQ
             </span>
             <h2 className="text-4xl md:text-5xl font-extrabold text-brand-navy mb-4 leading-tight">
-              CHA Services for High-Volume Importers
+              Everything Customs Needs, On The Shipment
             </h2>
             <p className="text-slate-500 text-lg max-w-2xl mx-auto">
-              From automated customs tariff classifications to bonded storage logistics, we provide direct on-the-ground support at every major trade gate.
+              Documents, checks, HSN codes, duty estimates and holds, in the same record as the quote, the booking and the invoice.
             </p>
           </div>
 
@@ -239,7 +226,7 @@ export default function CustomsBrokerage() {
                     <p className="text-slate-500 text-sm leading-relaxed mb-6">{v.desc}</p>
                   </div>
                   <div className="inline-flex items-center text-xs font-bold text-brand-indigo group-hover:translate-x-1.5 transition-transform cursor-pointer">
-                    Scheme Checklist Available <span className="ml-1">→</span>
+                    In LogisticsHQ <span className="ml-1">→</span>
                   </div>
                 </div>
               </Reveal>
@@ -262,7 +249,7 @@ export default function CustomsBrokerage() {
                 </span>
                 <h2 className="text-4xl md:text-5xl font-extrabold mb-6">Interactive Duty Calculator</h2>
                 <p className="text-slate-300 text-lg mb-8 leading-relaxed">
-                  Indian Customs utilizes multi-layered assessments (Basic Duty, SWS, IGST). Select a commodity and adjust the CIF value below to estimate duties and landed cost in real-time.
+                  Indian customs duty is built in layers (Basic Duty, SWS, IGST). Pick an example and move the CIF value to see how it adds up. The rates here are examples: check the current tariff for your HSN code, or use the full duty calculator.
                 </p>
 
                 {/* Commodity Selection Buttons */}
@@ -322,11 +309,11 @@ export default function CustomsBrokerage() {
                 <div className="relative z-10">
                   <div className="flex justify-between items-center border-b border-slate-200 pb-4 mb-6">
                     <div>
-                      <div className="font-mono text-slate-400 text-xs uppercase">Customs Assessment Draft</div>
+                      <div className="font-mono text-slate-400 text-xs uppercase">Duty estimate (example rates)</div>
                       <div className="text-slate-800 font-bold text-lg font-mono">BOE_CALC_TEMP</div>
                     </div>
                     <div className="text-xs bg-slate-100 text-brand-indigo px-3 py-1.5 rounded-full font-bold uppercase tracking-wide">
-                      Assessed Draft
+                      Estimate
                     </div>
                   </div>
 
@@ -383,14 +370,17 @@ export default function CustomsBrokerage() {
                   </div>
 
                   <div className="mt-6 flex gap-3">
-                    <button className="flex-1 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all font-mono">
-                      📥 Export PDF Quote
-                    </button>
                     <Link
-                      to="/contact"
+                      to="/reference/hsn-codes"
+                      className="flex-1 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all font-mono text-center"
+                    >
+                      🔢 Look up HSN codes
+                    </Link>
+                    <Link
+                      to="/tools/duty-calculator"
                       className="flex-1 py-3.5 bg-brand-indigo text-white text-xs font-bold rounded-xl hover:bg-indigo-700 transition-all font-mono text-center flex items-center justify-center"
                     >
-                      Book Customs Entry
+                      Full duty calculator →
                     </Link>
                   </div>
                 </div>
@@ -404,15 +394,15 @@ export default function CustomsBrokerage() {
       <section className="py-24 bg-white text-center">
         <Reveal>
           <div className="max-w-3xl mx-auto px-4">
-            <h2 className="text-4xl md:text-5xl font-black text-brand-navy mb-6">Need Customs Representation?</h2>
+            <h2 className="text-4xl md:text-5xl font-black text-brand-navy mb-6">Bring Customs Into The Same Workspace</h2>
             <p className="text-lg text-slate-600 mb-10">
-              Avoid cargo port delays. Let our licensed in-house Custom House Agents handle your electronic Bill of Entry filings, duty assessments, and port examinations under direct port delivery.
+              Keep customs documents, duty estimates and holds with your quotes, bookings and invoices. Book a demo and we will show you how.
             </p>
             <Link
-              to="/contact"
+              to="/demo"
               className="inline-flex items-center gap-2 px-10 py-5 bg-gradient-to-r from-brand-indigo to-indigo-700 text-white font-bold text-lg rounded-full hover:shadow-[0_10px_30px_rgba(90,79,207,0.3)] transition-all hover:-translate-y-1"
             >
-              Request Customs Consultation <span>📜</span>
+              Book a demo <span>→</span>
             </Link>
           </div>
         </Reveal>
