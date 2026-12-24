@@ -2,96 +2,82 @@ import { Link } from 'react-router-dom';
 import LogisticsHQLogo from '../Brand/LogisticsHQLogo';
 import './Footer.css';
 
-const footerData = {
-  services: [
-    { label: 'Air Freight', path: '/services/air-freight' },
-    { label: 'Sea Freight', path: '/services/sea-freight' },
-    { label: 'Road Transport', path: '/services/road-transport' },
-    { label: 'Customs', path: '/services/customs' },
-  ],
-  solutions: [
-    { label: 'RFQ Management', path: '/solutions/rfq' },
-    { label: 'Rate Comparison', path: '/solutions/rate-comparison' },
-    { label: 'Shipment Tracking', path: '/solutions/tracking' },
-    { label: 'Compliance', path: '/solutions/compliance' },
-  ],
-  company: [
-    { label: 'About Us', path: '/about' },
-    { label: 'Get Started', path: '/signup' },
-    { label: 'Resources', path: '/blog' },
-    { label: 'Contact', path: '/contact' },
-  ],
-  resources: [
-    { label: 'Weight Calculator', path: '/resources' },
-    { label: 'Help Center', path: '/resources' },
-    { label: 'API Docs', path: '/resources' },
-    { label: 'Blog', path: '/blog' },
-  ],
-};
+const columns = [
+  {
+    heading: 'Product',
+    links: [
+      { label: 'Sales & CRM', path: '/services/sales-crm' },
+      { label: 'RFQs & Quotes', path: '/services/quotes' },
+      { label: 'Bookings & Schedules', path: '/services/carrier-bookings' },
+      { label: 'Shipments & Tracking', path: '/services/shipments' },
+      { label: 'Billing & Finance', path: '/services/billing' },
+      { label: 'Team & Approvals', path: '/services/team-control' },
+    ],
+  },
+  {
+    heading: 'For your team',
+    links: [
+      { label: 'Sales teams', path: '/solutions/for-sales' },
+      { label: 'Pricing desk', path: '/solutions/for-pricing' },
+      { label: 'Operations', path: '/solutions/for-operations' },
+      { label: 'Finance', path: '/solutions/for-finance' },
+      { label: 'Owners & managers', path: '/solutions/for-owners' },
+      { label: 'Carrier connections', path: '/solutions/carrier-connections' },
+    ],
+  },
+  {
+    heading: 'Free tools',
+    links: [
+      { label: 'Trade Intelligence', path: '/trade-intelligence' },
+      { label: 'CBM calculator', path: '/tools/cbm-calculator' },
+      { label: 'Duty calculator', path: '/tools/duty-calculator' },
+      { label: 'Container sizes', path: '/reference/container-sizes' },
+      { label: 'HSN codes', path: '/reference/hsn-codes' },
+      { label: 'Port directory', path: '/reference/ports' },
+    ],
+  },
+  {
+    heading: 'Company',
+    links: [
+      { label: 'About us', path: '/about' },
+      { label: 'Book a demo', path: '/demo' },
+      { label: 'Contact', path: '/contact' },
+      { label: 'Blog', path: '/blog' },
+      { label: 'Sign in', path: '/login' },
+    ],
+  },
+];
 
 export default function Footer() {
   return (
     <footer className="footer" id="site-footer">
       <div className="footer-container">
         <div className="footer-grid">
-          {/* Brand Column */}
           <div className="footer-brand">
             <LogisticsHQLogo variant="footer" linkTo="/" className="footer-logo" />
             <p className="footer-tagline">
-              The multi-modal logistics operating system. Your Freight Command Center — Road • Air • Sea.
+              Software for freight forwarders. Enquiries, quotes, carrier bookings, shipments and invoices in one place.
             </p>
           </div>
 
-          {/* Services */}
-          <div>
-            <h4 className="footer-heading">Services</h4>
-            <ul className="footer-link-list">
-              {footerData.services.map((link, i) => (
-                <li key={i}><Link to={link.path} className="footer-link">{link.label}</Link></li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Solutions */}
-          <div>
-            <h4 className="footer-heading">Solutions</h4>
-            <ul className="footer-link-list">
-              {footerData.solutions.map((link, i) => (
-                <li key={i}><Link to={link.path} className="footer-link">{link.label}</Link></li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Company */}
-          <div>
-            <h4 className="footer-heading">Company</h4>
-            <ul className="footer-link-list">
-              {footerData.company.map((link, i) => (
-                <li key={i}><Link to={link.path} className="footer-link">{link.label}</Link></li>
-              ))}
-            </ul>
-          </div>
-
-          {/* Resources */}
-          <div>
-            <h4 className="footer-heading">Resources</h4>
-            <ul className="footer-link-list">
-              {footerData.resources.map((link, i) => (
-                <li key={i}><Link to={link.path} className="footer-link">{link.label}</Link></li>
-              ))}
-            </ul>
-          </div>
+          {columns.map((col) => (
+            <div key={col.heading}>
+              <h4 className="footer-heading">{col.heading}</h4>
+              <ul className="footer-link-list">
+                {col.links.map((link) => (
+                  <li key={link.path}><Link to={link.path} className="footer-link">{link.label}</Link></li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </div>
 
-        {/* Bottom Row */}
         <div className="footer-bottom">
           <div className="footer-copyright">
             © {new Date().getFullYear()} LogisticsHQ. All rights reserved.
           </div>
           <div className="footer-socials">
-            <a href="https://twitter.com" target="_blank" rel="noopener noreferrer" className="social-link">X (Twitter)</a>
-            <a href="https://linkedin.com" target="_blank" rel="noopener noreferrer" className="social-link">In (LinkedIn)</a>
-            <a href="https://facebook.com" target="_blank" rel="noopener noreferrer" className="social-link">Fb (Facebook)</a>
+            <a href="mailto:hello@logisticshq.in" className="social-link">hello@logisticshq.in</a>
           </div>
         </div>
       </div>
