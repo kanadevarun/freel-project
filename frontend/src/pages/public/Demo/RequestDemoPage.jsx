@@ -30,66 +30,16 @@ import './RequestDemoPage.css';
 
 // Checkboxes tailored specifically for the Freight Forwarding & NVOCC industry
 const FF_CAPABILITY_OPTIONS = [
-  {
-    id: 'ocean-freight',
-    label: 'Ocean Freight Forwarding (FCL/LCL & NVOCC)',
-    icon: Ship,
-    desc: 'Multi-carrier spot rates, direct carrier booking & consolidations'
-  },
-  {
-    id: 'air-freight',
-    label: 'Air Cargo & IATA Express Consolidation',
-    icon: Plane,
-    desc: 'Automated air waybill (e-AWB) & airline capacity management'
-  },
-  {
-    id: 'rfq-quoting',
-    label: 'Automated Spot Quoting & Shipper RFQ Engine',
-    icon: Zap,
-    desc: 'Convert shipper emails into branded quotes in under 5 minutes'
-  },
-  {
-    id: 'container-tracking',
-    label: 'AIS Vessel Tracking & Container Milestone Alerts',
-    icon: Anchor,
-    desc: 'Real-time satellite tracking, rollover alerts & transshipment delays'
-  },
-  {
-    id: 'bl-docs',
-    label: 'Master & House Bill of Lading (MBL/HBL) Engine',
-    icon: FileText,
-    desc: 'One-click MBL/HBL generation, arrival notices & manifest dispatch'
-  },
-  {
-    id: 'customs-filing',
-    label: 'Customs Brokerage, HS Code & Automated Filing',
-    icon: Compass,
-    desc: 'Automated US AMS/ISF, EU ICS2, and regional customs compliance'
-  },
-  {
-    id: 'dd-protection',
-    label: 'Detention & Demurrage (D&D) Margin Leakage Control',
-    icon: ShieldCheck,
-    desc: 'Automated container free-time monitoring & dwell clock alerts'
-  },
-  {
-    id: 'tms-integration',
-    label: 'CargoWise / Magaya / TMS Bi-Directional Integration',
-    icon: Cpu,
-    desc: 'Native REST & EDI connectors to synchronize jobs with your back-office'
-  },
-  {
-    id: 'drayage-trucking',
-    label: 'Drayage Dispatch & Cross-Border Trucking',
-    icon: Truck,
-    desc: 'Port container pickup coordination & intermodal rail dispatch'
-  },
-  {
-    id: 'shipper-portal',
-    label: 'White-Label Shipper Portal & Branded Tracking',
-    icon: Globe,
-    desc: 'Give your BCO clients self-service rate lookups and live tracking'
-  },
+  { id: 'sales-inbox', label: 'Shared inbox & sales CRM', icon: Globe, desc: 'Gmail or Outlook as a team inbox, with leads and customers' },
+  { id: 'rfq-quoting', label: 'RFQs & quotes with margin', icon: Zap, desc: 'Quotes built charge by charge, with approval before sending' },
+  { id: 'carrier-bookings', label: 'Carrier bookings & schedules', icon: Anchor, desc: 'Bookings to MSC and Maersk; sailing search for MSC and ONE' },
+  { id: 'container-tracking', label: 'Shipment & container tracking', icon: Ship, desc: 'Milestones from MSC, Maersk, ONE and Hapag-Lloyd; late shipments flagged' },
+  { id: 'documents', label: 'Documents on every shipment', icon: FileText, desc: 'Upload, approve or reject B/Ls, invoices and certificates' },
+  { id: 'customs', label: 'Customs work on the job', icon: Compass, desc: 'Customs documents, HSN codes and holds kept with the shipment' },
+  { id: 'billing', label: 'Invoices & payments', icon: ShieldCheck, desc: 'Invoices from the shipment, part payments and overdue balances' },
+  { id: 'team-roles', label: 'Team roles & approvals', icon: Cpu, desc: 'Access set by role, with approvals for sensitive steps' },
+  { id: 'air-road', label: 'Air jobs & road legs', icon: Plane, desc: 'Air and truck work on the same quotes, shipments and invoices' },
+  { id: 'trucking', label: 'Something else', icon: Truck, desc: 'Tell us in the notes below what you want to see' },
 ];
 
 export default function RequestDemoPage() {
@@ -102,14 +52,14 @@ export default function RequestDemoPage() {
     roleInForwarding: 'Head of Freight Operations / VP Logistics',
     primaryCorridor: 'Transpacific (Asia ⇄ North America)',
     shipmentVolume: '250 - 1,000 TEU / Shipments',
-    currentTms: 'CargoWise (WiseTech Global)',
+    currentTms: 'Spreadsheets & Manual / Seeking New OS',
     message: '',
   });
 
   const [selectedCapabilities, setSelectedCapabilities] = useState([
-    'Ocean Freight Forwarding (FCL/LCL & NVOCC)',
-    'Automated Spot Quoting & Shipper RFQ Engine',
-    'AIS Vessel Tracking & Container Milestone Alerts',
+    'RFQs & quotes with margin',
+    'Carrier bookings & schedules',
+    'Shipment & container tracking',
   ]);
 
   const [loading, setLoading] = useState(false);
@@ -205,7 +155,7 @@ export default function RequestDemoPage() {
           </h1>
 
           <p className="ff-subtitle">
-            Instant multi-carrier rates, automated quoting, AIS vessel visibility, and zero margin leakage.
+            Enquiries, quotes with margin, carrier bookings, tracking and invoices, in one workspace built for forwarders.
           </p>
 
           {/* Forwarder Authentic Metrics Ribbon */}
@@ -376,7 +326,7 @@ export default function RequestDemoPage() {
                 </div>
                 <h3 className="ff-success-title">Forwarder Demo Request Confirmed!</h3>
                 <p className="ff-success-desc">
-                  Thank you for reaching out. A Senior LogisticsHQ Trade Lane Specialist with deep forwarder operations expertise has been assigned to your request.
+                  Thank you for reaching out. Someone from the LogisticsHQ team will read your request and reply by email to set up a time.
                 </p>
 
                 <div className="ff-success-summary">
@@ -419,10 +369,10 @@ export default function RequestDemoPage() {
                 <div className="ff-form-header">
                   <div className="ff-form-badge">
                     <Sparkles size={13} className="text-sky-600" />
-                    <span>Direct Access to Forwarder Architects</span>
+                    <span>A demo with the people who build it</span>
                   </div>
                   <h3>Request Your Forwarder Demo</h3>
-                  <p>Experience our live rates, automated quoting, and container tracking configured for your forwarder operations.</p>
+                  <p>Tell us how your team works and we will walk you through LogisticsHQ with your carriers and your kind of shipments.</p>
                 </div>
 
                 {errorMsg && (
@@ -580,7 +530,7 @@ export default function RequestDemoPage() {
                         <option value="50 - 250 TEU / Shipments">50 - 250 TEU / mo</option>
                         <option value="250 - 1,000 TEU / Shipments">250 - 1,000 TEU / mo</option>
                         <option value="1,000 - 5,000 TEU / Shipments">1,000 - 5,000 TEU / mo</option>
-                        <option value="5,000+ TEU / Shipments">5,000+ TEU (Enterprise)</option>
+                        <option value="5,000+ TEU / Shipments">More than 5,000 TEU / mo</option>
                       </select>
                     </div>
 
@@ -680,7 +630,7 @@ export default function RequestDemoPage() {
                   <div className="ff-form-disclaimer">
                     <Lock size={13} className="text-cyan-400" />
                     <span>
-                      100% Confidential. Forwarder buy/sell tariffs and shipper data are protected by strict enterprise NDAs.
+                      Your details are used only to arrange the demo. Each company's data in LogisticsHQ is kept apart from every other company's.
                     </span>
                   </div>
 
