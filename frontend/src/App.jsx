@@ -73,7 +73,6 @@ const WorkspaceSettingsPage = lazyWithRetry(() => import('./pages/dashboard/Sett
 const EmailSettingsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/EmailSettingsPage'));
 const RolesPage = lazyWithRetry(() => import('./pages/dashboard/Settings/RolesPage'));
 const CarrierIntegrationsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/CarrierIntegrationsPage'));
-const ExternalIntegrationsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/ExternalIntegrationsPage'));
 const AuditLogsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/AuditLogsPage'));
 const LeadsPage = lazyWithRetry(() => import('./pages/dashboard/Leads/LeadsPage'));
 const OutreachPage = lazyWithRetry(() => import('./pages/dashboard/Outreach/OutreachPage'));
@@ -410,10 +409,13 @@ export default function App() {
                   <Route path="audit-logs" element={<RequirePermission module="SETTINGS"><AuditLogsPage /></RequirePermission>} />
                   
                   {/* INTEGRATIONS */}
-                  <Route path="external-integrations" element={<RequirePermission module="SETTINGS"><ExternalIntegrationsPage /></RequirePermission>} />
+                  {/* External Integrations (SMS/email gateways, dead-letter queue) is an
+                      internal tool, not for forwarders: out of the menu, old links go to
+                      Carrier Integrations. The page itself is kept in the codebase. */}
+                  <Route path="external-integrations" element={<Navigate to="../carrier-integrations" replace />} />
                   <Route path="carrier-integrations" element={<RequirePermission module="SETTINGS"><CarrierIntegrationsPage /></RequirePermission>} />
-                  <Route path="carrier-consumption" element={<Navigate to="external-integrations" replace />} />
-                  <Route path="api-consumption" element={<Navigate to="external-integrations" replace />} />
+                  <Route path="carrier-consumption" element={<Navigate to="../carrier-integrations" replace />} />
+                  <Route path="api-consumption" element={<Navigate to="../carrier-integrations" replace />} />
                   <Route path="email-settings" element={<RequirePermission module="SETTINGS"><EmailSettingsPage /></RequirePermission>} />
                   {/* BILLING */}
                   <Route path="subscription" element={<RequirePermission module="SETTINGS"><SubscriptionPage /></RequirePermission>} />

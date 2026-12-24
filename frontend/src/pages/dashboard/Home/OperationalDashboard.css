@@ -2500,3 +2500,15 @@
 }
 
 
+
+/* Card labels wrap to a second line rather than being cut short when the
+   cards are narrow (sidebar open on a smaller screen, or zoomed in). */
+.metric-card .metric-label {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}

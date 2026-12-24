@@ -764,3 +764,46 @@
   .rfq-table-wrapper { overflow-x: auto; }
   .rfq-modern-table { min-width: 980px; }
 }
+
+/* ── Columns size to their content, so nothing overlaps at any zoom ──
+   The table keeps a sensible minimum width and scrolls inside its card
+   when the window is narrower than that. */
+.rfq-table-wrapper { overflow-x: auto; }
+.rfq-modern-table { table-layout: auto; min-width: 920px; }
+.rfq-modern-table th { white-space: nowrap; }
+.rfq-modern-table .rfq-th-id,
+.rfq-modern-table .rfq-th-mode,
+.rfq-modern-table .rfq-th-updated,
+.rfq-modern-table .rfq-th-actions { width: 1%; }
+.rfq-modern-table .rfq-th-customer { width: 24%; }
+.rfq-modern-table .rfq-th-route { width: 20%; }
+.rfq-modern-table .rfq-th-status { width: 13%; }
+.rfq-modern-table .rfq-th-completeness { width: 12%; }
+.rfq-cell-id,
+.rfq-cell-mode,
+.rfq-cell-updated,
+.rfq-cell-actions { white-space: nowrap; }
+.rfq-cell-customer,
+.rfq-cell-route { max-width: 260px; }
+.rfq-cell-completeness { min-width: 104px; }
+.rfq-route-codes { display: flex; align-items: center; gap: 6px; }
+.rfq-route-codes .rfq-port-code { font-size: 11px; padding: 1px 6px; white-space: nowrap; }
+.rfq-route-names {
+  margin-top: 4px; font-size: 11px; color: #64748B;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rfq-cell-customer,
+.rfq-cell-route { max-width: 220px; }
+/* The Price and Open buttons stay in view while the table scrolls */
+.rfq-modern-table th.rfq-th-actions,
+.rfq-modern-table td.rfq-cell-actions {
+  position: sticky; right: 0; z-index: 2;
+  background: #FFFFFF;
+  box-shadow: -10px 0 12px -12px rgba(15, 23, 42, 0.35);
+}
+.rfq-modern-table th.rfq-th-actions { background: #F8FAFC; z-index: 3; }
+.rfq-row:hover td.rfq-cell-actions { background: #F8FAFC; }
+.rfq-modern-table th,
+.rfq-row td { padding-left: 12px; padding-right: 12px; }
+.rfq-cell-customer,
+.rfq-cell-route { max-width: 200px; }

@@ -1683,3 +1683,13 @@
 }
 
 
+
+/* ── Title block keeps one line each, so the bar never grows taller ──
+   When space is short (zoomed in, small screen), the title and subtitle
+   end with "…" instead of wrapping out of the 68px bar. */
+.topbar-welcome { flex: 1 1 auto; min-width: 0; margin-right: 16px; overflow: hidden; }
+.topbar-title-row { min-width: 0; }
+.topbar-title { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar-live-badge { flex-shrink: 0; white-space: nowrap; }
+.topbar-subtitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-topbar > :not(.topbar-welcome) { flex-shrink: 0; }

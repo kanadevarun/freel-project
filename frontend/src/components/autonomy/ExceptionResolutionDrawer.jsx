@@ -158,7 +158,7 @@ export default function ExceptionResolutionDrawer({
   const excType = state?.exception_type || exception?.exception_type || 'OTHER';
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-900/30 backdrop-blur-[1px] transition-opacity">
+    <div className="fixed inset-0 z-[600] flex justify-end bg-slate-900/30 backdrop-blur-[1px] transition-opacity">
       <div className="flex h-full w-full max-w-4xl flex-col bg-white shadow-2xl border-l border-slate-200">
         {/* Top Bar */}
         <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 bg-slate-50/70">

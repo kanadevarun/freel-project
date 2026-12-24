@@ -1467,3 +1467,38 @@
 .status-pill.rejected,
 .status-pill.declined { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
 .status-pill.inactive { background: #f1f5f9; color: #64748b; border: 1px solid #e2e8f0; }
+
+/* ── Columns size to their content so nothing overlaps at any zoom ──
+   The table keeps a sensible minimum width and scrolls inside its card;
+   the Actions column stays pinned (see AppShell.css). */
+.bookings-table { table-layout: auto; min-width: 1060px; }
+.bookings-table th { white-space: nowrap; }
+.bookings-table .booking-num-link,
+.bookings-table .status-pill,
+.bookings-table .schedule-row,
+.bookings-table .shipment-handoff-badge,
+.bookings-table .action-buttons { white-space: nowrap; }
+.bookings-table .carrier-name-bold { max-width: 150px; }
+.bookings-cell-route .route-cell { white-space: nowrap; }
+.bookings-cell-route .route-port-text { max-width: 120px; display: inline-block; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; }
+.bookings-table .action-buttons { flex-wrap: nowrap; }
+.bookings-table th[class^="bookings-th-"] { width: auto; }
+.bookings-table td { max-width: none; }
+.bookings-table td:nth-child(3) { max-width: 190px; }   /* RFQ / customer */
+.bookings-table td:nth-child(6) { max-width: 170px; }   /* vessel */
+
+/* Five cards on a narrower screen: 3 on the first row, 2 wider ones on
+   the second, so no row has a gap. */
+@media (max-width: 1300px) and (min-width: 769px) {
+  .bookings-kpi-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .bookings-kpi-grid > :nth-child(-n + 3) { grid-column: span 2; }
+  .bookings-kpi-grid > :nth-child(n + 4) { grid-column: span 3; }
+}
+/* Route on two lines (from, then to) so the column stays narrow */
+.bookings-cell-route .route-cell { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; row-gap: 2px; white-space: normal; max-width: 170px; }
+.bookings-cell-route .route-port-text { max-width: 150px; }
+.bookings-cell-route .route-arrow + .route-port-text { flex-basis: 100%; order: 3; }
+.bookings-table .carrier-name-bold { max-width: 130px; }
+.bookings-table th, .bookings-table td { padding-left: 10px; padding-right: 10px; }
+.bookings-table td:nth-child(3) { max-width: 170px; }
+.bookings-table .carrier-name-bold { max-width: 120px; }

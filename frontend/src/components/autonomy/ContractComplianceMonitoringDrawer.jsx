@@ -163,7 +163,7 @@ export default function ContractComplianceMonitoringDrawer({
   const isStopped = plan?.execution_status === 'STOPPED' || plan?.status === 'Expired' || isExpired;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/40 backdrop-blur-xs flex justify-end animate-fadeIn">
+    <div className="fixed inset-0 z-[600] overflow-hidden bg-slate-900/40 backdrop-blur-xs flex justify-end animate-fadeIn">
       <div className="w-full max-w-3xl bg-white h-full shadow-2xl flex flex-col border-l border-slate-200 animate-slideLeft">
         {/* Top Header */}
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">

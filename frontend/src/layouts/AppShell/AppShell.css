@@ -85,3 +85,23 @@
     padding: 12px 10px 18px 10px;
   }
 }
+
+/* ── List tables: the Actions column stays in view ──
+   When a list is wider than its card (a smaller screen, or the browser
+   zoomed in), the table scrolls sideways inside the card and its last
+   column, the row's buttons, stays pinned to the right edge. */
+.app-shell-main :is(.leads-table, .sl-table, .bookings-table, .trk-table, .qt-table, .rm-table,
+  .data-table, .cust-table, .invoice-data-table, .dn-table, .cn-table, .documents-table,
+  .approvals-table, .members-table) > :is(thead, tbody) > tr > :last-child {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  background-color: #FFFFFF;
+  box-shadow: -10px 0 12px -12px rgba(15, 23, 42, 0.35);
+}
+.app-shell-main :is(.leads-table, .sl-table, .bookings-table, .trk-table, .qt-table, .rm-table,
+  .data-table, .cust-table, .invoice-data-table, .dn-table, .cn-table, .documents-table,
+  .approvals-table, .members-table) > thead > tr > :last-child {
+  z-index: 3;
+  background-color: #F8FAFC;
+}

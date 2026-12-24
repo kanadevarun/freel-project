@@ -220,7 +220,7 @@
   background: rgba(15, 23, 42, 0.4);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  z-index: 60;
+  z-index: 600;
   display: flex;
   justify-content: flex-end;
   animation: rfq-fade-in 0.2s ease-out;
@@ -245,7 +245,7 @@
   background: rgba(15, 23, 42, 0.6);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  z-index: 70;
+  z-index: 600;
   display: flex;
   align-items: center;
   justify-content: center;

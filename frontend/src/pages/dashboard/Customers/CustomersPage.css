@@ -1257,3 +1257,16 @@
   .cust-dir-page { padding: 1.25rem; }
   .cust-header-bar { flex-wrap: wrap; gap: 12px; }
 }
+
+/* ── Size columns to their content; scroll inside the card when narrow ──
+   The fixed layout let the row buttons sit on top of the contact column.
+   The Actions column stays pinned (see AppShell.css). */
+.cust-table { table-layout: auto; min-width: 1000px; }
+.cust-table th { white-space: nowrap; }
+.cust-table td:last-child,
+.cust-table td:last-child > * { white-space: nowrap; }
+/* Long company names stop at a sensible width (full name on hover/open) */
+.cust-table .cust-name-info { min-width: 0; max-width: 220px; }
+.cust-table .cust-name-btn { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.cust-table th, .cust-table td { padding-left: 12px; padding-right: 12px; }
+.cust-table .cust-name-info { max-width: 200px; }

@@ -275,7 +275,7 @@ export default function ControlledAutonomyGovernanceDrawer({
   });
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-[600] overflow-hidden bg-slate-900/60 backdrop-blur-xs flex justify-end animate-in fade-in duration-200">
       <div className="w-full max-w-5xl bg-white h-full shadow-2xl flex flex-col border-l border-slate-200 text-slate-800">
         {/* Top Header */}
         <div className="bg-[#0B192C] text-white px-6 py-4 flex items-center justify-between border-b border-slate-700">
@@ -1357,7 +1357,7 @@ export default function ControlledAutonomyGovernanceDrawer({
 
       {/* Kill Switch Confirmation Modal */}
       {killSwitchModalOpen && (
-        <div className="fixed inset-0 z-60 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[600] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white rounded-xl max-w-md w-full p-6 shadow-2xl border border-slate-200 text-slate-800 space-y-4">
             <div className="flex items-center gap-3">
               <div

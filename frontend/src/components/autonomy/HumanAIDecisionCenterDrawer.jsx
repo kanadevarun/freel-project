@@ -180,7 +180,7 @@ export default function HumanAIDecisionCenterDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-slate-900/40 backdrop-blur-sm transition-opacity"
+      className="fixed inset-0 z-[600] flex justify-end bg-slate-900/40 backdrop-blur-sm transition-opacity"
       data-testid="human-ai-decision-center-modal"
       role="dialog"
       aria-modal="true"

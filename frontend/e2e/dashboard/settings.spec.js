@@ -7,7 +7,7 @@ test.beforeEach(async ({ page, request }, testInfo) => {
   await signIn(page, mode);
 });
 
-const PAGES = ['company-profile', 'workspace', 'users', 'roles', 'audit-logs', 'external-integrations', 'carrier-integrations', 'email-settings', 'subscription'];
+const PAGES = ['company-profile', 'workspace', 'users', 'roles', 'audit-logs', 'carrier-integrations', 'email-settings', 'subscription'];
 
 test.describe('Settings', () => {
   test('every settings page opens without crashing', async ({ page }) => {

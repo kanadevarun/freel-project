@@ -211,7 +211,7 @@ export default function OutreachPage() {
 
       {/* ─── Sticky KPI Stat Cards Bar ─── */}
       <div style={{ position: 'sticky', top: 0, zIndex: 10, background: '#F8FAFC', paddingBottom: 16, paddingTop: 4 }}>
-        <div className="outreach-dashboard-stats-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: 12 }}>
+        <div className="outreach-dashboard-stats-grid">
           {/* Total Campaigns */}
           <div className="dashboard-stat-card border-blue">
             <div className="dashboard-stat-icon-wrap bg-blue-tint text-blue">

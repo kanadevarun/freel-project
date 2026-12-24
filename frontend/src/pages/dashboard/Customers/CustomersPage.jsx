@@ -515,6 +515,7 @@ export default function CustomersPage() {
                         <div className="cust-name-info">
                           <button
                             className="cust-name-btn"
+                            title={c.name}
                             onClick={() => navigate(`/dashboard/customers/${c.id}`)}
                           >
                             {c.name}
@@ -537,7 +538,7 @@ export default function CustomersPage() {
                     </td>
                     <td>
                       <span className="country-chip">
-                        {flag} {c.country || 'India'}
+                        {c.country ? `${flag} ${c.country}` : '—'}
                       </span>
                     </td>
                     <td>

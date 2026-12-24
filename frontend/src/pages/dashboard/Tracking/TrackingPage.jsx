@@ -620,23 +620,19 @@ export default function TrackingPage() {
               <table className="trk-table">
                 <thead>
                   <tr>
-                    <th style={{ width: 34 }}>⭐</th>
-                    <th style={{ minWidth: 120 }}>SHIPMENT</th>
-                    <th style={{ minWidth: 120 }}>ROUTE</th>
-                    <th style={{ minWidth: 130 }}>CARRIER / VESSEL</th>
-                    <th style={{ minWidth: 100 }}>PROGRESS</th>
-                    <th style={{ minWidth: 90 }}>ETD</th>
-                    <th style={{ minWidth: 90 }}>ETA</th>
-                    <th style={{ minWidth: 90 }}>HEALTH</th>
-                    <th style={{ minWidth: 44, textAlign: 'center' }}>EXC.</th>
-                    <th className="th-actions" style={{ width: 44 }}>ACTIONS</th>
+                    <th className="trk-th-ship">Shipment</th>
+                    <th className="trk-th-route">Route</th>
+                    <th className="trk-th-carrier">Carrier / vessel</th>
+                    <th className="trk-th-dates">Departure / arrival</th>
+                    <th className="trk-th-status">Status &amp; progress</th>
+                    <th className="th-actions"><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
                   {loadingList ? (
                     [...Array(5)].map((_, i) => (
                       <tr key={i} className="trk-skel-row">
-                        {[30, 110, 110, 120, 80, 70, 70, 70, 30, 30].map((w, j) => (
+                        {[120, 120, 110, 120, 110, 24].map((w, j) => (
                           <td key={j}>
                             <span className="trk-skel-box" style={{ width: w }} />
                           </td>
@@ -645,7 +641,7 @@ export default function TrackingPage() {
                     ))
                   ) : paginatedShipments.length === 0 ? (
                     <tr>
-                      <td colSpan={10}>
+                      <td colSpan={6}>
                         <div className="trk-empty-box">
                           <Ship size={28} className="trk-empty-icon" />
                           <h4>No shipments match</h4>
@@ -674,115 +670,100 @@ export default function TrackingPage() {
                           className={`trk-row ${isSelected ? 'trk-row-selected' : ''}`}
                           onClick={() => setSelectedShipmentId(s.id)}
                         >
-                          {/* 1. Star / Favorite */}
-                          <td onClick={(e) => toggleStar(s.id, e)}>
-                            <button
-                              className={`trk-star-btn ${isStarred ? 'trk-star-active' : ''}`}
-                              title={isStarred ? 'Unstar shipment' : 'Star shipment'}
-                            >
-                              <Star size={13} fill={isStarred ? '#f59e0b' : 'transparent'} />
-                            </button>
-                          </td>
-
-                          {/* 2. Shipment Reference */}
+                          {/* Shipment: star, reference, booking, mode */}
                           <td>
                             <div className="trk-cell-shipment">
-                              <span className="trk-ship-ref">SH-{s.id}</span>
-                              <span className="trk-ship-booking">{s.booking_number || `BK-QA-${s.id}78784`}</span>
-                              <span className="trk-ship-type">Ocean Freight</span>
+                              <div className="trk-ship-ref-row">
+                                <button
+                                  className={`trk-star-btn ${isStarred ? 'trk-star-active' : ''}`}
+                                  title={isStarred ? 'Unstar shipment' : 'Star shipment'}
+                                  aria-label={isStarred ? 'Unstar shipment' : 'Star shipment'}
+                                  onClick={(e) => toggleStar(s.id, e)}
+                                >
+                                  <Star size={13} fill={isStarred ? '#f59e0b' : 'transparent'} />
+                                </button>
+                                <span className="trk-ship-ref">{s.shipment_number || `SH-${s.id}`}</span>
+                              </div>
+                              {s.booking_number && (
+                                <span className="trk-ship-booking" title={s.booking_number}>{s.booking_number}</span>
+                              )}
+                              {s.transport_mode && <span className="trk-ship-type">{statusLabel(s.transport_mode)}</span>}
                             </div>
                           </td>
 
-                          {/* 3. Route Corridor */}
+                          {/* Route: codes on one line, place names under */}
                           <td>
-                            <div className="trk-cell-route">
-                              <div className="trk-route-line origin">
-                                <span className="trk-route-dot origin" />
-                                <span className="trk-port-code">{origin.code}</span>
-                                <span className="trk-port-city">{origin.name}</span>
+                            <div className="trk-cell-route trk-route-compact">
+                              <div className="trk-route-codes">
+                                <span className="trk-port-code">{origin.code || origin.name || '—'}</span>
+                                <span className="trk-route-arrow" aria-hidden="true">→</span>
+                                <span className="trk-port-code">{dest.code || dest.name || '—'}</span>
                               </div>
-                              <div className="trk-route-conn">
-                                <span className="trk-route-arrow">↓</span>
-                              </div>
-                              <div className="trk-route-line dest">
-                                <span className="trk-route-dot dest" />
-                                <span className="trk-port-code">{dest.code}</span>
-                                <span className="trk-port-city">{dest.name}</span>
-                              </div>
+                              {(origin.code || dest.code) && (
+                                <span className="trk-route-names" title={`${origin.name || ''} → ${dest.name || ''}`}>
+                                  {origin.name || origin.code} → {dest.name || dest.code}
+                                </span>
+                              )}
                             </div>
                           </td>
 
-                          {/* 4. Carrier / Vessel */}
+                          {/* Carrier / vessel */}
                           <td>
                             <div className="trk-cell-carrier">
-                              <span className="trk-scac-badge">{s.carrier_scac || 'MAEU'}</span>
-                              <span className="trk-vessel-name">{s.vessel_name || 'Maersk Mc-Kinney Moller'}</span>
-                              <span className="trk-voyage-no">Voy: {s.voyage_number || '2601W'}</span>
+                              {s.carrier_scac && <span className="trk-scac-badge">{s.carrier_scac}</span>}
+                              <span className="trk-vessel-name" title={s.vessel_name || ''}>{s.vessel_name || 'Vessel not set'}</span>
+                              {s.voyage_number && <span className="trk-voyage-no">Voy. {s.voyage_number}</span>}
                             </div>
                           </td>
 
-                          {/* 5. Progress */}
+                          {/* Departure and arrival, one line each */}
                           <td>
-                            <div className="trk-cell-progress">
-                              <div className="trk-prog-pct-row">
-                                <span className="trk-prog-pct">{itemProgress}%</span>
-                                <span className="trk-prog-sub">
-                                  {statusLabel(s.status)}
-                                </span>
+                            <div className="trk-cell-dates">
+                              <div className="trk-date-line">
+                                <span className="trk-date-tag">ETD</span>
+                                <span className="trk-date-val">{departureDate(s) ? formatDateOnly(departureDate(s)) : 'Not set'}</span>
                               </div>
-                              <div className="trk-prog-track">
-                                <div
-                                  className="trk-prog-bar"
-                                  style={{
-                                    width: `${itemProgress}%`,
-                                    background:
-                                      itemState === 'DELAYED' || itemState === 'EXCEPTION'
-                                        ? '#dc2626'
-                                        : itemState === 'AT_RISK'
-                                          ? '#d97706'
-                                          : 'linear-gradient(90deg, #3b82f6, #2563eb)',
-                                  }}
-                                />
-                              </div>
-                            </div>
-                          </td>
-
-                          {/* 6. ETD */}
-                          <td>
-                            <div className="trk-cell-date">
-                              <span className="trk-date-val">{departureDate(s) ? formatDateOnly(departureDate(s)) : 'Not set'}</span>
                               {depNote && <span className={`trk-date-sub ${depNote === 'Departed' ? 'actual' : ''}`}>{depNote}</span>}
-                            </div>
-                          </td>
-
-                          {/* 7. ETA */}
-                          <td>
-                            <div className="trk-cell-date">
-                              <span className="trk-date-val">{arrivalDate(s) ? formatDateOnly(arrivalDate(s)) : 'Not set'}</span>
+                              <div className="trk-date-line">
+                                <span className="trk-date-tag">ETA</span>
+                                <span className="trk-date-val">{arrivalDate(s) ? formatDateOnly(arrivalDate(s)) : 'Not set'}</span>
+                              </div>
                               {arrNote && (
                                 <span className={`trk-date-sub ${/late/.test(arrNote) ? 'delayed' : 'ontime'}`}>{arrNote}</span>
                               )}
                             </div>
                           </td>
 
-                          {/* 8. Health Pill */}
+                          {/* Status: health, plus open problems if any */}
                           <td>
-                            <div className="trk-cell-health-wrap">
-                              <span className={`trk-health-pill trk-health-${health.key}`}>
-                                {health.label}
-                              </span>
+                            <div className="trk-cell-status">
+                              <span className={`trk-health-pill trk-health-${health.key}`}>{health.label}</span>
+                              <div className="trk-cell-progress">
+                                <div className="trk-prog-pct-row">
+                                  <span className="trk-prog-pct">{itemProgress}%</span>
+                                  <span className="trk-prog-sub">{statusLabel(s.status)}</span>
+                                </div>
+                                <div className="trk-prog-track">
+                                  <div
+                                    className="trk-prog-bar"
+                                    style={{
+                                      width: `${itemProgress}%`,
+                                      background:
+                                        itemState === 'DELAYED' || itemState === 'EXCEPTION'
+                                          ? '#dc2626'
+                                          : itemState === 'AT_RISK'
+                                            ? '#d97706'
+                                            : 'linear-gradient(90deg, #3b82f6, #2563eb)',
+                                    }}
+                                  />
+                                </div>
                             </div>
-                          </td>
-
-                          {/* 9. Exceptions Count */}
-                          <td style={{ textAlign: 'center' }}>
-                            <span
-                              className={`trk-exc-badge ${
-                                s.active_exceptions_count > 0 ? 'exc-active' : 'exc-none'
-                              }`}
-                            >
-                              {s.active_exceptions_count || 0}
-                            </span>
+                              {s.active_exceptions_count > 0 && (
+                                <span className="trk-problem-chip">
+                                  {s.active_exceptions_count} {s.active_exceptions_count === 1 ? 'problem' : 'problems'}
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           {/* 10. Row Actions */}

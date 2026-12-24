@@ -2131,7 +2131,7 @@
   width: 500px;
   max-width: 90vw;
   background: #fff;
-  z-index: 500;
+  z-index: 600;
   display: flex;
   flex-direction: column;
   box-shadow: -4px 0 24px rgba(0, 0, 0, 0.15);
@@ -3783,4 +3783,18 @@ button.qt-kpi-card {
   .qt-step-btn {
     flex: 1 1 auto;
   }
+}
+
+/* ── Size columns to their content; scroll inside the card when narrow ──
+   (replaces the squeeze-to-fit layout above, which cut off the row
+   buttons when zoomed in). The Actions column stays pinned. */
+.qt-table { table-layout: auto; min-width: 940px; }
+.qt-table th { white-space: nowrap; }
+.qt-row-actions-cell { flex-wrap: nowrap; }
+.qt-table .qt-customer-name { max-width: 200px; }
+
+/* Six cards: one row of six, or two even rows of three when narrow. */
+.qt-kpi-strip { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1100px) {
+  .qt-kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

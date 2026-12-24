@@ -101,3 +101,10 @@
   min-width: 0;
   background: transparent;
 }
+
+/* Narrow windows (zoomed in, small screens): a slimmer settings menu leaves
+   more room for the page beside it. */
+@media (max-width: 1365px) {
+  .settings-sidebar { width: 210px; padding: 1.1rem 0.9rem; }
+  .settings-sidebar-header { font-size: 1.3rem; margin-bottom: 1.25rem; }
+}

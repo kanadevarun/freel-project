@@ -9,7 +9,7 @@ import {
   FileText, 
   Truck, 
   Mail, 
-  Blocks, 
+
   CreditCard, 
   BookOpen
 } from 'lucide-react';
@@ -89,12 +89,6 @@ export default function SettingsLayout() {
           <div className="settings-nav-section">
             <div className="settings-nav-title">INTEGRATIONS</div>
             <ul className="settings-nav-list">
-              <li className="settings-nav-item">
-                <NavLink to="/dashboard/settings/external-integrations" className="settings-nav-link">
-                  <Blocks className="settings-nav-icon" />
-                  External Integrations
-                </NavLink>
-              </li>
               <li className="settings-nav-item">
                 <NavLink to="/dashboard/settings/carrier-integrations" className="settings-nav-link">
                   <Truck className="settings-nav-icon" />

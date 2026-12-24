@@ -218,7 +218,7 @@ export default function AgentMemoryLearningDrawer({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/40 backdrop-blur-sm flex justify-end transition-opacity animate-fade-in" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[600] overflow-hidden bg-slate-900/40 backdrop-blur-sm flex justify-end transition-opacity animate-fade-in" role="dialog" aria-modal="true">
       <div className="w-full max-w-4xl bg-white shadow-2xl h-full flex flex-col border-l border-slate-200">
         
         {/* Drawer Header */}
@@ -696,7 +696,7 @@ export default function AgentMemoryLearningDrawer({
 
         {/* MODAL: Correct Memory */}
         {correctionModalOpen && selectedMemory && (
-          <div className="fixed inset-0 z-60 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[600] bg-slate-900/50 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6 space-y-4 border border-slate-200">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
@@ -753,7 +753,7 @@ export default function AgentMemoryLearningDrawer({
 
         {/* MODAL: Invalidate Memory */}
         {invalidationModalOpen && selectedMemory && (
-          <div className="fixed inset-0 z-60 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-[600] bg-slate-900/50 flex items-center justify-center p-4">
             <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 space-y-4 border border-slate-200">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-rose-700 flex items-center gap-2">

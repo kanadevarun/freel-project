@@ -613,3 +613,7 @@
   margin: 0;
   line-height: 1.3;
 }
+
+/* ── Size columns to their content; scroll inside the card when narrow ── */
+.users-table { table-layout: auto; }
+.users-table th { white-space: nowrap; }

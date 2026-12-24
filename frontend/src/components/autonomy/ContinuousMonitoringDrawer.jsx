@@ -270,7 +270,7 @@ export default function ContinuousMonitoringDrawer({
   const currentHealth = formatText(healthData?.plan_health || plan?.plan_health, 'HEALTHY');
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden bg-slate-900/30 backdrop-blur-xs flex justify-end">
+    <div className="fixed inset-0 z-[600] overflow-hidden bg-slate-900/30 backdrop-blur-xs flex justify-end">
       <div className="w-full max-w-4xl bg-white h-full shadow-2xl flex flex-col border-l border-slate-200 animate-in slide-in-from-right duration-200">
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/70">

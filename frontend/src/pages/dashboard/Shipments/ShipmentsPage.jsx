@@ -112,7 +112,7 @@ function KpiCard({ icon, label, value, trend, trendContext, trendUp, isAlert, ac
 function SkeletonRow() {
   return (
     <tr className="sl-skeleton-row">
-      {[110, 140, 150, 110, 110, 110, 120, 90, 100, 40].map((w, i) => (
+      {[120, 140, 130, 120, 130, 120, 90, 40].map((w, i) => (
         <td key={i}><span className="sl-skel" style={{ width: w }} /></td>
       ))}
     </tr>
@@ -522,10 +522,8 @@ export default function ShipmentsPage() {
                 <th>CUSTOMER</th>
                 <th>CARRIER / VESSEL</th>
                 <th>ROUTE</th>
-                <th>DEPARTURE</th>
-                <th>ARRIVAL</th>
+                <th>DEPARTURE / ARRIVAL</th>
                 <th>STATUS</th>
-                <th>PROBLEMS</th>
                 <th>UPDATED</th>
                 <th className="th-actions"><span className="sr-only">Actions</span></th>
               </tr>
@@ -535,7 +533,7 @@ export default function ShipmentsPage() {
                 [...Array(Math.min(pageSize, 10))].map((_, i) => <SkeletonRow key={i} />)
               ) : shipments.length === 0 ? (
                 <tr>
-                  <td colSpan={10}>
+                  <td colSpan={8}>
                     <div className="sl-empty-state">
                       <div className="sl-empty-icon"><Search size={22} /></div>
                       <h3 className="sl-empty-title">No shipments match these filters</h3>
@@ -559,10 +557,10 @@ export default function ShipmentsPage() {
                     <td>
                       <div className="sl-ref-cell">
                         <div className="sl-ref-line">
-                          <span className="sl-ref-id">SH-{s.id}</span>
+                          <span className="sl-ref-id">{s.shipment_number || `SH-${s.id}`}</span>
                           <SHCBadge item={s} size="xs" variant="compact" hideGeneral />
                         </div>
-                        <span className="sl-ref-sub">{s.booking_number ? `Booking ${s.booking_number}` : 'No booking linked'}</span>
+                        <span className="sl-ref-sub sl-ref-booking" title={s.booking_number || ''}>{s.booking_number || 'No booking linked'}</span>
                         {containers > 0 && (
                           <span className="sl-ref-sub">{containers} container{containers === 1 ? '' : 's'}</span>
                         )}
@@ -571,15 +569,15 @@ export default function ShipmentsPage() {
 
                     {/* Customer */}
                     <td>
-                      <span className="sl-customer-name">{s.customer_name || '—'}</span>
+                      <span className="sl-customer-name" title={s.customer_name || ''}>{s.customer_name || '—'}</span>
                     </td>
 
                     {/* Carrier / vessel */}
                     <td>
                       <div className="sl-carrier-cell">
-                        <span className="sl-vessel-name">{s.carrier_name || s.carrier_scac || 'Carrier not set'}</span>
+                        <span className="sl-vessel-name" title={s.carrier_name || ''}>{s.carrier_name || s.carrier_scac || 'Carrier not set'}</span>
                         {s.vessel_name ? (
-                          <span className="sl-voyage-num">{s.vessel_name}{s.voyage_number ? ` · ${s.voyage_number}` : ''}</span>
+                          <span className="sl-voyage-num" title={s.vessel_name}>{s.vessel_name}{s.voyage_number ? ` · ${s.voyage_number}` : ''}</span>
                         ) : (
                           <span className="sl-voyage-num sl-muted">Vessel not assigned yet</span>
                         )}
@@ -588,42 +586,37 @@ export default function ShipmentsPage() {
 
                     {/* Route */}
                     <td>
-                      <div className="sl-route-vert-cell">
-                        <div className="sl-route-vert-node">
-                          <span className="sl-route-vert-dot origin" />
-                          <span className="sl-route-vert-code">{origin.code}</span>
-                          {origin.name && <span className="sl-route-vert-city">{origin.name}</span>}
+                      <div className="sl-route-compact">
+                        <div className="sl-route-codes">
+                          <span className="sl-route-code">{origin.code || origin.name || '—'}</span>
+                          <span className="sl-route-arrow" aria-hidden="true">→</span>
+                          <span className="sl-route-code">{dest.code || dest.name || '—'}</span>
                         </div>
-                        <div className="sl-route-vert-connector">
-                          <span className="sl-route-vert-arrow">↓</span>
-                          {s.transshipment_port && (
-                            <span className="sl-route-vert-via">via {s.transshipment_port}</span>
-                          )}
-                        </div>
-                        <div className="sl-route-vert-node">
-                          <span className="sl-route-vert-dot dest" />
-                          <span className="sl-route-vert-code">{dest.code}</span>
-                          {dest.name && <span className="sl-route-vert-city">{dest.name}</span>}
-                        </div>
+                        {(origin.code || dest.code) && (
+                          <span className="sl-route-names" title={`${origin.name || ''} → ${dest.name || ''}`}>
+                            {origin.name || origin.code} → {dest.name || dest.code}
+                          </span>
+                        )}
+                        {s.transshipment_port && <span className="sl-route-via">via {s.transshipment_port}</span>}
                       </div>
                     </td>
 
-                    {/* Departure */}
+                    {/* Departure and arrival */}
                     <td>
-                      <div className="sl-date-stack">
-                        <span className="sl-date-planned">{formatDate(s.etd)}</span>
+                      <div className="sl-dates">
+                        <div className="sl-date-line">
+                          <span className="sl-date-tag">ETD</span>
+                          <span className="sl-date-planned">{formatDate(s.etd)}</span>
+                        </div>
                         {s.actual_departure ? (
                           <span className="sl-date-actual sl-actual-green">Sailed {formatDate(s.actual_departure)}</span>
                         ) : (
                           <span className="sl-date-note">Planned</span>
                         )}
-                      </div>
-                    </td>
-
-                    {/* Arrival */}
-                    <td>
-                      <div className="sl-date-stack">
-                        <span className="sl-date-planned">{formatDate(s.eta)}</span>
+                        <div className="sl-date-line">
+                          <span className="sl-date-tag">ETA</span>
+                          <span className="sl-date-planned">{formatDate(s.eta)}</span>
+                        </div>
                         {s.actual_arrival ? (
                           <span className="sl-date-actual sl-actual-green">Arrived {formatDate(s.actual_arrival)}</span>
                         ) : late > 0 ? (
@@ -644,17 +637,14 @@ export default function ShipmentsPage() {
                             <div className={`sl-prog-fill fill-${state.key}`} style={{ width: `${progressPct}%` }} />
                           </div>
                         </div>
-                      </div>
-                    </td>
-
-                    {/* Problems */}
-                    <td>
-                      <div className="sl-exceptions-cell">
-                        <div className={`sl-exc-badge ${open > 0 ? (s.high_exceptions_count > 0 ? 'exc-high' : 'exc-medium') : 'exc-none'}`}>
-                          <span className="sl-exc-dot" />
-                          <span>{open}</span>
-                        </div>
-                        <span className="sl-exc-sub">{problemSummary(s)}</span>
+                        {open > 0 && (
+                          <span
+                            className={`sl-problem-chip ${s.high_exceptions_count > 0 ? 'high' : ''}`}
+                            title={problemSummary(s)}
+                          >
+                            {open} {open === 1 ? 'problem' : 'problems'}
+                          </span>
+                        )}
                       </div>
                     </td>
 

@@ -168,7 +168,7 @@ export default function FinanceCollectionsAdaptiveDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-hidden flex justify-end bg-slate-900/40 backdrop-blur-sm transition-opacity"
+      className="fixed inset-0 z-[600] overflow-hidden flex justify-end bg-slate-900/40 backdrop-blur-sm transition-opacity"
       data-testid="finance-collection-drawer-overlay"
       onClick={onClose}
     >

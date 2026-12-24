@@ -225,21 +225,16 @@ export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenP
 
                 {/* 3. Route */}
                 <td className="rfq-cell-route">
-                  <div className="rfq-route-container">
-                    <div className="rfq-route-port origin" title={origin.name}>
-                      <span className="rfq-port-name">{origin.name}</span>
-                      {origin.code && <span className="rfq-port-code">{origin.code}</span>}
-                    </div>
-
-                    <div className="rfq-route-arrow-wrapper">
-                      <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-                    </div>
-
-                    <div className="rfq-route-port dest" title={dest.name}>
-                      <span className="rfq-port-name">{dest.name}</span>
-                      {dest.code && <span className="rfq-port-code">{dest.code}</span>}
-                    </div>
+                  <div className="rfq-route-codes" title={`${origin.name} → ${dest.name}`}>
+                    <span className="rfq-port-code">{origin.code || origin.name}</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 flex-shrink-0" />
+                    <span className="rfq-port-code">{dest.code || dest.name}</span>
                   </div>
+                  {(origin.code || dest.code) && (
+                    <div className="rfq-route-names">
+                      {origin.name} → {dest.name}
+                    </div>
+                  )}
                 </td>
 
                 {/* 4. Mode / Incoterms */}
@@ -291,7 +286,7 @@ export default function RFQList({ rfqs, isLoading, onRowClick, onNewRFQ, onOpenP
                 </td>
 
                 {/* 8. Action Button */}
-                <td className="rfq-cell-actions" style={{ textAlign: 'right', position: 'relative', zIndex: 5 }}>
+                <td className="rfq-cell-actions" style={{ textAlign: 'right' }}>
                   <div className="flex items-center justify-end gap-1.5">
                     {onOpenPricing && (
                       <button

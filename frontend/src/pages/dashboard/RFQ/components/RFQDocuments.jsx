@@ -578,7 +578,7 @@ export default function RFQDocuments({ rfq, documentsData, onMutationSuccess }) 
 
       {/* ── 6. Add / Attach Document Modal (Structured 3-Step) ── */}
       {isAddModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
+        <div className="fixed inset-0 z-[600] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-lg overflow-hidden shadow-2xl">
             <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
               <div className="flex items-center gap-2.5">
@@ -746,7 +746,7 @@ export default function RFQDocuments({ rfq, documentsData, onMutationSuccess }) 
 
       {/* ── 7. Reject Document Modal ── */}
       {isRejectModalOpen && selectedDocForReject && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
+        <div className="fixed inset-0 z-[600] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-fadeIn">
           <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
             <div className="px-6 py-4 border-b border-rose-100 bg-rose-50/50 flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -1135,7 +1135,7 @@ function DocumentRow({ item, isConditionalSection = false, onUpload, onUpdateSta
 
               {menuOpen && (
                 <>
-                  <div className="fixed inset-0 z-20" onClick={() => setMenuOpen(false)} />
+                  <div className="fixed inset-0 z-[600]" onClick={() => setMenuOpen(false)} />
                   <div className="absolute right-0 mt-1 w-44 bg-white border border-slate-200 rounded-xl shadow-lg z-30 py-1.5 text-xs">
                     <button
                       onClick={() => {

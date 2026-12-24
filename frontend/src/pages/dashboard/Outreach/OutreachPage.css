@@ -304,7 +304,7 @@
   inset: 0;
   background: rgba(15, 23, 42, 0.4);
   backdrop-filter: blur(4px);
-  z-index: 200;
+  z-index: 600;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2284,4 +2284,17 @@
   .outreach-dashboard-stats-grid {
     grid-template-columns: 1fr;
   }
+}
+/* Six summary cards: one row on wide screens, two even rows of three
+   otherwise, so labels are never cut. */
+.outreach-dashboard-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 1500px) {
+  .outreach-dashboard-stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 768px) {
+  .outreach-dashboard-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

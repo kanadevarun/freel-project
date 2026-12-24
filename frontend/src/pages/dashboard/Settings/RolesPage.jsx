@@ -438,7 +438,7 @@ export default function RolesPage() {
 
       {/* 2. Stats Cards */}
       <div className="stats-row">
-        <div className="stat-card">
+        <div className="stat-card accent-blue">
           <div className="stat-icon blue"><Shield size={20} /></div>
           <div className="stat-info">
             <h3>{totalRoles}</h3>
@@ -446,24 +446,24 @@ export default function RolesPage() {
             <p className="stat-desc">Across your workspace</p>
           </div>
         </div>
-        <div className="stat-card">
-          <div className="stat-icon blue"><ShieldCheck size={20} /></div>
+        <div className="stat-card accent-purple">
+          <div className="stat-icon purple"><ShieldCheck size={20} /></div>
           <div className="stat-info">
             <h3>{totalPermissions}</h3>
             <p className="stat-title">Total Permissions</p>
             <p className="stat-desc">Across all modules</p>
           </div>
         </div>
-        <div className="stat-card">
-          <div className="stat-icon blue"><Users size={20} /></div>
+        <div className="stat-card accent-teal">
+          <div className="stat-icon teal"><Users size={20} /></div>
           <div className="stat-info">
             <h3>{activeMembers}</h3>
             <p className="stat-title">Role Assignments</p>
             <p className="stat-desc">Active users</p>
           </div>
         </div>
-        <div className="stat-card">
-          <div className="stat-icon blue"><Lock size={20} /></div>
+        <div className="stat-card accent-amber">
+          <div className="stat-icon amber"><Lock size={20} /></div>
           <div className="stat-info">
             <h3>{systemCoverage}</h3>
             <p className="stat-title">System Coverage</p>
