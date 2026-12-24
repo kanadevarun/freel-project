@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Cloud, LayoutDashboard, Package, PackageOpen, Phone, Satellite, Snowflake, TriangleAlert, Waves } from 'lucide-react';
 import LazyVideo from '../../../components/LazyVideo';
 import './SeaFreight.css';
 
@@ -45,10 +46,10 @@ function RevealRight({ children, className = '', delay = '' }) {
 }
 
 const containers = [
-  { icon: '📦', title: '20ft / 40ft Standard', desc: 'Ideal for heavy or volume cargo. Electronics, textiles, and consumer goods.', color: 'from-blue-400 to-blue-600' },
-  { icon: '❄️', title: 'Reefer Container', desc: 'Active temp control (-25°C to +25°C) for pharma, food, and chemicals.', color: 'from-cyan-400 to-cyan-600' },
-  { icon: '🔓', title: 'Open Top & Flat Rack', desc: 'Oversized cargo loaded from top/sides. Heavy machinery & construction.', color: 'from-amber-400 to-amber-600' },
-  { icon: '⚠️', title: 'HAZ Cargo', desc: 'IMO Class 1-9 dangerous goods with full IMDG compliance and segregation.', color: 'from-red-400 to-red-600' },
+  { icon: Package, title: '20ft / 40ft Standard', desc: 'Ideal for heavy or volume cargo. Electronics, textiles, and consumer goods.', color: 'from-blue-400 to-blue-600' },
+  { icon: Snowflake, title: 'Reefer Container', desc: 'Active temp control (-25°C to +25°C) for pharma, food, and chemicals.', color: 'from-cyan-400 to-cyan-600' },
+  { icon: PackageOpen, title: 'Open Top & Flat Rack', desc: 'Oversized cargo loaded from top/sides. Heavy machinery & construction.', color: 'from-amber-400 to-amber-600' },
+  { icon: TriangleAlert, title: 'HAZ Cargo', desc: 'IMO Class 1-9 dangerous goods with full IMDG compliance and segregation.', color: 'from-red-400 to-red-600' },
 ];
 
 const shippingLines = ['Maersk', 'MSC', 'CMA CGM', 'Hapag-Lloyd', 'ONE', 'Evergreen', 'COSCO', 'Yang Ming'];
@@ -111,7 +112,7 @@ export default function SeaFreight() {
         <div className="sf-hero__content">
           {/* Eyebrow Label */}
           <div className="sf-eyebrow">
-            <span className="sf-eyebrow-icon">🌊</span>
+            <Waves className="sf-eyebrow-icon" size={14} aria-hidden="true" />
             SEA FREIGHT IN LOGISTICSHQ
           </div>
 
@@ -182,7 +183,7 @@ export default function SeaFreight() {
             
             <div className="sf-origins__content">
               <div className="sf-origins__eyebrow">
-                🌍 ORIGINS OF GLOBAL TRADE
+                ORIGINS OF GLOBAL TRADE
               </div>
               <h2 className="sf-origins__headline">
                 Before Supply Chains,<br/>
@@ -249,7 +250,7 @@ export default function SeaFreight() {
             
             <div className="sf-industrial__content">
               <div className="sf-industrial__eyebrow">
-                ⚙ THE MACHINE AGE
+                THE MACHINE AGE
               </div>
               <h2 className="sf-industrial__headline">
                 The World Got Smaller.
@@ -320,7 +321,7 @@ export default function SeaFreight() {
             
             <div className="sf-containers__content">
               <div className="sf-containers__eyebrow">
-                📦 CONTAINER REVOLUTION • 1956
+                CONTAINER REVOLUTION • 1956
               </div>
               <h2 className="sf-containers__headline">
                 The Box That Changed<br/>
@@ -438,7 +439,7 @@ export default function SeaFreight() {
             
             <div className="sf-globalization__content">
               <div className="sf-globalization__eyebrow">
-                🌍 THE AGE OF GLOBALIZATION
+                THE AGE OF GLOBALIZATION
               </div>
               <h2 className="sf-globalization__headline">
                 Factories Moved.<br/>
@@ -512,8 +513,8 @@ export default function SeaFreight() {
                   <div className="sf-globalization__stat-label">Maritime Trade</div>
                 </div>
                 <div className="sf-globalization__stat-card">
-                  <div className="sf-globalization__stat-value">100+</div>
-                  <div className="sf-globalization__stat-label">Connected Countries</div>
+                  <div className="sf-globalization__stat-value">TEU</div>
+                  <div className="sf-globalization__stat-label">How Ocean Trade Is Counted</div>
                 </div>
                 <div className="sf-globalization__stat-card">
                   <div className="sf-globalization__stat-value">Millions</div>
@@ -536,7 +537,7 @@ export default function SeaFreight() {
             
             <div className="sf-digital__content">
               <div className="sf-digital__eyebrow">
-                🛰 DIGITAL TRANSFORMATION • 2000s → TODAY
+                DIGITAL TRANSFORMATION • 2000s → TODAY
               </div>
               <h2 className="sf-digital__headline">
                 Information Started Moving<br/>Faster Than Cargo.
@@ -551,7 +552,7 @@ export default function SeaFreight() {
                 
                 {/* PHONE ERA */}
                 <div className="sf-era-card sf-era-gray" data-era="phone">
-                  <div className="sf-era-card__icon">📞</div>
+                  <div className="sf-era-card__icon"><Phone size={22} aria-hidden="true" /></div>
                   <div className="sf-era-card__body">
                     <div className="sf-era-card__title">Phone Era</div>
                     <div className="sf-era-card__desc">Companies waited for shipment updates. Visibility was extremely limited.</div>
@@ -562,7 +563,7 @@ export default function SeaFreight() {
 
                 {/* GPS ERA */}
                 <div className="sf-era-card sf-era-blue" data-era="gps">
-                  <div className="sf-era-card__icon">📡</div>
+                  <div className="sf-era-card__icon"><Satellite size={22} aria-hidden="true" /></div>
                   <div className="sf-era-card__body">
                     <div className="sf-era-card__title">GPS Era</div>
                     <div className="sf-era-card__desc">Real-time location became available. Cargo could finally be tracked.</div>
@@ -573,7 +574,7 @@ export default function SeaFreight() {
 
                 {/* CLOUD ERA */}
                 <div className="sf-era-card sf-era-cyan" data-era="cloud">
-                  <div className="sf-era-card__icon">☁️</div>
+                  <div className="sf-era-card__icon"><Cloud size={22} aria-hidden="true" /></div>
                   <div className="sf-era-card__body">
                     <div className="sf-era-card__title">Cloud Era</div>
                     <div className="sf-era-card__desc">Platforms connected suppliers, carriers and customers. Data flowed across the supply chain.</div>
@@ -584,7 +585,7 @@ export default function SeaFreight() {
 
                 {/* AI ERA */}
                 <div className="sf-era-card sf-era-card--active sf-era-green" data-era="ai">
-                  <div className="sf-era-card__icon">🤖</div>
+                  <div className="sf-era-card__icon"><LayoutDashboard size={22} aria-hidden="true" /></div>
                   <div className="sf-era-card__body">
                     <div className="sf-era-card__title">Today</div>
                     <div className="sf-era-card__desc">Milestones, delays and problems in one view, so teams act sooner.</div>
@@ -666,8 +667,8 @@ export default function SeaFreight() {
                 {containers.map((c, i) => (
                   <Reveal key={i} delay={`delay-${(i % 2) * 100}`}>
                     <div className="bg-slate-50 rounded-3xl p-6 border border-slate-100 hover:border-cyan-200 hover:shadow-lg transition-all group h-full">
-                      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${c.color} flex items-center justify-center text-2xl text-white shadow-md mb-4 group-hover:scale-110 transition-transform`}>
-                        {c.icon}
+                      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${c.color} flex items-center justify-center text-white shadow-md mb-4 group-hover:scale-110 transition-transform`}>
+                        <c.icon size={22} aria-hidden="true" />
                       </div>
                       <h3 className="text-lg font-bold text-brand-navy mb-2">{c.title}</h3>
                       <p className="text-slate-500 text-sm leading-relaxed">{c.desc}</p>

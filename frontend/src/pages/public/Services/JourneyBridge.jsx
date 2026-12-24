@@ -1,12 +1,13 @@
+import { CircleCheck, Factory, MapPin, Truck, Warehouse } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import './JourneyBridge.css';
 
 const steps = [
-  { icon: '🏭', label: 'Factory' },
-  { icon: '📦', label: 'Warehouse' },
-  { icon: '🚚', label: 'Transport' },
-  { icon: '📍', label: 'Tracking' },
-  { icon: '✅', label: 'Delivered' },
+  { icon: Factory, label: 'Factory' },
+  { icon: Warehouse, label: 'Warehouse' },
+  { icon: Truck, label: 'Transport' },
+  { icon: MapPin, label: 'Milestones' },
+  { icon: CircleCheck, label: 'Delivered' },
 ];
 
 export default function JourneyBridge() {
@@ -35,7 +36,7 @@ export default function JourneyBridge() {
         {steps.map((step, i) => (
           <React.Fragment key={step.label}>
             <div className="jb-step">
-              <div className="jb-icon-circle">{step.icon}</div>
+              <div className="jb-icon-circle"><step.icon size={22} aria-hidden="true" /></div>
               <span className="jb-step-label">{step.label}</span>
             </div>
             {i < steps.length - 1 && (

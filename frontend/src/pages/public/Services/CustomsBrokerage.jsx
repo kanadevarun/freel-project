@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AlertTriangle, Calculator, FileCheck2, FolderOpen, Handshake, Hash, ScrollText } from 'lucide-react';
+import UseCases from '../product/UseCases';
 
 /* ─── Scroll Reveal Hook ─── */
 function useReveal() {
@@ -40,12 +42,12 @@ const chaStats = [
 ];
 
 const customsCapabilities = [
-  { icon: '📂', title: 'Customs documents on the job', desc: 'Upload bills of entry, shipping bills, invoices, packing lists and certificates to the shipment they belong to.', color: 'from-amber-400 to-amber-600' },
-  { icon: '✅', title: 'Document checks', desc: 'Approve or reject each document with a reason, so nothing goes to your broker or to customs unchecked.', color: 'from-blue-400 to-blue-600' },
-  { icon: '🔢', title: 'HSN codes to hand', desc: 'Look up HS headings in the free HSN reference and keep the code with the quote and the shipment.', color: 'from-purple-400 to-purple-600' },
-  { icon: '🧮', title: 'Duty before you quote', desc: 'Estimate BCD, SWS and IGST with the free duty calculator, then add the costs to the quote as charges.', color: 'from-teal-400 to-teal-600' },
-  { icon: '🚨', title: 'Holds flagged', desc: 'A customs hold or examination is raised as a problem on the shipment and stays on the dashboard until it is resolved.', color: 'from-green-400 to-green-600' },
-  { icon: '🤝', title: 'Works with your CHA', desc: 'LogisticsHQ does not file with ICEGATE. Your customs broker files; your team keeps the job, documents and costs together.', color: 'from-indigo-400 to-indigo-600' },
+  { icon: FolderOpen, title: 'Customs documents on the job', desc: 'Upload bills of entry, shipping bills, invoices, packing lists and certificates to the shipment they belong to.', color: 'from-amber-400 to-amber-600' },
+  { icon: FileCheck2, title: 'Document checks', desc: 'Approve or reject each document with a reason, so nothing goes to your broker or to customs unchecked.', color: 'from-blue-400 to-blue-600' },
+  { icon: Hash, title: 'HSN codes to hand', desc: 'Look up HS headings in the free HSN reference and keep the code with the quote and the shipment.', color: 'from-purple-400 to-purple-600' },
+  { icon: Calculator, title: 'Duty before you quote', desc: 'Estimate BCD, SWS and IGST with the free duty calculator, then add the costs to the quote as charges.', color: 'from-teal-400 to-teal-600' },
+  { icon: AlertTriangle, title: 'Holds flagged', desc: 'A customs hold or examination is raised as a problem on the shipment and stays on the dashboard until it is resolved.', color: 'from-green-400 to-green-600' },
+  { icon: Handshake, title: 'Works with your CHA', desc: 'LogisticsHQ does not file with ICEGATE. Your customs broker files; your team keeps the job, documents and costs together.', color: 'from-indigo-400 to-indigo-600' },
 ];
 
 const calculatorCommodities = [
@@ -55,7 +57,7 @@ const calculatorCommodities = [
     bcd: 10,  // Basic Customs Duty %
     sws: 10,  // Social Welfare Surcharge (10% of BCD)
     igst: 18, // Integrated GST %
-    incentive: 'RODTEP Active (1.2%)',
+    incentive: 'Example rates',
   },
   {
     name: 'Active Pharmaceutical Ingredients (APIs)',
@@ -63,16 +65,22 @@ const calculatorCommodities = [
     bcd: 7.5,
     sws: 10,
     igst: 18,
-    incentive: 'PLI Scheme Applicable',
+    incentive: 'Example rates',
   },
   {
     name: 'Crystalline Solar PV Modules',
     hsn: '8541.43.00',
-    bcd: 40,  // BCD under anti-dumping/domestic tariff safeguard
+    bcd: 40,
     sws: 10,
     igst: 18,
-    incentive: 'Safeguard Duty Included',
+    incentive: 'Example rates',
   },
+];
+
+const CUSTOMS_USE_CASES = [
+  { who: 'Documentation', title: 'A certificate with the wrong consignee', moment: 'The certificate of origin arrives with a consignee that does not match the invoice.', steps: ['Reject the document with the reason', 'The problem shows on the shipment', 'The corrected copy replaces it'], outcome: 'The mistake is caught before your broker files.' },
+  { who: 'Pricing', title: 'Duty in the quote, not after it', moment: 'An importer wants a door-delivered price for lithium cells.', steps: ['Estimate BCD, SWS and IGST with the duty calculator', 'Check the current rate for the HSN code', 'Add the estimate to the quote as charges'], outcome: 'The customer sees the landed cost up front.' },
+  { who: 'Operations', title: 'Cargo held for examination', moment: 'Customs selects the container for examination at Nhava Sheva.', steps: ['Raise the hold as a problem on the shipment', 'It stays on the dashboard until resolved', 'Notes and documents kept with it'], outcome: 'Everyone knows why the cargo is waiting.' },
 ];
 
 export default function CustomsBrokerage() {
@@ -98,7 +106,7 @@ export default function CustomsBrokerage() {
           <img
             src="/assets/port_operations.png"
             alt="Port Customs Operations Terminal"
-            className="w-full h-full object-cover object-center opacity-[0.06] scale-105 mix-blend-multiply animate-[pulse_20s_ease-in-out_infinite_alternate]"
+            className="w-full h-full object-cover object-center opacity-[0.12] scale-105 mix-blend-multiply"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-white via-white/40 to-slate-50/80"></div>
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-7xl h-full pointer-events-none opacity-40">
@@ -112,7 +120,7 @@ export default function CustomsBrokerage() {
             <Reveal>
               <div>
                 <div className="inline-flex items-center justify-center px-4 py-1.5 mb-6 text-xs font-bold text-brand-indigo bg-brand-indigo/10 rounded-full border border-brand-indigo/20 tracking-widest uppercase">
-                  <span className="mr-2">📜</span> Customs in LogisticsHQ
+                  <ScrollText size={14} className="mr-2" aria-hidden="true" /> Customs in LogisticsHQ
                 </div>
                 <h1 className="text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-tight mb-6 leading-tight text-slate-900">
                   Customs Work, <br />
@@ -163,7 +171,7 @@ export default function CustomsBrokerage() {
                   </div>
                   <div className="flex items-center justify-between gap-3 bg-slate-50/80 border border-slate-100 rounded-xl px-4 py-3">
                     <span className="font-semibold text-slate-800 text-sm">Bill of entry</span>
-                    <span className="text-xs font-bold px-2.5 py-1 rounded-full border bg-amber-50 text-amber-700 border-amber-200">⏳ Waiting for broker</span>
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full border bg-amber-50 text-amber-700 border-amber-200">Waiting for broker</span>
                   </div>
                   <div className="flex items-center justify-between gap-3 bg-slate-50/80 border border-slate-100 rounded-xl px-4 py-3">
                     <span className="font-semibold text-slate-800 text-sm">Certificate of origin</span>
@@ -217,17 +225,17 @@ export default function CustomsBrokerage() {
               <Reveal key={i} delay={`delay-${(i % 3) * 100}`}>
                 <div className="bg-slate-50/50 rounded-[2rem] p-8 border border-slate-200/60 hover:border-brand-indigo/60 hover:shadow-2xl hover:bg-white transition-all group h-full flex flex-col justify-between">
                   <div>
-                    <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${v.color} flex items-center justify-center text-3xl text-white shadow-lg mb-6 group-hover:scale-110 transition-transform`}>
-                      {v.icon}
+                    <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${v.color} flex items-center justify-center text-white shadow-lg mb-6 group-hover:scale-110 transition-transform`}>
+                      <v.icon size={26} strokeWidth={2} aria-hidden="true" />
                     </div>
                     <h3 className="text-xl font-bold text-slate-800 mb-3 group-hover:text-brand-indigo transition-colors">
                       {v.title}
                     </h3>
                     <p className="text-slate-500 text-sm leading-relaxed mb-6">{v.desc}</p>
                   </div>
-                  <div className="inline-flex items-center text-xs font-bold text-brand-indigo group-hover:translate-x-1.5 transition-transform cursor-pointer">
-                    In LogisticsHQ <span className="ml-1">→</span>
-                  </div>
+                  <Link to="/services/shipments" className="inline-flex items-center text-xs font-bold text-brand-indigo group-hover:translate-x-1.5 transition-transform">
+                    See it on the shipment <span className="ml-1" aria-hidden="true">→</span>
+                  </Link>
                 </div>
               </Reveal>
             ))}
@@ -310,7 +318,7 @@ export default function CustomsBrokerage() {
                   <div className="flex justify-between items-center border-b border-slate-200 pb-4 mb-6">
                     <div>
                       <div className="font-mono text-slate-400 text-xs uppercase">Duty estimate (example rates)</div>
-                      <div className="text-slate-800 font-bold text-lg font-mono">BOE_CALC_TEMP</div>
+                      <div className="text-slate-800 font-bold text-lg">Example duty estimate</div>
                     </div>
                     <div className="text-xs bg-slate-100 text-brand-indigo px-3 py-1.5 rounded-full font-bold uppercase tracking-wide">
                       Estimate
@@ -374,7 +382,7 @@ export default function CustomsBrokerage() {
                       to="/reference/hsn-codes"
                       className="flex-1 py-3.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-all font-mono text-center"
                     >
-                      🔢 Look up HSN codes
+                      Look up HSN codes
                     </Link>
                     <Link
                       to="/tools/duty-calculator"
@@ -389,6 +397,11 @@ export default function CustomsBrokerage() {
           </div>
         </div>
       </section>
+
+      {/* ═══ USE CASES ═══ */}
+      <div className="prd-page prd-c-indigo">
+        <UseCases cases={CUSTOMS_USE_CASES} title="Customs moments, handled" subtitle="What customs work looks like when the documents, checks and holds live on the shipment." />
+      </div>
 
       {/* ═══ CTA SECTION ═══ */}
       <section className="py-24 bg-white text-center">

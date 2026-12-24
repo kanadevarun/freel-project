@@ -1,3 +1,4 @@
+import { FileText, MapPin, Receipt, ShieldCheck } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import './WhyChooseFreel.css';
 
@@ -57,28 +58,28 @@ export default function WhyChooseFreel() {
 
   const valueBlocks = [
     {
-      icon: "🧾",
+      icon: Receipt,
       target: 0,
       suffix: "",
       titleSuffix: "One Record Per Job",
       desc: "Quote, booking, truck legs, documents and invoice on the same shipment."
     },
     {
-      icon: "📍",
+      icon: MapPin,
       target: 0,
       suffix: "",
       titleSuffix: "Milestones & Problems",
       desc: "Update milestones as the truck moves; delays and holds are flagged for your team."
     },
     {
-      icon: "📄",
+      icon: FileText,
       target: 0,
       suffix: "",
       titleSuffix: "Documents Checked",
       desc: "Lorry receipts, e-way bills and proof of delivery uploaded and approved on the job."
     },
     {
-      icon: "🛡",
+      icon: ShieldCheck,
       target: 0,
       suffix: "",
       titleSuffix: "Access By Role",
@@ -111,7 +112,7 @@ export default function WhyChooseFreel() {
           <div className="flex flex-col">
             {valueBlocks.map((block, idx) => (
               <div key={idx} className="wcf-value-block" style={{ transitionDelay: `${0.2 + (idx * 0.15)}s` }}>
-                <div className="wcf-icon">{block.icon}</div>
+                <div className="wcf-icon"><block.icon size={24} aria-hidden="true" /></div>
                 <div>
                   <h3 className="wcf-block-title">
                     {block.target > 0 || typeof block.target === 'string' ? (

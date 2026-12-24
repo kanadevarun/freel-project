@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
+import { Anchor, ClipboardList, Clock, Construction, MapPin, Package, Snowflake, Truck } from 'lucide-react';
 
 /* ─── Scroll Reveal ─── */
 function useReveal() {
@@ -35,12 +36,12 @@ function Reveal({ children, className = '', delay = '' }) {
 
 
 const vehicleTypes = [
-  { icon: '🚛', title: 'Full Truck Load (FTL)', desc: 'A dedicated truck for one customer\'s cargo. Keep the truck, route, documents and costs on the shipment.', color: 'from-amber-400 to-amber-600' },
-  { icon: '📦', title: 'Part Load (LTL)', desc: 'Shared truck space for smaller loads. Record each consignment on its own shipment, with its own charges.', color: 'from-blue-400 to-blue-600' },
-  { icon: '🏗️', title: 'ODC & Heavy Haulage', desc: 'Oversized cargo with permits and route surveys. Keep the paperwork with the job so nothing is missed.', color: 'from-purple-400 to-purple-600' },
-  { icon: '⚡', title: 'Port Shuttles', desc: 'Truck legs to and from the port, on the same shipment as the ocean booking, so the whole move is in one record.', color: 'from-red-400 to-red-600' },
-  { icon: '❄️', title: 'Cold Chain / Reefer', desc: 'Temperature-controlled moves for pharma and perishables. Note the set temperature and keep the logs as documents.', color: 'from-teal-400 to-teal-600' },
-  { icon: '📋', title: 'Documents on the job', desc: 'Upload lorry receipts, e-way bills and proof of delivery to the shipment, and approve or reject each one.', color: 'from-indigo-400 to-indigo-600' },
+  { icon: Truck, title: 'Full Truck Load (FTL)', desc: 'A dedicated truck for one customer\'s cargo. Keep the truck, route, documents and costs on the shipment.', color: 'from-amber-400 to-amber-600' },
+  { icon: Package, title: 'Part Load (LTL)', desc: 'Shared truck space for smaller loads. Record each consignment on its own shipment, with its own charges.', color: 'from-blue-400 to-blue-600' },
+  { icon: Construction, title: 'ODC & Heavy Haulage', desc: 'Oversized cargo with permits and route surveys. Keep the paperwork with the job so nothing is missed.', color: 'from-purple-400 to-purple-600' },
+  { icon: Anchor, title: 'Port Shuttles', desc: 'Truck legs to and from the port, on the same shipment as the ocean booking, so the whole move is in one record.', color: 'from-red-400 to-red-600' },
+  { icon: Snowflake, title: 'Cold Chain / Reefer', desc: 'Temperature-controlled moves for pharma and perishables. Note the set temperature and keep the logs as documents.', color: 'from-teal-400 to-teal-600' },
+  { icon: ClipboardList, title: 'Documents on the job', desc: 'Upload lorry receipts, e-way bills and proof of delivery to the shipment, and approve or reject each one.', color: 'from-indigo-400 to-indigo-600' },
 ];
 
 const topLanes = [
@@ -113,7 +114,7 @@ export default function RoadTransport() {
 
           {/* Eyebrow Badge */}
           <div className="rt-badge rt-anim-badge">
-            <span className="rt-badge__icon">🚛</span>
+            <Truck className="rt-badge__icon" size={14} aria-hidden="true" />
             ROAD TRANSPORT IN LOGISTICSHQ
           </div>
 
@@ -193,8 +194,8 @@ export default function RoadTransport() {
               <Reveal key={i} delay={`delay-${(i % 3) * 100}`}>
                 <div className="bg-slate-50/50 rounded-[2rem] p-8 border border-slate-200/60 hover:border-amber-300 hover:shadow-2xl hover:bg-white transition-all group h-full flex flex-col justify-between">
                   <div>
-                    <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${v.color} flex items-center justify-center text-3xl text-white shadow-lg mb-6 group-hover:scale-110 transition-transform`}>
-                      {v.icon}
+                    <div className={`w-14 h-14 rounded-2xl bg-gradient-to-br ${v.color} flex items-center justify-center text-white shadow-lg mb-6 group-hover:scale-110 transition-transform`}>
+                      <v.icon size={26} aria-hidden="true" />
                     </div>
                     <h3 className="text-xl font-bold text-slate-800 mb-3 group-hover:text-amber-500 transition-colors">
                       {v.title}
@@ -245,9 +246,9 @@ export default function RoadTransport() {
                       {lane.from} <span className="text-amber-500 mx-2">→</span> {lane.to}
                     </div>
                     <div className="text-xs font-semibold text-slate-500 flex items-center gap-2">
-                      <span>📍 {lane.dist}</span>
+                      <span className="inline-flex items-center gap-1"><MapPin size={13} aria-hidden="true" /> {lane.dist}</span>
                       <span className="text-slate-300">|</span>
-                      <span>⏱️ {lane.time}</span>
+                      <span className="inline-flex items-center gap-1"><Clock size={13} aria-hidden="true" /> {lane.time}</span>
                       <span className="text-slate-300">|</span>
                       <span className="text-amber-600 font-bold">{lane.rate}</span>
                     </div>

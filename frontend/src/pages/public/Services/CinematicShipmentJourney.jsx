@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Truck } from 'lucide-react';
 import LazyVideo from '../../../components/LazyVideo';
 import './CinematicShipmentJourney.css';
 
@@ -94,7 +95,7 @@ export default function CinematicShipmentJourney() {
             Loaded For The Journey.
           </h2>
           <div className="csj-text-reveal csj-delay-200 inline-flex items-center gap-4 bg-black/40 backdrop-blur-md px-6 py-3 rounded-full border border-white/20 shadow-2xl">
-            <span className="text-2xl">🚛</span>
+            <Truck size={24} aria-hidden="true" />
             <span className="font-mono text-sm uppercase tracking-widest text-amber-400 font-bold">Route Initiated</span>
           </div>
         </div>
@@ -167,16 +168,16 @@ export default function CinematicShipmentJourney() {
         
         <div className="absolute inset-0 z-10 overflow-hidden pointer-events-none">
            <div className="absolute top-[20%] left-[10%] md:left-[25%] csj-event-card px-8 py-4 rounded-2xl font-bold font-mono tracking-widest text-lg shadow-[0_0_30px_rgba(245,158,11,0.3)]">
-             ✓ GPS VERIFIED
+             ✓ LEG ON THE SHIPMENT
            </div>
            <div className="absolute top-[40%] right-[10%] md:right-[20%] csj-event-card px-8 py-4 rounded-2xl font-bold font-mono tracking-widest text-lg shadow-[0_0_30px_rgba(245,158,11,0.3)]" style={{ animationDelay: '0.4s' }}>
-             ✓ DRIVER TRACKED
+             ✓ DOCUMENTS ATTACHED
            </div>
            <div className="absolute bottom-[30%] left-[15%] md:left-[30%] csj-event-card px-8 py-4 rounded-2xl font-bold font-mono tracking-widest text-lg shadow-[0_0_30px_rgba(245,158,11,0.3)]" style={{ animationDelay: '0.8s' }}>
-             ✓ E-WAY GENERATED
+             ✓ COSTS RECORDED
            </div>
            <div className="absolute bottom-[20%] right-[15%] md:right-[30%] csj-event-card px-8 py-4 rounded-2xl font-bold font-mono tracking-widest text-lg shadow-[0_0_30px_rgba(245,158,11,0.3)]" style={{ animationDelay: '1.2s' }}>
-             ✓ CONTROL ROOM SYNCED
+             ✓ MILESTONE UPDATED
            </div>
         </div>
 

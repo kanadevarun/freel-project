@@ -46,7 +46,7 @@ const TOOLS = [
   { icon: ClipboardList, title: 'RFQ management', text: 'Every rate request from enquiry to won.', to: '/solutions/rfq', image: PHOTO('quotes') },
   { icon: BarChart3, title: 'Rate comparison', text: 'Put carrier and vendor rates side by side.', to: '/solutions/rate-comparison', image: PHOTO('rate-comparison') },
   { icon: Navigation, title: 'Shipment tracking', text: 'Milestones and carrier tracking in one view.', to: '/solutions/tracking', image: PHOTO('shipments') },
-  { icon: Shield, title: 'Compliance', text: 'HSN codes and document checks.', to: '/solutions/compliance', image: PHOTO('compliance') },
+  { icon: Shield, title: 'Compliance', text: 'Documents on the job, approvals and a record of every change.', to: '/solutions/compliance', image: PHOTO('compliance') },
 ];
 
 const fadeUp = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.2 } };

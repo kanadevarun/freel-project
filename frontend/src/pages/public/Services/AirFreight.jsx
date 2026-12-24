@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { Plane } from 'lucide-react';
 import LazyVideo from '../../../components/LazyVideo';
 import './AirFreight.css';
 
@@ -94,7 +95,7 @@ export default function AirFreight() {
 
           {/* Eyebrow Badge */}
           <div className="af-badge af-anim-badge">
-            <span className="af-badge__icon">✈</span>
+            <Plane className="af-badge__icon" size={14} aria-hidden="true" />
             AIR FREIGHT IN LOGISTICSHQ
           </div>
 
@@ -124,12 +125,9 @@ export default function AirFreight() {
                 <polyline points="12 5 19 12 12 19" />
               </svg>
             </Link>
-            <button className="af-btn-secondary" type="button">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-                <polygon points="5 3 19 12 5 21 5 3" />
-              </svg>
-              Watch Network
-            </button>
+            <a className="af-btn-secondary" href="#af-network">
+              See how it works
+            </a>
           </div>
 
         </div>
@@ -238,7 +236,7 @@ export default function AirFreight() {
 
           {/* Stage 3 */}
           <div className="af-storyboard__stage af-reveal">
-            <LazyVideo className="af-storyboard__video" src="/videos/air-freight/Aircraft_loading_mail_sacks_sunrise_202606071519.mp4" />
+            <LazyVideo className="af-storyboard__video" src="/videos/air-freight/Drone_push_toward_airport_cargo_202606071523.mp4" />
             <div className="af-storyboard__gradient"></div>
             <div className="af-storyboard__content">
               <div className="af-storyboard__number">03</div>
@@ -336,20 +334,20 @@ export default function AirFreight() {
               <LazyVideo className="af-capabilities__video" src="/videos/air-freight/Cargo_aircraft_interior_moving_p_202606071518.mp4" />
               <div className="af-capabilities__gradient"></div>
               <div className="af-capabilities__content">
-                <div className="af-capabilities__badge">2°–8°C</div>
-                <h3 className="af-capabilities__card-title">Pharmaceutical Logistics</h3>
-                <p className="af-capabilities__card-desc">Temperature-controlled movement of vaccines, biologics and critical healthcare shipments.</p>
+                <div className="af-capabilities__badge">Instructions on the job</div>
+                <h3 className="af-capabilities__card-title">Pharma shipments</h3>
+                <p className="af-capabilities__card-desc">Temperature instructions, documents and deadlines kept on the job, so nobody misses a step.</p>
               </div>
             </div>
 
             {/* Card 2 */}
             <div className="af-capabilities__card af-reveal">
-              <LazyVideo className="af-capabilities__video" src="/videos/air-freight/Drone_push_toward_airport_cargo_202606071523.mp4" />
+              <LazyVideo className="af-capabilities__video" src="/videos/air-freight/Air_cargo_hub_at_night_202606071525.mp4" />
               <div className="af-capabilities__gradient"></div>
               <div className="af-capabilities__content">
-                <div className="af-capabilities__badge">Fast Turnaround</div>
-                <h3 className="af-capabilities__card-title">E-Commerce Fulfillment</h3>
-                <p className="af-capabilities__card-desc">High-frequency shipments supporting modern retail and direct-to-consumer delivery.</p>
+                <div className="af-capabilities__badge">Many small jobs</div>
+                <h3 className="af-capabilities__card-title">E-commerce shipments</h3>
+                <p className="af-capabilities__card-desc">Quote and bill frequent, smaller air jobs from templates, without retyping the same details.</p>
               </div>
             </div>
 
@@ -358,9 +356,9 @@ export default function AirFreight() {
               <LazyVideo className="af-capabilities__video" src="/videos/air-freight/Humanitarian_airlift_in_progress_202606071529.mp4" />
               <div className="af-capabilities__gradient"></div>
               <div className="af-capabilities__content">
-                <div className="af-capabilities__badge">Priority Access</div>
-                <h3 className="af-capabilities__card-title">Humanitarian Relief</h3>
-                <p className="af-capabilities__card-desc">Rapid deployment of emergency aid, food and medical supplies worldwide.</p>
+                <div className="af-capabilities__badge">Time matters</div>
+                <h3 className="af-capabilities__card-title">Relief cargo</h3>
+                <p className="af-capabilities__card-desc">When every hour counts, the quote, booking notes and documents are in one place for the whole team.</p>
               </div>
             </div>
 
@@ -369,9 +367,9 @@ export default function AirFreight() {
               <LazyVideo className="af-capabilities__video" src="/videos/air-freight/Air_cargo_hub_loading_freighter_202606071526.mp4" />
               <div className="af-capabilities__gradient"></div>
               <div className="af-capabilities__content">
-                <div className="af-capabilities__badge">Extra Checks</div>
-                <h3 className="af-capabilities__card-title">High Value Cargo</h3>
-                <p className="af-capabilities__card-desc">Secure transport of electronics, aerospace components and mission-critical freight.</p>
+                <div className="af-capabilities__badge">Extra checks</div>
+                <h3 className="af-capabilities__card-title">High-value cargo</h3>
+                <p className="af-capabilities__card-desc">A manager's approval before the quote goes out, and every document checked before the cargo moves.</p>
               </div>
             </div>
 
