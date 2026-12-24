@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { CheckCircle2, MapPin, ShieldCheck, Zap, BarChart, Ship, Plane, Truck, Activity, AlertCircle, MessageSquare, Grid, FileText, Phone, AlertTriangle, Eye, Folder, Users, Check, ArrowRight } from 'lucide-react';
+import { Clock, CheckCircle2, MapPin, ShieldCheck, Zap, BarChart, Ship, Plane, Truck, Activity, AlertCircle, MessageSquare, Grid, FileText, Phone, AlertTriangle, Eye, Folder, Users, Check, ArrowRight } from 'lucide-react';
 import './About.css';
 
 /* ─── Scroll Reveal ─── */
@@ -154,7 +154,7 @@ export default function About() {
                 </div>
                 <div>
                   <div className="text-[10px] text-slate-400 font-semibold uppercase tracking-wide leading-none">Live</div>
-                  <div className="text-[12px] font-bold text-slate-800">Tracking Active</div>
+                  <div className="text-[12px] font-bold text-slate-800">Tracking on</div>
                 </div>
               </motion.div>
 
@@ -191,7 +191,7 @@ export default function About() {
                   </div>
                   <div className="flex items-center gap-1.5 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-100">
                     <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"/>
-                    <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Live</span>
+                    <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider">Sample data</span>
                   </div>
                 </div>
 
@@ -243,7 +243,7 @@ export default function About() {
                     { icon: <MapPin className="w-4 h-4"/>, label: 'Tracking' },
                     { icon: <ShieldCheck className="w-4 h-4"/>, label: 'Compliance' },
                     { icon: <Activity className="w-4 h-4"/>, label: 'RFQ Engine' },
-                    { icon: <BarChart className="w-4 h-4"/>, label: 'Analytics' },
+                    { icon: <BarChart className="w-4 h-4"/>, label: 'Invoices' },
                   ].map(({ icon, label }) => (
                     <div key={label} className="flex flex-col items-center justify-center py-3 gap-1 text-slate-400 hover:text-teal-600 hover:bg-teal-50/40 cursor-pointer transition-colors">
                       {icon}
@@ -309,11 +309,11 @@ export default function About() {
                 {/* Compact Stat Pills */}
                 <div className="flex flex-col gap-2 pt-1">
                   <div className="flex items-center gap-2.5 w-fit px-4 py-2 rounded-full bg-slate-50 border border-slate-200">
-                    <span className="text-base">💬</span>
+                    <MessageSquare size={16} aria-hidden="true" />
                     <span className="text-slate-700 text-[13px] font-semibold">Dozens of messages per shipment</span>
                   </div>
                   <div className="flex items-center gap-2.5 w-fit px-4 py-2 rounded-full bg-slate-50 border border-slate-200">
-                    <span className="text-base">👥</span>
+                    <Users size={16} aria-hidden="true" />
                     <span className="text-slate-700 text-[13px] font-semibold">A group per vendor, no single view</span>
                   </div>
                   <div className="flex items-center gap-2.5 w-fit px-4 py-2 rounded-full bg-slate-50 border border-slate-200">
@@ -383,12 +383,12 @@ export default function About() {
               {/* Pain Metric Pills */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingTop: '4px' }}>
                 {[
-                  { icon: '📊', text: 'Quotes compared by hand' },
-                  { icon: '⏰', text: 'Days waiting on vendor replies' },
-                  { icon: '🗂️', text: 'A browser tab per carrier' },
-                ].map(({ icon, text }) => (
+                  { icon: BarChart, text: 'Quotes compared by hand' },
+                  { icon: Clock, text: 'Days waiting on vendor replies' },
+                  { icon: Folder, text: 'A browser tab per carrier' },
+                ].map(({ icon: Icon, text }) => (
                   <div key={text} style={{ display: 'flex', alignItems: 'center', gap: '10px', width: 'fit-content', padding: '8px 16px', borderRadius: '999px', background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
-                    <span style={{ fontSize: '14px' }}>{icon}</span>
+                    <Icon size={14} color="#64748B" aria-hidden="true" />
                     <span style={{ color: '#475569', fontSize: '13px', fontWeight: 600 }}>{text}</span>
                   </div>
                 ))}
@@ -693,10 +693,10 @@ export default function About() {
               {/* Metric Pills */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', paddingTop: '4px' }}>
                 {[
-                  { icon: '📞', text: 'Status Calls On Every Shipment' },
-                  { icon: '👥', text: 'Many People, No Shared View' },
-                  { icon: '⏱️', text: 'Hours Lost Every Day' },
-                ].map(({ icon, text }) => (
+                  { icon: Phone, text: 'Status Calls On Every Shipment' },
+                  { icon: Users, text: 'Many People, No Shared View' },
+                  { icon: Clock, text: 'Hours Lost Every Day' },
+                ].map(({ icon: Icon, text }) => (
                   <div key={text} style={{
                     display: 'flex', alignItems: 'center', gap: '12px',
                     width: 'fit-content', height: '48px',
@@ -704,7 +704,7 @@ export default function About() {
                     background: 'white', border: '1px solid #EAEAEA',
                     boxShadow: '0 2px 8px rgba(0,0,0,0.04)',
                   }}>
-                    <span style={{ fontSize: '16px' }}>{icon}</span>
+                    <Icon size={16} color="#64748B" aria-hidden="true" />
                     <span style={{ color: '#334155', fontSize: '13px', fontWeight: 600 }}>{text}</span>
                   </div>
                 ))}
@@ -1147,7 +1147,7 @@ export default function About() {
               { text: '✓ Customs Cleared', top: '35%', left: '25%', delay: 0 },
               { text: '✓ Invoice Approved', top: '65%', left: '75%', delay: 2 },
               { text: '✓ ETA Updated', top: '25%', left: '65%', delay: 1 },
-              { text: '✓ HSN Verified', top: '75%', left: '35%', delay: 3 },
+              { text: '✓ Documents Checked', top: '75%', left: '35%', delay: 3 },
               { text: '✓ Rate Updated', top: '80%', left: '50%', delay: 1.5 },
             ].map((notif, i) => (
               <motion.div
@@ -1215,7 +1215,7 @@ export default function About() {
               className="text-[#64748B] max-w-[700px]"
               style={{ fontSize: '20px', lineHeight: 1.8 }}
             >
-              From fragmented operations to unified logistics intelligence.
+              From scattered work to one connected workspace.
             </motion.p>
           </div>
 
@@ -1417,7 +1417,7 @@ export default function About() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-slate-800 text-[15px] mb-1">One Shared Timeline</div>
-                    <div className="text-slate-500 text-[13px] leading-snug xl:pr-4">Real-time visibility for everyone. No information gaps.</div>
+                    <div className="text-slate-500 text-[13px] leading-snug xl:pr-4">The same view for everyone. No information gaps.</div>
                   </div>
                   {/* Mini Visual */}
                   <div className="shrink-0 w-full xl:w-[160px] flex flex-col gap-2 mt-2 xl:mt-0">
@@ -1445,7 +1445,7 @@ export default function About() {
                     <Zap className="w-5 h-5 text-teal-600" />
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="font-bold text-slate-800 text-[15px] mb-1">Automated Updates</div>
+                    <div className="font-bold text-slate-800 text-[15px] mb-1">Flagged Updates</div>
                     <div className="text-slate-500 text-[13px] leading-snug xl:pr-4">Problems and changes are flagged, so your team can update the customer.</div>
                   </div>
                   {/* Mini Visual */}
@@ -1481,7 +1481,7 @@ export default function About() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="font-bold text-slate-800 text-[15px] mb-1">No More Follow-Ups</div>
-                    <div className="text-slate-500 text-[13px] leading-snug xl:pr-4">Real-time status. Fewer calls. More productivity.</div>
+                    <div className="text-slate-500 text-[13px] leading-snug xl:pr-4">Status on the shipment. Fewer calls. More productivity.</div>
                   </div>
                   {/* Mini Visual */}
                   <div className="shrink-0 w-full xl:w-[160px] flex flex-col gap-1 mt-2 xl:mt-0">
@@ -1526,9 +1526,9 @@ export default function About() {
               <Zap className="w-8 h-8 text-white" />
             </div>
             <div>
-              <h3 className="text-[28px] font-black text-slate-800 mb-2">From Disconnected To Intelligent</h3>
+              <h3 className="text-[28px] font-black text-slate-800 mb-2">From Disconnected To Connected</h3>
               <p className="text-slate-600 text-[18px] leading-relaxed max-w-[800px]">
-                LogisticsHQ brings freight operations, compliance, documents, communication, and visibility together in one unified operating system.
+                LogisticsHQ brings freight operations, compliance, documents, communication, and visibility together in one workspace for freight forwarders.
               </p>
             </div>
           </motion.div>
