@@ -140,6 +140,9 @@ func (s *auditService) lookupUserName(ctx context.Context, orgID, userID int64) 
 	return "", ""
 }
 
+// platformOrgID is LogisticsHQ's own staff company (see sportal.IsInternalOrganization).
+const platformOrgID int64 = 1
+
 func (s *auditService) Record(ctx context.Context, params domain.CreateAuditLogParams) (*domain.AuditLog, error) {
 	// 1. Auto-derive organization and actor info from context if missing
 	userCtx, hasUserCtx := middleware.GetUserContext(ctx)
@@ -149,7 +152,11 @@ func (s *auditService) Record(ctx context.Context, params domain.CreateAuditLogP
 		orgID = userCtx.OrgID
 	}
 	if orgID <= 0 {
-		orgID = 1 // Fallback root organization
+		// An event that belongs to no customer company (a failed sign-in for
+		// an unknown email, a system job) is kept in the platform's own
+		// company, which only LogisticsHQ staff can see (sportal treats org 1
+		// as internal). Customer events always carry their own company.
+		orgID = platformOrgID
 	}
 
 	actorID := params.ActorID
@@ -314,11 +321,10 @@ func (s *auditService) List(ctx context.Context, filter domain.AuditLogFilter) (
 func (s *auditService) GetByID(ctx context.Context, orgID int64, id int64) (*domain.AuditLog, error) {
 	if orgID <= 0 {
 		userCtx, ok := middleware.GetUserContext(ctx)
-		if ok && userCtx.OrgID > 0 {
-			orgID = userCtx.OrgID
-		} else {
-			orgID = 1
+		if !ok || userCtx.OrgID <= 0 {
+			return nil, fmt.Errorf("audit log not found")
 		}
+		orgID = userCtx.OrgID
 	}
 	return s.repo.GetByID(ctx, orgID, id)
 }

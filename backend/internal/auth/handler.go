@@ -75,8 +75,10 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	data, err := h.service.Login(r.Context(), req)
 	if err != nil {
 		// Log failed login attempt
+		// Recorded in the company the email belongs to; an unknown email has
+		// no company and goes to the server log only.
 		_, _ = audit.Record(r.Context(), domain.CreateAuditLogParams{
-			OrgID:        1,
+			OrgID:        h.service.OrgIDForEmail(r.Context(), req.Email),
 			ActorType:    domain.ActorTypeUser,
 			ActorName:    req.Email,
 			Action:       domain.ActionLoginFailed,

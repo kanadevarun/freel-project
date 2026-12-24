@@ -98,7 +98,7 @@ These were failing before this plan started. Task 19 fixes them.
 
 | # | Task | Notes |
 |---|---|---|
-| T17 | Company separation follow-ups | The audit log falls back to company 1; review the admin portal (`sportal`) login |
+| T17 | Company separation follow-ups | **Done.** **Admin portal sign-in never checked a password:** any staff email got in with the shared password `password123` / `Password123!` on every server, and the session was always `test-token`. Staff now sign in with their real password through Cognito, like the main app, and get a real session; the shared password works only on development and test servers with no Cognito configured (tests: `login_password_test.go`). **Audit log:** company 1 is LogisticsHQ's own staff company (sportal treats it as internal), so events with no company stay there on purpose, now named as such; but failed sign-ins for a real user's email are now recorded in that user's own company, and reading a single audit entry no longer falls back to company 1. **AI work was booked to company 1:** email sorting for inbound emails, reading RFQ text and general AI prompts sent `org_id 1` to the AI service, so usage and anything the AI keeps landed under company 1; they now send the right company. |
 | T18 | Security items from the review | `err.Error()` sent to the browser (the predictions handlers are done in T3; the rest remain); Gmail webhook not verified; database dump committed in git; `multiStatements=true` |
 | T19 | Test suite green | The 8 frontend and 7 backend failures above; CI needs a MySQL service and Go 1.25 |
 

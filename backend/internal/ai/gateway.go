@@ -9,6 +9,7 @@ import (
 	"log"
 	"time"
 
+	"github.com/freel/backend/internal/middleware"
 	"github.com/google/uuid"
 	"github.com/jmoiron/sqlx"
 )
@@ -73,7 +74,7 @@ func (g *gateway) HasProvider(name string) bool {
 // ExecutePrompt runs a prompt with default development execution context.
 func (g *gateway) ExecutePrompt(ctx context.Context, prompt string) (string, error) {
 	execCtx := &ExecutionContext{
-		OrgID:         1, // Default dev org
+		OrgID:         orgFromContext(ctx),
 		ActorType:     "AI_AGENT",
 		Source:        "GO_GATEWAY",
 		RequestID:     uuid.New().String(),
@@ -93,12 +94,12 @@ func (g *gateway) ExecutePromptWithContext(ctx context.Context, execCtx *Executi
 	startTime := time.Now()
 	if execCtx == nil {
 		execCtx = &ExecutionContext{
-			OrgID:         1,
-			ActorType:     "AI_AGENT",
-			Source:        "GO_GATEWAY",
-			RequestID:     uuid.New().String(),
-			WorkflowName:  "generic",
-			CreatedAt:     startTime,
+			OrgID:        orgFromContext(ctx),
+			ActorType:    "AI_AGENT",
+			Source:       "GO_GATEWAY",
+			RequestID:    uuid.New().String(),
+			WorkflowName: "generic",
+			CreatedAt:    startTime,
 		}
 	}
 	if execCtx.RequestID == "" {
@@ -325,4 +326,13 @@ func (g *gateway) recordTelemetry(ctx context.Context, execCtx *ExecutionContext
 			log.Printf("[AI Gateway Telemetry] Failed to insert execution trace: %v", err)
 		}
 	}()
+}
+
+// orgFromContext is the signed-in user's company, or 0 for work no company
+// started. AI runs used to be recorded under company 1 by default.
+func orgFromContext(ctx context.Context) int64 {
+	if uc, ok := middleware.GetUserContext(ctx); ok {
+		return uc.OrgID
+	}
+	return 0
 }

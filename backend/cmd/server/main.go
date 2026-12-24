@@ -744,6 +744,17 @@ func main() {
 	// SPortal Internal Platform Foundation (Task S1)
 	sportalRepo := sportal.NewRepository(db)
 	sportalSvc := sportal.NewServiceWithDeps(sportalRepo, cfg.Environment, filesSvc, emailNotifSvc, cfg.FrontendURL)
+	// Staff sign in with their real password through Cognito, like the main
+	// app. Without Cognito, only dev/test servers accept the shared password.
+	if pc, ok := sportalSvc.(interface{ SetPasswordChecker(sportal.PasswordChecker) }); ok && cfg.CognitoClientID != "" {
+		pc.SetPasswordChecker(func(ctx context.Context, email, password string) (string, int32, error) {
+			res, err := authService.Login(ctx, auth.LoginRequest{Email: email, Password: password})
+			if err != nil {
+				return "", 0, err
+			}
+			return res.AccessToken, res.ExpiresIn, nil
+		})
+	}
 	sportalHandler := sportal.NewHandler(sportalSvc)
 	srv.RegisterSPortalRoutes(sportalHandler)
 

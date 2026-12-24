@@ -720,3 +720,22 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest) err
 func stringPtr(s string) *string {
 	return &s
 }
+
+// OrgIDForEmail returns the company a sign-in for this email would open
+// (the same choice Login makes), or 0 when no active member has it. Used to
+// record a failed sign-in in that company's own audit log.
+func (s *Service) OrgIDForEmail(ctx context.Context, email string) int64 {
+	if s.db == nil || strings.TrimSpace(email) == "" {
+		return 0
+	}
+	var orgID int64
+	err := s.db.GetContext(ctx, &orgID, `
+		SELECT om.org_id FROM users u
+		JOIN org_members om ON u.id = om.user_id
+		WHERE u.email = ? AND om.status = 'ACTIVE'
+		ORDER BY om.org_id LIMIT 1`, strings.TrimSpace(email))
+	if err != nil {
+		return 0
+	}
+	return orgID
+}

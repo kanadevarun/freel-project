@@ -619,8 +619,13 @@ func (b *businessLogic) ParseShipmentRequest(ctx context.Context, rawText string
 	sidecarClient := ai.NewSidecarClient("", "")
 	corrID := fmt.Sprintf("rfq-parse-%d", time.Now().UnixNano())
 
+	// The signed-in user's company (it used to be sent as company 1).
+	var parseOrgID int64
+	if uc, ok := middleware.GetUserContext(ctx); ok {
+		parseOrgID = uc.OrgID
+	}
 	sidecarReq := &ai.ParseShipmentRequestContract{
-		OrgID:         1,
+		OrgID:         parseOrgID,
 		Text:          rawText,
 		CorrelationID: corrID,
 	}

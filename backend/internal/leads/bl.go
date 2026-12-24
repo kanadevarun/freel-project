@@ -71,7 +71,7 @@ type BusinessLogic interface {
 	CreateApprovalForDraft(ctx context.Context, orgID int64, draft *LeadEmailDraft, customerName string, summary string) (int64, error)
 	ApproveClarificationDraft(ctx context.Context, orgID int64, leadID int64, parentInteractionID int64, actorName string, notes string) (*LeadInteraction, error)
 	RejectClarificationDraft(ctx context.Context, orgID int64, leadID int64, parentInteractionID int64, actorName string, reason string) error
-	ClassifyEmailRelevanceWithAI(ctx context.Context, from, subject, body string) (bool, string, error)
+	ClassifyEmailRelevanceWithAI(ctx context.Context, orgID int32, from, subject, body string) (bool, string, error)
 	ResolveUserName(ctx context.Context, userID int64) string
 }
 
@@ -766,7 +766,7 @@ func IsLogisticsEmail(subject, body string) bool {
 }
 
 // ClassifyEmailRelevanceWithAI delegates email relevance, sentiment, and intent triage to the Python AI Sidecar.
-func (b *businessLogic) ClassifyEmailRelevanceWithAI(ctx context.Context, from, subject, body string) (bool, string, error) {
+func (b *businessLogic) ClassifyEmailRelevanceWithAI(ctx context.Context, orgID int32, from, subject, body string) (bool, string, error) {
 	if b.aiGateway == nil || !b.aiGateway.HasProvider("sidecar") {
 		return IsLogisticsEmail(subject, body), "KEYWORD_FALLBACK", nil
 	}
@@ -775,7 +775,7 @@ func (b *businessLogic) ClassifyEmailRelevanceWithAI(ctx context.Context, from, 
 	corrID := fmt.Sprintf("email-classify-%d", time.Now().UnixNano())
 
 	sidecarReq := &ai.ClassifyEmailRequest{
-		OrgID:         1,
+		OrgID:         orgID, // the email's company (it used to be sent as company 1)
 		FromEmail:     from,
 		Subject:       subject,
 		Body:          body,
@@ -816,7 +816,7 @@ func (b *businessLogic) ProcessInboundEmail(ctx context.Context, orgID int32, em
 	}
 
 	// 0B. AI-POWERED RELEVANCE & SENTIMENT CLASSIFICATION (Google Gemini / OpenAI)
-	isLogisticsRelated, aiIntent, _ := b.ClassifyEmailRelevanceWithAI(ctx, email.From, email.Subject, email.Body)
+	isLogisticsRelated, aiIntent, _ := b.ClassifyEmailRelevanceWithAI(ctx, orgID, email.From, email.Subject, email.Body)
 	if !isLogisticsRelated {
 		log.Printf("[Leads Service] 🤖 AI Provider classified email as NON-LOGISTICS (%s). DROPPED at front door (From: %s, Subject: %q).", aiIntent, email.From, email.Subject)
 		return &LeadInteraction{

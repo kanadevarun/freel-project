@@ -154,7 +154,29 @@ type serviceImpl struct {
 	fileSvc       files.Service
 	emailNotifSvc notifications.Service
 	frontendURL   string
+	checkPassword PasswordChecker
 }
+
+// PasswordChecker verifies a staff member's password with the sign-in
+// provider (Cognito) and returns their real session token.
+type PasswordChecker func(ctx context.Context, email, password string) (accessToken string, expiresIn int32, err error)
+
+// SetPasswordChecker makes staff sign-in check real passwords. Without one,
+// only development and test servers accept the shared dev password.
+func (s *serviceImpl) SetPasswordChecker(pc PasswordChecker) { s.checkPassword = pc }
+
+func (s *serviceImpl) isDevOrTest() bool {
+	switch strings.ToLower(strings.TrimSpace(s.env)) {
+	case "development", "dev", "local", "test", "testing":
+		return true
+	}
+	return false
+}
+
+// devStaffPassword is accepted only on development and test servers with no
+// sign-in provider configured; the session it gives (test-token) is rejected
+// by the server everywhere else.
+func isDevStaffPassword(p string) bool { return p == "password123" || p == "Password123!" }
 
 // NewService instantiates a new SPortal service.
 func NewService(repo Repository, env string) Service {
@@ -303,8 +325,21 @@ func (s *serviceImpl) Login(ctx context.Context, req SPortalLoginRequest, client
 		return nil, fmt.Errorf("password is required")
 	}
 
-	// Validate credentials for internal staff accounts
-	if req.Password != "password123" && req.Password != "Password123!" {
+	// Check the password. It used to accept the shared passwords below for
+	// every staff email on every server, real sign-in never happened, and the
+	// session was always test-token.
+	accessToken := ""
+	var expiresIn int32 = 86400
+	passwordOK := false
+	if s.checkPassword != nil {
+		if tok, exp, err := s.checkPassword(ctx, cleanEmail, req.Password); err == nil && tok != "" {
+			accessToken, expiresIn, passwordOK = tok, exp, true
+		}
+	}
+	if !passwordOK && s.isDevOrTest() && isDevStaffPassword(req.Password) {
+		accessToken, passwordOK = "test-token", true
+	}
+	if !passwordOK {
 		_, _ = audit.Record(ctx, domain.CreateAuditLogParams{
 			OrgID:        1,
 			ActorType:    domain.ActorTypeUser,
@@ -444,8 +479,8 @@ func (s *serviceImpl) Login(ctx context.Context, req SPortalLoginRequest, client
 	})
 
 	return &SPortalLoginResponseData{
-		AccessToken: "test-token", // Standard development/testing bearer token recognized by AuthGuard
-		ExpiresIn:   86400,
+		AccessToken: accessToken,
+		ExpiresIn:   expiresIn,
 		User: SPortalUserInfo{
 			ID:        user.UserID,
 			Email:     user.Email,
