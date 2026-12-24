@@ -18,7 +18,7 @@ type SeedOptions struct {
 }
 
 func main() {
-	modeFlag := flag.String("mode", "all", "Seeding mode: all, reference, users, fixtures, reset")
+	modeFlag := flag.String("mode", "all", "Seeding mode: all, reference, users, roles, fixtures, reset")
 	flag.Parse()
 
 	cfg := config.LoadConfig()
@@ -44,6 +44,11 @@ func main() {
 		if err := seeder.SeedUsersAndOrganizations(ctx); err != nil {
 			log.Fatalf("❌ Failed seeding users and organizations: %v", err)
 		}
+	case "roles":
+		log.Println("🌱 Giving the development roles their permissions...")
+		if err := seeder.SeedRolePermissions(ctx); err != nil {
+			log.Fatalf("❌ Failed seeding role permissions: %v", err)
+		}
 	case "fixtures":
 		log.Println("🌱 Seeding business workflow fixtures...")
 		if err := seeder.SeedBusinessFixtures(ctx); err != nil {
@@ -60,7 +65,7 @@ func main() {
 			log.Fatalf("❌ Failed complete seed: %v", err)
 		}
 	default:
-		log.Fatalf("❌ Unknown seed mode: %s (supported: all, reference, users, fixtures, reset)", *modeFlag)
+		log.Fatalf("❌ Unknown seed mode: %s (supported: all, reference, users, roles, fixtures, reset)", *modeFlag)
 	}
 
 	log.Println("🎉 Database seeding operation completed successfully!")
@@ -221,6 +226,10 @@ func (s *Seeder) SeedUsersAndOrganizations(ctx context.Context) error {
 		}
 	}
 
+	if err := s.SeedRolePermissions(ctx); err != nil {
+		return err
+	}
+
 	log.Println("[Seed:Users] Creating development users...")
 	users := []struct {
 		id         int64
@@ -271,6 +280,60 @@ func (s *Seeder) SeedUsersAndOrganizations(ctx context.Context) error {
 // ─────────────────────────────────────────────────────────────────────────────
 // 3. Business Fixtures & MSC DCSA Scenarios
 // ─────────────────────────────────────────────────────────────────────────────
+
+// devRolePermissions maps each development role to the built-in role whose
+// permissions it gets. The dev roles used to be created with no permissions
+// at all, so every dev user except the Super Admin was locked out of every page.
+var devRolePermissions = map[string]func() map[string][]string{
+	"SUPER_ADMIN":           func() map[string][]string { return rbac.DefaultPermissions(rbac.RoleSuperAdmin) },
+	"ADMIN":                 func() map[string][]string { return rbac.DefaultPermissions(rbac.RoleSuperAdmin) },
+	"SALES":                 func() map[string][]string { return rbac.DefaultPermissions(rbac.RoleSales) },
+	"PRICING":               func() map[string][]string { return rbac.DefaultPermissions(rbac.RolePricing) },
+	"OPERATIONS":            func() map[string][]string { return rbac.DefaultPermissions(rbac.RoleOperations) },
+	"LOGISTICS_OPERATOR":    func() map[string][]string { return rbac.DefaultPermissions(rbac.RoleOperations) },
+	"LOGISTICS_COORDINATOR": func() map[string][]string { return rbac.DefaultPermissions(rbac.RoleOperations) },
+	"MANAGER": func() map[string][]string {
+		out := map[string][]string{}
+		for _, role := range []string{rbac.RoleOperations, rbac.RoleSales, rbac.RoleFinance} {
+			for res, acts := range rbac.DefaultPermissions(role) {
+				seen := map[string]bool{}
+				for _, a := range out[res] {
+					seen[a] = true
+				}
+				for _, a := range acts {
+					if !seen[a] {
+						out[res] = append(out[res], a)
+					}
+				}
+			}
+		}
+		return out
+	},
+	"READ_ONLY": rbac.ReadOnlyPermissions,
+	// CUSTOMER_CONTACT is an outside contact and gets no dashboard permissions.
+}
+
+// SeedRolePermissions gives the development roles of orgs 1 and 2 their permissions.
+func (s *Seeder) SeedRolePermissions(ctx context.Context) error {
+	var roles []struct {
+		ID   int64  `db:"id"`
+		Name string `db:"name"`
+	}
+	if err := s.db.SelectContext(ctx, &roles, `SELECT id, name FROM roles WHERE org_id IN (1, 2)`); err != nil {
+		return fmt.Errorf("list dev roles: %w", err)
+	}
+	for _, r := range roles {
+		set, ok := devRolePermissions[r.Name]
+		if !ok {
+			continue
+		}
+		if err := rbac.SyncRolePermissions(ctx, s.db, r.ID, set()); err != nil {
+			return fmt.Errorf("role %s: %w", r.Name, err)
+		}
+	}
+	log.Printf("[Seed:Roles] Permissions given to %d development roles", len(roles))
+	return nil
+}
 
 func (s *Seeder) SeedBusinessFixtures(ctx context.Context) error {
 	log.Println("[Seed:Fixtures] Seeding customer accounts...")

@@ -110,7 +110,7 @@ func generateDefaultDescription(module, action, resourceType, resourceID, resour
 }
 
 // lookupUserName resolves the user's display name from the database if not provided in context.
-func (s *auditService) lookupUserName(ctx context.Context, userID int64) (string, string) {
+func (s *auditService) lookupUserName(ctx context.Context, orgID, userID int64) (string, string) {
 	if s.db == nil || userID <= 0 {
 		return "", ""
 	}
@@ -122,8 +122,15 @@ func (s *auditService) lookupUserName(ctx context.Context, userID int64) (string
 		Role      string `db:"role"`
 	}
 
-	query := `SELECT first_name, last_name, email, role FROM users WHERE id = ? LIMIT 1`
-	if err := s.db.GetContext(ctx, &row, query, userID); err == nil {
+	// users has no role column (the old query always failed, so every entry was
+	// saved as "User"); the role comes from the person's membership in this company.
+	query := `SELECT COALESCE(u.first_name, '') AS first_name, COALESCE(u.last_name, '') AS last_name,
+			COALESCE(u.email, '') AS email, COALESCE(r.name, '') AS role
+		FROM users u
+		LEFT JOIN org_members m ON m.user_id = u.id AND m.org_id = ?
+		LEFT JOIN roles r ON r.id = m.role_id
+		WHERE u.id = ? LIMIT 1`
+	if err := s.db.GetContext(ctx, &row, query, orgID, userID); err == nil {
 		fullName := strings.TrimSpace(row.FirstName + " " + row.LastName)
 		if fullName == "" {
 			fullName = row.Email
@@ -167,7 +174,7 @@ func (s *auditService) Record(ctx context.Context, params domain.CreateAuditLogP
 
 	actorName := params.ActorName
 	if actorName == "" && actorID != nil && *actorID > 0 {
-		name, role := s.lookupUserName(ctx, *actorID)
+		name, role := s.lookupUserName(ctx, orgID, *actorID)
 		if name != "" {
 			actorName = name
 		}

@@ -186,7 +186,7 @@ export default function SubscriptionPage() {
   };
 
   const renderMetricItem = (metricKey, Icon, label, suffix = '') => {
-    const item = usage?.find(u => u.metric_name === metricKey);
+    const item = Array.isArray(usage) ? usage.find(u => u.metric_name === metricKey) : null;
     const used = item ? item.current_usage : 0;
     const isUnlimited = item?.unlimited;
     const limit = isUnlimited ? 'Unlimited' : (item?.limit_amount || 0);
@@ -215,10 +215,15 @@ export default function SubscriptionPage() {
             <Icon size={16} /> {label}
           </div>
           <div className="usage-metric-values">
-            {used}{suffix} / {limit}{suffix && !isUnlimited ? ` ${suffix}` : ''}
+            {/* No plan (or no limit on it) used to read "5 / 0". */}
+            {isUnlimited
+              ? `${used}${suffix} / Unlimited`
+              : limit > 0
+                ? `${used}${suffix} / ${limit}${suffix ? ` ${suffix}` : ''}`
+                : `${used}${suffix} used`}
           </div>
         </div>
-        {!isUnlimited && (
+        {!isUnlimited && limit > 0 && (
           <div className="usage-progress-bar">
             <div className="usage-progress-fill" style={{ width: `${pct}%`, background: color }}></div>
           </div>

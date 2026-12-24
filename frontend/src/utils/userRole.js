@@ -33,3 +33,11 @@ export function roleLabel(user, fallback = 'Org Admin') {
   if (!code) return fallback;
   return /^[A-Z0-9_]+$/.test(code) ? humanize(code) : code;
 }
+
+/** Plain name for a role record or code: 'SUPER_ADMIN' -> 'Super Admin'. */
+export function roleNameLabel(nameOrRole, displayName) {
+  if (nameOrRole && typeof nameOrRole === 'object') return roleNameLabel(nameOrRole.name, nameOrRole.display_name);
+  if (displayName) return displayName;
+  if (!nameOrRole) return '';
+  return /^[A-Z0-9_]+$/.test(nameOrRole) ? humanize(nameOrRole) : nameOrRole;
+}

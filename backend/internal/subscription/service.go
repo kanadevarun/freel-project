@@ -48,18 +48,14 @@ func (s *service) GetWorkspace(ctx context.Context, orgID int64) (*SubscriptionW
 		return nil, err
 	}
 
-	// Default empty workspace if no sub
-	if sub == nil {
-		return &SubscriptionWorkspaceResponse{
-			Usage:    []SubscriptionUsage{},
-			Addons:   []SubscriptionAddon{},
-			Invoices: []Invoice{},
-		}, nil
-	}
-
-	plan, err := s.repo.GetPlanByID(ctx, sub.PlanID)
-	if err != nil {
-		return nil, err
+	// No subscription yet: no plan, but usage is still shown (it used to be
+	// an empty list, so every figure read 0).
+	var plan *SubscriptionPlan
+	if sub != nil {
+		plan, err = s.repo.GetPlanByID(ctx, sub.PlanID)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	customer, err := s.repo.GetCustomerByOrgID(ctx, orgID)
@@ -99,6 +95,17 @@ func (s *service) GetWorkspace(ctx context.Context, orgID int64) (*SubscriptionW
 	}
 
 	var enrichedUsage []SubscriptionUsage
+	if len(planLimits) == 0 {
+		// No plan: still show what is used, without limits (the list used to be
+		// empty, so every figure read 0).
+		for _, metric := range []string{MetricTeamMembers, MetricAIEmails, MetricRFQs, MetricShipments, MetricCarrierConnection, MetricStorage} {
+			u, exists := usageMap[metric]
+			if !exists {
+				u = &SubscriptionUsage{OrgID: orgID, MetricName: metric}
+			}
+			enrichedUsage = append(enrichedUsage, *u)
+		}
+	}
 	for metric, limit := range planLimits {
 		u, exists := usageMap[metric]
 		if !exists {
@@ -134,6 +141,15 @@ func (s *service) GetWorkspace(ctx context.Context, orgID int64) (*SubscriptionW
 		enrichedUsage = append(enrichedUsage, *u)
 	}
 
+	if addons == nil {
+		addons = []SubscriptionAddon{}
+	}
+	if invoices == nil {
+		invoices = []Invoice{}
+	}
+	if enrichedUsage == nil {
+		enrichedUsage = []SubscriptionUsage{}
+	}
 	return &SubscriptionWorkspaceResponse{
 		Subscription:  sub,
 		CurrentPlan:   plan,

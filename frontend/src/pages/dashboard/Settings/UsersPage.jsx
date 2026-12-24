@@ -5,6 +5,7 @@ import ConfirmModal from './ConfirmModal';
 import toast from 'react-hot-toast';
 import { useAuth } from '../../../context/AuthContext';
 import './UsersPage.css';
+import { roleNameLabel } from '../../../utils/userRole';
 
 export default function UsersPage() {
   const { user } = useAuth();
@@ -303,7 +304,7 @@ export default function UsersPage() {
           }}
         >
           <option>All Roles</option>
-          {safeRoles.map(r => <option key={r.id} value={r.name}>{r.display_name || r.name}</option>)}
+          {safeRoles.map(r => <option key={r.id} value={r.name}>{roleNameLabel(r)}</option>)}
         </select>
         {activeTab === 'members' && (
           <select 
@@ -398,7 +399,7 @@ export default function UsersPage() {
                             >
                               {safeRoles.map(r => (
                                 <option key={r.id} value={r.id}>
-                                  {r.display_name || r.name}
+                                  {roleNameLabel(r)}
                                 </option>
                               ))}
                             </select>
@@ -556,7 +557,7 @@ export default function UsersPage() {
                       <td>
                         <span className="invite-role-badge">
                           <span className="invite-role-dot"></span>
-                          {invite.role_name}
+                          {roleNameLabel(invite.role_name)}
                         </span>
                       </td>
                       <td>

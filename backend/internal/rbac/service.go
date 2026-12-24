@@ -190,51 +190,71 @@ func (s *service) SeedDefaultRolesForOrg(ctx context.Context, orgID int64) error
 		if !ok || roleID == 0 {
 			continue
 		}
-
-		// Build the desired set of permission IDs from the canonical definition
-		var desiredIDs []int64
-		for resource, actions := range permMap {
-			for _, action := range actions {
-				var permID int64
-				err = s.db.QueryRowContext(ctx,
-					`SELECT id FROM permissions WHERE resource = ? AND action = ?`,
-					resource, action).Scan(&permID)
-				if err != nil {
-					if errors.Is(err, sql.ErrNoRows) {
-						continue // permission not in catalog yet — skip
-					}
-					return fmt.Errorf("failed to resolve permission %s:%s - %w", resource, action, err)
-				}
-				desiredIDs = append(desiredIDs, permID)
-			}
+		if err := syncRolePermissions(ctx, s.db, roleID, permMap); err != nil {
+			return fmt.Errorf("%s: %w", r.Name, err)
 		}
+	}
+	return nil
+}
 
-		if len(desiredIDs) == 0 {
-			continue
-		}
+// DefaultPermissions returns the permission set of a built-in role (SUPER_ADMIN,
+// SALES, PRICING, OPERATIONS, FINANCE, DOCUMENTATION, HR), or nil.
+func DefaultPermissions(role string) map[string][]string {
+	src, ok := defaultRolePermissions[role]
+	if !ok {
+		return nil
+	}
+	out := make(map[string][]string, len(src))
+	for res, acts := range src {
+		out[res] = append([]string(nil), acts...)
+	}
+	return out
+}
 
-		// SYNC STEP 1: Remove any existing permissions NOT in the desired set.
-		// This ensures that if the definition shrinks (e.g., SALES loses FINANCE.READ),
-		// the DB reflects the updated definition on re-seed.
-		q, args, err := sqlx.In(
-			`DELETE FROM role_permissions WHERE role_id = ? AND permission_id NOT IN (?)`,
-			roleID, desiredIDs)
-		if err != nil {
-			return fmt.Errorf("failed to build sync delete for %s: %w", r.Name, err)
-		}
-		q = s.db.Rebind(q)
-		if _, err = s.db.ExecContext(ctx, q, args...); err != nil {
-			return fmt.Errorf("failed to sync delete permissions for %s: %w", r.Name, err)
-		}
+// ReadOnlyPermissions is READ on every core resource.
+func ReadOnlyPermissions() map[string][]string {
+	out := make(map[string][]string, len(coreResources))
+	for _, res := range coreResources {
+		out[res] = []string{ActionRead}
+	}
+	return out
+}
 
-		// SYNC STEP 2: Insert any permissions in the desired set not already assigned.
-		for _, permID := range desiredIDs {
-			_, err = s.db.ExecContext(ctx,
-				`INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)`,
-				roleID, permID)
+// SyncRolePermissions makes a role's saved permissions exactly permMap
+// (permissions missing from the catalog are skipped).
+func SyncRolePermissions(ctx context.Context, db *sqlx.DB, roleID int64, permMap map[string][]string) error {
+	return syncRolePermissions(ctx, db, roleID, permMap)
+}
+
+func syncRolePermissions(ctx context.Context, db *sqlx.DB, roleID int64, permMap map[string][]string) error {
+	var desiredIDs []int64
+	for resource, actions := range permMap {
+		for _, action := range actions {
+			var permID int64
+			err := db.QueryRowContext(ctx, `SELECT id FROM permissions WHERE resource = ? AND action = ?`, resource, action).Scan(&permID)
 			if err != nil {
-				return fmt.Errorf("failed to assign permission %d to %s: %w", permID, r.Name, err)
+				if errors.Is(err, sql.ErrNoRows) {
+					continue // permission not in catalog yet — skip
+				}
+				return fmt.Errorf("resolve permission %s:%s: %w", resource, action, err)
 			}
+			desiredIDs = append(desiredIDs, permID)
+		}
+	}
+	if len(desiredIDs) == 0 {
+		return nil // nothing resolvable; leave the role as it is
+	}
+	// Remove permissions no longer in the set, then add the missing ones.
+	q, args, err := sqlx.In(`DELETE FROM role_permissions WHERE role_id = ? AND permission_id NOT IN (?)`, roleID, desiredIDs)
+	if err != nil {
+		return err
+	}
+	if _, err = db.ExecContext(ctx, db.Rebind(q), args...); err != nil {
+		return fmt.Errorf("sync delete: %w", err)
+	}
+	for _, permID := range desiredIDs {
+		if _, err = db.ExecContext(ctx, `INSERT IGNORE INTO role_permissions (role_id, permission_id) VALUES (?, ?)`, roleID, permID); err != nil {
+			return fmt.Errorf("assign permission %d: %w", permID, err)
 		}
 	}
 	return nil

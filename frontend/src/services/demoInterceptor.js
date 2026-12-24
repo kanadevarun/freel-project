@@ -3658,17 +3658,16 @@ export function handleMockRequest(path, opts = {}) {
     };
   }
 
-  if (cleanPath.includes('/integrations')) {
-    return {
-      success: true,
-      data: [
-        { name: 'Maersk API Gateway', status: 'CONNECTED', type: 'CARRIER' },
-        { name: 'MSC Gateway', status: 'CONNECTED', type: 'CARRIER' },
-        { name: 'Twilio SMS Notification Gateway', status: 'CONNECTED', type: 'SMS' },
-        { name: 'AWS SES Email Delivery', status: 'CONNECTED', type: 'EMAIL' },
-        { name: 'AWS S3 Document Storage', status: 'CONNECTED', type: 'STORAGE' },
-      ],
-    };
+  if (cleanPath.startsWith('/api/v1/integrations')) {
+    // Same shape as the server. No outside service is switched on in the demo
+    // (the old reply had other field names, so the page showed "Timeout s",
+    // and its message logs listed the same five gateways as if they were messages).
+    if (cleanPath === '/api/v1/integrations/status') {
+      const off = (type, provider) => ({ type, provider, is_enabled: false, status: 'DISABLED', has_secret: false, timeout_sec: 15, max_retries: 3, health_message: 'Not switched on in the demo.' });
+      return { success: true, data: [off('SMS', 'TWILIO'), off('EMAIL', 'AWS_SES'), off('CARRIER_TRACKING', 'MAERSK_API'), off('CARRIER_TRACKING', 'MSC_API'), off('STORAGE', 'AWS_S3'), off('TEXTRACT', 'AWS_TEXTRACT'), off('WEBHOOK', 'GENERIC')] };
+    }
+    if (method === 'GET') return { success: true, data: [] };
+    return { success: false, status: 503, error: { message: 'Outside services are not available in the demo.' } };
   }
 
   // ── Roles, Stats & Permissions ─────────────────────────────────────────────
@@ -3772,13 +3771,30 @@ export function handleMockRequest(path, opts = {}) {
   }
 
   if (cleanPath.startsWith('/api/v1/audit-logs') || cleanPath.startsWith('/api/v1/audit')) {
-    return {
-      success: true,
-      data: [
-        { id: 1, user_name: 'Varun Kanade', action: 'CREATE_SHIPMENT', entity_ref: 'SH-2026-DEV-001', ip_address: '192.168.1.1', created_at: '2026-10-21T10:30:00Z' },
-        { id: 2, user_name: 'Varun Kanade', action: 'APPROVE_QUOTATION', entity_ref: 'QT-2026-DEV-002', ip_address: '192.168.1.1', created_at: '2026-10-23T11:00:00Z' },
-      ],
-    };
+    // Same shape as the server (the old entries had other field names, so the
+    // page showed "Unknown User", module "General" and result "Failed").
+    const entry = (id, created_at, action, module, resource_type, resource_name, description, actor_name = 'Varun Kanade', actor_role = 'SUPER_ADMIN') => ({
+      id, org_id: 1, actor_id: actor_name === 'Varun Kanade' ? 1 : 2, actor_type: 'USER', actor_name, actor_role,
+      action, module, resource_type, resource_id: resource_name, resource_name, description, result: 'SUCCESS', created_at,
+    });
+    const logs = [
+      entry(4, '2026-10-23T11:00:00Z', 'APPROVE', 'QUOTATIONS', 'QUOTATION', 'QT-2026-DEV-002', 'Approved quotation QT-2026-DEV-002'),
+      entry(3, '2026-10-22T09:15:00Z', 'CREATE', 'RFQS', 'RFQ', 'RFQ-2026-DEV-003', 'Created RFQ RFQ-2026-DEV-003', 'Priya Sharma', 'SALES'),
+      entry(2, '2026-10-21T10:30:00Z', 'CREATE', 'SHIPMENTS', 'SHIPMENT', 'SH-2026-DEV-001', 'Created shipment SH-2026-DEV-001'),
+      entry(1, '2026-10-20T08:00:00Z', 'UPDATE', 'SETTINGS', 'ORGANIZATION', 'Company profile', 'Updated the company profile'),
+    ];
+    const idMatch = cleanPath.match(/\/api\/v1\/audit-logs\/(\d+)$/);
+    if (idMatch) {
+      const log = logs.find((l) => l.id === Number(idMatch[1]));
+      return log ? { success: true, data: log } : { success: false, status: 404, error: { message: 'Audit entry not found.' } };
+    }
+    const q = new URL('http://demo' + path).searchParams;
+    const limit = Math.max(1, Number(q.get('limit')) || 20);
+    const page = Math.max(1, Number(q.get('page')) || 1);
+    let rows = logs;
+    if (q.get('module')) rows = rows.filter((l) => l.module === q.get('module'));
+    if (q.get('action')) rows = rows.filter((l) => l.action === q.get('action'));
+    return { items: rows.slice((page - 1) * limit, page * limit), total: rows.length, page, limit, total_pages: Math.max(1, Math.ceil(rows.length / limit)) };
   }
 
   if (cleanPath.startsWith('/api/v1/company') || cleanPath.startsWith('/api/v1/organizations/profile')) {
@@ -3871,55 +3887,147 @@ export function handleMockRequest(path, opts = {}) {
       saveStore('carrier_integrations', carrierIntegrationsStore);
       return { success: true, message: 'Carrier connected', data: newCarrier };
     }
+    // The server's field names (the page read carrier_scac, so codes were blank).
     return {
       success: true,
-      data: carrierIntegrationsStore,
+      data: carrierIntegrationsStore.map((c) => ({ carrier_scac: c.scac, connection_method: 'API', environment: 'PRODUCTION', ...c })),
     };
   }
 
   // ── Subscriptions & Billing Plans ──────────────────────────────────────────
   if (cleanPath.startsWith('/api/v1/subscription/plans')) {
-    return {
-      success: true,
-      data: [
-        { id: 'starter', name: 'Starter', price_monthly: 99, price_yearly: 990, features: ['Up to 50 shipments/mo', '3 user seats', 'Standard email support'] },
-        { id: 'growth', name: 'Growth', price_monthly: 299, price_yearly: 2990, features: ['Up to 250 shipments/mo', '10 user seats', 'Carrier API integrations', 'Priority support'] },
-        { id: 'enterprise', name: 'Enterprise', price_monthly: 999, price_yearly: 9990, features: ['Unlimited shipments', 'Unlimited seats', 'Full Carrier mesh', 'Custom workflows & AI Copilot', '24/7 dedicated support'], is_current: true },
-      ],
-    };
+    // The same plans the server lists (the demo used to show other prices and
+    // limits, and marked a made-up "Enterprise" plan as current).
+    return [
+      {
+        "id": 1,
+        "name": "Starter",
+        "description": "Perfect for small teams getting started.",
+        "price_monthly": 99,
+        "price_annual": 950.4,
+        "features": [
+          "Up to 5 team members",
+          "AI email processing (500/mo)",
+          "Up to 100 RFQs",
+          "Up to 100 Shipments",
+          "Email support"
+        ],
+        "limits": {
+          "rfqs": 100,
+          "shipments": 100,
+          "storage_gb": 10,
+          "team_members": 5,
+          "ai_email_processing": 500,
+          "carrier_connections": 1
+        },
+        "is_active": true
+      },
+      {
+        "id": 2,
+        "name": "Growth",
+        "description": "Designed for growing freight forwarders.",
+        "price_monthly": 299,
+        "price_annual": 2870.4,
+        "features": [
+          "Unlimited team members",
+          "AI email processing (2,000/mo)",
+          "Up to 300 RFQs",
+          "Up to 300 Shipments",
+          "Carrier integrations",
+          "Advanced reports"
+        ],
+        "limits": {
+          "rfqs": 300,
+          "shipments": 300,
+          "storage_gb": 100,
+          "team_members": -1,
+          "ai_email_processing": 2000,
+          "carrier_connections": 10
+        },
+        "is_active": true
+      },
+      {
+        "id": 3,
+        "name": "Professional",
+        "description": "Advanced features for large teams.",
+        "price_monthly": 599,
+        "price_annual": 5750.4,
+        "features": [
+          "Unlimited team members",
+          "AI email processing (5,000/mo)",
+          "Up to 1,000 RFQs",
+          "Up to 1,000 Shipments",
+          "Multi-branch support",
+          "Priority support"
+        ],
+        "limits": {
+          "rfqs": 1000,
+          "shipments": 1000,
+          "storage_gb": 500,
+          "team_members": -1,
+          "ai_email_processing": 5000,
+          "carrier_connections": 50
+        },
+        "is_active": true
+      }
+    ];
   }
 
   if (cleanPath.startsWith('/api/v1/subscription/addons/config')) {
-    return {
-      success: true,
-      data: [
-        { id: 1, name: 'Additional Storage (100GB)', price: 49, quantity: 1 },
-        { id: 2, name: 'Dedicated AI Agent Workforce', price: 199, quantity: 2 },
-      ],
-    };
+    // The same add-ons the server lists.
+    return [
+      {
+        "id": 1,
+        "name": "Additional AI Emails",
+        "description": "Purchase additional AI email processing capacity.",
+        "pricing_model": "per_unit",
+        "unit_price": 0.05,
+        "is_recurring": true,
+        "available_for_plans": []
+      },
+      {
+        "id": 2,
+        "name": "Additional Storage",
+        "description": "Add 100 GB of extra document storage.",
+        "pricing_model": "per_unit",
+        "unit_price": 10,
+        "is_recurring": true,
+        "available_for_plans": []
+      },
+      {
+        "id": 3,
+        "name": "Priority Support",
+        "description": "Get 24/7 priority support with 1-hour response time.",
+        "pricing_model": "flat_fee",
+        "unit_price": 49,
+        "is_recurring": true,
+        "available_for_plans": []
+      }
+    ];
   }
 
   if (cleanPath === '/api/v1/subscription' || cleanPath === '/api/v1/subscription/') {
+    // Same shape as the server. The demo company has no paid plan; usage is
+    // counted from the demo records. (This used to be a different shape with a
+    // made-up "Enterprise Tier, $999" plan, and the page crashed on it.)
+    const metric = (metric_name, current_usage) => ({ metric_name, current_usage, limit_amount: null, remaining: 0 });
     return {
       success: true,
       data: {
-        id: 1,
-        name: 'LogisticsHQ Global',
-        subscription: {
-          id: 'sub_enterprise_01',
-          plan_id: 'enterprise',
-          plan_name: 'Enterprise Tier',
-          status: 'ACTIVE',
-          billing_cycle: 'yearly',
-          current_period_end: '2027-10-26T00:00:00Z',
-          amount: 999,
-          currency: 'USD',
-        },
-        usage: {
-          shipments_count: 142,
-          users_count: 5,
-          storage_gb: 18.5,
-        },
+        subscription: null,
+        current_plan: null,
+        customer: null,
+        payment_method: null,
+        usage: [
+          metric('team_members', 5),
+          metric('ai_email_processing', 0),
+          metric('rfqs', rfqsStore.length),
+          metric('shipments', shipmentsStore.length),
+          metric('carrier_connections', carrierIntegrationsStore.length),
+          metric('storage_gb', 0),
+        ],
+        addons: [],
+        invoices: [],
       },
     };
   }

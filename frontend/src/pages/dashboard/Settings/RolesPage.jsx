@@ -19,6 +19,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import api from '../../../services/api';
 import './RolesPage.css';
+import { roleNameLabel } from '../../../utils/userRole';
 
 // The 10 canonical resources shown in the permissions matrix
 const RESOURCES = [
@@ -505,7 +506,7 @@ export default function RolesPage() {
                   </div>
                   <div className="role-card-content">
                     <div className="role-card-header">
-                      <span className="role-card-name">{role.name}</span>
+                      <span className="role-card-name">{roleNameLabel(role)}</span>
                       {visual.isSystem && <span className="system-badge">System</span>}
                     </div>
                     <div className="role-card-perms">{role.permission_count} permissions</div>
@@ -565,7 +566,7 @@ export default function RolesPage() {
         <div className="permissions-content">
           <div className="matrix-header">
             <div>
-              <h2>{selectedRoleName} Permissions</h2>
+              <h2>{roleNameLabel(selectedRoleName)} permissions</h2>
               <p>{selectedRoleDesc || 'Select a role to view its permissions'}</p>
             </div>
             
@@ -770,7 +771,7 @@ export default function RolesPage() {
                 >
                   <option value="">Blank Role</option>
                   {roles.map(r => (
-                    <option key={r.id} value={r.name}>{r.name}</option>
+                    <option key={r.id} value={r.name}>{roleNameLabel(r)}</option>
                   ))}
                 </select>
                 <p style={{ fontSize: '0.8rem', color: '#64748b', marginTop: '0.5rem', marginBottom: '0' }}>Choose a role to copy permissions from, or start with a blank role.</p>
@@ -790,7 +791,7 @@ export default function RolesPage() {
                   <tbody>
                     {RESOURCES.map(r => (
                       <tr key={r.id}>
-                        <td style={{ fontSize: '0.8rem', fontWeight: 600 }}>{r.name}</td>
+                        <td style={{ fontSize: '0.8rem', fontWeight: 600 }}>{roleNameLabel(r)}</td>
                         {ACTIONS.map(a => (
                           <td key={a}>
                             <input 

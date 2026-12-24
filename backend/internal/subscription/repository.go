@@ -115,6 +115,29 @@ func (r *sqlxRepository) GetUsageByOrgID(ctx context.Context, orgID int64) ([]Su
 	if err != nil {
 		return nil, err
 	}
+	// Team members and carrier connections are current counts, not monthly
+	// usage, so they are counted from the records. They used to read 0 until a
+	// counter row existed (a company with 5 members showed "0 team members").
+	live := map[string]string{
+		MetricTeamMembers:       `SELECT COUNT(*) FROM org_members WHERE org_id = ? AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'`,
+		MetricCarrierConnection: `SELECT COUNT(*) FROM carrier_integrations WHERE org_id = ? AND COALESCE(is_active, 1) = 1`,
+	}
+	for metric, q := range live {
+		var n int
+		if err := r.db.GetContext(ctx, &n, q, orgID); err != nil {
+			continue // keep the stored figure if the count cannot be read
+		}
+		found := false
+		for i := range usages {
+			if usages[i].MetricName == metric {
+				usages[i].CurrentUsage = n
+				found = true
+			}
+		}
+		if !found {
+			usages = append(usages, SubscriptionUsage{OrgID: orgID, MetricName: metric, CurrentUsage: n})
+		}
+	}
 	return usages, nil
 }
 

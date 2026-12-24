@@ -190,6 +190,9 @@ func (r *mysqlRepository) GetProviderBySCAC(ctx context.Context, scac string) (*
 	return &provider, nil
 }
 
+// Each query joins exactly one carrier_providers row (the linked one, else the
+// first with the same SCAC). The old "id OR scac" join matched two rows when a
+// carrier had more than one provider entry, listing every connection twice.
 func (r *mysqlRepository) ListIntegrations(ctx context.Context, orgID int64) ([]domain.CarrierIntegration, error) {
 	query := `
 		SELECT 
@@ -206,7 +209,8 @@ func (r *mysqlRepository) ListIntegrations(ctx context.Context, orgID int64) ([]
 			ci.error_details, ci.next_retry_time,
 			ci.created_at, ci.updated_at
 		FROM carrier_integrations ci
-		LEFT JOIN carrier_providers cp ON ci.carrier_provider_id = cp.id OR ci.carrier_scac = cp.scac
+		LEFT JOIN carrier_providers cp ON cp.id = COALESCE(ci.carrier_provider_id,
+			(SELECT MIN(cp2.id) FROM carrier_providers cp2 WHERE cp2.scac = ci.carrier_scac))
 		WHERE ci.org_id = ?
 		ORDER BY ci.created_at DESC
 	`
@@ -237,7 +241,8 @@ func (r *mysqlRepository) GetIntegrationByID(ctx context.Context, orgID int64, i
 			ci.error_details, ci.next_retry_time,
 			ci.created_at, ci.updated_at
 		FROM carrier_integrations ci
-		LEFT JOIN carrier_providers cp ON ci.carrier_provider_id = cp.id OR ci.carrier_scac = cp.scac
+		LEFT JOIN carrier_providers cp ON cp.id = COALESCE(ci.carrier_provider_id,
+			(SELECT MIN(cp2.id) FROM carrier_providers cp2 WHERE cp2.scac = ci.carrier_scac))
 		WHERE ci.org_id = ? AND ci.id = ? LIMIT 1
 	`
 	var ci domain.CarrierIntegration
@@ -267,7 +272,8 @@ func (r *mysqlRepository) GetIntegrationBySCAC(ctx context.Context, orgID int64,
 			ci.error_details, ci.next_retry_time,
 			ci.created_at, ci.updated_at
 		FROM carrier_integrations ci
-		LEFT JOIN carrier_providers cp ON ci.carrier_provider_id = cp.id OR ci.carrier_scac = cp.scac
+		LEFT JOIN carrier_providers cp ON cp.id = COALESCE(ci.carrier_provider_id,
+			(SELECT MIN(cp2.id) FROM carrier_providers cp2 WHERE cp2.scac = ci.carrier_scac))
 		WHERE ci.org_id = ? AND ci.carrier_scac = ? AND ci.environment = ? LIMIT 1
 	`
 	var ci domain.CarrierIntegration
