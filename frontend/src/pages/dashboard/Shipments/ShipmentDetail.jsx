@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { journeyStageLabel } from './journeyStage';
 import ManualUpdatePanel from './ManualUpdatePanel';
 import DocumentWorkspace from './DocumentWorkspace';
 import FinanceWorkspace from './FinanceWorkspace';
@@ -1006,7 +1007,7 @@ export default function ShipmentDetail() {
                   </span>
                 ) : (
                   <span className="sd-journey-status-badge sd-status-active">
-                    <Ship size={13} /> In Transit · {progressPct}%
+                    <Ship size={13} /> {journeyStageLabel(trackingSummary?.highest_completed_milestone || shipmentStatus)} · {progressPct}%
                   </span>
                 )}
               </div>

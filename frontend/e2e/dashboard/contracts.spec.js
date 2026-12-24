@@ -53,6 +53,11 @@ test.describe('Contracts', () => {
     for (const [tab, word] of [['Customer Contracts', /CUSTOMER/], ['Carrier Agreements', /CARRIER/], ['Vendor Contracts', /VENDOR/]]) {
       await page.getByRole('button', { name: tab, exact: true }).click();
       await settle(page);
+      // Wait for the list to reload for this tab before counting (counting the
+      // previous tab's rows made this test fail now and then).
+      await expect
+        .poll(async () => (await rows(page).allInnerTexts()).every((t) => word.test(t.toUpperCase())), { timeout: 10000 })
+        .toBe(true);
       const texts = await rows(page).allInnerTexts();
       for (const t of texts) expect(t.toUpperCase()).toMatch(word);
       sum += texts.length;

@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
+
+	"github.com/freel/backend/internal/rfq"
 )
 
 // Repository defines the data access contract for the quotation domain.
@@ -1518,10 +1520,13 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 	if strings.TrimSpace(carrierName) == "" {
 		carrierName = "Standard Carrier Service"
 	}
-	carrierSCAC := "MAEU"
-	if req.CarrierSCAC != nil && strings.TrimSpace(*req.CarrierSCAC) != "" {
-		carrierSCAC = strings.TrimSpace(*req.CarrierSCAC)
+	// The carrier code comes from what was sent, or from the carrier's name.
+	// It used to default to Maersk's code (MAEU) for every carrier.
+	sentSCAC := ""
+	if req.CarrierSCAC != nil {
+		sentSCAC = *req.CarrierSCAC
 	}
+	carrierSCAC := rfq.ResolveCarrierSCAC(sentSCAC, req.CarrierName)
 
 	// 3. Resolve Ports
 	originPort := q.Origin

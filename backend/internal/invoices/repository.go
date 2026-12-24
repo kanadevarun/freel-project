@@ -37,6 +37,7 @@ type Repository interface {
 	UpdateDebitNoteStatus(ctx context.Context, orgID int64, id int64, status string) error
 	GetDebitNoteKPIStats(ctx context.Context, orgID int64) (*DebitNoteKPIStats, error)
 	ResolveDebitNoteLinks(ctx context.Context, orgID int64, in *CreateDebitNoteInput) error
+	CheckInvoiceLinks(ctx context.Context, orgID int64, in *CreateInvoiceInput) error
 	GenerateDebitNoteNumber(ctx context.Context, orgID int64) (string, error)
 }
 
@@ -803,3 +804,31 @@ func (r *repository) ResolveDebitNoteLinks(ctx context.Context, orgID int64, in 
 	return nil
 }
 
+// CheckInvoiceLinks checks that the customer, shipment, booking and quote a
+// new invoice points at belong to the company. Without it an invoice could be
+// linked to another company's shipment or customer.
+func (r *repository) CheckInvoiceLinks(ctx context.Context, orgID int64, in *CreateInvoiceInput) error {
+	check := func(table string, id int64) error {
+		var n int
+		if err := r.db.GetContext(ctx, &n, "SELECT COUNT(*) FROM "+table+" WHERE id = ? AND org_id = ?", id, orgID); err != nil || n == 0 {
+			return ErrLinkNotFound
+		}
+		return nil
+	}
+	if in.CustomerID > 0 {
+		if err := check("customers", in.CustomerID); err != nil {
+			return err
+		}
+	}
+	for _, link := range []struct {
+		table string
+		id    *int64
+	}{{"shipments", in.ShipmentID}, {"bookings", in.BookingID}, {"quotations", in.QuotationID}} {
+		if link.id != nil && *link.id > 0 {
+			if err := check(link.table, *link.id); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}

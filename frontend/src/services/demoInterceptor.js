@@ -2509,13 +2509,19 @@ export function handleMockRequest(path, opts = {}) {
         total_amount: Number((Number(it.quantity || 1) * Number(it.unit_price || 0)).toFixed(2)),
       }));
 
-      const subtotal = body.subtotal !== undefined
+      // Same rules as the server: the lines set the subtotal, and a new
+      // invoice starts as a draft or is issued straight away.
+      const subtotal = lineItems.length === 0 && body.subtotal !== undefined
         ? Number(Number(body.subtotal).toFixed(2))
         : Number(lineItems.reduce((acc, it) => acc + it.amount, 0).toFixed(2));
       const tax = Number(Number(body.tax_amount || 0).toFixed(2));
       const discount = Number(Number(body.discount_amount || 0).toFixed(2));
       const total = Number((subtotal + tax - discount).toFixed(2));
-      const initialStatus = body.status || 'Draft';
+      const askedStatus = String(body.status || 'draft').trim().toLowerCase();
+      if (askedStatus !== 'draft' && askedStatus !== 'issued') {
+        return { success: false, status: 400, error: { message: 'A new invoice starts as a draft or is issued straight away' } };
+      }
+      const initialStatus = askedStatus === 'issued' ? 'Issued' : 'Draft';
 
       const newInv = {
         id: nextId,

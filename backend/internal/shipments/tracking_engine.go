@@ -61,10 +61,8 @@ func CalculateTrackingSummary(
 
 	// 3. Planned vs Actual dates
 	// ETD (DEPARTED milestone)
-	if depM, exists := mMap[spec.BOOKED]; exists && depM.PlannedDate != nil {
-		// Use Booked milestone planned date as ETD fallback if Departed is missing
-		summary.PlannedETD = depM.PlannedDate
-	}
+	// The booking date is not a departure date: it used to stand in for the
+	// ETD when the departure stage had none, showing today as the departure.
 	if depM, exists := mMap[spec.DEPARTED]; exists {
 		if depM.PlannedDate != nil {
 			summary.PlannedETD = depM.PlannedDate

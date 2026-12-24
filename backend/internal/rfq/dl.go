@@ -1973,14 +1973,18 @@ func (d *dataLayer) CreateShipmentFromBookingTx(ctx context.Context, orgID int32
 		eta = req.ETA
 	}
 
-	scac := "MAEU"
-	if booking.CarrierSCAC != nil && *booking.CarrierSCAC != "" {
-		scac = *booking.CarrierSCAC
+	// Carrier code and containers come from the booking and the request only.
+	// They used to default to Maersk's code (MAEU) and a sample container
+	// (MSKU9012345) that then showed on the shipment as if real.
+	bookingSCAC := ""
+	if booking.CarrierSCAC != nil {
+		bookingSCAC = *booking.CarrierSCAC
 	}
+	scac := ResolveCarrierSCAC(bookingSCAC, booking.CarrierName)
 
 	containers := req.ContainerNumbers
-	if len(containers) == 0 {
-		containers = []string{"MSKU9012345"}
+	if containers == nil {
+		containers = []string{}
 	}
 	containersJSON, _ := json.Marshal(containers)
 	containersStr := string(containersJSON)
@@ -2013,19 +2017,30 @@ func (d *dataLayer) CreateShipmentFromBookingTx(ctx context.Context, orgID int32
 
 	// Seed standard milestones for the newly created shipment
 	standardMilestones := []struct {
-		code  string
-		desc  string
-		st    string
-		delay int
+		code string
+		desc string
+		st   string
 	}{
-		{"BOOKED", "Booking confirmed by shipping line", "COMPLETED", 0},
-		{"DEPARTED", "Vessel departed origin port", "PLANNED", 7},
-		{"IN_TRANSIT", "Vessel in ocean transit", "PLANNED", 14},
-		{"ARRIVED", "Vessel arrived at destination port", "PLANNED", 21},
-		{"DELIVERED", "Cargo delivered to final consignee", "PLANNED", 24},
+		{"BOOKED", "Booking confirmed by shipping line", "COMPLETED"},
+		{"DEPARTED", "Vessel departed origin port", "PLANNED"},
+		{"IN_TRANSIT", "Vessel in ocean transit", "PLANNED"},
+		{"ARRIVED", "Vessel arrived at destination port", "PLANNED"},
+		{"DELIVERED", "Cargo delivered to final consignee", "PLANNED"},
 	}
 	for _, sm := range standardMilestones {
-		planned := time.Now().AddDate(0, 0, sm.delay)
+		// Planned dates come from the booking's departure and arrival dates.
+		// They used to be today + 7/14/21/24 days, which showed made-up
+		// dates on every new shipment; a stage with no known date stays empty.
+		var planned *time.Time
+		switch sm.code {
+		case "BOOKED":
+			now := time.Now()
+			planned = &now
+		case "DEPARTED", "IN_TRANSIT":
+			planned = etd
+		case "ARRIVED":
+			planned = eta
+		}
 		var actual *time.Time
 		if sm.st == "COMPLETED" {
 			now := time.Now()

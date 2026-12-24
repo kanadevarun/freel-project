@@ -82,6 +82,9 @@ func (s *service) CreateInvoice(ctx context.Context, orgID int64, currentUserID 
 	if input.CustomerID <= 0 && input.CustomerName == "" {
 		return nil, ErrInvalidCustomer
 	}
+	if err := s.repo.CheckInvoiceLinks(ctx, orgID, &input); err != nil {
+		return nil, err
+	}
 
 	invNum, err := s.repo.GenerateInvoiceNumber(ctx, orgID)
 	if err != nil {
@@ -124,7 +127,9 @@ func (s *service) CreateInvoice(ctx context.Context, orgID int64, currentUserID 
 		})
 	}
 
-	if input.Subtotal > 0 {
+	// The subtotal comes from the line items; a sent subtotal is used only when
+	// there are no lines (it used to replace the lines' sum).
+	if len(input.LineItems) == 0 && input.Subtotal > 0 {
 		subtotal = input.Subtotal
 	}
 
@@ -144,10 +149,19 @@ func (s *service) CreateInvoice(ctx context.Context, orgID int64, currentUserID 
 		creator = "<IdentifiedUser>"
 	}
 
-	status := input.Status
-	if status == "" {
-		status = "Draft"
+	// A new invoice starts as a draft or is issued straight away. Any other
+	// status (for example "Paid") used to be stored as sent, and a status the
+	// rules didn't recognise ("DRAFT") let payments be recorded on an
+	// invoice nobody had issued.
+	issueNow := false
+	switch strings.ToLower(strings.TrimSpace(input.Status)) {
+	case "", "draft":
+	case "issued":
+		issueNow = true
+	default:
+		return nil, fmt.Errorf("a new invoice starts as a draft or is issued straight away")
 	}
+	status := "Draft"
 
 	inv := &Invoice{
 		OrgID:           orgID,
@@ -199,6 +213,11 @@ func (s *service) CreateInvoice(ctx context.Context, orgID int64, currentUserID 
 		Description:  fmt.Sprintf("Created invoice %s for %s (%s %.2f)", created.InvoiceNumber, created.CustomerName, created.Currency, created.TotalAmount),
 		Result:       domain.ResultSuccess,
 	})
+
+	if issueNow {
+		// Issue through the usual step so the same checks, history and audit apply.
+		return s.IssueInvoice(ctx, orgID, created.ID, creatorName)
+	}
 
 	applyEffective(created, time.Now())
 	return created, nil
@@ -291,7 +310,7 @@ func (s *service) UpdateDraftInvoice(ctx context.Context, orgID int64, id int64,
 		})
 	}
 
-	if input.Subtotal > 0 {
+	if len(input.LineItems) == 0 && input.Subtotal > 0 {
 		subtotal = input.Subtotal
 	}
 

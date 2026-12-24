@@ -37,6 +37,7 @@ Last updated: 23 Dec 2026
 | Browser suite report | `npx playwright show-report ../test-artifacts/dashboard-report` |
 | Frontend unit tests | `npm test -- --run` |
 | Backend tests (from `backend/`) | `go test ./...` (MySQL must be running) |
+| Whole business workflow, real backend (from the repo root) | `python3 scripts/workflow_check.py` (33 checks: lead → customer → RFQ → quote → booking → shipment → invoice → payments, plus company separation; adds one set of records to org 2 each run) |
 
 The live browser tests need the backend running on port 8080 with `APP_ENV=development`.
 
@@ -51,16 +52,7 @@ It also opens every page in the sidebar and fails if one crashes.
 
 ## Known failing tests
 
-These were failing before this plan started. Task 19 fixes them.
-
-- **Frontend (8):**
-  - RecommendationsWidget
-  - GoldenPathBusinessWorkflow
-  - OneShipmentTracking
-  - ShipmentDetailTabs (2)
-  - api.test (2)
-  - authService
-- **Backend packages (5 left):** automations, carrier, carrier/domain, recommendations, workforce. (rates fixed in T2, leads fixed in T3.)
+None. Task 19 fixed the 8 frontend and 5 backend failures that predated this plan (frontend 882/882, backend 63/63 packages, also with `-race`).
 
 ## Tasks
 
@@ -108,3 +100,28 @@ These were failing before this plan started. Task 19 fixes them.
 |---|---|---|
 | T20 | Host the backend and database. Decide on `VITE_DEMO_MODE`. Push to GitHub and deploy with Vercel | Team, with my help |
 | T21 | Check the trade facts on the public pages; replace the placeholder marketing numbers | Team |
+
+## Full workflow test run (24 Dec 2026)
+
+All suites were run with everything above in place, against the real backend and in demo mode.
+
+| Check | Result |
+|---|---|
+| Frontend unit tests | **883/883** pass |
+| Backend tests | **all packages** pass (MySQL running) |
+| Browser suite, demo (5173) and live (5174) | **207 pass, 0 fail**; 7 skipped by design (server-only checks skip in demo mode, and checks that need data the org lacks) |
+| Whole business workflow (`scripts/workflow_check.py`) | **33/33** steps pass |
+| Sign-in, by hand in the browser | A wrong password on 5174 shows "Please check the information you entered" and stays on sign-in; the 1-click demo on 5173 opens the dashboard |
+| The workflow's records in the dashboard | The new invoice is in the Invoices list; the new shipment page shows the right customer, RFQ, booking, carrier and route |
+
+**What the workflow check covers:** a lead becomes a customer and an RFQ, then a quote with three charges (total checked: 3,235). The quote goes through review, approval and sending; it can't be sent before approval or booked before the customer accepts. The accepted quote becomes a booking (converting twice gives the same booking), then a shipment that the Shipments search finds. Then an invoice: a payment on the draft is refused, the invoice is issued, a part payment lowers the balance, overpaying is refused, and the final payment marks it Paid. Another company can't open the quote, booking, shipment or invoice.
+
+**Bugs this run found, now fixed:**
+- **Payments on an invoice nobody had issued.** A new invoice took its status exactly as sent: "DRAFT" in capitals wasn't recognised as a draft, so payments were accepted on it, and an invoice could even be created as "Paid". A new invoice now starts as a draft or is issued straight away (through the usual issue step, with its checks, history and audit entry); anything else is refused. Demo mode follows the same rule.
+- **An invoice could be linked to another company's customer, shipment, booking or quote.** Debit notes already checked this; invoices now do too.
+- **An invoice's total could differ from its lines.** A subtotal sent with the request replaced the sum of the lines; the lines now decide it (on create and when editing a draft, and in demo mode).
+- **Every booking and shipment got Maersk's carrier code.** Turning a quote into a booking, and a booking into a shipment, defaulted the code to MAEU, so an MSC booking showed "MSC (MAEU)". The code now comes from the carrier's name (MSC → MSCU).
+- **Every new shipment got a sample container (MSKU9012345)** when none was entered. It now has none until containers are added.
+- **New shipments showed made-up dates.** The journey stages were planned for today + 7, 14, 21 and 24 days, and the booking date stood in for the departure date. Stages now use the booking's departure and arrival dates and stay empty until those are known.
+- **"In Transit" on shipments that hadn't left.** The journey badge now names the stage reached ("Booked, not yet departed", "In transit", "Arrived at destination").
+- **A browser test failed now and then:** the Contracts tab test counted rows before the list had reloaded; it now waits for the list.
