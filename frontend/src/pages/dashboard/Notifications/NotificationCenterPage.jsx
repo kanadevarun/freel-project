@@ -37,6 +37,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import { notificationCenterService } from '../../../services/notificationCenterService';
+import { sourceLink, plainLabel } from './notificationModel';
 import './NotificationCenterPage.css';
 
 export default function NotificationCenterPage() {
@@ -304,7 +305,7 @@ export default function NotificationCenterPage() {
     try {
       const res = await notificationCenterService.escalate(
         selectedNotification.id,
-        escalateReason || 'Manual operator escalation based on SLA risk'
+        escalateReason || 'Escalated by hand'
       );
       const escEvent = res?.data || res;
       if (escEvent?.approval_id) {
@@ -435,7 +436,7 @@ export default function NotificationCenterPage() {
           <div>
             <h1 className="notif-page-title">Notification & Escalation Center</h1>
             <p className="notif-page-desc">
-              Deterministic operational monitoring, role-aware routing, and AI-assisted escalation workflows.
+              Alerts about shipments, invoices, approvals and contracts that need your attention.
             </p>
           </div>
         </div>
@@ -445,10 +446,10 @@ export default function NotificationCenterPage() {
             className="notif-btn notif-btn-secondary"
             onClick={handleEvaluate}
             disabled={evaluating}
-            title="Scan database for pending events, SLA breaches, and tracking exceptions"
+            title="Check now for overdue invoices, pending approvals and shipment problems"
           >
             <RefreshCw size={14} className={evaluating ? 'spin-icon' : ''} />
-            <span>{evaluating ? 'Evaluating Signals...' : 'Run SLA Sweep'}</span>
+            <span>{evaluating ? 'Checking…' : 'Check for new alerts'}</span>
           </button>
 
           {activeTab === 'notifications' && (
@@ -509,7 +510,7 @@ export default function NotificationCenterPage() {
             <span className="notif-metric-label">Escalated Items</span>
             <span className="notif-metric-value text-rose-600">
               {stats?.escalated ?? 0}
-              {(stats?.escalated ?? 0) > 0 && <span className="escalation-pulse-badge">SLA Breach</span>}
+              {(stats?.escalated ?? 0) > 0 && <span className="escalation-pulse-badge">Overdue</span>}
             </span>
           </div>
           <div className="notif-metric-icon bg-rose-50 text-rose-600">
@@ -544,7 +545,7 @@ export default function NotificationCenterPage() {
           onClick={() => setActiveTab('escalations')}
         >
           <ShieldAlert size={15} />
-          <span>Escalations Audit</span>
+          <span>Escalation history</span>
           {stats?.escalated > 0 && <span className="tab-pill pill-danger">{stats.escalated}</span>}
         </button>
 
@@ -687,7 +688,7 @@ export default function NotificationCenterPage() {
               </div>
               <h3 className="notif-empty-title">All Caught Up!</h3>
               <p className="notif-empty-desc">
-                No active notifications match your current filter criteria. All SLA thresholds and business conditions are operating normally.
+                No notifications match these filters.
               </p>
               <button
                 className="notif-btn notif-btn-secondary"
@@ -724,11 +725,11 @@ export default function NotificationCenterPage() {
                         <div className="notif-card-tags">
                           <span className="notif-module-tag">
                             {getModuleIcon(notif.source_module)}
-                            <span>{notif.source_module}</span>
+                            <span>{plainLabel(notif.source_module)}</span>
                           </span>
 
                           <span className={`notif-sev-tag ${getSeverityBadgeClass(notif.severity)}`}>
-                            {notif.severity}
+                            {plainLabel(notif.severity)}
                           </span>
 
                           {getDeliveryStatusBadge(notif.delivery_status)}
@@ -736,7 +737,7 @@ export default function NotificationCenterPage() {
                           {notif.is_escalated && (
                             <span className="notif-escalated-tag">
                               <ShieldAlert size={12} />
-                              <span>Escalated (L{notif.escalation_level})</span>
+                              <span>Escalated{notif.escalation_level > 1 ? ` (level ${notif.escalation_level})` : ''}</span>
                             </span>
                           )}
 
@@ -793,7 +794,7 @@ export default function NotificationCenterPage() {
                           {notif.action_url && (
                             <button
                               className="notif-link-btn"
-                              onClick={() => navigate(notif.action_url)}
+                              onClick={() => navigate(sourceLink(notif.action_url))}
                             >
                               <span>Review Source Record</span>
                               <ExternalLink size={12} />
@@ -914,9 +915,9 @@ export default function NotificationCenterPage() {
           <div className="escalations-audit-panel">
             <div className="audit-header">
               <div>
-                <h3 className="audit-title">Deterministic Escalation Audit Trail</h3>
+                <h3 className="audit-title">Escalation history</h3>
                 <p className="audit-desc">
-                  Auditable history of operational threshold breaches, SLA escalations, and automated severity adjustments.
+                  When an alert was escalated, and why.
                 </p>
               </div>
             </div>
@@ -925,7 +926,7 @@ export default function NotificationCenterPage() {
               <div className="notif-empty-state">
                 <CheckCircle2 size={32} className="text-emerald-500" />
                 <h3 className="notif-empty-title">No Active Escalations</h3>
-                <p className="notif-empty-desc">All approval SLAs, shipment milestones, and invoice thresholds are currently compliant.</p>
+                <p className="notif-empty-desc">Nothing has been escalated.</p>
               </div>
             ) : (
               <div className="escalations-table-container">
@@ -1134,7 +1135,7 @@ export default function NotificationCenterPage() {
                         { val: 'LOW', label: 'Low+', color: '#0d9488', desc: 'Routine updates' },
                         { val: 'MEDIUM', label: 'Medium+', color: '#d97706', desc: 'Requires attention' },
                         { val: 'HIGH', label: 'High+', color: '#ea580c', desc: 'Urgent risks' },
-                        { val: 'CRITICAL', label: 'Critical Only', color: '#dc2626', desc: 'SLA breaches' },
+                        { val: 'CRITICAL', label: 'Critical Only', color: '#dc2626', desc: 'Most urgent only' },
                       ].map((sev) => (
                         <button
                           key={sev.val}
@@ -1176,7 +1177,7 @@ export default function NotificationCenterPage() {
                   <div className="ncp-info-callout">
                     <Info size={16} className="text-blue-600 flex-shrink-0" />
                     <p>
-                      <strong>Guaranteed SLA Delivery:</strong> Escalations exceeding contractual SLA thresholds (Level 1 & Level 2) will always remain visible in your Escalation Audit view regardless of mute preferences.
+                      <strong>Escalations always show:</strong> escalated alerts stay in Escalation history even if you mute that kind of alert.
                     </p>
                   </div>
                 </div>
@@ -1220,8 +1221,8 @@ export default function NotificationCenterPage() {
                       <Cpu size={16} />
                     </div>
                     <div className="ncp-category-info">
-                      <span className="ncp-category-title">System Automations & Scheduled Sweeps</span>
-                      <span className="ncp-category-desc">Nightly cron jobs, SLA sweep runs, webhook delivery retries, and data sync alerts.</span>
+                      <span className="ncp-category-title">Automations</span>
+                      <span className="ncp-category-desc">Failed automation runs and data sync problems.</span>
                     </div>
                     <label className="ncp-switch">
                       <input
@@ -1552,7 +1553,7 @@ export default function NotificationCenterPage() {
                     onChange={(e) => setDraftType(e.target.value)}
                   >
                     <option value="OPERATIONAL_ALERT">Internal Operations Alert</option>
-                    <option value="EXECUTIVE_ESCALATION">Executive SLA Escalation</option>
+                    <option value="EXECUTIVE_ESCALATION">Escalation to management</option>
                     <option value="CARRIER_FOLLOW_UP">Carrier Status Ingestion Follow-up</option>
                   </select>
                   <button

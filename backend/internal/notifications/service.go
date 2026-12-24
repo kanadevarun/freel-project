@@ -24,15 +24,16 @@ const (
 )
 
 type serviceImpl struct {
-	repo         Repository
-	engine       Engine
-	eventBus     events.Bus
-	emailService Service // Optional fallback for outbound email (e.g. SMTP/SES)
-	approvalsSvc approvals.Service
-	sidecarURL   string
-	serviceKey   string
-	environment  string
-	httpClient   *http.Client
+	repo          Repository
+	engine        Engine
+	eventBus      events.Bus
+	emailService  Service // Optional fallback for outbound email (e.g. SMTP/SES)
+	approvalsSvc  approvals.Service
+	sidecarURL    string
+	serviceKey    string
+	serviceKeySet bool
+	environment   string
+	httpClient    *http.Client
 }
 
 type ServiceOption func(*serviceImpl)
@@ -63,6 +64,7 @@ func WithEnvironment(env string) ServiceOption {
 func WithServiceKey(key string) ServiceOption {
 	return func(s *serviceImpl) {
 		s.serviceKey = key
+		s.serviceKeySet = true
 	}
 }
 
@@ -123,7 +125,8 @@ func NewService(repo Repository, engine Engine, eb events.Bus, emailService Serv
 	}
 
 	// Resolve service key using fail-closed environment resolution if not explicitly set
-	if s.serviceKey == "" {
+	// (an explicit empty key means "no key", even when one is in the environment).
+	if s.serviceKey == "" && !s.serviceKeySet {
 		s.serviceKey = ResolveServiceKey("", s.environment)
 	}
 
@@ -362,7 +365,7 @@ func (s *serviceImpl) EscalateWithAI(ctx context.Context, orgID int64, id int64,
 			RelatedEntityType:  notif.SourceRecordType,
 			RelatedEntityID:    entityID,
 			RelatedRef:         fmt.Sprintf("%s-%s", notif.SourceRecordType, notif.SourceRecordID),
-			RequestedByID:     userID,
+			RequestedByID:      userID,
 			Description:        fmt.Sprintf("Issue on %s #%s escalated: %s. Recommended Action: %s", notif.SourceRecordType, notif.SourceRecordID, reason, analysis.SuggestedAction),
 			ActionName:         "notifications.escalate_to_management",
 			RiskLevel:          analysis.RiskLevel,

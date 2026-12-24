@@ -2,6 +2,7 @@ package notifications
 
 import (
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -35,6 +36,8 @@ func (h *Handler) GetNotifications(w http.ResponseWriter, r *http.Request) {
 		Severity:     q.Get("severity"),
 		SourceModule: q.Get("module"),
 		Search:       q.Get("search"),
+		// The page's "Delivery" filter; it was sent but never read.
+		DeliveryStatus: q.Get("delivery_status"),
 	}
 
 	if readStr := q.Get("is_read"); readStr != "" {
@@ -68,15 +71,17 @@ func (h *Handler) GetNotifications(w http.ResponseWriter, r *http.Request) {
 
 	items, total, err := h.service.ListNotifications(ctx, filter)
 	if err != nil {
-		h.respondError(w, http.StatusInternalServerError, "failed to fetch notifications: "+err.Error())
+		log.Printf("notifications: failed to fetch notifications: %v", err)
+		h.respondError(w, http.StatusInternalServerError, "Could not load notifications. Please try again.")
 		return
 	}
 
 	h.respondJSON(w, http.StatusOK, map[string]interface{}{
-		"data":      items,
-		"total":     total,
-		"page":      page,
-		"page_size": pageSize,
+		"data":        items,
+		"total":       total,
+		"total_count": total, // the web client keeps the page details when this is present
+		"page":        page,
+		"page_size":   pageSize,
 	})
 }
 
@@ -368,7 +373,8 @@ func (h *Handler) Evaluate(w http.ResponseWriter, r *http.Request) {
 
 	created, err := h.service.EvaluateNotifications(ctx, userCtx.OrgID)
 	if err != nil {
-		h.respondError(w, http.StatusInternalServerError, "evaluation failed: "+err.Error())
+		log.Printf("notifications: evaluation failed: %v", err)
+		h.respondError(w, http.StatusInternalServerError, "Could not check for new alerts. Please try again.")
 		return
 	}
 	h.respondJSON(w, http.StatusOK, map[string]interface{}{"status": "success", "created_count": created})
@@ -392,7 +398,8 @@ func (h *Handler) Acknowledge(w http.ResponseWriter, r *http.Request) {
 
 	err = h.service.Acknowledge(ctx, userCtx.OrgID, id, userCtx.UserID)
 	if err != nil {
-		h.respondError(w, http.StatusInternalServerError, "failed to acknowledge notification: "+err.Error())
+		log.Printf("notifications: failed to acknowledge notification: %v", err)
+		h.respondError(w, http.StatusInternalServerError, "Could not acknowledge the notification. Please try again.")
 		return
 	}
 
@@ -428,7 +435,8 @@ func (h *Handler) Snooze(w http.ResponseWriter, r *http.Request) {
 
 	err = h.service.Snooze(ctx, userCtx.OrgID, id, reqBody.DurationMinutes)
 	if err != nil {
-		h.respondError(w, http.StatusInternalServerError, "failed to snooze notification: "+err.Error())
+		log.Printf("notifications: failed to snooze notification: %v", err)
+		h.respondError(w, http.StatusInternalServerError, "Could not snooze the notification. Please try again.")
 		return
 	}
 
@@ -464,7 +472,8 @@ func (h *Handler) Escalate(w http.ResponseWriter, r *http.Request) {
 
 	escEvent, err := h.service.EscalateWithAI(ctx, userCtx.OrgID, id, userCtx.UserID, reqBody.Reason)
 	if err != nil {
-		h.respondError(w, http.StatusInternalServerError, "failed to escalate notification: "+err.Error())
+		log.Printf("notifications: failed to escalate notification: %v", err)
+		h.respondError(w, http.StatusInternalServerError, "Could not escalate the notification. Please try again.")
 		return
 	}
 
@@ -491,7 +500,8 @@ func (h *Handler) AnalyzeAI(w http.ResponseWriter, r *http.Request) {
 
 	analysis, err := h.service.AnalyzeWithAI(ctx, userCtx.OrgID, id)
 	if err != nil {
-		h.respondError(w, http.StatusInternalServerError, "AI notification analysis failed: "+err.Error())
+		log.Printf("notifications: AI notification analysis failed: %v", err)
+		h.respondError(w, http.StatusInternalServerError, "The AI assistant is not available right now.")
 		return
 	}
 
@@ -526,7 +536,8 @@ func (h *Handler) GenerateDraft(w http.ResponseWriter, r *http.Request) {
 
 	draft, err := h.service.GenerateDraftWithAI(ctx, userCtx.OrgID, id, reqBody.DraftType)
 	if err != nil {
-		h.respondError(w, http.StatusInternalServerError, "AI draft generation failed: "+err.Error())
+		log.Printf("notifications: AI draft generation failed: %v", err)
+		h.respondError(w, http.StatusInternalServerError, "The AI assistant is not available right now.")
 		return
 	}
 

@@ -30,7 +30,6 @@ import {
   DEMO_CREDIT_NOTES,
   DEMO_RECOMMENDATIONS,
   DEMO_APPROVALS,
-  DEMO_NOTIFICATIONS,
   DEMO_TEAM_MEMBERS,
   DEMO_INVITATIONS,
   DEMO_ROLES,
@@ -48,6 +47,7 @@ import { approvalStats, decide as decideApproval } from '../pages/dashboard/Appr
 import { applyInvoiceQuery, effectiveInvoiceStatus, invoiceKpis, withEffectiveStatus } from '../pages/dashboard/Finance/invoiceModel';
 import { buildReport } from '../pages/dashboard/Reports/reportModel';
 import { cleanActivity, launchProblem, outreachAnalytics, stepProblem } from '../pages/dashboard/Outreach/outreachModel';
+import { buildAlerts, mergeAlerts } from '../pages/dashboard/Notifications/notificationModel';
 
 function loadStore(key, fallback) {
   try {
@@ -102,7 +102,9 @@ let recommendationsStore = loadStore('recommendations', DEMO_RECOMMENDATIONS);
 // v2: demo approvals now use the backend's shape (status 'Pending', requester id).
 const APPROVALS_STORE_KEY = 'approvals_v2';
 let approvalsStore = loadStore(APPROVALS_STORE_KEY, DEMO_APPROVALS);
-let notificationsStore = loadStore('notifications', DEMO_NOTIFICATIONS);
+// Built from the demo records by the server's rules (see syncDemoAlerts); the
+// old fixed sample alerts no longer matched the records.
+let notificationsStore = loadStore('notifications_v2', []);
 let teamMembersStore = loadStore('team_members', DEMO_TEAM_MEMBERS);
 let invitationsStore = loadStore('invitations', DEMO_INVITATIONS);
 let rolesStore = loadStore('roles', DEMO_ROLES);
@@ -3400,13 +3402,22 @@ export function handleMockRequest(path, opts = {}) {
   // ── Notifications & Escalation Center Endpoints ────────────────────────────
   if (cleanPath.startsWith('/api/v1/notifications')) {
     const subPath = cleanPath.replace('/api/v1/notifications', '');
+    // Alerts follow the records: an invoice that is paid, an approval that is
+    // decided or a shipment that is fine again no longer raises one.
+    {
+      const fresh = buildAlerts({ invoices: invoicesStore, approvals: approvalsStore, shipments: shipmentsStore }, effectiveInvoiceStatus);
+      const nextId = Math.max(0, ...notificationsStore.map((n) => Number(n.id) || 0)) + 1;
+      notificationsStore = mergeAlerts(notificationsStore, fresh, nextId).alerts;
+      saveStore('notifications_v2', notificationsStore);
+    }
+    const visible = notificationsStore.filter((n) => !n.is_dismissed);
 
     if (subPath === '/stats') {
-      const total = notificationsStore.length;
-      const unread = notificationsStore.filter((n) => !n.is_read).length;
-      const actionReq = notificationsStore.filter((n) => n.action_required).length;
-      const escalated = notificationsStore.filter((n) => n.is_escalated).length;
-      const critical = notificationsStore.filter((n) => n.severity === 'CRITICAL').length;
+      const total = visible.length;
+      const unread = visible.filter((n) => !n.is_read).length;
+      const actionReq = visible.filter((n) => n.action_required).length;
+      const escalated = visible.filter((n) => n.is_escalated).length;
+      const critical = visible.filter((n) => n.severity === 'CRITICAL').length;
       return {
         success: true,
         data: {
@@ -3421,7 +3432,7 @@ export function handleMockRequest(path, opts = {}) {
     }
 
     if (subPath === '/unread-count') {
-      const count = notificationsStore.filter((n) => !n.is_read).length;
+      const count = visible.filter((n) => !n.is_read).length;
       return {
         success: true,
         count,
@@ -3485,12 +3496,12 @@ export function handleMockRequest(path, opts = {}) {
       notificationsStore.forEach((n) => {
         n.is_read = true;
       });
-      saveStore('notifications', notificationsStore);
-      return { success: true, updated: notificationsStore.length };
+      saveStore('notifications_v2', notificationsStore);
+      return { success: true, updated: visible.length };
     }
 
     if (subPath === '/evaluate') {
-      return { success: true, created: 0, message: 'Signals verified against SLA thresholds.' };
+      return { status: 'success', created_count: 0 };
     }
 
     // Specific notification action endpoints: /:id/read, /:id/unread, /:id/dismiss, /:id/acknowledge, /:id/snooze, etc.
@@ -3502,46 +3513,43 @@ export function handleMockRequest(path, opts = {}) {
 
       if (action === 'read') {
         if (notif) notif.is_read = true;
-        saveStore('notifications', notificationsStore);
+        saveStore('notifications_v2', notificationsStore);
         return { success: true, data: notif };
       }
 
       if (action === 'unread') {
         if (notif) notif.is_read = false;
-        saveStore('notifications', notificationsStore);
+        saveStore('notifications_v2', notificationsStore);
         return { success: true, data: notif };
       }
 
       if (action === 'dismiss') {
-        notificationsStore = notificationsStore.filter((n) => n.id !== notifId);
-        saveStore('notifications', notificationsStore);
+        // Kept as dismissed, so the alert does not come back on the next check.
+        if (notif) { notif.is_dismissed = true; notif.status = 'DISMISSED'; }
+        saveStore('notifications_v2', notificationsStore);
         return { success: true };
       }
 
       if (action === 'acknowledge') {
         if (notif) {
           notif.is_acknowledged = true;
-          notif.acknowledged_by = 'Varun Kanade';
+          notif.is_read = true;
+          notif.delivery_status = 'ACKNOWLEDGED';
+          notif.acknowledged_by = 'You';
         }
-        saveStore('notifications', notificationsStore);
+        saveStore('notifications_v2', notificationsStore);
         return { success: true, data: notif };
       }
 
       if (action === 'snooze') {
-        if (notif) notif.is_snoozed = true;
-        saveStore('notifications', notificationsStore);
+        if (notif) { notif.is_snoozed = true; notif.delivery_status = 'SNOOZED'; }
+        saveStore('notifications_v2', notificationsStore);
         return { success: true, data: notif };
       }
 
       if (action === 'analyze-ai') {
-        return {
-          success: true,
-          data: {
-            ai_score: 94,
-            summary: notif?.ai_summary || 'Urgent operational attention required.',
-            recommendations: ['Follow up with customs broker immediately', 'Check documentation BL status'],
-          },
-        };
+        // No AI assistant in the demo; the server answers the same when it's off.
+        return { success: false, status: 503, error: { message: 'The AI assistant is not available right now.' } };
       }
 
       if (action === 'generate-draft') {
@@ -3555,7 +3563,7 @@ export function handleMockRequest(path, opts = {}) {
       }
 
       if (!action) {
-        return { success: true, data: notif || notificationsStore[0] };
+        return notif ? { success: true, data: notif } : { success: false, status: 404, error: { message: 'Notification not found.' } };
       }
     }
 
@@ -3571,7 +3579,7 @@ export function handleMockRequest(path, opts = {}) {
     const pageParam = Math.max(1, parseInt(queryParams.get('page') || '1', 10));
     const pageSizeParam = Math.max(1, parseInt(queryParams.get('page_size') || '50', 10));
 
-    let filtered = [...notificationsStore];
+    let filtered = [...visible];
 
     if (severityParam && severityParam !== 'ALL') {
       filtered = filtered.filter((n) => (n.severity || '').toUpperCase() === severityParam.toUpperCase());

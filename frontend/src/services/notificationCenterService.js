@@ -1,5 +1,10 @@
 import api from './api';
 
+// api.js strips a { data } wrapper unless the reply also has total_count.
+// The page always reads `.data`, so hand every reply back in that shape;
+// before, the list, counts, escalations and preferences all came back empty.
+export const asEnvelope = (r) => (r && typeof r === 'object' && !Array.isArray(r) && 'data' in r ? r : { data: r });
+
 export const notificationCenterService = {
   /**
    * List notifications with filtering, sorting, and pagination
@@ -33,7 +38,7 @@ export const notificationCenterService = {
 
     const qs = query.toString();
     const endpoint = qs ? `/api/v1/notifications?${qs}` : '/api/v1/notifications';
-    return await api.get(endpoint);
+    return asEnvelope(await api.get(endpoint));
   },
 
   /**
@@ -54,7 +59,7 @@ export const notificationCenterService = {
    * Get notification stats (total, unread, action-required, escalated, critical, high)
    */
   async getStats() {
-    return await api.get('/api/v1/notifications/stats');
+    return asEnvelope(await api.get('/api/v1/notifications/stats'));
   },
 
   /**
@@ -89,14 +94,14 @@ export const notificationCenterService = {
    * List escalation events for audit trail
    */
   async listEscalations(limit = 50) {
-    return await api.get(`/api/v1/notifications/escalations?limit=${limit}`);
+    return asEnvelope(await api.get(`/api/v1/notifications/escalations?limit=${limit}`));
   },
 
   /**
    * Get user notification preferences
    */
   async getPreferences() {
-    return await api.get('/api/v1/notifications/preferences');
+    return asEnvelope(await api.get('/api/v1/notifications/preferences'));
   },
 
   /**

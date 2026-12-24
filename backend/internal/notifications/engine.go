@@ -6,8 +6,10 @@ import (
 	"encoding/hex"
 	"fmt"
 	"log"
+	"strings"
 	"time"
 
+	"github.com/freel/backend/internal/invoices"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -109,7 +111,9 @@ func (e *engineImpl) evaluateApprovals(ctx context.Context, orgID int64) (int, e
 	created := 0
 	now := time.Now()
 
+	stillPending := make([]string, 0, len(rows))
 	for _, app := range rows {
+		stillPending = append(stillPending, fmt.Sprintf("%d", app.ID))
 		dedup := makeDedupHash(orgID, ModuleApprovals, "APPROVAL", fmt.Sprintf("%d", app.ID), TypePendingApproval)
 		existing, err := e.repo.GetByDedupHash(ctx, orgID, dedup)
 		if err != nil {
@@ -136,7 +140,7 @@ func (e *engineImpl) evaluateApprovals(ctx context.Context, orgID int64) (int, e
 				ApprovalID:       &app.ID,
 				NotificationType: TypePendingApproval,
 				Title:            fmt.Sprintf("Approval Required: %s", app.Title),
-				Message:          fmt.Sprintf("A %s request submitted by %s requires review and human-in-the-loop sign-off.", app.Type, app.RequestedBy),
+				Message:          fmt.Sprintf("A %s request submitted by %s needs your review.", app.Type, app.RequestedBy),
 				Severity:         sev,
 				Priority:         app.Priority,
 				Status:           StatusActive,
@@ -165,6 +169,8 @@ func (e *engineImpl) evaluateApprovals(ctx context.Context, orgID int64) (int, e
 			}
 		}
 	}
+
+	e.resolveCleared(ctx, orgID, ModuleApprovals, TypePendingApproval, stillPending)
 
 	return created, nil
 }
@@ -374,7 +380,9 @@ func (e *engineImpl) evaluateShipmentAlerts(ctx context.Context, orgID int64) (i
 	created := 0
 	now := time.Now()
 
+	stillOpen := make([]string, 0, len(rows))
 	for _, al := range rows {
+		stillOpen = append(stillOpen, fmt.Sprintf("%d", al.ID))
 		dedup := makeDedupHash(orgID, ModuleShipments, "SHIPMENT_ALERT", fmt.Sprintf("%d", al.ID), TypeCriticalShipmentException)
 		existing, err := e.repo.GetByDedupHash(ctx, orgID, dedup)
 		if err != nil {
@@ -382,7 +390,7 @@ func (e *engineImpl) evaluateShipmentAlerts(ctx context.Context, orgID int64) (i
 		}
 
 		hoursOpen := int(now.Sub(al.FirstDetectedAt).Hours())
-		actionURL := fmt.Sprintf("/dashboard/shipments?id=%d&tab=tracking", al.ShipmentID)
+		actionURL := fmt.Sprintf("/dashboard/shipments/%d", al.ShipmentID) // the list page ignores ?id
 
 		desc := fmt.Sprintf("Shipment exception detected: %s", al.Title)
 		if al.Description != nil && *al.Description != "" {
@@ -434,6 +442,8 @@ func (e *engineImpl) evaluateShipmentAlerts(ctx context.Context, orgID int64) (i
 		}
 	}
 
+	e.resolveCleared(ctx, orgID, ModuleShipments, TypeCriticalShipmentException, stillOpen)
+
 	return created, nil
 }
 
@@ -446,12 +456,13 @@ func (e *engineImpl) evaluateInvoices(ctx context.Context, orgID int64) (int, er
 		Status        string    `db:"status"`
 		TotalAmount   float64   `db:"total_amount"`
 		BalanceDue    float64   `db:"balance_due"`
+		Currency      string    `db:"currency"`
 	}
 
 	query := `
-		SELECT id, invoice_number, customer_name, due_date, status, total_amount, balance_due
+		SELECT id, invoice_number, customer_name, due_date, status, total_amount, balance_due, COALESCE(currency, '') AS currency
 		FROM customer_invoices
-		WHERE org_id = ? AND balance_due > 0 AND due_date < CURRENT_DATE()
+		WHERE org_id = ? AND ` + invoices.EffectiveStatusSQL + ` = 'Overdue'
 		ORDER BY due_date ASC
 	`
 	var rows []invRow
@@ -461,8 +472,10 @@ func (e *engineImpl) evaluateInvoices(ctx context.Context, orgID int64) (int, er
 
 	created := 0
 	now := time.Now()
+	stillOverdue := make([]string, 0, len(rows))
 
 	for _, inv := range rows {
+		stillOverdue = append(stillOverdue, fmt.Sprintf("%d", inv.ID))
 		dedup := makeDedupHash(orgID, ModuleInvoices, "INVOICE", fmt.Sprintf("%d", inv.ID), TypeOverdueInvoiceRisk)
 		existing, err := e.repo.GetByDedupHash(ctx, orgID, dedup)
 		if err != nil {
@@ -485,7 +498,7 @@ func (e *engineImpl) evaluateInvoices(ctx context.Context, orgID int64) (int, er
 				SourceRecordID:   fmt.Sprintf("%d", inv.ID),
 				NotificationType: TypeOverdueInvoiceRisk,
 				Title:            fmt.Sprintf("Overdue Invoice: %s (%s)", inv.InvoiceNumber, inv.CustomerName),
-				Message:          fmt.Sprintf("Balance of $%.2f is %d days past due. Collection review recommended.", inv.BalanceDue, daysOverdue),
+				Message:          fmt.Sprintf("Balance of %s was %d days past due when this alert was raised. Collection review recommended.", strings.TrimSpace(inv.Currency+" "+fmt.Sprintf("%.2f", inv.BalanceDue)), daysOverdue),
 				Severity:         sev,
 				Priority:         PriorityHigh,
 				Status:           StatusActive,
@@ -508,13 +521,38 @@ func (e *engineImpl) evaluateInvoices(ctx context.Context, orgID int64) (int, er
 				}
 			}
 		} else {
+			if existing.Status == StatusResolved {
+				// Overdue again after it had cleared: bring the alert back.
+				_, _ = e.db.ExecContext(ctx, `UPDATE notifications SET status = 'ACTIVE', is_dismissed = 0, action_required = 1, updated_at = NOW() WHERE org_id = ? AND id = ?`, orgID, existing.ID)
+			}
 			if daysOverdue >= 14 && !existing.IsEscalated {
 				_ = e.repo.Escalate(ctx, orgID, existing.ID, SeverityCritical, fmt.Sprintf("Invoice %d days past due threshold", daysOverdue), "TIME_THRESHOLD", daysOverdue*24, existing.CorrelationID)
 			}
 		}
 	}
 
+	// Paid invoices clear their alert; before, it stayed "overdue" forever.
+	e.resolveCleared(ctx, orgID, ModuleInvoices, TypeOverdueInvoiceRisk, stillOverdue)
+
 	return created, nil
+}
+
+// resolveCleared marks active alerts of one kind resolved when their record
+// no longer meets the condition (an invoice was paid, an approval decided, a
+// shipment problem closed). Before, such alerts stayed active forever.
+func (e *engineImpl) resolveCleared(ctx context.Context, orgID int64, module, notifType string, stillIDs []string) {
+	q := `UPDATE notifications SET status = 'RESOLVED', is_dismissed = 1, action_required = 0, updated_at = NOW()
+		WHERE org_id = ? AND source_module = ? AND notification_type = ? AND status = 'ACTIVE'`
+	args := []interface{}{orgID, module, notifType}
+	if len(stillIDs) > 0 {
+		q += ` AND source_record_id NOT IN (?` + strings.Repeat(", ?", len(stillIDs)-1) + `)`
+		for _, id := range stillIDs {
+			args = append(args, id)
+		}
+	}
+	if _, err := e.db.ExecContext(ctx, q, args...); err != nil {
+		log.Printf("notifications: resolving cleared %s alerts: %v", notifType, err)
+	}
 }
 
 func (e *engineImpl) evaluateContracts(ctx context.Context, orgID int64) (int, error) {
