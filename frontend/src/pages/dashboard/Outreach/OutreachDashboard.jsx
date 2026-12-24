@@ -128,7 +128,8 @@ export default function OutreachDashboard({
   const statusInProgress = analytics?.status_in_progress || 0;
   const statusCompleted  = analytics?.status_completed  || 0;
   const statusOverdue    = analytics?.status_overdue    || 0;
-  const totalStatus      = statusPending + statusInProgress + statusCompleted + statusOverdue || 1;
+  const trackedTotal     = statusPending + statusInProgress + statusCompleted + statusOverdue;
+  const totalStatus      = trackedTotal || 1; // only to avoid dividing by zero
 
   const wPending    = (statusPending    / totalStatus) * 100;
   const wInProgress = (statusInProgress / totalStatus) * 100;
@@ -449,7 +450,7 @@ export default function OutreachDashboard({
               </div>
               <div>
                 <h4 style={{ margin: 0, fontSize: 16, fontWeight: 800, color: '#0F172A' }}>Activity Status</h4>
-                <p style={{ margin: 0, fontSize: 12, color: '#64748B', fontWeight: 600 }}>{totalStatus} activities tracked</p>
+                <p style={{ margin: 0, fontSize: 12, color: '#64748B', fontWeight: 600 }}>{trackedTotal} {trackedTotal === 1 ? 'activity' : 'activities'} tracked</p>
               </div>
             </div>
             {/* Quick summary pills */}

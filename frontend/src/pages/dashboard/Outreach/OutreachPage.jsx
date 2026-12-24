@@ -70,6 +70,7 @@ export default function OutreachPage() {
     total: allCampaigns.length,
     active: allCampaigns.filter(c => c.status === CAMPAIGN_STATUS.ACTIVE).length,
     draft: allCampaigns.filter(c => c.status === CAMPAIGN_STATUS.DRAFT).length,
+    paused: allCampaigns.filter(c => c.status === CAMPAIGN_STATUS.PAUSED).length,
     completed: allCampaigns.filter(c => c.status === CAMPAIGN_STATUS.COMPLETED).length,
   };
 

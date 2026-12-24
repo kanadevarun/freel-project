@@ -15,7 +15,8 @@ export default function AddLeadsModal({ campaignId, onClose, onLeadsAdded }) {
         setLoading(true);
         try {
             const data = await listLeads({ limit: 200 });
-            setLeads(data?.leads || data || []);
+            // The server replies { data: [...] }; demo mode also adds `leads`.
+            setLeads(data?.leads || (Array.isArray(data?.data) ? data.data : (Array.isArray(data) ? data : [])));
         } catch (err) {
             console.error('Failed to fetch org leads:', err);
             setError('Failed to load organization leads.');

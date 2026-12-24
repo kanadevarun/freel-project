@@ -14,6 +14,9 @@ type GetCampaignRequest struct {
 type CreateCampaignRequest struct {
 	OrgID int32  `json:"-"`
 	Name  string `json:"name" validate:"required"`
+	// The first email, from the New Campaign form. Saved as step 1.
+	Subject string `json:"subject"`
+	Body    string `json:"body"`
 }
 
 type ActivateCampaignRequest struct {

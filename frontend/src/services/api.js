@@ -140,7 +140,13 @@ async function parseResponse(response, opts = {}) {
     // Shape error consistently: { code, message, status, details? }
     throw {
       code: data?.error_code || data?.code || data?.error?.code || 'API_ERROR',
-      message: data?.message || (typeof data?.error === 'string' ? data.error : 'An error occurred. Please try again.'),
+      // Many handlers reply { error: { code, message } }. Show that message for
+      // 4xx replies (written for people, e.g. "Add at least one lead…"); keep
+      // the generic text for server faults so internal details never show.
+      message: data?.message
+        || (typeof data?.error === 'string' ? data.error : null)
+        || (response.status < 500 && typeof data?.error?.message === 'string' ? data.error.message : null)
+        || 'An error occurred. Please try again.',
       status: response.status,
       details: data,
     };

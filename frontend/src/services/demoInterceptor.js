@@ -47,6 +47,7 @@ import { contractOverview, effectiveContractStatus } from '../pages/dashboard/Co
 import { approvalStats, decide as decideApproval } from '../pages/dashboard/Approvals/approvalModel';
 import { applyInvoiceQuery, effectiveInvoiceStatus, invoiceKpis, withEffectiveStatus } from '../pages/dashboard/Finance/invoiceModel';
 import { buildReport } from '../pages/dashboard/Reports/reportModel';
+import { cleanActivity, launchProblem, outreachAnalytics, stepProblem } from '../pages/dashboard/Outreach/outreachModel';
 
 function loadStore(key, fallback) {
   try {
@@ -89,6 +90,8 @@ let bookingsStore = loadStore('bookings', DEMO_BOOKINGS);
 let shipmentsStore = loadStore('shipments', DEMO_SHIPMENTS);
 let customersStore = loadStore('customers', DEMO_CUSTOMERS);
 let leadsStore = loadStore('leads', DEMO_LEADS);
+// Outreach starts empty in demo mode; what you create is kept like the other demo records.
+let outreachStore = loadStore('outreach', { campaigns: [], steps: [], audience: [], activities: [], nextId: 1 });
 let invoicesStore = loadStore('invoices', DEMO_INVOICES);
 let ratesStore = loadStore('rates', DEMO_RATES);
 let contractsStore = loadStore('contracts', DEMO_CONTRACTS);
@@ -224,7 +227,8 @@ export function handleMockRequest(path, opts = {}) {
     };
   }
 
-  if (cleanPath.includes('/activities')) {
+  // The general activity feed only; outreach activities are handled below.
+  if (cleanPath.includes('/activities') && !cleanPath.startsWith('/api/v1/outreach')) {
     return {
       success: true,
       data: DEMO_MISSION_CONTROL.recent_activity,
@@ -2022,6 +2026,143 @@ export function handleMockRequest(path, opts = {}) {
         { id: 1, email: 'sales@logisticshq.in', display_name: 'Sales Inbound', status: 'CONNECTED' },
       ],
     };
+  }
+
+  // ── Outreach: same rules as the server (outreachModel.js) ─────────────────
+  if (cleanPath.startsWith('/api/v1/outreach')) {
+    const o = outreachStore;
+    const save = () => saveStore('outreach', o);
+    const now = new Date().toISOString();
+    const fail = (status, message) => ({ success: false, status, error: { message } });
+    const bodyOf = () => {
+      try { return typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch { return {}; }
+    };
+    const leadIds = new Set(leadsStore.map((l) => Number(l.id)));
+    const leadById = (id) => leadsStore.find((l) => Number(l.id) === Number(id));
+    const withLead = (a) => {
+      const l = a.lead_id ? leadById(a.lead_id) : null;
+      return { ...a, lead_company_name: l?.company_name ?? null, lead_contact_name: l?.contact_name ?? null, lead_email: l?.email ?? null, creator_name: 'You' };
+    };
+    const sub = cleanPath.replace('/api/v1/outreach', '');
+    let m;
+
+    if (sub === '/analytics' && method === 'GET') {
+      return outreachAnalytics({
+        campaigns: o.campaigns,
+        activities: o.activities.map(withLead),
+        audienceLeadIds: o.audience.map((x) => x.lead_id),
+      });
+    }
+    if (sub === '/campaigns' && method === 'GET') return { data: o.campaigns, total_count: o.campaigns.length };
+    if (sub === '/campaigns' && method === 'POST') {
+      const b = bodyOf();
+      if (!String(b.name ?? '').trim()) return fail(400, 'Give the campaign a name.');
+      const c = { id: o.nextId++, name: String(b.name).trim(), description: b.description || '', channel: b.channel || 'EMAIL', status: 'DRAFT', created_at: now, updated_at: now };
+      o.campaigns.unshift(c);
+      // The New Campaign form's first email becomes step 1, as on the server.
+      if (String(b.subject ?? '').trim() || String(b.body ?? '').trim()) {
+        o.steps.push({ id: o.nextId++, campaign_id: c.id, step_number: 1, channel: 'EMAIL', name: 'First email', subject: String(b.subject ?? '').trim(), body: String(b.body ?? '').trim(), template: String(b.body ?? '').trim(), delay_days: 0, created_at: now, updated_at: now });
+      }
+      save();
+      return { data: c };
+    }
+    if ((m = sub.match(/^\/campaigns\/(\d+)(\/.*)?$/))) {
+      const id = Number(m[1]);
+      const rest = m[2] || '';
+      const c = o.campaigns.find((x) => x.id === id);
+      if (!c) return fail(404, 'Campaign not found.');
+      const steps = () => o.steps.filter((x) => x.campaign_id === id).sort((a, b) => a.step_number - b.step_number);
+      const audience = () => o.audience.filter((x) => x.campaign_id === id);
+      const renumber = () => steps().forEach((x, i) => { x.step_number = i + 1; });
+      if (rest === '' && method === 'GET') return { data: { ...c, sequences: steps() } };
+      if (rest === '' && method === 'DELETE') {
+        o.campaigns = o.campaigns.filter((x) => x.id !== id);
+        o.steps = o.steps.filter((x) => x.campaign_id !== id);
+        o.audience = o.audience.filter((x) => x.campaign_id !== id);
+        save(); return { success: true };
+      }
+      if (rest === '/activate' && method === 'POST') {
+        const problem = launchProblem(c, steps(), audience());
+        if (problem) return fail(400, problem);
+        c.status = 'ACTIVE'; c.updated_at = now; save(); return { data: c };
+      }
+      if (rest === '/pause' && method === 'POST') {
+        if (c.status !== 'ACTIVE') return fail(400, 'Only running campaigns can be paused.');
+        c.status = 'PAUSED'; c.updated_at = now; save(); return { data: c };
+      }
+      if (rest === '/sequence' && method === 'GET') return steps();
+      if (rest === '/sequence' && method === 'POST') {
+        const b = bodyOf();
+        const problem = stepProblem(b);
+        if (problem) return fail(400, problem);
+        const step = { id: o.nextId++, campaign_id: id, step_number: steps().length + 1, channel: b.channel || 'EMAIL', name: b.name || '', subject: b.subject || '', body: b.body || '', template: b.body || '', delay_days: Number(b.delay_days) || 0, created_at: now, updated_at: now };
+        o.steps.push(step); save(); return step;
+      }
+      if (rest === '/sequence/reorder' && method === 'PUT') {
+        (bodyOf().step_ids || []).forEach((sid, i) => { const st = o.steps.find((x) => x.id === Number(sid) && x.campaign_id === id); if (st) st.step_number = i + 1; });
+        save(); return { success: true };
+      }
+      if ((m = rest.match(/^\/sequence\/(\d+)$/))) {
+        const st = o.steps.find((x) => x.id === Number(m[1]) && x.campaign_id === id);
+        if (!st) return fail(404, 'Step not found.');
+        if (method === 'DELETE') { o.steps = o.steps.filter((x) => x !== st); renumber(); save(); return { success: true }; }
+        if (method === 'PUT') {
+          const b = bodyOf();
+          if (Number(b.delay_days) < 0) return fail(400, "Wait days can't be negative.");
+          Object.assign(st, { name: b.name ?? st.name, subject: b.subject ?? st.subject, body: b.body ?? st.body, template: b.body ?? st.template, delay_days: Number(b.delay_days ?? st.delay_days) || 0, updated_at: now });
+          save(); return st;
+        }
+      }
+      if ((rest === '/audience' || rest === '/recipients') && method === 'GET') {
+        const leads = audience().map((x) => ({ ...leadById(x.lead_id), id: x.lead_id, added_at: x.added_at })).filter((x) => x.company_name !== undefined);
+        return rest === '/audience' ? { leads } : leads;
+      }
+      if (rest === '/audience' && method === 'POST') {
+        const ids = (bodyOf().lead_ids || []).map(Number);
+        if (ids.length === 0) return fail(400, 'Choose at least one lead to add.');
+        if (ids.some((x) => !leadIds.has(x))) return fail(400, 'One of those leads was not found in your company.');
+        ids.forEach((lid) => { if (!o.audience.some((x) => x.campaign_id === id && x.lead_id === lid)) o.audience.push({ campaign_id: id, lead_id: lid, added_at: now }); });
+        save(); return { success: true };
+      }
+      if ((m = rest.match(/^\/audience\/(\d+)$/)) && method === 'DELETE') {
+        o.audience = o.audience.filter((x) => !(x.campaign_id === id && x.lead_id === Number(m[1])));
+        save(); return { success: true };
+      }
+      if (rest === '/analytics' && method === 'GET') {
+        return outreachAnalytics({ campaigns: [c], activities: [], audienceLeadIds: audience().map((x) => x.lead_id) });
+      }
+      if (rest === '/activity' || rest === '/leads') return [];
+      if (rest === '/insights') return { insights: [] };
+    }
+    if (sub === '/activities' && method === 'POST') {
+      const { error, activity } = cleanActivity(bodyOf(), leadIds);
+      if (error) return fail(400, error);
+      const a = { ...activity, id: o.nextId++, customer_id: activity.customer_id ?? null, description: activity.description ?? null, scheduled_at: activity.scheduled_at || null, completed_at: activity.status === 'COMPLETED' ? now : null, created_at: now, updated_at: now, created_by: 1 };
+      o.activities.unshift(a); save();
+      return { id: a.id, success: true };
+    }
+    if ((m = sub.match(/^\/activities\/(\d+)(\/complete)?$/))) {
+      const a = o.activities.find((x) => x.id === Number(m[1]));
+      if (!a) return fail(404, 'Resource not found');
+      if (m[2] && method === 'PUT') { a.status = 'COMPLETED'; a.completed_at = now; a.updated_at = now; save(); return { success: true }; }
+      if (method === 'GET') return withLead(a);
+      if (method === 'DELETE') { o.activities = o.activities.filter((x) => x !== a); save(); return { success: true }; }
+      if (method === 'PUT') {
+        const { error, activity } = cleanActivity(bodyOf(), leadIds);
+        if (error) return fail(400, error);
+        Object.assign(a, activity, { completed_at: activity.status === 'COMPLETED' ? (a.completed_at || now) : null, updated_at: now });
+        save(); return { success: true };
+      }
+    }
+    if (sub === '/conversion-funnel') {
+      return { stages: [
+        { stage: 'Campaign Audience', count: new Set(o.audience.map((x) => x.lead_id)).size },
+        { stage: 'Recipients Contacted', count: new Set(o.activities.filter((a) => a.lead_id).map((a) => a.lead_id)).size },
+        { stage: 'Qualified Prospects', count: 0 }, { stage: 'Leads Generated', count: 0 }, { stage: 'Converted Customers', count: 0 },
+      ] };
+    }
+    if (sub === '/generate-email') return fail(503, 'Email writing help is not available in the demo.');
+    if (sub.startsWith('/prospects') || sub.startsWith('/follow-ups')) return method === 'GET' ? [] : fail(400, 'Not available in the demo.');
   }
 
   // ── Invoices Endpoints ──────────────────────────────────────────────────────

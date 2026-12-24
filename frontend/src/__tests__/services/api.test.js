@@ -165,6 +165,19 @@ describe('api.js', () => {
       });
     });
 
+    it('shows a nested { error: { message } } for 4xx replies but not for server faults', async () => {
+      vi.stubGlobal('fetch', mockFetch(errorResponse({ error: { code: 1002, message: 'Add at least one lead.' } }, 400)));
+      await expect(api.post('/api/v1/outreach/campaigns/1/activate')).rejects.toMatchObject({
+        message: 'Add at least one lead.',
+        status: 400,
+      });
+      vi.stubGlobal('fetch', mockFetch(errorResponse({ error: { code: 1000, message: 'pq: column x does not exist' } }, 500)));
+      await expect(api.get('/api/v1/outreach/analytics')).rejects.toMatchObject({
+        message: 'An error occurred. Please try again.',
+        status: 500,
+      });
+    });
+
     it('falls back to API_ERROR code when no error_code is present', async () => {
       vi.stubGlobal('fetch', mockFetch(errorResponse({ message: 'Something went wrong' }, 500)));
 

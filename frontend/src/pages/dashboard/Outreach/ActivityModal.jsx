@@ -42,7 +42,8 @@ export default function ActivityModal({
     async function loadRecords() {
       try {
         const leadsData = await listLeads({ limit: 200 });
-        setLeads(leadsData?.leads || []);
+        // The server replies { data: [...] }; demo mode also adds `leads`.
+        setLeads(leadsData?.leads || (Array.isArray(leadsData?.data) ? leadsData.data : []));
 
         const custsData = await customerService.getCustomers({ limit: 200 });
         setCustomers(custsData?.customers || []);

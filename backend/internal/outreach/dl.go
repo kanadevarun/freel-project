@@ -11,6 +11,8 @@ import (
 )
 
 type Datalayer interface {
+	// RecordInOrg reports whether a lead or customer id belongs to the company.
+	RecordInOrg(ctx context.Context, table string, id int64, orgID int32) (bool, error)
 	CreateCampaign(ctx context.Context, c *spec.Campaign) error
 	GetCampaignByID(ctx context.Context, orgID, id int32) (*spec.Campaign, error)
 	ListCampaigns(ctx context.Context, orgID int32, limit, offset int) ([]*spec.Campaign, int, error)
@@ -64,6 +66,15 @@ type Datalayer interface {
 
 type dataLayer struct {
 	db *sqlx.DB
+}
+
+func (d *dataLayer) RecordInOrg(ctx context.Context, table string, id int64, orgID int32) (bool, error) {
+	if table != "leads" && table != "customers" {
+		return false, fmt.Errorf("unknown table %q", table)
+	}
+	var n int
+	err := d.db.GetContext(ctx, &n, "SELECT COUNT(*) FROM "+table+" WHERE id = ? AND org_id = ?", id, orgID)
+	return n > 0, err
 }
 
 func NewDataLayer(db *sqlx.DB) Datalayer {
@@ -425,9 +436,9 @@ func (d *dataLayer) GetOutreachAnalytics(ctx context.Context, orgID int32) (*spe
 
 	// 7. Distribution by Status
 	_ = d.db.GetContext(ctx, &resp.StatusPending,
-		"SELECT COUNT(*) FROM outreach_activities WHERE org_id = ? AND status = 'PENDING'", orgID)
+		"SELECT COUNT(*) FROM outreach_activities WHERE org_id = ? AND status = 'PENDING' AND (scheduled_at IS NULL OR scheduled_at >= NOW())", orgID)
 	_ = d.db.GetContext(ctx, &resp.StatusInProgress,
-		"SELECT COUNT(*) FROM outreach_activities WHERE org_id = ? AND status = 'IN_PROGRESS'", orgID)
+		"SELECT COUNT(*) FROM outreach_activities WHERE org_id = ? AND status = 'IN_PROGRESS' AND (scheduled_at IS NULL OR scheduled_at >= NOW())", orgID)
 	_ = d.db.GetContext(ctx, &resp.StatusCompleted,
 		"SELECT COUNT(*) FROM outreach_activities WHERE org_id = ? AND status = 'COMPLETED'", orgID)
 	_ = d.db.GetContext(ctx, &resp.StatusOverdue,
@@ -716,9 +727,27 @@ func (d *dataLayer) GetActivity(ctx context.Context, orgID int32, id int64) (*sp
 	return &act, nil
 }
 
+// activityExists returns sql.ErrNoRows when the activity is not in this
+// company, so changes to someone else's (or a deleted) activity report
+// "not found" instead of quietly succeeding.
+func (d *dataLayer) activityExists(ctx context.Context, orgID int32, id int64) error {
+	var n int
+	if err := d.db.GetContext(ctx, &n, `SELECT COUNT(*) FROM outreach_activities WHERE org_id = ? AND id = ?`, orgID, id); err != nil {
+		return err
+	}
+	if n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
 func (d *dataLayer) UpdateActivity(ctx context.Context, req *spec.UpdateActivityRequest) error {
+	if err := d.activityExists(ctx, req.OrgID, req.ID); err != nil {
+		return err
+	}
 	query := `UPDATE outreach_activities 
-		SET lead_id = ?, customer_id = ?, activity_type = ?, subject = ?, description = ?, status = ?, priority = ?, scheduled_at = ?, updated_at = NOW()
+		SET lead_id = ?, customer_id = ?, activity_type = ?, subject = ?, description = ?, status = ?, priority = ?, scheduled_at = ?,
+		    completed_at = CASE WHEN ? = 'COMPLETED' THEN COALESCE(completed_at, NOW()) ELSE NULL END, updated_at = NOW()
 		WHERE org_id = ? AND id = ?`
 	_, err := d.db.ExecContext(ctx, query,
 		req.LeadID,
@@ -729,6 +758,7 @@ func (d *dataLayer) UpdateActivity(ctx context.Context, req *spec.UpdateActivity
 		req.Status,
 		req.Priority,
 		req.ScheduledAt,
+		req.Status,
 		req.OrgID,
 		req.ID,
 	)
@@ -739,11 +769,17 @@ func (d *dataLayer) CompleteActivity(ctx context.Context, orgID int32, id int64)
 	query := `UPDATE outreach_activities 
 		SET status = 'COMPLETED', completed_at = NOW(), updated_at = NOW()
 		WHERE org_id = ? AND id = ?`
+	if err := d.activityExists(ctx, orgID, id); err != nil {
+		return err
+	}
 	_, err := d.db.ExecContext(ctx, query, orgID, id)
 	return err
 }
 
 func (d *dataLayer) DeleteActivity(ctx context.Context, orgID int32, id int64) error {
+	if err := d.activityExists(ctx, orgID, id); err != nil {
+		return err
+	}
 	query := `DELETE FROM outreach_activities WHERE org_id = ? AND id = ?`
 	_, err := d.db.ExecContext(ctx, query, orgID, id)
 	return err
@@ -773,7 +809,7 @@ func (d *dataLayer) GetCampaignRecipients(ctx context.Context, orgID, campaignID
 
 		var completedCount int
 		_ = d.db.GetContext(ctx, &completedCount, "SELECT COUNT(*) FROM outreach_activities WHERE lead_id = ? AND status = 'COMPLETED'", r.LeadID)
-		
+
 		if r.LeadStatus == "CONVERTED" {
 			r.EngagementStatus = "ENGAGED"
 		} else if completedCount > 0 {
@@ -862,7 +898,7 @@ func (d *dataLayer) GetProspects(ctx context.Context, orgID int32) ([]*spec.Camp
 
 		var completedCount int
 		_ = d.db.GetContext(ctx, &completedCount, "SELECT COUNT(*) FROM outreach_activities WHERE lead_id = ? AND status = 'COMPLETED'", r.LeadID)
-		
+
 		if r.LeadStatus == "CONVERTED" {
 			r.EngagementStatus = "ENGAGED"
 		} else if completedCount > 0 {
@@ -914,7 +950,7 @@ func (d *dataLayer) GetProspectEngagement(ctx context.Context, orgID int32, lead
 
 	var completedCount int
 	_ = d.db.GetContext(ctx, &completedCount, "SELECT COUNT(*) FROM outreach_activities WHERE lead_id = ? AND status = 'COMPLETED'", leadID)
-	
+
 	engagementStatus := "NOT_CONTACTED"
 	if lead.Status == "CONVERTED" {
 		engagementStatus = "ENGAGED"
@@ -1144,7 +1180,7 @@ func (d *dataLayer) GetFollowUps(ctx context.Context, orgID int32, filter string
 	var activities []*spec.OutreachActivityDetail
 	var query string
 	var args []interface{}
-	
+
 	baseQuery := `
 		SELECT oa.id, oa.org_id, oa.lead_id, oa.customer_id, oa.activity_type, oa.subject, oa.description, 
 		       oa.status, oa.priority, oa.scheduled_at, oa.completed_at, oa.created_at, oa.created_by,
@@ -1158,7 +1194,7 @@ func (d *dataLayer) GetFollowUps(ctx context.Context, orgID int32, filter string
 		WHERE oa.org_id = ?
 	`
 	args = append(args, orgID)
-	
+
 	switch filter {
 	case "today":
 		query = baseQuery + " AND oa.status = 'PENDING' AND DATE(oa.scheduled_at) = CURDATE() ORDER BY oa.scheduled_at ASC"
@@ -1171,7 +1207,7 @@ func (d *dataLayer) GetFollowUps(ctx context.Context, orgID int32, filter string
 	default:
 		query = baseQuery + " ORDER BY oa.scheduled_at ASC"
 	}
-	
+
 	err := d.db.SelectContext(ctx, &activities, query, args...)
 	if err != nil {
 		return nil, err
@@ -1193,4 +1229,3 @@ func (d *dataLayer) RescheduleFollowUp(ctx context.Context, req *spec.Reschedule
 	_, err := d.db.ExecContext(ctx, query, req.ScheduledAt, req.OrgID, req.ID)
 	return err
 }
-

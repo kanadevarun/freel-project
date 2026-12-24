@@ -162,9 +162,6 @@ export default function CampaignDetail({ campaignId, onBack, onCampaignUpdated, 
                 {statusLabel}
               </span>
             </div>
-            <p className="campaign-subtitle">
-              Objective: Engage prospects and automate email sequences for client acquisition.
-            </p>
           </div>
         </div>
 
@@ -298,7 +295,7 @@ export default function CampaignDetail({ campaignId, onBack, onCampaignUpdated, 
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, background: '#EFF6FF', border: '1px solid #BFDBFE', padding: '10px 14px', borderRadius: 8, fontSize: 12.5, color: '#1E40AF', fontWeight: 500 }}>
               <span>ℹ️</span>
-              <span>Certain delivery, open, click, and bounce metrics are <strong>Not Available</strong> because LogisticsHQ respects prospect privacy guidelines and relies on direct response tracking rather than pixel injections.</span>
+              <span>Opens, clicks and bounces aren't tracked yet, so they show as <strong>Not available</strong>. Replies and activities you log are counted.</span>
             </div>
           </div>
         )}

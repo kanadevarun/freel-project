@@ -73,7 +73,7 @@ func NewBusinessLogic(dl Datalayer) BusinessLogic {
 
 func (b *businessLogic) CreateCampaign(ctx context.Context, req spec.CreateCampaignRequest) (*spec.Campaign, error) {
 	if strings.TrimSpace(req.Name) == "" {
-		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
+		return nil, invalid("Give the campaign a name.")
 	}
 
 	c := &spec.Campaign{
@@ -84,6 +84,15 @@ func (b *businessLogic) CreateCampaign(ctx context.Context, req spec.CreateCampa
 
 	if err := b.dl.CreateCampaign(ctx, c); err != nil {
 		return nil, svcerror.WrapServiceError(svcerror.ErrInternal, err)
+	}
+
+	// The New Campaign form asks for the first email; it used to be dropped.
+	if strings.TrimSpace(req.Subject) != "" || strings.TrimSpace(req.Body) != "" {
+		step := &spec.Sequence{CampaignID: c.ID, Channel: "EMAIL", Name: "First email",
+			Subject: strings.TrimSpace(req.Subject), Body: strings.TrimSpace(req.Body), Template: strings.TrimSpace(req.Body)}
+		if err := b.dl.AddSequenceStep(ctx, step); err != nil {
+			return nil, svcerror.WrapServiceError(svcerror.ErrInternal, err)
+		}
 	}
 
 	_, _ = audit.Record(ctx, domain.CreateAuditLogParams{
@@ -139,7 +148,23 @@ func (b *businessLogic) ActivateCampaign(ctx context.Context, req spec.ActivateC
 	}
 
 	if c.Status != spec.CampaignStatusDraft && c.Status != spec.CampaignStatusPaused {
-		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
+		return nil, invalid("Only draft or paused campaigns can be launched.")
+	}
+	// A campaign with nothing to send, or nobody to send it to, used to
+	// launch anyway and then sit "Active" doing nothing.
+	steps, err := b.dl.GetCampaignSequence(ctx, req.OrgID, req.ID)
+	if err != nil {
+		return nil, svcerror.WrapServiceError(svcerror.ErrInternal, err)
+	}
+	if len(steps) == 0 {
+		return nil, invalid("Add at least one step to the campaign before launching it.")
+	}
+	audience, err := b.dl.GetCampaignAudience(ctx, req.OrgID, req.ID)
+	if err != nil {
+		return nil, svcerror.WrapServiceError(svcerror.ErrInternal, err)
+	}
+	if len(audience) == 0 {
+		return nil, invalid("Add at least one lead to the campaign before launching it.")
 	}
 
 	c.Status = spec.CampaignStatusActive
@@ -171,7 +196,7 @@ func (b *businessLogic) PauseCampaign(ctx context.Context, req spec.PauseCampaig
 	}
 
 	if c.Status != spec.CampaignStatusActive {
-		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
+		return nil, invalid("Only running campaigns can be paused.")
 	}
 
 	c.Status = spec.CampaignStatusPaused
@@ -215,7 +240,24 @@ func (b *businessLogic) DeleteCampaign(ctx context.Context, req spec.DeleteCampa
 	return nil
 }
 
+// ownCampaign returns "not found" unless the campaign belongs to the company.
+// Sequence steps have no company column, so every step change checks the
+// campaign first; before, any company could edit another's steps by id.
+func (b *businessLogic) ownCampaign(ctx context.Context, orgID, campaignID int32) (*spec.Campaign, error) {
+	c, err := b.dl.GetCampaignByID(ctx, orgID, campaignID)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && c == nil) {
+		return nil, &svcerror.ServiceError{Code: svcerror.ErrResourceNotFound, Message: "Campaign not found."}
+	}
+	if err != nil {
+		return nil, svcerror.WrapServiceError(svcerror.ErrInternal, err)
+	}
+	return c, nil
+}
+
 func (b *businessLogic) GetCampaignSequence(ctx context.Context, orgID, campaignID int32) ([]*spec.Sequence, error) {
+	if _, err := b.ownCampaign(ctx, orgID, campaignID); err != nil {
+		return nil, err
+	}
 	steps, err := b.dl.GetCampaignSequence(ctx, orgID, campaignID)
 	if err != nil {
 		return nil, svcerror.WrapServiceError(svcerror.ErrInternal, err)
@@ -224,6 +266,15 @@ func (b *businessLogic) GetCampaignSequence(ctx context.Context, orgID, campaign
 }
 
 func (b *businessLogic) AddSequenceStep(ctx context.Context, req spec.AddSequenceStepRequest) (*spec.Sequence, error) {
+	if _, err := b.ownCampaign(ctx, req.OrgID, req.CampaignID); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(req.Subject) == "" && strings.TrimSpace(req.Body) == "" {
+		return nil, invalid("Add a subject or message for this step.")
+	}
+	if req.DelayDays < 0 {
+		return nil, invalid("Wait days can't be negative.")
+	}
 	s := &spec.Sequence{
 		CampaignID: req.CampaignID,
 		Channel:    req.Channel,
@@ -244,6 +295,12 @@ func (b *businessLogic) AddSequenceStep(ctx context.Context, req spec.AddSequenc
 }
 
 func (b *businessLogic) UpdateSequenceStep(ctx context.Context, req spec.UpdateSequenceStepRequest) (*spec.Sequence, error) {
+	if _, err := b.ownCampaign(ctx, req.OrgID, req.CampaignID); err != nil {
+		return nil, err
+	}
+	if req.DelayDays < 0 {
+		return nil, invalid("Wait days can't be negative.")
+	}
 	s := &spec.Sequence{
 		ID:         req.StepID,
 		CampaignID: req.CampaignID,
@@ -262,6 +319,9 @@ func (b *businessLogic) UpdateSequenceStep(ctx context.Context, req spec.UpdateS
 }
 
 func (b *businessLogic) DeleteSequenceStep(ctx context.Context, req spec.DeleteSequenceStepRequest) error {
+	if _, err := b.ownCampaign(ctx, req.OrgID, req.CampaignID); err != nil {
+		return err
+	}
 	err := b.dl.DeleteSequenceStep(ctx, req.CampaignID, req.StepID)
 	if err != nil {
 		return svcerror.WrapServiceError(svcerror.ErrInternal, err)
@@ -270,6 +330,9 @@ func (b *businessLogic) DeleteSequenceStep(ctx context.Context, req spec.DeleteS
 }
 
 func (b *businessLogic) ReorderSequence(ctx context.Context, req spec.ReorderSequenceRequest) error {
+	if _, err := b.ownCampaign(ctx, req.OrgID, req.CampaignID); err != nil {
+		return err
+	}
 	err := b.dl.ReorderSequence(ctx, req.CampaignID, req.StepIDs)
 	if err != nil {
 		return svcerror.WrapServiceError(svcerror.ErrInternal, err)
@@ -286,6 +349,19 @@ func (b *businessLogic) GetCampaignAudience(ctx context.Context, orgID, campaign
 }
 
 func (b *businessLogic) AddCampaignAudience(ctx context.Context, req spec.AddCampaignAudienceRequest) error {
+	if len(req.LeadIDs) == 0 {
+		return invalid("Choose at least one lead to add.")
+	}
+	// Only the company's own leads are added; say so instead of a silent "success".
+	for _, id := range req.LeadIDs {
+		ok, err := b.dl.RecordInOrg(ctx, "leads", int64(id), req.OrgID)
+		if err != nil {
+			return svcerror.WrapServiceError(svcerror.ErrInternal, err)
+		}
+		if !ok {
+			return invalid("One of those leads was not found in your company.")
+		}
+	}
 	err := b.dl.AddCampaignAudience(ctx, req.OrgID, req.CampaignID, req.LeadIDs)
 	if errors.Is(err, sql.ErrNoRows) {
 		return svcerror.WrapServiceError(svcerror.ErrResourceNotFound, err)
@@ -353,7 +429,59 @@ func (b *businessLogic) GetConversionFunnel(ctx context.Context, orgID int32) (*
 	return funnel, nil
 }
 
+// invalid is a 400 with a plain message the person can act on.
+func invalid(msg string) error {
+	return &svcerror.ServiceError{Code: svcerror.ErrInvalidArgument, Message: msg}
+}
+
+var (
+	activityTypes    = map[string]bool{"EMAIL": true, "CALL": true, "FOLLOW_UP": true, "MEETING": true, "OTHER": true}
+	activityStatuses = map[string]bool{"PENDING": true, "IN_PROGRESS": true, "COMPLETED": true}
+	priorities       = map[string]bool{"LOW": true, "MEDIUM": true, "HIGH": true}
+)
+
+// cleanActivity checks and normalises an activity before it is saved.
+// It used to accept anything, so an empty request saved a blank activity.
+func (b *businessLogic) cleanActivity(ctx context.Context, orgID int32, typ, subject, status, priority *string, leadID, customerID *int64) error {
+	*typ = strings.ToUpper(strings.TrimSpace(*typ))
+	*subject = strings.TrimSpace(*subject)
+	*status = strings.ToUpper(strings.TrimSpace(*status))
+	*priority = strings.ToUpper(strings.TrimSpace(*priority))
+	if *status == "" {
+		*status = "PENDING"
+	}
+	if *priority == "" {
+		*priority = "MEDIUM"
+	}
+	switch {
+	case !activityTypes[*typ]:
+		return invalid("Choose what kind of activity this is (email, call, follow-up, meeting or other).")
+	case *subject == "":
+		return invalid("Add a subject for the activity.")
+	case !activityStatuses[*status]:
+		return invalid("Status must be pending, in progress or completed.")
+	case !priorities[*priority]:
+		return invalid("Priority must be low, medium or high.")
+	}
+	for table, id := range map[string]*int64{"leads": leadID, "customers": customerID} {
+		if id == nil || *id <= 0 {
+			continue
+		}
+		ok, err := b.dl.RecordInOrg(ctx, table, *id, orgID)
+		if err != nil {
+			return svcerror.WrapServiceError(svcerror.ErrInternal, err)
+		}
+		if !ok {
+			return invalid("That lead or customer was not found in your company.")
+		}
+	}
+	return nil
+}
+
 func (b *businessLogic) CreateActivity(ctx context.Context, req *spec.CreateActivityRequest) (int64, error) {
+	if err := b.cleanActivity(ctx, req.OrgID, &req.ActivityType, &req.Subject, &req.Status, &req.Priority, req.LeadID, req.CustomerID); err != nil {
+		return 0, err
+	}
 	id, err := b.dl.CreateActivity(ctx, req)
 	if err != nil {
 		return 0, svcerror.WrapServiceError(svcerror.ErrInternal, err)
@@ -373,7 +501,13 @@ func (b *businessLogic) GetActivity(ctx context.Context, orgID int32, id int64) 
 }
 
 func (b *businessLogic) UpdateActivity(ctx context.Context, req *spec.UpdateActivityRequest) error {
+	if err := b.cleanActivity(ctx, req.OrgID, &req.ActivityType, &req.Subject, &req.Status, &req.Priority, req.LeadID, req.CustomerID); err != nil {
+		return err
+	}
 	err := b.dl.UpdateActivity(ctx, req)
+	if errors.Is(err, sql.ErrNoRows) {
+		return svcerror.WrapServiceError(svcerror.ErrResourceNotFound, err)
+	}
 	if err != nil {
 		return svcerror.WrapServiceError(svcerror.ErrInternal, err)
 	}
@@ -382,6 +516,9 @@ func (b *businessLogic) UpdateActivity(ctx context.Context, req *spec.UpdateActi
 
 func (b *businessLogic) CompleteActivity(ctx context.Context, orgID int32, id int64) error {
 	err := b.dl.CompleteActivity(ctx, orgID, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return svcerror.WrapServiceError(svcerror.ErrResourceNotFound, err)
+	}
 	if err != nil {
 		return svcerror.WrapServiceError(svcerror.ErrInternal, err)
 	}
@@ -390,6 +527,9 @@ func (b *businessLogic) CompleteActivity(ctx context.Context, orgID int32, id in
 
 func (b *businessLogic) DeleteActivity(ctx context.Context, orgID int32, id int64) error {
 	err := b.dl.DeleteActivity(ctx, orgID, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return svcerror.WrapServiceError(svcerror.ErrResourceNotFound, err)
+	}
 	if err != nil {
 		return svcerror.WrapServiceError(svcerror.ErrInternal, err)
 	}
@@ -516,4 +656,3 @@ func (b *businessLogic) RescheduleFollowUp(ctx context.Context, req *spec.Resche
 	}
 	return nil
 }
-

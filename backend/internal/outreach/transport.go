@@ -3,6 +3,7 @@ package outreach
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strconv"
 
@@ -581,6 +582,7 @@ func encodeErrorResponse(_ context.Context, err error, w http.ResponseWriter) {
 		case svcerror.ErrResourceNotFound:
 			w.WriteHeader(http.StatusNotFound)
 		default:
+			log.Printf("outreach: %v", svcErr)
 			w.WriteHeader(http.StatusInternalServerError)
 		}
 		json.NewEncoder(w).Encode(map[string]interface{}{
@@ -592,11 +594,12 @@ func encodeErrorResponse(_ context.Context, err error, w http.ResponseWriter) {
 		return
 	}
 
+	log.Printf("outreach: %v", err)
 	w.WriteHeader(http.StatusInternalServerError)
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"error": map[string]interface{}{
 			"code":    svcerror.ErrInternal,
-			"message": err.Error(),
+			"message": "Something went wrong. Please try again.",
 		},
 	})
 }
