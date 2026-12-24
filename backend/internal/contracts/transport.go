@@ -8,6 +8,7 @@ import (
 	"strconv"
 
 	"github.com/freel/backend/internal/svcerror"
+	"github.com/freel/backend/internal/utils"
 	"github.com/go-chi/chi/v5"
 	kitHttp "github.com/go-kit/kit/transport/http"
 )
@@ -510,10 +511,10 @@ func decodeListContractsRequest(_ context.Context, r *http.Request) (interface{}
 	partyID, _ := strconv.ParseInt(q.Get("party_id"), 10, 64)
 
 	return &ListContractsRequest{
-		Page:         page,
-		Limit:        limit,
-		Search:       q.Get("search"),
-		Status:       q.Get("status"),
+		Page:          page,
+		Limit:         limit,
+		Search:        q.Get("search"),
+		Status:        q.Get("status"),
 		PartyID:       partyID,
 		ContractType:  q.Get("contract_type"),
 		TransportMode: q.Get("transport_mode"),
@@ -564,7 +565,7 @@ func decodeUpdateContractRequest(_ context.Context, r *http.Request) (interface{
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
 	}
-	
+
 	return updateContractRequestWrapper{
 		ContractID: id,
 		Req:        &req,
@@ -582,7 +583,7 @@ func decodeUpdateContractLifecycleRequest(_ context.Context, r *http.Request) (i
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
 	}
-	
+
 	return updateLifecycleRequestWrapper{
 		ContractID: id,
 		Req:        &req,
@@ -1198,7 +1199,7 @@ func encodeErrorResponse(_ context.Context, err error, w http.ResponseWriter) {
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"error": map[string]interface{}{
 			"code":    "BAD_REQUEST",
-			"message": err.Error(),
+			"message": utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()),
 		},
 	})
 }
@@ -1249,4 +1250,3 @@ func decodeConfirmContractImportRequest(_ context.Context, r *http.Request) (int
 	}
 	return &req, nil
 }
-

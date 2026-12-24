@@ -412,7 +412,7 @@ func (h *Handler) UpdateModelPricing(w http.ResponseWriter, r *http.Request) {
 		}
 		utils.JSON(w, status, map[string]interface{}{
 			"success": false,
-			"error":   err.Error(),
+			"error":   utils.SafeErrorMessage(status, err.Error()),
 		})
 		return
 	}
@@ -476,7 +476,7 @@ func (h *Handler) UpdateHealthThreshold(w http.ResponseWriter, r *http.Request) 
 		}
 		utils.JSON(w, status, map[string]interface{}{
 			"success": false,
-			"error":   err.Error(),
+			"error":   utils.SafeErrorMessage(status, err.Error()),
 		})
 		return
 	}

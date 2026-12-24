@@ -3,6 +3,7 @@ package subscription
 import (
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
 
 	"github.com/freel/backend/internal/middleware"
@@ -130,7 +131,8 @@ func (h *Handler) Checkout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, `{"error": "Failed to create checkout session: `+err.Error()+`"}`, http.StatusInternalServerError)
+		log.Printf("[subscription] checkout session failed: %v", err)
+		http.Error(w, `{"error": "Could not open checkout. Please try again."}`, http.StatusInternalServerError)
 		return
 	}
 
@@ -149,7 +151,8 @@ func (h *Handler) ReactivateSubscription(w http.ResponseWriter, r *http.Request)
 
 	err := h.svc.ReactivateSubscription(ctx, userCtx.OrgID)
 	if err != nil {
-		http.Error(w, `{"error": "Failed to reactivate subscription: `+err.Error()+`"}`, http.StatusInternalServerError)
+		log.Printf("[subscription] reactivate failed: %v", err)
+		http.Error(w, `{"error": "Could not reactivate the subscription. Please try again."}`, http.StatusInternalServerError)
 		return
 	}
 
@@ -168,7 +171,8 @@ func (h *Handler) CreateCustomerPortal(w http.ResponseWriter, r *http.Request) {
 
 	url, err := h.svc.CreateCustomerPortalSession(ctx, userCtx.OrgID)
 	if err != nil {
-		http.Error(w, `{"error": "Failed to create portal session: `+err.Error()+`"}`, http.StatusInternalServerError)
+		log.Printf("[subscription] billing portal failed: %v", err)
+		http.Error(w, `{"error": "Could not open the billing portal. Please try again."}`, http.StatusInternalServerError)
 		return
 	}
 
@@ -179,10 +183,10 @@ func (h *Handler) CreateCustomerPortal(w http.ResponseWriter, r *http.Request) {
 // Webhook handles Stripe webhook events
 func (h *Handler) Webhook(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	
+
 	// Read body (limit to 64KB for security)
 	r.Body = http.MaxBytesReader(w, r.Body, 65536)
-	
+
 	payload, err := io.ReadAll(r.Body)
 	if err != nil {
 		http.Error(w, "Error reading request body", http.StatusServiceUnavailable)
@@ -190,14 +194,14 @@ func (h *Handler) Webhook(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sigHeader := r.Header.Get("Stripe-Signature")
-	
+
 	err = h.svc.ProcessStripeWebhook(ctx, payload, sigHeader)
 	if err != nil {
 		// Log the error but return 400 for Stripe to know it failed validation/processing
 		http.Error(w, "Webhook processing failed", http.StatusBadRequest)
 		return
 	}
-	
+
 	w.WriteHeader(http.StatusOK)
 }
 
@@ -260,7 +264,8 @@ func (h *Handler) UpdateAddons(w http.ResponseWriter, r *http.Request) {
 
 	err := h.svc.UpdateAddons(ctx, userCtx.OrgID, req)
 	if err != nil {
-		http.Error(w, `{"error": "Failed to update addons: `+err.Error()+`"}`, http.StatusInternalServerError)
+		log.Printf("[subscription] add-on update failed: %v", err)
+		http.Error(w, `{"error": "Could not update add-ons. Please try again."}`, http.StatusInternalServerError)
 		return
 	}
 

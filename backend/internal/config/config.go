@@ -72,11 +72,14 @@ func LoadConfig() *Config {
 	dbPassword := getEnv("DB_PASSWORD", "")
 	dbName := getEnv("DB_NAME", "freel_mysql")
 
+	// No multiStatements: one query string can never run a second statement,
+	// which limits what a SQL injection could do. (The migration runner
+	// splits files into single statements itself.)
 	var defaultMySQLDSN string
 	if dbPassword != "" {
-		defaultMySQLDSN = dbUser + ":" + dbPassword + "@tcp(" + dbHost + ":" + dbPort + ")/" + dbName + "?parseTime=true&loc=UTC&multiStatements=true"
+		defaultMySQLDSN = dbUser + ":" + dbPassword + "@tcp(" + dbHost + ":" + dbPort + ")/" + dbName + "?parseTime=true&loc=UTC"
 	} else {
-		defaultMySQLDSN = dbUser + "@tcp(" + dbHost + ":" + dbPort + ")/" + dbName + "?parseTime=true&loc=UTC&multiStatements=true"
+		defaultMySQLDSN = dbUser + "@tcp(" + dbHost + ":" + dbPort + ")/" + dbName + "?parseTime=true&loc=UTC"
 	}
 
 	// Safe environment resolution: check APP_ENV, ENV, ENVIRONMENT

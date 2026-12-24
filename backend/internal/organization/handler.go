@@ -10,8 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/freel/backend/internal/middleware"
+	"github.com/freel/backend/internal/utils"
+	"github.com/go-chi/chi/v5"
 )
 
 type Handler struct {
@@ -25,12 +26,12 @@ func NewHandler(svc Service) *Handler {
 func (h *Handler) Create(w http.ResponseWriter, r *http.Request) {
 	var req CreateOrgRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, utils.SafeErrorMessage(http.StatusBadRequest, err.Error()), http.StatusBadRequest)
 		return
 	}
 	org, err := h.svc.CreateOrganization(r.Context(), req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusCreated)
@@ -46,12 +47,12 @@ func (h *Handler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 	var req UpdateOrgRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, utils.SafeErrorMessage(http.StatusBadRequest, err.Error()), http.StatusBadRequest)
 		return
 	}
 	org, err := h.svc.UpdateOrganization(r.Context(), id, req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(org)
@@ -66,7 +67,7 @@ func (h *Handler) GetProfile(w http.ResponseWriter, r *http.Request) {
 	orgID := userCtx.OrgID
 	org, err := h.svc.GetProfile(r.Context(), orgID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(org)
@@ -81,12 +82,12 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	orgID := userCtx.OrgID
 	var req CompanyProfileUpdateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, utils.SafeErrorMessage(http.StatusBadRequest, err.Error()), http.StatusBadRequest)
 		return
 	}
 	org, err := h.svc.UpdateProfile(r.Context(), orgID, req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(org)
@@ -99,17 +100,17 @@ func (h *Handler) UploadLogo(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	orgID := userCtx.OrgID
-	
+
 	file, header, err := r.FormFile("logo")
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, utils.SafeErrorMessage(http.StatusBadRequest, err.Error()), http.StatusBadRequest)
 		return
 	}
 	defer file.Close()
-	
+
 	org, err := h.svc.UploadLogo(r.Context(), orgID, header.Filename, file)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(org)
@@ -124,7 +125,7 @@ func (h *Handler) GetNotificationPreferences(w http.ResponseWriter, r *http.Requ
 	orgID := userCtx.OrgID
 	prefs, err := h.svc.GetNotificationPreferences(r.Context(), orgID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(prefs)
@@ -139,12 +140,12 @@ func (h *Handler) UpdateNotificationPreferences(w http.ResponseWriter, r *http.R
 	orgID := userCtx.OrgID
 	var req UpdateNotificationPreferencesRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, utils.SafeErrorMessage(http.StatusBadRequest, err.Error()), http.StatusBadRequest)
 		return
 	}
 	prefs, err := h.svc.UpdateNotificationPreferences(r.Context(), orgID, req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(prefs)
@@ -160,7 +161,7 @@ func (h *Handler) HandleGetEmailSettings(w http.ResponseWriter, r *http.Request)
 	orgID := userCtx.OrgID
 	settings, err := h.svc.GetEmailSettings(r.Context(), orgID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(settings)
@@ -175,12 +176,12 @@ func (h *Handler) HandleUpdateEmailSettings(w http.ResponseWriter, r *http.Reque
 	orgID := userCtx.OrgID
 	var req UpdateEmailSettingsRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, utils.SafeErrorMessage(http.StatusBadRequest, err.Error()), http.StatusBadRequest)
 		return
 	}
 	err := h.svc.UpdateEmailSettings(r.Context(), orgID, req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -196,7 +197,7 @@ func (h *Handler) HandleGetConnectedMailboxes(w http.ResponseWriter, r *http.Req
 	log.Printf("[Org Handler] GetConnectedMailboxes called for orgID: %d", orgID)
 	mailboxes, err := h.svc.GetConnectedMailboxes(r.Context(), orgID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -222,7 +223,7 @@ func (h *Handler) HandleGetConnectedMailboxByID(w http.ResponseWriter, r *http.R
 			http.Error(w, "Mailbox not found", http.StatusNotFound)
 			return
 		}
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
@@ -238,12 +239,12 @@ func (h *Handler) HandleConnectMailbox(w http.ResponseWriter, r *http.Request) {
 	orgID := userCtx.OrgID
 	var req ConnectMailboxRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, utils.SafeErrorMessage(http.StatusBadRequest, err.Error()), http.StatusBadRequest)
 		return
 	}
 	mailbox, err := h.svc.ConnectMailbox(r.Context(), orgID, req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusCreated)
@@ -265,12 +266,12 @@ func (h *Handler) HandleUpdateMailbox(w http.ResponseWriter, r *http.Request) {
 	}
 	var req UpdateMailboxRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, utils.SafeErrorMessage(http.StatusBadRequest, err.Error()), http.StatusBadRequest)
 		return
 	}
 	err = h.svc.UpdateMailbox(r.Context(), id, orgID, req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -291,7 +292,7 @@ func (h *Handler) HandleRemoveMailbox(w http.ResponseWriter, r *http.Request) {
 	}
 	err = h.svc.RemoveMailbox(r.Context(), id, orgID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -312,7 +313,7 @@ func (h *Handler) HandleDisconnectMailbox(w http.ResponseWriter, r *http.Request
 	}
 	err = h.svc.DisconnectMailbox(r.Context(), id, orgID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -333,7 +334,7 @@ func (h *Handler) HandleSyncMailbox(w http.ResponseWriter, r *http.Request) {
 	}
 	err = h.svc.SyncMailbox(r.Context(), id, orgID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -352,14 +353,16 @@ func (h *Handler) HandleToggleMailboxProcessing(w http.ResponseWriter, r *http.R
 		http.Error(w, "invalid id", http.StatusBadRequest)
 		return
 	}
-	var req struct { Pause bool `json:"pause"` }
+	var req struct {
+		Pause bool `json:"pause"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, utils.SafeErrorMessage(http.StatusBadRequest, err.Error()), http.StatusBadRequest)
 		return
 	}
 	err = h.svc.ToggleMailboxProcessing(r.Context(), id, orgID, req.Pause)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusOK)
@@ -375,7 +378,7 @@ func (h *Handler) HandleGetCarrierIntegrations(w http.ResponseWriter, r *http.Re
 	orgID := userCtx.OrgID
 	integrations, err := h.svc.GetCarrierIntegrations(r.Context(), orgID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(integrations)
@@ -390,12 +393,12 @@ func (h *Handler) HandleConnectCarrier(w http.ResponseWriter, r *http.Request) {
 	orgID := userCtx.OrgID
 	var req ConnectCarrierRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, utils.SafeErrorMessage(http.StatusBadRequest, err.Error()), http.StatusBadRequest)
 		return
 	}
 	ci, err := h.svc.ConnectCarrier(r.Context(), orgID, req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	w.WriteHeader(http.StatusCreated)
@@ -417,12 +420,12 @@ func (h *Handler) HandleUpdateCarrier(w http.ResponseWriter, r *http.Request) {
 	}
 	var req UpdateCarrierRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		http.Error(w, utils.SafeErrorMessage(http.StatusBadRequest, err.Error()), http.StatusBadRequest)
 		return
 	}
 	err = h.svc.UpdateCarrier(r.Context(), id, orgID, req)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]string{"status": "updated"})
@@ -443,7 +446,7 @@ func (h *Handler) HandleRemoveCarrier(w http.ResponseWriter, r *http.Request) {
 	}
 	err = h.svc.RemoveCarrier(r.Context(), id, orgID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]string{"status": "deleted"})
@@ -466,7 +469,7 @@ func (h *Handler) HandleTestCarrierConnection(w http.ResponseWriter, r *http.Req
 	err = h.svc.TestCarrierConnection(r.Context(), id, orgID)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{"status": "error", "message": err.Error()})
+		json.NewEncoder(w).Encode(map[string]string{"status": "error", "message": utils.SafeErrorMessage(http.StatusBadRequest, err.Error())})
 		return
 	}
 
@@ -488,7 +491,7 @@ func (h *Handler) HandleSyncCarrier(w http.ResponseWriter, r *http.Request) {
 	}
 	err = h.svc.SyncCarrier(r.Context(), id, orgID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]string{"status": "success", "message": "Sync completed"})
@@ -509,7 +512,7 @@ func (h *Handler) HandleStartGmailOAuth(w http.ResponseWriter, r *http.Request) 
 
 	authURL, err := h.svc.StartGmailOAuth(r.Context(), orgID)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		http.Error(w, utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()), http.StatusInternalServerError)
 		return
 	}
 
@@ -550,4 +553,3 @@ func (h *Handler) HandleGmailOAuthCallback(w http.ResponseWriter, r *http.Reques
 	redirectURL := frontendURL + "/dashboard/settings/email-settings?oauth=success"
 	http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
 }
-

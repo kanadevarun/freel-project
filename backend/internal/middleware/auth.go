@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
 	"net/http"
 	"strconv"
 	"strings"
@@ -71,7 +72,7 @@ func WithJWKSURL(url string) Option {
 // Example: authGuard := NewAuthMiddleware("us-east-1", "pool-123", db, WithEnvironment("development"))
 func NewAuthMiddleware(region, userPoolID string, db *sqlx.DB, opts ...Option) *AuthMiddleware {
 	jwksURL := fmt.Sprintf("https://cognito-idp.%s.amazonaws.com/%s/.well-known/jwks.json", region, userPoolID)
-	
+
 	cache := jwk.NewCache(context.Background())
 	if region != "" && userPoolID != "" {
 		cache.Register(jwksURL, jwk.WithMinRefreshInterval(15*time.Minute))
@@ -168,7 +169,8 @@ func (m *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 		// Verify the token (allowing up to 5 minutes of clock skew for local/AWS NTP drift)
 		token, err := jwt.Parse([]byte(tokenString), jwt.WithKeySet(keyset), jwt.WithValidate(true), jwt.WithAcceptableSkew(5*time.Minute))
 		if err != nil {
-			http.Error(w, "Invalid token: "+err.Error(), http.StatusUnauthorized)
+			log.Printf("[auth] token rejected: %v", err)
+			http.Error(w, "Invalid token", http.StatusUnauthorized)
 			return
 		}
 
@@ -196,7 +198,8 @@ func (m *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 				http.Error(w, "User context not found or inactive in database", http.StatusUnauthorized)
 				return
 			}
-			http.Error(w, "Failed to resolve organization context: "+err.Error(), http.StatusInternalServerError)
+			log.Printf("[auth] could not load the user's company: %v", err)
+			http.Error(w, "Something went wrong on our side. Please try again.", http.StatusInternalServerError)
 			return
 		}
 

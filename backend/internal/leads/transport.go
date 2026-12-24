@@ -10,6 +10,7 @@ import (
 
 	"github.com/freel/backend/internal/leads/spec"
 	"github.com/freel/backend/internal/svcerror"
+	"github.com/freel/backend/internal/utils"
 	"github.com/go-chi/chi/v5"
 	kitHttp "github.com/go-kit/kit/transport/http"
 	"github.com/gorilla/mux"
@@ -314,7 +315,7 @@ func encodeErrorResponse(_ context.Context, err error, w http.ResponseWriter) {
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"error": map[string]interface{}{
 			"code":    svcerror.ErrInternal,
-			"message": err.Error(),
+			"message": utils.SafeErrorMessage(http.StatusInternalServerError, err.Error()),
 		},
 	})
 }

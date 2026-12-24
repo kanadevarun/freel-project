@@ -2,6 +2,7 @@ package sync
 
 import (
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/freel/backend/internal/communications/repository"
@@ -156,6 +158,14 @@ func (h *WebhookHandler) HandleGmailWebhook(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
+	// Anyone could post here and start mailbox syncs. Pub/Sub now has to send
+	// the shared token set up in its push address (?token=...).
+	if !gmailWebhookAuthorized(r) {
+		log.Printf("[COMM_GMAIL_WEBHOOK] Rejected push without a valid token from %s", r.RemoteAddr)
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	bodyBytes, err := io.ReadAll(io.LimitReader(r.Body, 1024*1024))
 	if err != nil {
 		http.Error(w, "Failed to read body", http.StatusBadRequest)
@@ -211,4 +221,31 @@ func (h *WebhookHandler) HandleGmailWebhook(w http.ResponseWriter, r *http.Reque
 	_, _ = w.Write([]byte(`{"status":"enqueued"}`))
 }
 
+// gmailWebhookAuthorized checks the token Pub/Sub sends in the push address
+// (?token=...) against GMAIL_WEBHOOK_TOKEN. Without a token set, only
+// development and test servers accept pushes.
+func gmailWebhookAuthorized(r *http.Request) bool {
+	want := strings.TrimSpace(os.Getenv("GMAIL_WEBHOOK_TOKEN"))
+	if want == "" {
+		return isDevOrTestEnv()
+	}
+	got := r.URL.Query().Get("token")
+	if got == "" {
+		got = r.Header.Get("X-Goog-Webhook-Token")
+	}
+	return subtle.ConstantTimeCompare([]byte(got), []byte(want)) == 1
+}
 
+func isDevOrTestEnv() bool {
+	for _, k := range []string{"APP_ENV", "ENV", "ENVIRONMENT"} {
+		switch strings.ToLower(strings.TrimSpace(os.Getenv(k))) {
+		case "development", "dev", "local", "test", "testing":
+			return true
+		case "":
+			continue
+		default:
+			return false
+		}
+	}
+	return false
+}
