@@ -74,11 +74,9 @@ func (b *businessLogic) GetMissionControl(ctx context.Context, orgID int64, star
 		orgInfo = spec.OrganizationInfo{ID: orgID, Name: "Freight Forwarder", DefaultCurrency: "USD", DefaultTimezone: "UTC"}
 	}
 
-	aiStatus := spec.AIStatus{
-		ActiveAgents:  1,
-		TasksFinished: len(queue) + stats.TotalRFQs,
-		HealthScore:   98,
-	}
+	// Nothing measures AI health yet; this used to report a fixed 98% score
+	// and one "active agent". The AI Workforce card reads its own figures.
+	aiStatus := spec.AIStatus{}
 
 	resp := &spec.GetMissionControlResponse{
 		Stats:             stats,

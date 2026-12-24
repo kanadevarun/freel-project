@@ -224,29 +224,26 @@ export default function OperationalDashboard({ data, user }) {
     return false;
   };
 
+  // The company's own currency (amounts were always shown in US dollars).
+  const currencyCode = data?.organization?.default_currency || 'USD';
   const formatCurrency = (amount) => {
-    if (amount === undefined || amount === null) return '$0.00';
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: currencyCode,
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     }).format(amount);
   };
 
-  const formatCompactCurrency = (amount) => {
-    if (!amount) return '$0';
-    if (amount >= 1000000) return `$${(amount / 1000000).toFixed(1)}M`;
-    if (amount >= 1000) return `$${(amount / 1000).toFixed(1)}K`;
-    return `$${Math.round(amount).toLocaleString()}`;
-  };
+  const formatCompactCurrency = (amount) =>
+    new Intl.NumberFormat('en-US', { style: 'currency', currency: currencyCode, notation: 'compact', maximumFractionDigits: 1 }).format(Number(amount) || 0);
 
   // Pipeline stages with click routes
   const pipelineStages = [
     {
       label: 'Leads',
       count: pipeline.leads_count ?? stats.total_leads ?? stats.open_leads ?? 0,
-      conv: pipeline.leads_to_rfqs_conv ? `${pipeline.leads_to_rfqs_conv.toFixed(0)}%` : '62%',
+      conv: `${Math.round(pipeline.leads_to_rfqs_conv || 0)}%`,
       color: '#10B981',
       bgBar: '#A7F3D0',
       url: '/dashboard/leads',
@@ -254,7 +251,7 @@ export default function OperationalDashboard({ data, user }) {
     {
       label: 'RFQs',
       count: pipeline.rfqs_count ?? stats.total_rfqs ?? stats.open_rfqs ?? 0,
-      conv: pipeline.rfqs_to_quotes_conv ? `${pipeline.rfqs_to_quotes_conv.toFixed(0)}%` : '1%',
+      conv: `${Math.round(pipeline.rfqs_to_quotes_conv || 0)}%`,
       color: '#8B5CF6',
       bgBar: '#DDD6FE',
       url: '/dashboard/rfqs',
@@ -262,7 +259,7 @@ export default function OperationalDashboard({ data, user }) {
     {
       label: 'Quotations',
       count: pipeline.quotations_count ?? stats.total_quotations ?? stats.active_quotations ?? 0,
-      conv: pipeline.quotes_to_bookings_conv ? `${pipeline.quotes_to_bookings_conv.toFixed(0)}%` : '100%',
+      conv: `${Math.round(pipeline.quotes_to_bookings_conv || 0)}%`,
       color: '#F59E0B',
       bgBar: '#FDE68A',
       url: '/dashboard/quotations',
@@ -270,7 +267,7 @@ export default function OperationalDashboard({ data, user }) {
     {
       label: 'Bookings',
       count: pipeline.bookings_count ?? stats.total_bookings ?? stats.active_bookings ?? 0,
-      conv: pipeline.bookings_to_shipments_conv ? `${pipeline.bookings_to_shipments_conv.toFixed(0)}%` : '67%',
+      conv: `${Math.round(pipeline.bookings_to_shipments_conv || 0)}%`,
       color: '#3B82F6',
       bgBar: '#BFDBFE',
       url: '/dashboard/bookings',
@@ -432,10 +429,10 @@ export default function OperationalDashboard({ data, user }) {
             </span>
           </div>
           <h1 className="greeting-heading">
-            Operations Command — {user?.first_name || (user?.name && !user.name.includes('@') ? user.name : null) || user?.company_name || (user?.email ? user.email.split('@')[0] : null) || 'Operator'}
+            Welcome back{(() => { const n = user?.first_name || user?.full_name?.split(' ')[0] || (user?.name && !user.name.includes('@') ? user.name.split(' ')[0] : null); return n ? `, ${n}` : ''; })()}
           </h1>
           <p className="greeting-subtext">
-            Consolidated operational freight, real-time pipeline status, active exceptions, and financial ledger.
+            Your shipments, sales pipeline, problems that need attention and money owed, in one place.
           </p>
         </div>
 
@@ -555,7 +552,9 @@ export default function OperationalDashboard({ data, user }) {
                 stats.shipments_trend_pct,
                 stats.shipments_trend_direction,
                 compLabel,
-                `● ${data?.shipment_status_counts?.in_transit ?? stats.active_shipments ?? 0} in transit`,
+                // The reply's key is shipment_status; the old key did not exist, so this
+                // showed every unfinished shipment as "in transit".
+                `● ${shipmentCounts.in_transit ?? 0} in transit`,
                 'primary'
               )}
             </div>
@@ -671,15 +670,15 @@ export default function OperationalDashboard({ data, user }) {
 
             {/* Shipment Health Status Summary Bar */}
             <div className="shipment-health-status-bar">
-              <div className="health-status-pill in-transit" title="Shipments actively moving along carrier route">
+              <div className="health-status-pill in-transit" title="Shipments on their way">
                 <span className="health-dot blue" />
                 <span>In Transit: <strong>{shipmentCounts.in_transit ?? activeShipments.length ?? 0}</strong></span>
               </div>
-              <div className="health-status-pill exception" title="Shipments with customs hold, documentation block, or delay">
+              <div className="health-status-pill exception" title="Shipments held at customs, delayed or with a problem">
                 <span className="health-dot rose" />
-                <span>Exceptions: <strong>{(shipmentCounts.customs_hold || 0) + (shipmentCounts.delayed || 0)}</strong></span>
+                <span>Need attention: <strong>{(shipmentCounts.customs_hold || 0) + (shipmentCounts.delayed || 0)}</strong></span>
               </div>
-              <div className="health-status-pill delivered" title="Shipments cleared and delivered at destination port">
+              <div className="health-status-pill delivered" title="Shipments delivered">
                 <span className="health-dot emerald" />
                 <span>Delivered: <strong>{shipmentCounts.delivered ?? 0}</strong></span>
               </div>
@@ -691,26 +690,26 @@ export default function OperationalDashboard({ data, user }) {
                   <div
                     key={ship.id ? `ship-${ship.id}` : `ship-idx-${idx}`}
                     className="active-shipment-row"
-                    onClick={() => navigate('/dashboard/shipments')}
+                    onClick={() => navigate(ship.id ? `/dashboard/shipments/${ship.id}` : '/dashboard/shipments')}
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
-                        navigate('/dashboard/shipments');
+                        navigate(ship.id ? `/dashboard/shipments/${ship.id}` : '/dashboard/shipments');
                       }
                     }}
                   >
                     <div className="shipment-main-col">
                       <div className="shipment-code">{ship.shipment_no}</div>
-                      <div className="shipment-carrier">{ship.carrier || 'Ocean Carrier'}</div>
+                      <div className="shipment-carrier">{ship.carrier || 'Carrier not set'}</div>
                     </div>
                     <div className="shipment-route-col">
-                      <div className="shipment-route">{ship.origin} → {ship.destination}</div>
-                      <div className="shipment-eta">ETA: {ship.eta}</div>
+                      <div className="shipment-route">{ship.origin || 'Origin not set'} → {ship.destination || 'Destination not set'}</div>
+                      <div className="shipment-eta">Arrives: {ship.eta || 'Not set'}</div>
                     </div>
                     <div className="shipment-status-col">
-                      <span className={`ship-status-pill ${ship.status?.toLowerCase().replace('_', '-') || 'in-transit'}`}>
+                      <span className={`ship-status-pill ${ship.status?.toLowerCase().replaceAll('_', '-') || ''}`}>
                         {ship.status_display || ship.status}
                       </span>
                     </div>
@@ -718,7 +717,7 @@ export default function OperationalDashboard({ data, user }) {
                 ))
               ) : (
                 <div className="empty-state-notice">
-                  🚢 No active shipments in transit yet.
+                  🚢 No shipments on the move right now.
                   <div style={{ marginTop: '6px' }}>
                     <button className="nu-btn-action-outline" onClick={() => navigate('/dashboard/shipments')}>
                       + Create Shipment
@@ -793,7 +792,7 @@ export default function OperationalDashboard({ data, user }) {
                       {stage.conv && (
                         <div className="conv-text">
                           <span className="conv-num">{stage.conv}</span>
-                          <span className="conv-sub">Conversion</span>
+                          <span className="conv-sub">Moved to next step</span>
                         </div>
                       )}
                     </div>
@@ -942,7 +941,7 @@ export default function OperationalDashboard({ data, user }) {
                   <CheckSquare size={15} className="text-orange-600" /> Pending Approvals
                 </h3>
                 <span className="header-meta-pill warning">
-                  {stats.pending_approvals ?? pendingApprovals.length ?? 0} Awaiting Gate
+                  {stats.pending_approvals ?? pendingApprovals.length ?? 0} waiting
                 </span>
               </div>
               <span
@@ -994,7 +993,7 @@ export default function OperationalDashboard({ data, user }) {
                   </div>
                 ))
               ) : (
-                <div className="empty-state-notice">✨ No pending approval requests. Human-in-the-loop gate is clear.</div>
+                <div className="empty-state-notice">✨ No approval requests waiting.</div>
               )}
             </div>
 
@@ -1691,13 +1690,13 @@ export default function OperationalDashboard({ data, user }) {
                 >
                   <span className="ai-sum-label">Completed (24h)</span>
                   <span className="ai-sum-val green">{completedRecent24h}</span>
-                  <span className="ai-sum-sub">Autonomous jobs</span>
+                  <span className="ai-sum-sub">Done by AI</span>
                 </div>
               </div>
 
               <div className="card-footer-flex-row">
                 <span className="ai-footer-note">
-                  🛡️ All agent workflows are read-only until approved through the Go Action System.
+                  🛡️ AI suggestions change nothing until someone approves them.
                 </span>
                 <span className="ai-last-activity-pill">
                   Last activity: {formatLastActivity(aiWorkforceSummary?.last_updated)}

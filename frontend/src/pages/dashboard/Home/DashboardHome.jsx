@@ -130,7 +130,7 @@ export default function DashboardHome() {
             <span className="pulse-dot" /> LIVE WORKSPACE
           </span>
           <span className="view-mode-title">
-            {dashboardMode === 'mission_control' ? 'Global Freight Mission Control' : 'Getting Started Checklist'}
+            {dashboardMode === 'mission_control' ? 'Operations overview' : 'Getting Started Checklist'}
           </span>
         </div>
         <div className="view-mode-toggles">
@@ -139,7 +139,7 @@ export default function DashboardHome() {
             className={`btn-view-toggle ${dashboardMode === 'mission_control' ? 'active' : ''}`}
             onClick={() => setDashboardMode('mission_control')}
           >
-            📊 Mission Control (Live Operations)
+            📊 Operations overview
           </button>
           <button
             type="button"

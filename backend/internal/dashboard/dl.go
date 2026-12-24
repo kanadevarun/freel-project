@@ -4,11 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/freel/backend/internal/dashboard/spec"
+	"github.com/freel/backend/internal/invoices"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -270,6 +272,8 @@ func (d *dataLayer) GetStats(ctx context.Context, orgID int64, startDate, endDat
 	var moduleStatus spec.ModuleStatus
 
 	// 1. Unified Master Aggregation Query (Single DB roundtrip)
+	// Invoices are counted with the same status rule as the Invoices page: one
+	// awaiting approval is not owed yet, and one past its due date is overdue.
 	masterQuery := `
 		SELECT 
 			(SELECT COUNT(*) FROM customers WHERE org_id = ?) AS total_customers,
@@ -277,11 +281,11 @@ func (d *dataLayer) GetStats(ctx context.Context, orgID int64, startDate, endDat
 			(SELECT COUNT(*) FROM leads WHERE org_id = ?) AS total_leads,
 			(SELECT COUNT(*) FROM leads WHERE org_id = ? AND status NOT IN ('CONVERTED', 'LOST')) AS open_leads,
 			(SELECT COUNT(*) FROM rfqs WHERE org_id = ?) AS total_rfqs,
-			(SELECT COUNT(*) FROM rfqs WHERE org_id = ? AND stage NOT IN ('WON', 'LOST', 'CANCELLED', 'CLOSED')) AS open_rfqs,
-			(SELECT COUNT(*) FROM rfqs WHERE org_id = ? AND stage = 'WON') AS won_rfqs,
-			(SELECT COUNT(*) FROM rfqs WHERE org_id = ? AND stage = 'LOST') AS lost_rfqs,
+			(SELECT COUNT(*) FROM rfqs WHERE org_id = ? AND stage NOT IN ('STAGE_WON', 'STAGE_LOST', 'WON', 'LOST', 'CANCELLED', 'CLOSED')) AS open_rfqs,
+			(SELECT COUNT(*) FROM rfqs WHERE org_id = ? AND stage IN ('STAGE_WON', 'WON')) AS won_rfqs,
+			(SELECT COUNT(*) FROM rfqs WHERE org_id = ? AND stage IN ('STAGE_LOST', 'LOST', 'CLOSED')) AS lost_rfqs,
 			(SELECT COUNT(*) FROM quotations WHERE org_id = ?) AS total_quotations,
-			(SELECT COUNT(*) FROM quotations WHERE org_id = ? AND status NOT IN ('EXPIRED', 'REJECTED', 'CANCELLED')) AS active_quotations,
+			(SELECT COUNT(*) FROM quotations WHERE org_id = ? AND status IN ('DRAFT', 'READY_FOR_REVIEW', 'CHANGES_REQUESTED', 'APPROVED', 'SENT', 'VIEWED') AND (valid_until IS NULL OR valid_until >= CURDATE())) AS active_quotations,
 			(SELECT COUNT(*) FROM bookings WHERE org_id = ?) AS total_bookings,
 			(SELECT COUNT(*) FROM bookings WHERE org_id = ? AND status NOT IN ('CANCELLED', 'COMPLETED')) AS active_bookings,
 			(SELECT COUNT(*) FROM shipments WHERE org_id = ?) AS total_shipments,
@@ -289,10 +293,10 @@ func (d *dataLayer) GetStats(ctx context.Context, orgID int64, startDate, endDat
 			(SELECT COUNT(*) FROM shipments WHERE org_id = ? AND MONTH(created_at) = MONTH(CURRENT_DATE()) AND YEAR(created_at) = YEAR(CURRENT_DATE())) AS shipments_this_month,
 			(SELECT COUNT(*) FROM approval_requests WHERE org_id = ? AND status = 'Pending') AS pending_approvals,
 			(SELECT COUNT(*) FROM customer_invoices WHERE org_id = ?) AS total_invoices,
-			(SELECT COUNT(*) FROM customer_invoices WHERE org_id = ? AND status IN ('Issued', 'Partially Paid', 'Overdue', 'Pending Approval') AND balance_due > 0) AS outstanding_invoices,
-			(SELECT COALESCE(SUM(balance_due), 0) FROM customer_invoices WHERE org_id = ? AND status IN ('Issued', 'Partially Paid', 'Overdue', 'Pending Approval') AND balance_due > 0) AS outstanding_amount,
-			(SELECT COUNT(*) FROM customer_invoices WHERE org_id = ? AND (status = 'Overdue' OR (due_date < CURRENT_DATE() AND status NOT IN ('Paid', 'Cancelled', 'Draft') AND balance_due > 0))) AS overdue_invoices,
-			(SELECT COALESCE(SUM(balance_due), 0) FROM customer_invoices WHERE org_id = ? AND (status = 'Overdue' OR (due_date < CURRENT_DATE() AND status NOT IN ('Paid', 'Cancelled', 'Draft') AND balance_due > 0))) AS overdue_amount,
+			(SELECT COUNT(*) FROM customer_invoices WHERE org_id = ? AND ` + invoices.EffectiveStatusSQL + ` IN ('Issued', 'Partially Paid', 'Overdue')) AS outstanding_invoices,
+			(SELECT COALESCE(SUM(balance_due), 0) FROM customer_invoices WHERE org_id = ? AND ` + invoices.EffectiveStatusSQL + ` IN ('Issued', 'Partially Paid', 'Overdue')) AS outstanding_amount,
+			(SELECT COUNT(*) FROM customer_invoices WHERE org_id = ? AND ` + invoices.EffectiveStatusSQL + ` = 'Overdue') AS overdue_invoices,
+			(SELECT COALESCE(SUM(balance_due), 0) FROM customer_invoices WHERE org_id = ? AND ` + invoices.EffectiveStatusSQL + ` = 'Overdue') AS overdue_amount,
 			(SELECT COALESCE(SUM(paid_amount), 0) FROM customer_invoices WHERE org_id = ?) AS total_revenue,
 			(SELECT COALESCE(SUM(amount), 0) FROM customer_invoice_payments WHERE org_id = ? AND payment_date >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)) AS paid_this_month,
 			(SELECT COUNT(*) FROM outreach_campaigns WHERE org_id = ?) AS total_outreach,
@@ -462,30 +466,29 @@ func (d *dataLayer) GetStats(ctx context.Context, orgID int64, startDate, endDat
 	pipeline.BookingsCount = stats.TotalBookings
 	pipeline.ShipmentsCount = stats.TotalShipments
 
-	if pipeline.LeadsCount > 0 {
-		pipeline.LeadsToRFQsConv = float64(pipeline.RFQsCount) / float64(pipeline.LeadsCount) * 100.0
-		if pipeline.LeadsToRFQsConv > 100.0 {
-			pipeline.LeadsToRFQsConv = 100.0
+	// Conversion is the share of one stage's records that reached the next
+	// (a lead with an RFQ, an RFQ with a quotation, ...). It used to divide
+	// unrelated totals and cap at 100%, so 6 quotes and 12 bookings read "100%".
+	conv := func(q string) float64 {
+		var reached, total int
+		if err := d.db.QueryRowContext(ctx, q, orgID, orgID).Scan(&reached, &total); err != nil || total == 0 {
+			return 0
 		}
+		return math.Round(float64(reached)/float64(total)*1000) / 10
 	}
-	if pipeline.RFQsCount > 0 {
-		pipeline.RFQsToQuotesConv = float64(pipeline.QuotationsCount) / float64(pipeline.RFQsCount) * 100.0
-		if pipeline.RFQsToQuotesConv > 100.0 {
-			pipeline.RFQsToQuotesConv = 100.0
-		}
-	}
-	if pipeline.QuotationsCount > 0 {
-		pipeline.QuotesToBookingsConv = float64(pipeline.BookingsCount) / float64(pipeline.QuotationsCount) * 100.0
-		if pipeline.QuotesToBookingsConv > 100.0 {
-			pipeline.QuotesToBookingsConv = 100.0
-		}
-	}
-	if pipeline.BookingsCount > 0 {
-		pipeline.BookingsToShipmentsConv = float64(pipeline.ShipmentsCount) / float64(pipeline.BookingsCount) * 100.0
-		if pipeline.BookingsToShipmentsConv > 100.0 {
-			pipeline.BookingsToShipmentsConv = 100.0
-		}
-	}
+	pipeline.LeadsToRFQsConv = conv(`SELECT
+		(SELECT COUNT(*) FROM leads l WHERE l.org_id = ? AND EXISTS (SELECT 1 FROM rfqs r WHERE r.org_id = l.org_id AND r.lead_id = l.id)),
+		(SELECT COUNT(*) FROM leads WHERE org_id = ?)`)
+	pipeline.RFQsToQuotesConv = conv(`SELECT
+		(SELECT COUNT(*) FROM rfqs r WHERE r.org_id = ? AND EXISTS (SELECT 1 FROM quotations q WHERE q.org_id = r.org_id AND q.rfq_id = r.id)),
+		(SELECT COUNT(*) FROM rfqs WHERE org_id = ?)`)
+	pipeline.QuotesToBookingsConv = conv(`SELECT
+		(SELECT COUNT(*) FROM quotations q WHERE q.org_id = ? AND (q.converted_booking_id IS NOT NULL
+			OR EXISTS (SELECT 1 FROM bookings b WHERE b.org_id = q.org_id AND (b.source_quotation_id = q.id OR b.quote_id = q.id)))),
+		(SELECT COUNT(*) FROM quotations WHERE org_id = ?)`)
+	pipeline.BookingsToShipmentsConv = conv(`SELECT
+		(SELECT COUNT(*) FROM bookings b WHERE b.org_id = ? AND EXISTS (SELECT 1 FROM shipments s WHERE s.org_id = b.org_id AND (s.booking_id = b.id OR s.source_booking_id = b.id))),
+		(SELECT COUNT(*) FROM bookings WHERE org_id = ?)`)
 
 	// 7. Shipment Status Breakdown
 	shipmentStatus.Total = stats.TotalShipments
@@ -513,9 +516,11 @@ func (d *dataLayer) GetStats(ctx context.Context, orgID int64, startDate, endDat
 					shipmentStatus.CustomsHold += count
 				case strings.Contains(upper, "BOOK"):
 					shipmentStatus.Booked += count
-				default:
+				case upper == "DEPARTED" || upper == "ON_BOARD":
 					shipmentStatus.InTransit += count
 				}
+				// Anything else (arrived, pending, ...) is only in the total; it
+				// used to be counted as "in transit".
 			}
 		}
 	}
@@ -527,7 +532,7 @@ func (d *dataLayer) GetStats(ctx context.Context, orgID int64, startDate, endDat
 	invoiceSummary.RecentInvoices = []spec.RecentInvoice{}
 
 	invRows, err := d.db.QueryContext(ctx, `
-		SELECT id, invoice_number, customer_name, total_amount, balance_due, status, COALESCE(due_date, created_at), created_at
+		SELECT id, invoice_number, customer_name, total_amount, balance_due, `+invoices.EffectiveStatusSQL+` AS status, COALESCE(due_date, created_at), created_at
 		FROM customer_invoices
 		WHERE org_id = ?
 		ORDER BY created_at DESC
@@ -708,26 +713,32 @@ func (d *dataLayer) GetAttentionItems(ctx context.Context, orgID int64) ([]spec.
 	}
 
 	// ── 3. CRITICAL: Overdue Invoices Requiring Finance Attention ──
-	var overdueCount int
+	var overdueCount, overdueCurrencies int
 	var overdueSum float64
+	var overdueCurrency string
 	var latestInvID int64
 	var latestInvNo string
 	_ = d.db.QueryRowContext(ctx, `
 		SELECT id, invoice_number 
 		FROM customer_invoices 
-		WHERE org_id = ? AND (status = 'Overdue' OR (due_date < CURRENT_DATE() AND status NOT IN ('Paid', 'Cancelled', 'Draft') AND balance_due > 0))
+		WHERE org_id = ? AND `+invoices.EffectiveStatusSQL+` = 'Overdue'
 		ORDER BY due_date ASC
 		LIMIT 1
 	`, orgID).Scan(&latestInvID, &latestInvNo)
 
 	_ = d.db.QueryRowContext(ctx, `
-		SELECT COUNT(*), COALESCE(SUM(balance_due), 0) 
+		SELECT COUNT(*), COALESCE(SUM(balance_due), 0), COUNT(DISTINCT COALESCE(currency, '')), COALESCE(MAX(currency), '')
 		FROM customer_invoices 
-		WHERE org_id = ? AND (status = 'Overdue' OR (due_date < CURRENT_DATE() AND status NOT IN ('Paid', 'Cancelled', 'Draft') AND balance_due > 0))
-	`, orgID).Scan(&overdueCount, &overdueSum)
+		WHERE org_id = ? AND `+invoices.EffectiveStatusSQL+` = 'Overdue'
+	`, orgID).Scan(&overdueCount, &overdueSum, &overdueCurrencies, &overdueCurrency)
 
 	if overdueCount > 0 {
-		explanation := fmt.Sprintf("%d invoice(s) overdue totaling $%.2f past settlement maturity terms.", overdueCount, overdueSum)
+		// Real currency, not "$"; amounts in several currencies are not added up.
+		owed := "in several currencies"
+		if overdueCurrencies <= 1 {
+			owed = strings.TrimSpace(fmt.Sprintf("%s %.2f", overdueCurrency, overdueSum))
+		}
+		explanation := fmt.Sprintf("%d invoice(s) past their due date, %s still owed.", overdueCount, owed)
 		items = append(items, spec.AttentionItem{
 			ID:               fmt.Sprintf("crit_overdue_invoices_%d", latestInvID),
 			Urgency:          "CRITICAL",
@@ -882,20 +893,21 @@ func (d *dataLayer) GetActiveShipments(ctx context.Context, orgID int64) ([]spec
 	rows, err := d.db.QueryContext(ctx, `
 		SELECT 
 			s.id,
-			COALESCE(s.mbl_number, s.booking_number, CONCAT('SHP-', s.id)) AS shipment_no,
-			COALESCE(c.name, c.trading_name, 'Direct Customer') AS customer,
-			COALESCE(s.origin_port, b.origin_port, 'Shanghai') AS origin,
-			COALESCE(s.destination_port, b.destination_port, 'Rotterdam') AS destination,
-			COALESCE(b.carrier_name, 'Maersk Line') AS carrier,
+			COALESCE(s.mbl_number, s.booking_number, CONCAT('SH-', s.id)) AS shipment_no,
+			COALESCE(c.name, c.trading_name, '') AS customer,
+			COALESCE(s.origin_port, b.origin_port, '') AS origin,
+			COALESCE(s.destination_port, b.destination_port, '') AS destination,
+			COALESCE(NULLIF(b.carrier_name, ''), cr.name, s.carrier_scac, '') AS carrier,
 			s.status,
-			'Ocean Freight' AS mode,
+			'' AS mode,
 			COALESCE(s.eta, b.eta) AS eta,
 			s.created_at
 		FROM shipments s
-		LEFT JOIN bookings b ON b.id = s.booking_id
-		LEFT JOIN rfqs r ON r.id = s.rfq_id
-		LEFT JOIN customers c ON c.id = r.customer_id
-		WHERE s.org_id = ?
+		LEFT JOIN bookings b ON b.id = s.booking_id AND b.org_id = s.org_id
+		LEFT JOIN rfqs r ON r.id = s.rfq_id AND r.org_id = s.org_id
+		LEFT JOIN customers c ON c.id = r.customer_id AND c.org_id = s.org_id
+		LEFT JOIN carriers cr ON cr.scac = s.carrier_scac
+		WHERE s.org_id = ? AND s.status NOT IN ('DELIVERED', 'CANCELLED', 'CLOSED')
 		ORDER BY s.created_at DESC 
 		LIMIT 6
 	`, orgID)
@@ -909,31 +921,16 @@ func (d *dataLayer) GetActiveShipments(ctx context.Context, orgID int64) ([]spec
 			var createdAt time.Time
 
 			if err := rows.Scan(&id, &shipmentNo, &customer, &origin, &destination, &carrier, &status, &mode, &eta, &createdAt); err == nil {
-				etaFormatted := "In Transit"
+				// No arrival date is shown as not set; it used to be made up as
+				// 14 days after the shipment was created.
+				etaFormatted := "Not set"
 				etaDate := ""
 				if eta.Valid {
 					etaFormatted = eta.Time.Format("02 Jan 2006")
 					etaDate = eta.Time.Format("2006-01-02")
-				} else {
-					etaFormatted = createdAt.AddDate(0, 0, 14).Format("02 Jan 2006")
-					etaDate = createdAt.AddDate(0, 0, 14).Format("2006-01-02")
 				}
 
-				statusDisplay := "+ In Transit"
-				switch strings.ToUpper(status) {
-				case "IN_TRANSIT":
-					statusDisplay = "+ In Transit"
-				case "DELIVERED":
-					statusDisplay = "+ Delivered"
-				case "CUSTOMS_HOLD":
-					statusDisplay = "Customs Hold"
-				case "ON_BOARD":
-					statusDisplay = "+ On Board"
-				case "BOOKED":
-					statusDisplay = "Awaiting Pickup"
-				default:
-					statusDisplay = status
-				}
+				statusDisplay := shipmentStatusWords(status)
 
 				list = append(list, spec.ActiveShipment{
 					ID:          id,
@@ -1039,8 +1036,9 @@ func (d *dataLayer) GetRecentActivity(ctx context.Context, orgID int64) ([]spec.
 
 	// 1. Recent Payments
 	payRows, err := d.db.QueryContext(ctx, `
-		SELECT p.id, p.amount, p.payment_ref, p.invoice_id, p.created_at
+		SELECT p.id, p.amount, COALESCE(p.payment_ref, ''), p.invoice_id, COALESCE(i.currency, ''), p.created_at
 		FROM customer_invoice_payments p
+		LEFT JOIN customer_invoices i ON i.id = p.invoice_id AND i.org_id = p.org_id
 		WHERE p.org_id = ?
 		ORDER BY p.created_at DESC LIMIT 3
 	`, orgID)
@@ -1049,15 +1047,15 @@ func (d *dataLayer) GetRecentActivity(ctx context.Context, orgID int64) ([]spec.
 		for payRows.Next() {
 			var id, invID int64
 			var amt float64
-			var ref string
+			var ref, cur string
 			var date time.Time
-			if err := payRows.Scan(&id, &amt, &ref, &invID, &date); err == nil {
+			if err := payRows.Scan(&id, &amt, &ref, &invID, &cur, &date); err == nil {
 				activityList = append(activityList, activityItemWithTime{
 					t: date,
 					item: spec.RecentActivity{
 						ID:        fmt.Sprintf("pay_%d", id),
 						Type:      "PAYMENT",
-						Title:     fmt.Sprintf("Payment Received — $%.2f", amt),
+						Title:     strings.TrimSpace(fmt.Sprintf("Payment received — %s %.2f", cur, amt)),
 						Subtitle:  fmt.Sprintf("Invoice #%d • Ref: %s", invID, ref),
 						Timestamp: formatRelativeTime(date),
 						ActionURL: fmt.Sprintf("/dashboard/invoices?id=%d", invID),
@@ -1099,7 +1097,7 @@ func (d *dataLayer) GetRecentActivity(ctx context.Context, orgID int64) ([]spec.
 
 	// 3. Recent Quotations
 	quoteRows, err := d.db.QueryContext(ctx, `
-		SELECT q.id, q.quotation_number, COALESCE(c.name, 'Direct Client'), q.total_amount, q.created_at
+		SELECT q.id, q.quotation_number, COALESCE(c.name, 'No customer set'), q.total_amount, q.currency, q.created_at
 		FROM quotations q
 		LEFT JOIN customers c ON c.id = q.customer_id
 		WHERE q.org_id = ?
@@ -1109,17 +1107,17 @@ func (d *dataLayer) GetRecentActivity(ctx context.Context, orgID int64) ([]spec.
 		defer quoteRows.Close()
 		for quoteRows.Next() {
 			var id int64
-			var qNo, cust string
+			var qNo, cust, cur string
 			var amt float64
 			var date time.Time
-			if err := quoteRows.Scan(&id, &qNo, &cust, &amt, &date); err == nil {
+			if err := quoteRows.Scan(&id, &qNo, &cust, &amt, &cur, &date); err == nil {
 				activityList = append(activityList, activityItemWithTime{
 					t: date,
 					item: spec.RecentActivity{
 						ID:        fmt.Sprintf("quote_%d", id),
 						Type:      "QUOTATION",
 						Title:     fmt.Sprintf("Quotation %s created", qNo),
-						Subtitle:  fmt.Sprintf("For %s • $%.2f", cust, amt),
+						Subtitle:  fmt.Sprintf("For %s • %s %.2f", cust, cur, amt),
 						Timestamp: formatRelativeTime(date),
 						ActionURL: "/dashboard/quotations",
 					},
@@ -1130,7 +1128,7 @@ func (d *dataLayer) GetRecentActivity(ctx context.Context, orgID int64) ([]spec.
 
 	// 4. Recent Invoices
 	invRows, err := d.db.QueryContext(ctx, `
-		SELECT i.id, i.invoice_number, i.customer_name, i.status, i.total_amount, i.created_at
+		SELECT i.id, i.invoice_number, i.customer_name, `+invoices.EffectiveStatusSQL+` AS status, i.total_amount, i.currency, i.created_at
 		FROM customer_invoices i
 		WHERE i.org_id = ?
 		ORDER BY i.created_at DESC LIMIT 3
@@ -1139,17 +1137,17 @@ func (d *dataLayer) GetRecentActivity(ctx context.Context, orgID int64) ([]spec.
 		defer invRows.Close()
 		for invRows.Next() {
 			var id int64
-			var invNo, cust, status string
+			var invNo, cust, status, cur string
 			var total float64
 			var date time.Time
-			if err := invRows.Scan(&id, &invNo, &cust, &status, &total, &date); err == nil {
+			if err := invRows.Scan(&id, &invNo, &cust, &status, &total, &cur, &date); err == nil {
 				activityList = append(activityList, activityItemWithTime{
 					t: date,
 					item: spec.RecentActivity{
 						ID:        fmt.Sprintf("inv_%d", id),
 						Type:      "INVOICE",
 						Title:     fmt.Sprintf("Invoice %s (%s)", invNo, status),
-						Subtitle:  fmt.Sprintf("Customer: %s • Amount: $%.2f", cust, total),
+						Subtitle:  fmt.Sprintf("Customer: %s • Amount: %s %.2f", cust, cur, total),
 						Timestamp: formatRelativeTime(date),
 						ActionURL: fmt.Sprintf("/dashboard/invoices?id=%d", id),
 					},
@@ -1367,4 +1365,33 @@ func (d *dataLayer) GetOrganizationInfo(ctx context.Context, orgID int64) (spec.
 	_ = row.Scan(&info.ID, &info.Name, &info.DefaultCurrency, &info.DefaultTimezone)
 
 	return info, nil
+}
+
+// shipmentStatusWords is a shipment status in plain words.
+func shipmentStatusWords(status string) string {
+	switch strings.ToUpper(status) {
+	case "BOOKING_PENDING":
+		return "Booking pending"
+	case "BOOKED":
+		return "Booked"
+	case "DEPARTED", "ON_BOARD":
+		return "Departed"
+	case "IN_TRANSIT":
+		return "In transit"
+	case "ARRIVED":
+		return "Arrived"
+	case "DELIVERED":
+		return "Delivered"
+	case "CUSTOMS_HOLD":
+		return "Held at customs"
+	case "EXCEPTION":
+		return "Needs attention"
+	case "DELAYED":
+		return "Delayed"
+	}
+	w := strings.ToLower(strings.ReplaceAll(status, "_", " "))
+	if w == "" {
+		return "Not set"
+	}
+	return strings.ToUpper(w[:1]) + w[1:]
 }

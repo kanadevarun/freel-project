@@ -200,7 +200,7 @@ describe('OperationalDashboard Component', () => {
     });
 
     // 1. Dashboard Header
-    expect(screen.getByRole('heading', { name: /Operations Command/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Welcome back/i })).toBeInTheDocument();
     expect(screen.getByText(/● Operations Live/i)).toBeInTheDocument();
 
     // 2. Primary 5 KPI Cards
@@ -262,6 +262,7 @@ describe('OperationalDashboard Component', () => {
   it('renders grounded operational status when comparison baseline is unavailable', async () => {
     const noTrendData = {
       ...mockData,
+      shipment_status: { in_transit: 4 },
       stats: {
         ...mockData.stats,
         leads_trend_pct: 0,
@@ -547,15 +548,15 @@ describe('OperationalDashboard Component', () => {
     expect(opsSection).toBeInTheDocument();
 
     // Verify shipment health status pills
-    expect(screen.getByTitle(/Shipments actively moving along carrier route/i)).toHaveTextContent('In Transit: 3');
-    expect(screen.getByTitle(/Shipments with customs hold, documentation block, or delay/i)).toHaveTextContent('Exceptions: 2');
-    expect(screen.getByTitle(/Shipments cleared and delivered at destination port/i)).toHaveTextContent('Delivered: 12');
+    expect(screen.getByTitle(/Shipments on their way/i)).toHaveTextContent('In Transit: 3');
+    expect(screen.getByTitle(/Shipments held at customs, delayed or with a problem/i)).toHaveTextContent('Need attention: 2');
+    expect(screen.getByTitle(/Shipments delivered/i)).toHaveTextContent('Delivered: 12');
 
     // Verify shipment row content
     expect(screen.getByText('SH-2026-001')).toBeInTheDocument();
     expect(screen.getByText('Maersk')).toBeInTheDocument();
     expect(screen.getByText('INNSA → USNYC')).toBeInTheDocument();
-    expect(screen.getByText('ETA: 2026-09-15')).toBeInTheDocument();
+    expect(screen.getByText('Arrives: 2026-09-15')).toBeInTheDocument();
 
     // Verify Business Pipeline stages
     expect(screen.getByText('Business Pipeline')).toBeInTheDocument();
@@ -608,7 +609,7 @@ describe('OperationalDashboard Component', () => {
     expect(screen.getByText('Overdue')).toBeInTheDocument();
     expect(screen.getByText('$4.5K')).toBeInTheDocument();
     expect(screen.getByText('Paid (30D)')).toBeInTheDocument();
-    expect(screen.getByText('$28.0K')).toBeInTheDocument();
+    expect(screen.getByText('$28K')).toBeInTheDocument();
 
     // Verify recent invoice row
     expect(screen.getByText('INV-2026-001')).toBeInTheDocument();
@@ -693,8 +694,8 @@ describe('OperationalDashboard Component', () => {
       );
     });
 
-    expect(screen.getByText(/No active shipments in transit yet/i)).toBeInTheDocument();
-    expect(screen.getByText(/No pending approval requests. Human-in-the-loop gate is clear/i)).toBeInTheDocument();
+    expect(screen.getByText(/No shipments on the move right now/i)).toBeInTheDocument();
+    expect(screen.getByText(/No approval requests waiting/i)).toBeInTheDocument();
     expect(screen.getByText(/No invoices recorded yet/i)).toBeInTheDocument();
     expect(screen.getByText(/No upcoming reminders scheduled for today/i)).toBeInTheDocument();
   });

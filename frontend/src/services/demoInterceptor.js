@@ -45,6 +45,7 @@ import { listCustomers, customerKpis, healthStatusFromScore } from '../pages/das
 import { contractOverview, effectiveContractStatus } from '../pages/dashboard/Contracts/contractModel';
 import { approvalStats, decide as decideApproval } from '../pages/dashboard/Approvals/approvalModel';
 import { applyInvoiceQuery, effectiveInvoiceStatus, invoiceKpis, withEffectiveStatus } from '../pages/dashboard/Finance/invoiceModel';
+import { buildDemoMissionControl } from './demoMissionControl';
 import { buildReport } from '../pages/dashboard/Reports/reportModel';
 import { cleanActivity, launchProblem, outreachAnalytics, stepProblem } from '../pages/dashboard/Outreach/outreachModel';
 import { buildAlerts, mergeAlerts } from '../pages/dashboard/Notifications/notificationModel';
@@ -128,6 +129,23 @@ const DEMO_ACCESS_TOKEN = 'test-token';
  * Explicit build-time override: VITE_DEMO_MODE=true forces demo mode on,
  * VITE_DEMO_MODE=false forces it off. Anything else defers to runtime detection.
  */
+function demoMissionControl() {
+  return buildDemoMissionControl({
+    customers: customersStore,
+    leads: leadsStore,
+    rfqs: rfqsStore,
+    quotations: quotationsStore,
+    bookings: bookingsStore,
+    shipments: shipmentsStore,
+    invoices: invoicesStore,
+    approvals: approvalsStore,
+    contracts: contractsStore,
+    documents: documentsStore,
+    outreach: outreachStore.campaigns || [],
+    org: orgProfileStore,
+  });
+}
+
 function getDemoModeOverride() {
   const raw = String(import.meta.env?.VITE_DEMO_MODE ?? '').trim().toLowerCase();
   if (raw === 'true') return true;
@@ -199,42 +217,18 @@ export function handleMockRequest(path, opts = {}) {
 
   // ── Dashboard Mission Control ───────────────────────────────────────────────
   if (cleanPath.includes('/dashboard/mission-control') || cleanPath === '/api/v1/dashboard/mission-control') {
-    const liveStats = {
-      ...DEMO_MISSION_CONTROL.stats,
-      total_customers: customersStore.length,
-      open_rfqs: rfqsStore.length,
-      total_rfqs: rfqsStore.length,
-      active_rfqs_count: rfqsStore.length,
-      active_quotations: quotationsStore.length,
-      total_quotations: quotationsStore.length,
-      active_shipments: shipmentsStore.length,
-      active_shipments_count: shipmentsStore.length,
-      open_leads: leadsStore.length,
-      total_leads: leadsStore.length,
-      total_invoices: invoicesStore.length,
-      outstanding_amount: 15850.0,
-      account_maturity: 'ACTIVE',
-      is_new_user: false,
-    };
-
-    const missionPayload = {
-      ...DEMO_MISSION_CONTROL,
-      stats: liveStats,
-    };
-
-    return {
-      success: true,
-      data: missionPayload,
-      ...missionPayload,
-    };
+    // Built from the demo's own records with the server's rules (it used to be
+    // a fixed object with invented figures).
+    const missionPayload = demoMissionControl();
+    return { success: true, data: missionPayload, ...missionPayload };
   }
 
   // The general activity feed only; outreach activities are handled below.
   if (cleanPath.includes('/activities') && !cleanPath.startsWith('/api/v1/outreach')) {
     return {
       success: true,
-      data: DEMO_MISSION_CONTROL.recent_activity,
-      activities: DEMO_MISSION_CONTROL.recent_activity,
+      data: demoMissionControl().recent_activity,
+      activities: demoMissionControl().recent_activity,
     };
   }
 
