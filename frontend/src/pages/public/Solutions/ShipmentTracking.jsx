@@ -82,17 +82,17 @@ export default function ShipmentTracking() {
           {/* Subheadline */}
           <p className="tracking-subheadline">
             Monitor freight across warehouses, ports, ocean routes, road transportation, 
-            distribution centers, and final-mile delivery from a single intelligent visibility platform.
+            distribution centers and final-mile delivery, with milestones from MSC, Maersk, ONE and Hapag-Lloyd on the shipment.
           </p>
 
           {/* CTA Section */}
           <div className="tracking-cta-container">
-            <a href="/tracking-demo" className="tracking-btn-primary">
-              Start Tracking
+            <a href="/demo" className="tracking-btn-primary">
+              Book a demo
             </a>
-            <a href="/journey" className="tracking-btn-secondary">
+            <a href="#shipment-journey" className="tracking-btn-secondary">
               <Play size={18} style={{ marginRight: '8px' }} />
-              Watch Shipment Journey
+              Follow a shipment
             </a>
           </div>
 

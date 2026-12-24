@@ -65,11 +65,11 @@ export default function TrackingCTA() {
           viewport={{ once: true }}
           transition={{ duration: 0.6, delay: 0.4 }}
         >
-          <a href="/signup" className="tcta-btn-primary">
-            Get Started <ArrowRight size={18} className="tcta-btn-icon" />
+          <a href="/demo" className="tcta-btn-primary">
+            Book A Demo <ArrowRight size={18} className="tcta-btn-icon" />
           </a>
-          <a href="/demo" className="tcta-btn-secondary">
-            Book A Demo
+          <a href="/contact" className="tcta-btn-secondary">
+            Talk To Us
           </a>
         </motion.div>
 
@@ -81,10 +81,10 @@ export default function TrackingCTA() {
           viewport={{ once: true }}
           transition={{ duration: 0.8, delay: 0.6 }}
         >
-          <div className="tcta-trust-badge"><Shield size={14} /> No Credit Card Required</div>
-          <div className="tcta-trust-badge"><Globe2 size={14} /> Global Freight Coverage</div>
-          <div className="tcta-trust-badge"><Activity size={14} /> Real-Time Visibility</div>
-          <div className="tcta-trust-badge"><MapPin size={14} /> Enterprise Ready</div>
+          <div className="tcta-trust-badge"><Shield size={14} /> Your Data Kept Apart</div>
+          <div className="tcta-trust-badge"><Globe2 size={14} /> Four Ocean Carriers</div>
+          <div className="tcta-trust-badge"><Activity size={14} /> Milestones On The Job</div>
+          <div className="tcta-trust-badge"><MapPin size={14} /> Set Up With You</div>
         </motion.div>
 
       </div>

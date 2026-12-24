@@ -8,7 +8,7 @@ const STAGES = [
     id: 1,
     title: "Shipment Created",
     description: "An accepted quote becomes a booking and a shipment, with its route and planned dates.",
-    features: ["📅 Booking", "🗺️ Route & Ports", "⏱️ Planned Dates", "👤 Carrier"],
+    features: ["Booking", "Route & Ports", "Planned Dates", "Carrier"],
     icon: ClipboardCheck,
     media: "/images/shipment-tracking/Figure_reviewing_freight_booking…_202606161804.jpeg",
     type: "image",
@@ -18,7 +18,7 @@ const STAGES = [
     id: 2,
     title: "Warehouse Processing",
     description: "Packing lists and invoices are uploaded and checked before the cargo moves.",
-    features: ["📦 Cargo Details", "📋 Packing List", "📄 Invoice", "✅ Document Checks"],
+    features: ["Cargo Details", "Packing List", "Invoice", "Document Checks"],
     icon: Warehouse,
     media: "/images/shipment-tracking/Figures_loading_cargo_into_truck_202606161808.jpeg",
     type: "image",
@@ -28,7 +28,7 @@ const STAGES = [
     id: 3,
     title: "Road Transportation",
     description: "The road leg is recorded on the same shipment, with its own milestones and documents.",
-    features: ["🚚 Truck Leg", "📍 Milestones", "🧾 Lorry Receipt", "⏱️ Dates Updated"],
+    features: ["Truck Leg", "Milestones", "Lorry Receipt", "Dates Updated"],
     icon: Truck,
     media: "/images/shipment-tracking/Figure_observing_transportation_…_202606161810.jpeg",
     type: "image",
@@ -38,7 +38,7 @@ const STAGES = [
     id: 4,
     title: "Port Operations",
     description: "Container events from the carrier, and customs holds raised as problems.",
-    features: ["🏗️ Container Events", "📝 Customs Holds", "⚓ Gate In & Out", "📄 Port Documents"],
+    features: ["Container Events", "Customs Holds", "Gate In & Out", "Port Documents"],
     icon: Anchor,
     media: "/images/shipment-tracking/Figure_overseeing_seaport_termin…_202606161820.jpeg",
     type: "image",
@@ -48,7 +48,7 @@ const STAGES = [
     id: 5,
     title: "Ocean Transit",
     description: "Milestones and the latest arrival date refresh from MSC, Maersk, ONE and Hapag-Lloyd.",
-    features: ["🚢 Vessel & Voyage", "📍 Carrier Milestones", "⏱️ Latest ETA", "🔄 Refresh Tracking"],
+    features: ["Vessel & Voyage", "Carrier Milestones", "Latest ETA", "Refresh Tracking"],
     icon: Ship,
     media: "/videos/shipment-tracking/Drone_follow_shot_container_vessel_202606161847.mp4",
     type: "video",
@@ -58,7 +58,7 @@ const STAGES = [
     id: 6,
     title: "Problems Flagged",
     description: "Late, held or stuck shipments are flagged for your team until resolved.",
-    features: ["⏰ Days Late", "🚨 Open Problems", "📋 Needs Attention", "✅ Resolve & Close"],
+    features: ["Days Late", "Open Problems", "Needs Attention", "Resolve & Close"],
     icon: Globe,
     media: "/images/shipment-tracking/Featureless_figures_in_logistics…_202606161817.jpeg",
     type: "image",
@@ -68,7 +68,7 @@ const STAGES = [
     id: 7,
     title: "Customer Visibility",
     description: "Your team sees the same status, so answering the customer takes one look.",
-    features: ["🔎 Search By B/L", "📦 Container Number", "🔔 Team Alerts", "📍 Milestone History"],
+    features: ["Search By B/L", "Container Number", "Team Alerts", "Milestone History"],
     icon: Monitor,
     media: "/videos/shipment-tracking/Customer_visibility_shipment_tra…_202606161853.mp4",
     type: "video-card",
@@ -78,7 +78,7 @@ const STAGES = [
     id: 8,
     title: "Last Mile Delivery",
     description: "The final delivery leg and its dates are kept on the shipment.",
-    features: ["🚚 Delivery Leg", "⏱️ Delivery Date", "📍 Milestones", "📄 Delivery Note"],
+    features: ["Delivery Leg", "Delivery Date", "Milestones", "Delivery Note"],
     icon: MapPin,
     media: "/videos/shipment-tracking/Delivery_van_tracking_scene_202606161856.mp4",
     type: "video",
@@ -88,7 +88,7 @@ const STAGES = [
     id: 9,
     title: "Proof Of Delivery",
     description: "Proof of delivery is uploaded, the shipment is closed and invoiced.",
-    features: ["📄 POD Upload", "✅ Delivered", "🧾 Invoice", "📜 Change History"],
+    features: ["POD Upload", "Delivered", "Invoice", "Change History"],
     icon: CheckCircle,
     media: "/images/shipment-tracking/Figure_completing_delivery_handover_202606161825.jpeg",
     type: "image",
@@ -274,7 +274,7 @@ export default function ShipmentJourney() {
   const glowOpacity = useTransform(scrollYProgress, [0, 0.05, 0.95, 1], [0, 1, 1, 0]);
 
   return (
-    <section className="sj-section" ref={containerRef}>
+    <section className="sj-section" id="shipment-journey" ref={containerRef}>
       <div className="sj-container">
         
         {/* HEADER */}
@@ -285,9 +285,9 @@ export default function ShipmentJourney() {
           className="sj-header"
         >
           <div className="sj-label">SHIPMENT JOURNEY</div>
-          <h2 className="sj-title">Watch Freight Move In Real Time</h2>
+          <h2 className="sj-title">Follow Freight From Booking To Delivery</h2>
           <p className="sj-subtitle">
-            See every milestone from booking and warehouse operations to ocean transit and final delivery from one intelligent platform.
+            Every milestone from booking and warehouse work to ocean transit and final delivery, on one shipment record.
           </p>
         </motion.div>
 

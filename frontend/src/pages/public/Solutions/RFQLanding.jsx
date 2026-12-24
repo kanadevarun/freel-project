@@ -1,6 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Trophy, CircleCheck, CircleHelp, ClipboardList, Inbox, IndianRupee, ListChecks, Mail, Package, Phone, Radar, Scale, Sheet, Workflow } from 'lucide-react';
+import PropTypes from 'prop-types';
 import './RFQLanding.css';
+
+/** Maps the page's old emoji keys to SVG icons (no emoji as icons). */
+const ICONS = {
+  '☑️': ListChecks,
+  '⚖️': Scale,
+  '✅': CircleCheck,
+  '💰': IndianRupee,
+  '📊': Sheet,
+  '📋': ClipboardList,
+  '📞': Phone,
+  '📡': Radar,
+  '📥': Inbox,
+  '📦': Package,
+  '📧': Mail,
+  '🤦': CircleHelp,
+  '🤖': Workflow,
+};
+function Ico({ e, size = 20 }) {
+  const C = ICONS[e];
+  return C ? <C size={size} aria-hidden="true" /> : null;
+}
+Ico.propTypes = { e: PropTypes.string, size: PropTypes.number };
+
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
    SCROLL REVEAL
@@ -140,14 +165,14 @@ function LivePanel() {
 
       {/* Floating badges */}
       <div className="r3-float-badge" style={{ bottom: -18, left: -24 }}>
-        <div className="r3-float-badge-icon" style={{ background: 'rgba(13,148,136,0.1)' }}>💰</div>
+        <div className="r3-float-badge-icon" style={{ background: 'rgba(13,148,136,0.1)' }}><Ico e="💰" /></div>
         <div>
           <div className="r3-float-badge-val">Margin shown</div>
           <div className="r3-float-badge-sub">Buy vs sell, per charge</div>
         </div>
       </div>
       <div className="r3-float-badge" style={{ top: 60, right: -28 }}>
-        <div className="r3-float-badge-icon" style={{ background: 'rgba(14,165,233,0.1)' }}>✅</div>
+        <div className="r3-float-badge-icon" style={{ background: 'rgba(14,165,233,0.1)' }}><Ico e="✅" /></div>
         <div>
           <div className="r3-float-badge-val">Approved</div>
           <div className="r3-float-badge-sub">Before it is sent</div>
@@ -193,10 +218,10 @@ function VendorRace() {
    HOW IT WORKS STEPS (WITH IMAGES)
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
 const STEPS = [
-  { img: 'https://images.unsplash.com/photo-1499951360447-b19be8fe80f5?auto=format&fit=crop&w=600&q=80', n: 'Step 01', title: 'Capture the RFQ', desc: 'From an email or typed in, with a checklist of what is missing.' },
-  { img: 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=600&q=80', n: 'Step 02', title: 'Price it', desc: 'Add buy and sell rates per charge and see your margin.' },
-  { img: 'https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=600&q=80', n: 'Step 03', title: 'Approve & send', desc: 'A manager approves before the quote goes out.' },
-  { img: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=600&q=80', n: 'Step 04', title: 'Book it', desc: 'An accepted quote becomes a booking.' },
+  { img: '/images/product/scenes/sales-crm.webp', n: 'Step 01', title: 'Capture the RFQ', desc: 'From an email or typed in, with a checklist of what is missing.' },
+  { img: '/images/product/scenes/quotes.webp', n: 'Step 02', title: 'Price it', desc: 'Add buy and sell rates per charge and see your margin.' },
+  { img: '/images/product/scenes/for-pricing.webp', n: 'Step 03', title: 'Approve & send', desc: 'A manager approves before the quote goes out.' },
+  { img: '/images/product/scenes/carrier-bookings.webp', n: 'Step 04', title: 'Book it', desc: 'An accepted quote becomes a booking.' },
 ];
 
 /* ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -302,7 +327,7 @@ export default function RFQLanding() {
                     { icon: '🤦', val: '?', label: 'Quotes sent unchecked', color: 'r3-c-red' },
                   ].map((item, i) => (
                     <div key={i} className="r3-styled-old-item">
-                      <div className={`r3-styled-old-icon ${item.color}`}>{item.icon}</div>
+                      <div className={`r3-styled-old-icon ${item.color}`}><Ico e={item.icon} /></div>
                       <div className="r3-styled-old-text">
                         <strong>{item.val}</strong> {item.label}
                       </div>
@@ -332,7 +357,7 @@ export default function RFQLanding() {
                   { icon: '📦', text: 'Book', sub: 'Won quotes become bookings' },
                 ].map((item, i) => (
                   <div key={i} className="r3-new-flow-item">
-                    <div className="r3-new-flow-icon">{item.icon}</div>
+                    <div className="r3-new-flow-icon"><Ico e={item.icon} /></div>
                     <div>
                       <div className="r3-new-flow-text">{item.text}</div>
                       <div className="r3-new-flow-sub">{item.sub}</div>
@@ -351,7 +376,7 @@ export default function RFQLanding() {
                   <div style={{ fontSize: '0.68rem', fontWeight: 700, color: 'rgba(20,184,166,0.8)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: '4px' }}>Time saved per shipment</div>
                   <div style={{ fontSize: '1.4rem', fontWeight: 900, color: '#5eead4', letterSpacing: '-0.04em' }}>Inbox → quote → booking</div>
                 </div>
-                <div style={{ fontSize: '2rem' }}>🏆</div>
+                <Trophy size={32} aria-hidden="true" />
               </div>
             </R>
           </div>
@@ -403,7 +428,7 @@ export default function RFQLanding() {
           {/* Cinematic Freight Banner */}
           <R d="r3-d1">
             <div className="r3-wow-banner">
-              <img src="https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=2400&q=80" alt="Freight Trucks Highway" />
+              <img src="/images/road-freight/Figure_watching_semi_trucks_travel_202606071631.jpeg" alt="Freight Trucks Highway" />
               <div className="r3-wow-banner-overlay" />
             </div>
           </R>
@@ -471,15 +496,15 @@ export default function RFQLanding() {
             <div className="r3-dashboard-mock-wrapper">
               {/* Floating Real-world Images */}
               <div className="r3-dash-float r3-float-1">
-                <img src="https://images.unsplash.com/photo-1519003722824-194d4455a60c?auto=format&fit=crop&w=400&q=80" alt="Live Shipment" />
+                <img src="/images/product/scenes/shipments.webp" alt="Live Shipment" />
                 <div className="r3-float-tag">Live Tracking</div>
               </div>
               <div className="r3-dash-float r3-float-2">
-                <img src="https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=400&q=80" alt="Carrier Confirmed" />
+                <img src="/images/product/scenes/port-team.webp" alt="Carrier Confirmed" />
                 <div className="r3-float-tag">Carrier Ready</div>
               </div>
               <div className="r3-dash-float r3-float-3">
-                <img src="https://images.unsplash.com/photo-1494412574643-ff11b0a5c1c3?auto=format&fit=crop&w=400&q=80" alt="Delivery Completed" />
+                <img src="/images/product/scenes/warehouse.webp" alt="Delivery Completed" />
                 <div className="r3-float-tag">Delivered</div>
               </div>
 
@@ -508,7 +533,7 @@ export default function RFQLanding() {
                       { icon: '📊', label: 'Reports', badge: null, active: false },
                     ].map((item, i) => (
                       <div key={i} className={`r3-dash-nav-item ${item.active ? 'active' : ''}`}>
-                        <span className="r3-dash-nav-icon">{item.icon}</span>
+                        <span className="r3-dash-nav-icon"><Ico e={item.icon} /></span>
                         {item.label}
                         {item.badge && <span className="r3-dash-nav-badge">{item.badge}</span>}
                       </div>
@@ -590,7 +615,7 @@ export default function RFQLanding() {
       <section 
         className="r3-stats" 
         id="rfq-stats"
-        style={{ backgroundImage: 'url(https://images.unsplash.com/photo-1501523460185-2aa5d2a0f981?auto=format&fit=crop&w=2400&q=80)' }}
+        style={{ backgroundImage: 'url(/images/product/scenes/hub-services.webp)' }}
       >
         <div className="r3-stats-overlay" />
         <div className="r3-wrap" style={{ position: 'relative', zIndex: 1 }}>
@@ -624,9 +649,9 @@ export default function RFQLanding() {
             {/* Left — Real logistics image */}
             <R d="r3-d1">
               <div className="r3-auto-image-side">
-                <img src="https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&w=1200&q=80" alt="Logistics Command Center" />
+                <img src="/images/product/scenes/for-operations.webp" alt="Logistics Command Center" />
                 <div className="r3-auto-image-badge">
-                  <span className="r3-auto-badge-icon">🤖</span>
+                  <span className="r3-auto-badge-icon"><Ico e="🤖" /></span>
                   <span className="r3-auto-badge-text">From Inbox<br/>To Quote</span>
                 </div>
               </div>
@@ -646,7 +671,7 @@ export default function RFQLanding() {
                 {AUTO_STEPS.slice(0, 3).map((s, i) => (
                   <div key={i} className="r3-auto-step">
                     {i < 2 && <div className="r3-auto-step-line" />}
-                    <div className="r3-auto-icon">{s.icon}</div>
+                    <div className="r3-auto-icon"><Ico e={s.icon} /></div>
                     <div>
                       <div className="r3-auto-text-title">{s.title}</div>
                       <div className="r3-auto-text-sub">{s.sub}</div>
@@ -668,7 +693,7 @@ export default function RFQLanding() {
       <section 
         className="r3-cta" 
         id="rfq-cta"
-        style={{ backgroundImage: 'url(https://images.unsplash.com/photo-1616423640778-28d1b53229bd?auto=format&fit=crop&w=2400&q=80)' }}
+        style={{ backgroundImage: 'url(/images/product/scenes/carrier-connections.webp)' }}
       >
         <div className="r3-cta-overlay" />
         <div className="r3-wrap-sm">

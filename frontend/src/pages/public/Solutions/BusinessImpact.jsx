@@ -20,14 +20,14 @@ const OUTCOMES = [
   },
   {
     id: 3,
-    title: "Operational Efficiency",
+    title: "Less busywork",
     description: "No more checking each carrier's website one by one.",
     metric: "Less copying",
     icon: Settings
   },
   {
     id: 4,
-    title: "Optimize Spend",
+    title: "Costs on the job",
     description: "Costs and invoices sit on the same shipment as the tracking.",
     metric: "Same record",
     icon: DollarSign
@@ -51,9 +51,9 @@ export default function BusinessImpact() {
           transition={{ duration: 0.6 }}
         >
           <div className="bi-eyebrow">BUSINESS IMPACT</div>
-          <h2 className="bi-headline">From Visibility To Logistics Intelligence</h2>
+          <h2 className="bi-headline">From Visibility To Action</h2>
           <p className="bi-subheading">
-            Monitor shipments, predict disruptions, and optimize operations from a single intelligent platform.
+            See every shipment, spot problems early, and keep costs and documents with the job.
           </p>
         </motion.div>
 

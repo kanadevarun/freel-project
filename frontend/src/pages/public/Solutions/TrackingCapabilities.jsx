@@ -67,12 +67,12 @@ export default function TrackingCapabilities() {
         
         {/* HEADER */}
         <div className="tc-header">
-          <div className="tc-label">REAL-TIME TRACKING INTELLIGENCE</div>
+          <div className="tc-label">TRACKING IN LOGISTICSHQ</div>
           <h2 className="tc-title">
             Everything You Need To Monitor <span className="tc-gradient-text">Freight</span>
           </h2>
           <p className="tc-subtitle">
-            Track shipments, predict delays, manage exceptions, notify customers, and gain complete operational visibility from a single platform.
+            Track shipments, flag late arrivals, manage problems and keep your team informed, from one workspace.
           </p>
           
           <div className="tc-trust-metrics">

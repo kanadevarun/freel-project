@@ -57,8 +57,8 @@ export default function LogisticsIntelligence() {
           viewport={{ once: true }}
           transition={{ duration: 0.6 }}
         >
-          <div className="lintel-eyebrow">INTELLIGENCE LAYER</div>
-          <h2 className="lintel-headline">The Intelligence Behind Every Shipment</h2>
+          <div className="lintel-eyebrow">FROM EVENTS TO ACTIONS</div>
+          <h2 className="lintel-headline">Clear Signals On Every Shipment</h2>
           <p className="lintel-subheading">
             Turn carrier milestones into clear statuses, late flags and next steps your team can act on.
           </p>
@@ -91,32 +91,32 @@ export default function LogisticsIntelligence() {
                 
                 <motion.div className="lintel-signal sig-1" animate={{ y: [0, -8, 0] }} transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}>
                   <AlertTriangle size={14} className="sig-icon text-orange" />
-                  <span>Delay Risk Detected</span>
+                  <span>Late Arrival Flagged</span>
                 </motion.div>
 
                 <motion.div className="lintel-signal sig-2" animate={{ y: [0, 6, 0] }} transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 1 }}>
                   <Route size={14} className="sig-icon text-green" />
-                  <span>Route Optimization Found</span>
+                  <span>Problem Opened</span>
                 </motion.div>
 
                 <motion.div className="lintel-signal sig-3" animate={{ y: [0, -5, 0] }} transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut", delay: 2 }}>
                   <Clock size={14} className="sig-icon text-blue" />
-                  <span>ETA Improved</span>
+                  <span>Latest ETA From Carrier</span>
                 </motion.div>
 
                 <motion.div className="lintel-signal sig-4" animate={{ y: [0, 8, 0] }} transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut", delay: 1.5 }}>
                   <CloudLightning size={14} className="sig-icon text-red" />
-                  <span>Weather Alert</span>
+                  <span>Customs Hold Raised</span>
                 </motion.div>
 
                 <motion.div className="lintel-signal sig-5" animate={{ y: [0, -7, 0] }} transition={{ duration: 6, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}>
                   <Ship size={14} className="sig-icon text-orange" />
-                  <span>Port Congestion</span>
+                  <span>Vessel Departed</span>
                 </motion.div>
 
                 <motion.div className="lintel-signal sig-6" animate={{ y: [0, 5, 0] }} transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut", delay: 2.5 }}>
                   <Truck size={14} className="sig-icon text-indigo" />
-                  <span>Carrier Recommendation</span>
+                  <span>Next Step Suggested</span>
                 </motion.div>
 
               </div>

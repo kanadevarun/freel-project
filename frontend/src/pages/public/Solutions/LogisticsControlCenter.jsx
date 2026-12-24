@@ -56,9 +56,9 @@ export default function LogisticsControlCenter() {
           transition={{ duration: 0.6 }}
         >
           <div className="lcc-eyebrow">PRODUCT EXPERIENCE</div>
-          <h2 className="lcc-headline">Freight Intelligence In Action</h2>
+          <h2 className="lcc-headline">Shipment Visibility In Action</h2>
           <p className="lcc-subheading">
-            Monitor shipments, predict disruptions, coordinate carriers, and manage operations from a single intelligent logistics platform.
+            Follow shipments, see carrier milestones and flag problems early, all from one workspace.
           </p>
         </motion.div>
 
@@ -126,7 +126,7 @@ export default function LogisticsControlCenter() {
             >
               <div className="lcc-float-icon-wrap bg-orange"><CloudLightning size={14} /></div>
               <div className="lcc-float-text">
-                <span className="lcc-f-title">Weather Alert</span>
+                <span className="lcc-f-title">Delay Flagged</span>
                 <span className="lcc-f-sub">Rotterdam</span>
               </div>
             </motion.div>
