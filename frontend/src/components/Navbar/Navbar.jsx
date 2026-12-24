@@ -39,7 +39,6 @@ function DropdownMenu({ items }) {
       <div className="flex flex-col">
         {items.map((item, i) => (
           <Link key={i} to={item.path} className="dropdown-item">
-            <div className="text-xl">{item.icon}</div>
             <div>
               <div className="font-bold text-sm text-brand-navy">{item.title}</div>
               <div className="text-xs text-slate-500 mt-0.5">{item.desc}</div>
@@ -182,7 +181,7 @@ export default function Navbar() {
               <div className="mobile-dropdown-content">
                 {servicesDropdown.map((item, i) => (
                   <Link key={i} to={item.path} className="mobile-dropdown-item" onClick={() => setMobileOpen(false)}>
-                    <span>{item.icon}</span> {item.title}
+                    {item.title}
                   </Link>
                 ))}
               </div>
@@ -197,7 +196,7 @@ export default function Navbar() {
               <div className="mobile-dropdown-content">
                 {solutionsDropdown.map((item, i) => (
                   <Link key={i} to={item.path} className="mobile-dropdown-item" onClick={() => setMobileOpen(false)}>
-                    <span>{item.icon}</span> {item.title}
+                    {item.title}
                   </Link>
                 ))}
               </div>
@@ -215,7 +214,7 @@ export default function Navbar() {
                 </Link>
                 {liveItems().map((item) => (
                   <Link key={item.id} to={item.path} className="mobile-dropdown-item" onClick={() => setMobileOpen(false)}>
-                    <span>{item.icon}</span> {item.title}
+                    {item.title}
                   </Link>
                 ))}
               </div>
@@ -232,7 +231,7 @@ export default function Navbar() {
               <div className="mobile-dropdown-content">
                 {blogsDropdown.map((item, i) => (
                   <Link key={i} to={item.path} className="mobile-dropdown-item" onClick={() => setMobileOpen(false)}>
-                    <span>{item.icon}</span> {item.title}
+                    {item.title}
                   </Link>
                 ))}
               </div>

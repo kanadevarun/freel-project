@@ -90,3 +90,16 @@
   .kn-hero-subtitle { font-size: 1.08rem; }
   .kn-hero-stat dd { font-size: 1.35rem; }
 }
+
+/* Two columns when a hero picture is given: copy and stats left, picture right */
+.kn-hero-inner--visual {
+  display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+  grid-template-areas: "crumb crumb" "copy visual" "stats visual"; column-gap: 48px; row-gap: 28px; align-items: center;
+}
+.kn-hero-inner--visual > .kn-breadcrumb, .kn-hero-inner--visual > nav { grid-area: crumb; }
+.kn-hero-inner--visual > .kn-hero-copy { grid-area: copy; }
+.kn-hero-inner--visual > .kn-hero-stats { grid-area: stats; }
+.kn-hero-inner--visual > .kn-hero-visual { grid-area: visual; }
+@media (max-width: 960px) {
+  .kn-hero-inner--visual { grid-template-columns: 1fr; grid-template-areas: "crumb" "copy" "visual" "stats"; }
+}

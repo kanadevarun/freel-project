@@ -303,3 +303,4 @@
     justify-content: center;
   }
 }
+.lhq-mode-chip { display: inline-flex; align-items: center; gap: 6px; }

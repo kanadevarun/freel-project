@@ -8,7 +8,7 @@ import './KnowledgeHero.css';
  * Standard hero for Trade Intelligence pages: breadcrumb, eyebrow, title, subtitle,
  * optional actions (buttons) and an optional row of stats.
  */
-export default function KnowledgeHero({ eyebrow, title, subtitle, icon, breadcrumb, actions, stats = [] }) {
+export default function KnowledgeHero({ eyebrow, title, subtitle, icon, breadcrumb, actions, stats = [], visual = null }) {
   return (
     <section className="kn-hero">
       <div className="kn-hero-bg" aria-hidden="true">
@@ -16,7 +16,7 @@ export default function KnowledgeHero({ eyebrow, title, subtitle, icon, breadcru
         <div className="kn-hero-orb kn-hero-orb--teal" />
         <div className="kn-hero-orb kn-hero-orb--indigo" />
       </div>
-      <div className="kn-hero-inner">
+      <div className={`kn-hero-inner${visual ? ' kn-hero-inner--visual' : ''}`}>
         {breadcrumb && <KnowledgeBreadcrumb items={breadcrumb} />}
         <motion.div
           className="kn-hero-copy"
@@ -49,6 +49,11 @@ export default function KnowledgeHero({ eyebrow, title, subtitle, icon, breadcru
             ))}
           </motion.dl>
         )}
+        {visual && (
+          <motion.div className="kn-hero-visual" initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.55, delay: 0.1 }}>
+            {visual}
+          </motion.div>
+        )}
       </div>
     </section>
   );
@@ -59,6 +64,7 @@ KnowledgeHero.propTypes = {
   title: PropTypes.node.isRequired,
   subtitle: PropTypes.node,
   icon: PropTypes.node,
+  visual: PropTypes.node,
   breadcrumb: PropTypes.array,
   actions: PropTypes.node,
   stats: PropTypes.arrayOf(PropTypes.shape({ label: PropTypes.string.isRequired, value: PropTypes.node.isRequired })),

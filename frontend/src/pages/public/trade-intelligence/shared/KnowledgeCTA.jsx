@@ -8,8 +8,8 @@ import './KnowledgeCTA.css';
  */
 export default function KnowledgeCTA({
   title = 'Ready to move real cargo?',
-  text = 'Get live quotes from verified carriers and manage every shipment in one place with LogisticsHQ.',
-  primary = { label: 'Get a real quote', to: '/solutions/rfq' },
+  text = 'Quote with your own carrier rates, book with connected carriers and manage every shipment in one place with LogisticsHQ.',
+  primary = { label: 'See how quoting works', to: '/solutions/rfq' },
   secondary = { label: 'Book a demo', to: '/demo' },
 }) {
   return (

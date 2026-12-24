@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Plane, Ship, Truck } from 'lucide-react';
 import './SplashScreen.css';
 
 export default function SplashScreen({ onComplete }) {
@@ -6,10 +7,10 @@ export default function SplashScreen({ onComplete }) {
   const [statusIdx, setStatusIdx] = useState(0);
 
   const statuses = [
-    'Initializing Freight Command OS...',
-    'Syncing Multi-Modal Carrier Rates...',
-    'Connecting AIS Vessel & Flight Tracking...',
-    'Workspace Ready'
+    'Opening your workspace...',
+    'Loading enquiries and quotes...',
+    'Loading bookings and shipments...',
+    'Ready'
   ];
 
   useEffect(() => {
@@ -69,7 +70,7 @@ export default function SplashScreen({ onComplete }) {
 
         {/* Tagline */}
         <p className={`lhq-splash-tagline ${stage === 'tagline' || stage === 'network' || stage === 'exit' ? 'visible' : ''}`}>
-          The Operating System for Global Logistics
+          Software for freight forwarders
         </p>
 
         {/* Telemetry Progress Track */}
@@ -85,10 +86,9 @@ export default function SplashScreen({ onComplete }) {
 
         {/* Transport Modes Badges */}
         <div className={`lhq-splash-modes ${stage === 'network' || stage === 'exit' ? 'visible' : ''}`}>
-          <span className="lhq-mode-chip">✈️ Air</span>
-          <span className="lhq-mode-chip">🚢 Ocean</span>
-          <span className="lhq-mode-chip">🚛 Road</span>
-          <span className="lhq-mode-chip">🏢 Customs</span>
+          <span className="lhq-mode-chip"><Plane size={13} aria-hidden="true" /> Air</span>
+          <span className="lhq-mode-chip"><Ship size={13} aria-hidden="true" /> Ocean</span>
+          <span className="lhq-mode-chip"><Truck size={13} aria-hidden="true" /> Road</span>
         </div>
       </div>
     </div>
