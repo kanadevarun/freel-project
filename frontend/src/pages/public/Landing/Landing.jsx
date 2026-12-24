@@ -1,13 +1,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Anchor, FileText, Inbox, Lock, MapPin, Receipt } from 'lucide-react';
 import { ArrowRight, Compass, Handshake, LockKeyhole } from 'lucide-react';
 import { TEAMS } from '../product/modules';
 import { PAGE_CONTENT } from '../product/content';
-import { PageLoader, ScrollProgress, TiltCard, MagneticBtn, Timeline, StickyStackCards, Reveal, SectionHeader, StickyShowcase } from './LandingComponents';
+import { PageLoader, ScrollProgress, TiltCard, MagneticBtn, Timeline, Reveal, SectionHeader, StickyShowcase } from './LandingComponents';
 import CinematicHero from './CinematicHero';
-import GlobalScale from './GlobalScale';
-import HowFreightMoves from './HowFreightMoves';
-import CommandCenter from './CommandCenter';
 import './PlatformPreview.css';
 import './Landing.css';
 
@@ -30,116 +28,8 @@ export default function Landing() {
       {/* ═══ CINEMATIC HERO ═══ */}
       <CinematicHero />
 
-      {/* ═══ GLOBAL SCALE — Cinematic Introduction ═══ */}
-      <GlobalScale />
-
-      {/* ═══ HOW FREIGHT MOVES — Cinematic Storytelling ═══ */}
-      <HowFreightMoves />
-
-      {/* ═══ COMMAND CENTER — Visibility & Control ═══ */}
-      <CommandCenter />
-
-      {/* ═══ WHAT'S INSIDE — real product facts ═══ */}
-      <Reveal>
-        <section className="counters-section">
-          <div className="container-lg">
-            <div className="counters-grid facts-grid">
-              {[
-                ['Gmail & Outlook', 'Shared team inbox'],
-                ['MSC · Maersk · ONE · Hapag-Lloyd', 'Carrier connections'],
-                ['Approved', 'Before any quote goes out'],
-                ['Role by role', 'Access for every desk'],
-              ].map(([v, l]) => (
-                <div key={l}>
-                  <div className="counter-num fact-val">{v}</div>
-                  <div className="counter-label">{l}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-      </Reveal>
-
-      {/* ═══ SERVICES — 3D Tilt Cards ═══ */}
-      <section className="section-padding bg-white border-t border-slate-100">
-        <div className="container-lg">
-          <Reveal>
-            <SectionHeader label="Every Mode" title="Run Air, Sea and Road Jobs in One Place"
-              subtitle="LogisticsHQ is software for freight forwarders. Every kind of job gets the same quotes, bookings, tracking and billing." />
-          </Reveal>
-          <div className="services-grid">
-            {[
-              { img: '/images/product/scenes/air-cargo.webp', badge: 'Air Freight', title: 'Air jobs', desc: 'Quote, manage and bill air freight jobs alongside the rest of your work, with milestones you update as the cargo moves.', s1: 'Quotes', s1l: 'and bookings', s2: 'Milestones', s2l: 'by hand', to: '/services/air-freight' },
-              { img: '/images/sea-freight/Figure_overlooking_container_ship_202606071550.jpeg', badge: 'Sea Freight', title: 'Ocean FCL & LCL', desc: 'Book with MSC and Maersk, search MSC and ONE sailings, and track with MSC, Maersk, ONE and Hapag-Lloyd.', s1: 'Bookings', s1l: 'to the carrier', s2: 'Tracking', s2l: 'from the carrier', to: '/services/sea-freight' },
-              { img: '/images/road-freight/Figure_watching_semi_trucks_travel_202606071631.jpeg', badge: 'Road Transport', title: 'Road legs', desc: 'Truck legs and domestic moves on the same shipment as the main job, with documents and costs kept together.', s1: 'One', s1l: 'shipment record', s2: 'Costs', s2l: 'and invoices', to: '/services/road-transport' },
-            ].map((s, i) => (
-              <Reveal key={i} delay={`reveal-delay-${i + 1}`}>
-                <TiltCard>
-                  <Link to={s.to} className="service-card" style={{ display: 'block', textDecoration: 'none' }}>
-                    <div className="service-card-image">
-                      <img src={s.img} alt={s.title} />
-                      <div className="service-badge">{s.badge}</div>
-                    </div>
-                    <div className="service-card-content">
-                      <h3 className="text-xl font-bold text-brand-navy mb-3">{s.title}</h3>
-                      <p className="text-slate-600 text-sm leading-relaxed mb-6">{s.desc}</p>
-                      <div className="service-stats">
-                        <div><span className="font-bold text-brand-navy">{s.s1}</span> <span className="text-slate-500">{s.s1l}</span></div>
-                        <div className="w-px bg-slate-200"></div>
-                        <div><span className="font-bold text-brand-navy">{s.s2}</span> <span className="text-slate-500">{s.s2l}</span></div>
-                      </div>
-                    </div>
-                  </Link>
-                </TiltCard>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══ HOW IT WORKS — Timeline ═══ */}
-      <section className="section-padding timeline-section">
-        <div className="container-lg">
-          <Reveal>
-            <SectionHeader label="How It Works" title="From First Email to Final Payment"
-              subtitle="Four steps your team already does every day, now in one place." />
-          </Reveal>
-          <Timeline />
-        </div>
-      </section>
-
-      {/* ═══ MULTI-MODAL DOMINANCE (3D Stacking Cards) ═══ */}
-      <section className="section-padding bg-slate-50" style={{ paddingBottom: 0 }}>
-        <div className="container-lg">
-          <Reveal>
-            <SectionHeader label="Every Mode" title="One Workspace, Every Kind of Job"
-              subtitle="Road, ocean and air jobs share the same quotes, bookings, documents and invoices." />
-          </Reveal>
-        </div>
-
-        <div style={{ width: '100%', padding: '0 20px', maxWidth: '1600px', margin: '0 auto' }}>
-          <StickyStackCards cards={[
-            {
-              title: "Road Transport",
-              desc: "Keep truck legs, FTL and part loads on the same shipment as the main job, with documents, costs and invoices in one record.",
-              src: "/images/hero_logistics_hub_1779795325054.png"
-            },
-            {
-              title: "Ocean Freight",
-              desc: "FCL and LCL jobs with bookings sent to MSC and Maersk, sailing schedules from MSC and ONE, and tracking from four carriers.",
-              src: "/images/hero_cargo_ship_1779795287924.png"
-            },
-            {
-              title: "Air Freight",
-              desc: "Quote and manage air jobs next to your ocean work, with milestones, documents and billing in the same place.",
-              src: "/images/hero_cargo_plane_1779795307360.png"
-            }
-          ]} />
-        </div>
-      </section>
-
       {/* ═══ PLATFORM PREVIEW ═══ */}
-      <section className="platform-preview-section">
+      <section className="platform-preview-section" id="product">
         {/* Glows */}
         <div className="pp-glow pp-glow-left"></div>
         <div className="pp-glow pp-glow-right"></div>
@@ -167,14 +57,18 @@ export default function Landing() {
               {/* Tabs */}
               <div className="pp-tabs">
                 {[
-                  { id: 'rfqs', label: '📋 RFQs' },
-                  { id: 'quotes', label: '💬 Quotes' },
-                  { id: 'bookings', label: '⚓ Bookings' },
-                  { id: 'shipments', label: '📍 Shipments' },
-                  { id: 'invoices', label: '🧾 Invoices' },
-                ].map(t => (
-                  <button key={t.id} className={`pp-tab ${activeTab === t.id ? 'active' : ''}`}
-                    onClick={() => setActiveTab(t.id)}>{t.label}</button>
+                  { id: 'rfqs', label: 'RFQs', Icon: Inbox },
+                  { id: 'quotes', label: 'Quotes', Icon: FileText },
+                  { id: 'bookings', label: 'Bookings', Icon: Anchor },
+                  { id: 'shipments', label: 'Shipments', Icon: MapPin },
+                  { id: 'invoices', label: 'Invoices', Icon: Receipt },
+                ].map(({ id, label, Icon }) => (
+                  <button key={id} type="button" className={`pp-tab ${activeTab === id ? 'active' : ''}`}
+                    aria-pressed={activeTab === id}
+                    onClick={() => setActiveTab(id)}>
+                    <Icon size={15} strokeWidth={2.2} aria-hidden="true" />
+                    {label}
+                  </button>
                 ))}
               </div>
 
@@ -185,7 +79,7 @@ export default function Landing() {
                     <span className="platform-dot" style={{ background: '#FF5F56' }} />
                     <span className="platform-dot" style={{ background: '#FFBD2E' }} />
                     <span className="platform-dot" style={{ background: '#27C93F' }} />
-                    <span className="text-xs text-slate-400 ml-4">🔒 app.logisticshq.in</span>
+                    <span className="text-xs text-slate-400 ml-4 inline-flex items-center gap-1"><Lock size={11} aria-hidden="true" /> app.logisticshq.in</span>
                   </div>
                   <div className="platform-content">
                     <div key={activeTab} className="tab-content-animate">
@@ -201,6 +95,17 @@ export default function Landing() {
               </div>
             </div>
           </Reveal>
+        </div>
+      </section>
+
+      {/* ═══ HOW IT WORKS — Timeline ═══ */}
+      <section className="section-padding timeline-section">
+        <div className="container-lg">
+          <Reveal>
+            <SectionHeader label="How It Works" title="From First Email to Final Payment"
+              subtitle="Four steps your team already does every day, now in one place." />
+          </Reveal>
+          <Timeline />
         </div>
       </section>
 
@@ -242,6 +147,43 @@ export default function Landing() {
               image: '/images/product/invoices.webp'
             }
           ]} />
+        </div>
+      </section>
+
+      {/* ═══ SERVICES — 3D Tilt Cards ═══ */}
+      <section className="section-padding bg-white border-t border-slate-100">
+        <div className="container-lg">
+          <Reveal>
+            <SectionHeader label="Every Mode" title="Run Air, Sea and Road Jobs in One Place"
+              subtitle="LogisticsHQ is software for freight forwarders. Every kind of job gets the same quotes, bookings, tracking and billing." />
+          </Reveal>
+          <div className="services-grid">
+            {[
+              { img: '/images/product/scenes/air-cargo.webp', badge: 'Air Freight', title: 'Air jobs', desc: 'Quote, manage and bill air freight jobs alongside the rest of your work, with milestones you update as the cargo moves.', s1: 'Quotes', s1l: 'and bookings', s2: 'Milestones', s2l: 'by hand', to: '/services/air-freight' },
+              { img: '/images/sea-freight/Figure_overlooking_container_ship_202606071550.jpeg', badge: 'Sea Freight', title: 'Ocean FCL & LCL', desc: 'Book with MSC and Maersk, search MSC and ONE sailings, and track with MSC, Maersk, ONE and Hapag-Lloyd.', s1: 'Bookings', s1l: 'to the carrier', s2: 'Tracking', s2l: 'from the carrier', to: '/services/sea-freight' },
+              { img: '/images/road-freight/Figure_watching_semi_trucks_travel_202606071631.jpeg', badge: 'Road Transport', title: 'Road legs', desc: 'Truck legs and domestic moves on the same shipment as the main job, with documents and costs kept together.', s1: 'One', s1l: 'shipment record', s2: 'Costs', s2l: 'and invoices', to: '/services/road-transport' },
+            ].map((s, i) => (
+              <Reveal key={i} delay={`reveal-delay-${i + 1}`}>
+                <TiltCard>
+                  <Link to={s.to} className="service-card" style={{ display: 'block', textDecoration: 'none' }}>
+                    <div className="service-card-image">
+                      <img src={s.img} alt={s.title} />
+                      <div className="service-badge">{s.badge}</div>
+                    </div>
+                    <div className="service-card-content">
+                      <h3 className="text-xl font-bold text-brand-navy mb-3">{s.title}</h3>
+                      <p className="text-slate-600 text-sm leading-relaxed mb-6">{s.desc}</p>
+                      <div className="service-stats">
+                        <div><span className="font-bold text-brand-navy">{s.s1}</span> <span className="text-slate-500">{s.s1l}</span></div>
+                        <div className="w-px bg-slate-200"></div>
+                        <div><span className="font-bold text-brand-navy">{s.s2}</span> <span className="text-slate-500">{s.s2l}</span></div>
+                      </div>
+                    </div>
+                  </Link>
+                </TiltCard>
+              </Reveal>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -306,6 +248,7 @@ export default function Landing() {
           </Reveal>
         </div>
       </section>
+
     </>
   );
 }

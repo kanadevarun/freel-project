@@ -248,3 +248,14 @@
     display: none;
   }
 }
+
+/* Frosted-glass tab bar with SVG icons (UI/UX Pro Max: glassmorphism, no emoji icons) */
+.pp-tabs {
+  display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px;
+  background: rgba(255, 255, 255, 0.55); border: 1px solid rgba(148, 163, 184, 0.25);
+  border-radius: 999px; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 10px 30px -18px rgba(15, 23, 42, 0.35);
+}
+.pp-tab { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; background: transparent; }
+.pp-tab:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.pp-tabs { display: flex; width: fit-content; max-width: 100%; margin: 0 auto 24px; }

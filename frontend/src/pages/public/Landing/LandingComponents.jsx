@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { Inbox, MapPin, Plane, Rocket, Scale, Ship, Truck } from 'lucide-react';
 
 /* ═══ Initial Page Loader ═══ */
 export function PageLoader() {
@@ -7,19 +8,23 @@ export function PageLoader() {
   const [statusIdx, setStatusIdx] = useState(0);
 
   const statuses = [
-    'Initializing Freight Command OS...',
-    'Syncing Multi-Modal Carrier Rates...',
-    'Connecting AIS Vessel & Flight Tracking...',
-    'Logistics Workspace Ready'
+    'Opening your workspace...',
+    'Loading enquiries and quotes...',
+    'Loading bookings and shipments...',
+    'Ready'
   ];
 
   useEffect(() => {
     // Only show on initial mount (hard refresh)
-    const s1 = setTimeout(() => setStatusIdx(1), 400);
-    const s2 = setTimeout(() => setStatusIdx(2), 850);
-    const s3 = setTimeout(() => setStatusIdx(3), 1300);
-    const fadeTimer = setTimeout(() => setFadeOut(true), 1650);
-    const removeTimer = setTimeout(() => setLoading(false), 2150);
+    // Short on purpose: visitors should see the page, not a loader.
+    // With reduced motion, skip it entirely.
+    const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const t = reduce ? 0 : 1;
+    const s1 = setTimeout(() => setStatusIdx(1), 200 * t);
+    const s2 = setTimeout(() => setStatusIdx(2), 400 * t);
+    const s3 = setTimeout(() => setStatusIdx(3), 600 * t);
+    const fadeTimer = setTimeout(() => setFadeOut(true), 750 * t);
+    const removeTimer = setTimeout(() => setLoading(false), 1050 * t);
 
     return () => {
       clearTimeout(s1);
@@ -52,7 +57,7 @@ export function PageLoader() {
 
         {/* Tagline */}
         <p className="loader-tagline">
-          The Operating System for Global Logistics
+          Software for freight forwarders
         </p>
 
         {/* Telemetry Progress */}
@@ -68,10 +73,9 @@ export function PageLoader() {
 
         {/* Transport Modes Badges */}
         <div className="loader-modes">
-          <span className="loader-mode-chip">✈️ Air</span>
-          <span className="loader-mode-chip">🚢 Ocean</span>
-          <span className="loader-mode-chip">🚛 Road</span>
-          <span className="loader-mode-chip">🏢 Customs</span>
+          <span className="loader-mode-chip"><Plane size={13} aria-hidden="true" /> Air</span>
+          <span className="loader-mode-chip"><Ship size={13} aria-hidden="true" /> Ocean</span>
+          <span className="loader-mode-chip"><Truck size={13} aria-hidden="true" /> Road</span>
         </div>
       </div>
     </div>
@@ -552,10 +556,10 @@ export function Counter({ end, suffix = '', label }) {
 
 /* ═══ Timeline Section ═══ */
 const timelineSteps = [
-  { n: '1', title: 'Set up your company', desc: 'Invite your team, give each person a role, and connect your mailbox and carrier accounts.', icon: '🚀', tag: 'With our help' },
-  { n: '2', title: 'Capture enquiries', desc: 'Customer emails become RFQs, with route, cargo and dates picked out for you to check.', icon: '📋', tag: 'Gmail & Outlook' },
-  { n: '3', title: 'Quote & book', desc: 'Price line by line, get the quote approved, and turn the accepted quote into a carrier booking.', icon: '⚖️', tag: 'Margin in view' },
-  { n: '4', title: 'Track & bill', desc: 'Follow milestones and problems, then invoice the shipment and record payments.', icon: '📍', tag: 'Enquiry to payment' },
+  { n: '1', title: 'Set up your company', desc: 'Invite your team, give each person a role, and connect your mailbox and carrier accounts.', icon: Rocket, tag: 'With our help' },
+  { n: '2', title: 'Capture enquiries', desc: 'Customer emails become RFQs, with route, cargo and dates picked out for you to check.', icon: Inbox, tag: 'Gmail & Outlook' },
+  { n: '3', title: 'Quote & book', desc: 'Price line by line, get the quote approved, and turn the accepted quote into a carrier booking.', icon: Scale, tag: 'Margin in view' },
+  { n: '4', title: 'Track & bill', desc: 'Follow milestones and problems, then invoice the shipment and record payments.', icon: MapPin, tag: 'Enquiry to payment' },
 ];
 
 export function Timeline() {
@@ -565,7 +569,7 @@ export function Timeline() {
         <Reveal key={i} delay={`reveal-delay-${i + 1}`}>
           <div className="timeline-step">
             <div className={`timeline-num timeline-num-${i + 1}`}>{s.n}</div>
-            <div className="timeline-icon">{s.icon}</div>
+            <div className="timeline-icon"><s.icon size={26} strokeWidth={1.9} aria-hidden="true" /></div>
             <h3 className="timeline-title">{s.title}</h3>
             <p className="timeline-desc">{s.desc}</p>
             <span className="timeline-visual-tag">{s.tag}</span>

@@ -32,8 +32,12 @@ export default function CinematicHero() {
 
   /* ── GSAP entrance timeline ── */
   useEffect(() => {
+    // Reduced motion: show the finished hero straight away, no entrance or parallax.
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
     const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ delay: 0.3 });
+      // Quick entrance (about 1.3s), so the buttons are usable almost at once.
+      const tl = gsap.timeline({ delay: 0.1, defaults: { overwrite: 'auto' } });
+      tl.timeScale(1.9);
 
       /* Image/Video zoom-in reveal */
       gsap.set(imgRef.current, { scale: 1.15, opacity: 0 });
@@ -183,9 +187,9 @@ export default function CinematicHero() {
               </Link>
             </MagneticBtn>
             <MagneticBtn>
-              <Link to="/services" className="cin-btn-secondary">
-                Explore Platform
-              </Link>
+              <a href="#product" className="cin-btn-secondary">
+                See the product
+              </a>
             </MagneticBtn>
           </div>
 

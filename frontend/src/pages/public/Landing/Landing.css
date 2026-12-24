@@ -1338,3 +1338,26 @@
   .desk-grid { grid-template-columns: 1fr; }
   .desk-card { min-height: 300px; padding: 24px; }
 }
+
+/* ── Reduced motion (UI/UX Pro Max, priority 1) ──
+   People who switch animations off see every section in its final state. */
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .reveal.visible { opacity: 1 !important; transform: none !important; transition: none !important; }
+  .scroll-progress { transition: none !important; }
+  html:focus-within { scroll-behavior: auto; }
+}
+html { scroll-behavior: smooth; }
+#product { scroll-margin-top: 72px; }
+
+/* Icons (SVG, not emoji) */
+.timeline-icon {
+  width: 56px; height: 56px; margin: 0 auto 14px; border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  color: #0f766e; background: linear-gradient(135deg, rgba(20,184,166,0.14), rgba(37,99,235,0.12));
+  border: 1px solid rgba(20,184,166,0.25); box-shadow: 0 8px 20px -12px rgba(15,118,110,0.5);
+}
+.timeline-step:hover .timeline-icon { transform: translateY(-4px); }
+.loader-mode-chip { display: inline-flex; align-items: center; gap: 6px; }
+@media (prefers-reduced-motion: reduce) {
+  .timeline-step:hover .timeline-icon { transform: none; }
+}
