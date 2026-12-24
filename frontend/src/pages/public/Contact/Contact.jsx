@@ -1,333 +1,250 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { motion } from 'framer-motion';
+import {
+  ArrowRight, BookOpen, CalendarCheck, CheckCircle2, Compass, LayoutGrid, Mail, MapPin, MessageSquare, Phone, Send, Users,
+} from 'lucide-react';
+import api from '../../../services/api';
 import './Contact.css';
 
+const TOPICS = [
+  { id: 'demo', label: 'Book a demo', icon: CalendarCheck },
+  { id: 'pricing', label: 'Plans & pricing', icon: LayoutGrid },
+  { id: 'carriers', label: 'Carrier connections', icon: Compass },
+  { id: 'other', label: 'Something else', icon: MessageSquare },
+];
+
+const TEAM_SIZES = ['Just me', '2–10 people', '11–50 people', '51–200 people', 'More than 200'];
+
+const NEXT_STEPS = [
+  { title: 'We read it', text: 'A real person on the LogisticsHQ team reads every message.' },
+  { title: 'We reply by email', text: 'Usually within one business day, with answers or a time to talk.' },
+  { title: 'We show you around', text: 'If it helps, a walkthrough with your own lanes and carriers.' },
+];
+
+const FAQS = [
+  { q: 'Who is LogisticsHQ for?', a: 'Freight forwarders: the teams that quote, book, track and bill shipments for their customers. It is software you use; we do not move cargo ourselves.' },
+  { q: 'Which carriers are connected?', a: 'MSC, Maersk, ONE and Hapag-Lloyd today, for the parts each one supports. Other carriers work by hand in the same screens.' },
+  { q: 'Can we try it with our own data?', a: 'Yes. We are onboarding our first forwarders and set each one up with their own team, mailbox and carrier accounts.' },
+  { q: 'Is our data kept separate?', a: 'Each company\'s records are kept apart, and every request is checked against the person\'s role.' },
+];
+
+const EMPTY = { name: '', email: '', phone: '', company: '', size: TEAM_SIZES[1], topic: 'demo', message: '' };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const fadeUp = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.2 } };
+
 export default function Contact() {
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    phone: '',
-    company: '',
-    spend: 'Under ₹5 Lakhs',
-    mode: 'sea', // 'sea', 'air', 'road', 'customs'
-    subject: '',
-    message: ''
-  });
+  const [form, setForm] = useState(EMPTY);
+  const [status, setStatus] = useState('idle'); // idle | sending | sent | error
+  const [error, setError] = useState('');
 
-  const [submitted, setSubmitted] = useState(false);
+  const set = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
-  const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
-
-  const handleModeSelect = (modeValue) => {
-    setFormData({ ...formData, mode: modeValue });
-  };
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (!EMAIL_RE.test(form.email.trim())) {
+      setError('Please enter a valid work email.');
+      return;
+    }
+    setError('');
+    setStatus('sending');
+    const topic = TOPICS.find((t) => t.id === form.topic)?.label || 'Contact';
+    try {
+      await api.post('/api/v1/demo-requests', {
+        full_name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        company_name: form.company.trim(),
+        phone: form.phone.trim() || undefined,
+        company_size: form.size,
+        message: `${topic}: ${form.message.trim()}`,
+        services: `CONTACT: ${topic}`,
+        source: 'WEBSITE_CONTACT_PAGE',
+      });
+      setStatus('sent');
+    } catch {
+      setStatus('error');
+      setError('Your message could not be sent. Please try again, or email us at hello@logisticshq.in.');
+    }
   };
 
-  const resetForm = () => {
-    setFormData({
-      name: '',
-      email: '',
-      phone: '',
-      company: '',
-      spend: 'Under ₹5 Lakhs',
-      mode: 'sea',
-      subject: '',
-      message: ''
-    });
-    setSubmitted(false);
-  };
+  const reset = () => { setForm(EMPTY); setStatus('idle'); setError(''); };
 
   return (
-    <div className="bg-white min-h-screen">
+    <div className="ct-page">
       {/* ═══ HERO ═══ */}
-      <section className="contact-hero">
-        <h1 className="contact-hero-title">
-          Let's Transform Your <span className="text-gradient bg-gradient-to-r from-brand-teal to-brand-indigo">Supply Chain</span>
-        </h1>
-        <p className="contact-hero-sub">
-          Book freight, integrate our APIs, or consult our logistics architects to secure automated, margin-protected global trade lanes.
-        </p>
+      <section className="ct-hero">
+        <motion.div className="ct-hero-inner" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+          <span className="ct-badge"><Users size={15} aria-hidden="true" /> Talk to the team</span>
+          <h1>Let&apos;s talk about <span>your forwarding desk</span></h1>
+          <p>
+            Questions about LogisticsHQ, a demo with your own lanes, or help connecting your carriers:
+            send us a message and a real person will reply.
+          </p>
+          <div className="ct-hero-chips">
+            <span><CheckCircle2 size={16} aria-hidden="true" /> Reply within one business day</span>
+            <span><CheckCircle2 size={16} aria-hidden="true" /> No sales script</span>
+            <span><CheckCircle2 size={16} aria-hidden="true" /> Set up with you</span>
+          </div>
+        </motion.div>
       </section>
 
-      {/* ═══ CONTACT SECTION ═══ */}
-      <section className="contact-section">
-        
-        {/* Contact Info */}
-        <div>
-          <h2 className="text-3xl font-extrabold text-brand-navy mb-8" style={{ color: 'var(--color-brand-navy)', fontSize: '1.85rem', fontWeight: 800, marginBottom: '24px' }}>Connect with our Officers</h2>
-          
-          <div className="contact-info-grid">
-            
-            <div className="contact-info-card">
-              <div className="contact-icon">📧</div>
-              <div className="contact-info-content">
-                <h3>Direct Inquiries</h3>
-                <p>For high-volume client setups or API integration support.</p>
-                <a href="mailto:hello@logisticshq.in">hello@logisticshq.in</a>
-              </div>
+      {/* ═══ FORM + DETAILS ═══ */}
+      <section className="ct-main">
+        <div className="ct-grid">
+          <motion.aside className="ct-side" {...fadeUp} transition={{ duration: 0.5 }}>
+            <h2>Reach us directly</h2>
+            <div className="ct-cards">
+              <a className="ct-card" href="mailto:hello@logisticshq.in">
+                <span className="ct-card-icon"><Mail size={20} aria-hidden="true" /></span>
+                <span>
+                  <strong>Email</strong>
+                  <em>hello@logisticshq.in</em>
+                </span>
+              </a>
+              <a className="ct-card" href="tel:+912269938810">
+                <span className="ct-card-icon"><Phone size={20} aria-hidden="true" /></span>
+                <span>
+                  <strong>Phone</strong>
+                  <em>+91 22 6993 8810</em>
+                </span>
+              </a>
+              <a className="ct-card" href="https://www.google.com/maps/search/?api=1&query=MIDC+Andheri+East+Mumbai+400093" target="_blank" rel="noopener noreferrer">
+                <span className="ct-card-icon"><MapPin size={20} aria-hidden="true" /></span>
+                <span>
+                  <strong>Office</strong>
+                  <em>MIDC Andheri East, Mumbai 400093, India</em>
+                </span>
+              </a>
             </div>
 
-            <div className="contact-info-card">
-              <div className="contact-icon">📞</div>
-              <div className="contact-info-content">
-                <h3>Global Trade Desk</h3>
-                <p>Consult with our lead pricing architects for bulk bid contracts.</p>
-                <a href="tel:+912269938810">+91 22 6993 8810</a>
-              </div>
+            <div className="ct-next">
+              <h3>What happens next</h3>
+              <ol>
+                {NEXT_STEPS.map((s, i) => (
+                  <li key={s.title}>
+                    <span className="ct-next-num">{i + 1}</span>
+                    <span>
+                      <strong>{s.title}</strong>
+                      <em>{s.text}</em>
+                    </span>
+                  </li>
+                ))}
+              </ol>
             </div>
+          </motion.aside>
 
-            <div className="contact-info-card">
-              <div className="contact-icon">📍</div>
-              <div className="contact-info-content">
-                <h3>Command Center</h3>
-                <p>LogisticsHQ Headquarters<br/>Executive Wing, MIDC Andheri East<br/>Mumbai 400093, Maharashtra, India</p>
-                <a href="https://maps.google.com" target="_blank" rel="noopener noreferrer">View Location Map →</a>
-              </div>
-            </div>
+          <motion.div className="ct-form-card" {...fadeUp} transition={{ duration: 0.5, delay: 0.1 }}>
+            {status !== 'sent' ? (
+              <form onSubmit={handleSubmit} noValidate={false}>
+                <h2>Send us a message</h2>
+                <p className="ct-form-sub">Tell us a little about your company and what you need.</p>
 
-          </div>
-        </div>
-
-        {/* Contact Form Wrapper */}
-        <div>
-          <div className="contact-form-wrapper" style={{ position: 'relative', overflow: 'hidden' }}>
-            
-            {!submitted ? (
-              <>
-                <h2 className="contact-form-title">Launch Consultation</h2>
-                <p className="contact-form-desc">Provide your shipment profiles to receive dynamic contract pricing quotes within 2 hours.</p>
-                
-                <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                  
-                  {/* Name & Work Email Row */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }} className="form-row-split">
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" htmlFor="name">Full Name</label>
-                      <input 
-                        type="text" 
-                        id="name" 
-                        name="name" 
-                        className="form-input" 
-                        placeholder="Vaidanshi Sagar" 
-                        value={formData.name}
-                        onChange={handleChange}
-                        required 
-                      />
-                    </div>
-
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" htmlFor="email">Work Email</label>
-                      <input 
-                        type="email" 
-                        id="email" 
-                        name="email" 
-                        className="form-input" 
-                        placeholder="sagar@company.com" 
-                        value={formData.email}
-                        onChange={handleChange}
-                        required 
-                      />
-                    </div>
-                  </div>
-
-                  {/* Phone & Company Row */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }} className="form-row-split">
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" htmlFor="phone">Phone Number</label>
-                      <input 
-                        type="tel" 
-                        id="phone" 
-                        name="phone" 
-                        className="form-input" 
-                        placeholder="+91 98765 43210" 
-                        value={formData.phone}
-                        onChange={handleChange}
-                        required 
-                      />
-                    </div>
-
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" htmlFor="company">Company Name</label>
-                      <input 
-                        type="text" 
-                        id="company" 
-                        name="company" 
-                        className="form-input" 
-                        placeholder="Logistics Global Ltd" 
-                        value={formData.company}
-                        onChange={handleChange}
-                        required 
-                      />
-                    </div>
-                  </div>
-
-                  {/* Mode of Interest Selector */}
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label">Primary Mode of Interest</label>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', background: '#f8fafc', padding: '6px', borderRadius: '12px', border: '1px solid var(--color-ui-border)' }}>
-                      {[
-                        { id: 'sea', label: '🚢 Ocean' },
-                        { id: 'air', label: '✈️ Air' },
-                        { id: 'road', label: '🚚 Road' },
-                        { id: 'customs', label: '🛃 Customs' }
-                      ].map((modeItem) => (
-                        <button
-                          key={modeItem.id}
-                          type="button"
-                          onClick={() => handleModeSelect(modeItem.id)}
-                          style={{
-                            padding: '10px 4px',
-                            borderRadius: '8px',
-                            border: 'none',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            transition: 'all 0.3s ease',
-                            background: formData.mode === modeItem.id ? 'white' : 'transparent',
-                            color: formData.mode === modeItem.id ? 'var(--color-brand-navy)' : '#64748b',
-                            boxShadow: formData.mode === modeItem.id ? '0 4px 10px rgba(0,0,0,0.06)' : 'none'
-                          }}
-                        >
-                          {modeItem.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Monthly Spend & Subject Row */}
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }} className="form-row-split">
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" htmlFor="spend">Monthly Freight Spend</label>
-                      <select 
-                        id="spend" 
-                        name="spend" 
-                        className="form-input" 
-                        style={{ height: '49px', background: 'var(--color-ui-surface)', appearance: 'none', cursor: 'pointer' }}
-                        value={formData.spend}
-                        onChange={handleChange}
-                        required
+                <fieldset className="ct-topics">
+                  <legend>What is it about?</legend>
+                  <div>
+                    {TOPICS.map(({ id, label, icon: Icon }) => (
+                      <button
+                        key={id} type="button" aria-pressed={form.topic === id}
+                        className={`ct-topic${form.topic === id ? ' is-on' : ''}`}
+                        onClick={() => setForm({ ...form, topic: id })}
                       >
-                        <option value="Under ₹5 Lakhs">Under ₹5 Lakhs</option>
-                        <option value="₹5 Lakhs - ₹20 Lakhs">₹5L - ₹20L</option>
-                        <option value="₹20 Lakhs - ₹1 Crore">₹20L - ₹1Cr</option>
-                        <option value="Above ₹1 Crore">Above ₹1 Crore</option>
-                      </select>
-                    </div>
-
-                    <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" htmlFor="subject">Subject</label>
-                      <input 
-                        type="text" 
-                        id="subject" 
-                        name="subject" 
-                        className="form-input" 
-                        placeholder="e.g. Schedule Integration Demo" 
-                        value={formData.subject}
-                        onChange={handleChange}
-                        required 
-                      />
-                    </div>
+                        <Icon size={17} aria-hidden="true" /> {label}
+                      </button>
+                    ))}
                   </div>
+                </fieldset>
 
-                  {/* Message */}
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label" htmlFor="message">Logistics Requirements</label>
-                    <textarea 
-                      id="message" 
-                      name="message" 
-                      className="form-textarea" 
-                      style={{ minHeight: '90px' }}
-                      placeholder="Describe your active trade lanes, average container sizes, or key compliance challenges..." 
-                      value={formData.message}
-                      onChange={handleChange}
-                      required 
-                    ></textarea>
-                  </div>
-
-                  <button type="submit" className="submit-btn" style={{ marginTop: '8px' }}>Send Request →</button>
-                </form>
-              </>
-            ) : (
-              /* GORGEOUS LEAD CONFIRMED SUCCESS STATE CARD */
-              <div style={{ textAlign: 'center', padding: '24px 0', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                <div style={{
-                  width: '72px',
-                  height: '72px',
-                  borderRadius: '50%',
-                  background: 'rgba(0,191,165,0.08)',
-                  border: '2px solid var(--color-brand-teal)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: '2.5rem',
-                  color: 'var(--color-brand-teal)',
-                  marginBottom: '20px',
-                  animation: 'pulse 2s infinite'
-                }} className="success-pulse">
-                  ✓
+                <div className="ct-row">
+                  <label>
+                    <span>Full name</span>
+                    <input name="name" value={form.name} onChange={set} required autoComplete="name" placeholder="Your name" />
+                  </label>
+                  <label>
+                    <span>Work email</span>
+                    <input name="email" type="email" value={form.email} onChange={set} required autoComplete="email" placeholder="you@company.com" />
+                  </label>
                 </div>
-                
-                <h2 style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--color-brand-navy)', marginBottom: '8px' }}>Request Dispatched</h2>
-                <p style={{ color: 'var(--color-ui-gray)', fontSize: '0.9rem', maxWidth: '380px', margin: '0 auto 24px', lineHeight: 1.6 }}>
-                  Our automated trade matching engine has allocated your profile to our high-volume logistics specialists.
-                </p>
-
-                {/* Simulated Captured Data Telemetry */}
-                <div style={{ width: '100%', background: '#f8fafc', border: '1px solid var(--color-ui-border)', borderRadius: '16px', padding: '16px', textAlign: 'left', marginBottom: '24px', fontSize: '0.8rem', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ borderBottom: '1px dashed #e2e8f0', paddingBottom: '6px', fontWeight: 700, color: 'var(--color-brand-navy)', textTransform: 'uppercase', fontSize: '0.65rem' }}>
-                    📡 Captured Telemetry Summary
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Account Representative:</span>
-                    <span style={{ fontWeight: 700, color: 'var(--color-brand-navy)' }}>{formData.name}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Organization:</span>
-                    <span style={{ fontWeight: 700, color: 'var(--color-brand-navy)' }}>{formData.company}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Target Mode:</span>
-                    <span style={{ fontWeight: 700, color: 'var(--color-brand-teal)', textTransform: 'capitalize' }}>{formData.mode} freight</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#64748b' }}>Estimated Spend:</span>
-                    <span style={{ fontWeight: 700 }}>{formData.spend}</span>
-                  </div>
+                <div className="ct-row">
+                  <label>
+                    <span>Company</span>
+                    <input name="company" value={form.company} onChange={set} required autoComplete="organization" placeholder="Your forwarding company" />
+                  </label>
+                  <label>
+                    <span>Phone <small>(optional)</small></span>
+                    <input name="phone" type="tel" value={form.phone} onChange={set} autoComplete="tel" placeholder="+91" />
+                  </label>
                 </div>
+                <label>
+                  <span>Team size</span>
+                  <select name="size" value={form.size} onChange={set}>
+                    {TEAM_SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </label>
+                <label>
+                  <span>Message</span>
+                  <textarea
+                    name="message" value={form.message} onChange={set} required rows={4}
+                    placeholder="Your main lanes, which carriers you use, and what you would like to see."
+                  />
+                </label>
 
-                <div style={{ background: 'rgba(90,79,207,0.06)', border: '1px solid rgba(90,79,207,0.15)', padding: '12px 16px', borderRadius: '12px', fontSize: '0.75rem', color: 'var(--color-brand-indigo)', fontWeight: 600, width: '100%', marginBottom: '24px' }}>
-                  ⏱️ <b>Response Time Commitment:</b> A pricing officer will call or email you at <b>{formData.email}</b> within 120 minutes.
-                </div>
+                {error && <p className="ct-error" role="alert">{error}</p>}
 
-                <button 
-                  type="button" 
-                  onClick={resetForm} 
-                  style={{
-                    background: 'white',
-                    border: '1px solid var(--color-ui-border)',
-                    padding: '12px 24px',
-                    borderRadius: '999px',
-                    color: 'var(--color-brand-navy)',
-                    fontSize: '0.85rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    transition: 'all 0.3s'
-                  }}
-                  className="solutions-cta-btn"
-                >
-                  ← Submit Another Inquiry
+                <button type="submit" className="ct-submit" disabled={status === 'sending'}>
+                  {status === 'sending' ? 'Sending…' : <>Send message <Send size={17} aria-hidden="true" /></>}
                 </button>
+                <p className="ct-privacy">We use your details only to reply to you.</p>
+              </form>
+            ) : (
+              <div className="ct-sent" role="status">
+                <span className="ct-sent-icon"><CheckCircle2 size={34} aria-hidden="true" /></span>
+                <h2>Thanks, {form.name.split(' ')[0] || 'there'}. We have your message.</h2>
+                <p>We will reply to <strong>{form.email}</strong>, usually within one business day.</p>
+                <div className="ct-sent-links">
+                  <Link to="/services">Explore the platform <ArrowRight size={16} aria-hidden="true" /></Link>
+                  <Link to="/trade-intelligence">Free trade tools <ArrowRight size={16} aria-hidden="true" /></Link>
+                </div>
+                <button type="button" className="ct-again" onClick={reset}>Send another message</button>
               </div>
             )}
+          </motion.div>
+        </div>
+      </section>
 
+      {/* ═══ FAQ ═══ */}
+      <section className="ct-faq-section">
+        <div className="ct-faq-inner">
+          <header>
+            <span className="ct-badge ct-badge--soft"><BookOpen size={15} aria-hidden="true" /> Before you write</span>
+            <h2>Quick answers</h2>
+          </header>
+          <div className="ct-faqs">
+            {FAQS.map((f) => (
+              <details key={f.q} className="ct-faq">
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
           </div>
         </div>
+      </section>
 
+      {/* ═══ EXPLORE ═══ */}
+      <section className="ct-explore">
+        <div className="ct-explore-inner">
+          {[
+            { to: '/services', title: 'The platform', text: 'Sales, quotes, bookings, shipments and billing in one place.', img: '/images/product/scenes/hub-services.webp' },
+            { to: '/solutions', title: 'For your team', text: 'What LogisticsHQ does for sales, pricing, operations and finance.', img: '/images/product/scenes/team-control.webp' },
+            { to: '/trade-intelligence', title: 'Free trade tools', text: 'Calculators, guides and reference data for every shipment.', img: '/images/trade-intelligence/world-trade-map.webp' },
+          ].map((c) => (
+            <Link key={c.to} to={c.to} className="ct-explore-card" style={{ '--ct-img': `url(${c.img})` }}>
+              <strong>{c.title}</strong>
+              <span>{c.text}</span>
+              <em>Explore <ArrowRight size={16} aria-hidden="true" /></em>
+            </Link>
+          ))}
+        </div>
       </section>
     </div>
   );

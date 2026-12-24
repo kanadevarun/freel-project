@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import {
   CARRIER_CAPABILITIES, CARRIER_CONNECTIONS, MODULES, PRODUCT_PAGES, TEAMS, TOOL_PAGES, moduleById,
 } from '../../../pages/public/product/modules';
+import { PAGE_CONTENT, WORKS_WITH } from '../../../pages/public/product/content';
 import { metaForPath, sitemapPages } from '../../../seo/routeMeta';
 
 const root = globalThis.process.cwd();
@@ -69,5 +70,34 @@ describe('product pages (Services and Solutions)', () => {
 
   it('has a page for every team in the Solutions menu', () => {
     expect(TEAMS.map((t) => t.id)).toEqual(['for-sales', 'for-pricing', 'for-operations', 'for-finance', 'for-owners']);
+  });
+
+  it('gives every page its long-form content: before/after, three spotlights and a photo banner', () => {
+    PRODUCT_PAGES.forEach((p) => {
+      const c = PAGE_CONTENT[p.id];
+      expect(c, p.id).toBeTruthy();
+      expect(c.featuresTitle, p.id).toBeTruthy();
+      expect(c.shift.length, p.id).toBe(4);
+      expect(c.spotlights.length, p.id).toBe(3);
+      c.spotlights.forEach((s) => expect(s.bullets.length, `${p.id}: ${s.title}`).toBeGreaterThan(0));
+      expect(c.scene.title, p.id).toBeTruthy();
+    });
+    expect(Object.keys(PAGE_CONTENT).sort()).toEqual(PRODUCT_PAGES.map((p) => p.id).sort());
+  });
+
+  it('uses photos and screenshots that are in the repo', () => {
+    Object.entries(PAGE_CONTENT).forEach(([id, c]) => {
+      [c.scene.image, ...c.spotlights.map((s) => s.image)].forEach((img) => {
+        expect(existsSync(resolve(root, 'public', `.${img}`)), `${id}: ${img}`).toBe(true);
+      });
+    });
+    PRODUCT_PAGES.forEach((p) => expect(existsSync(resolve(root, 'public', `./images/product/scenes/${p.id}.webp`)), p.id).toBe(true));
+  });
+
+  it('keeps the long-form content free of invented figures and unconnected carriers', () => {
+    const text = JSON.stringify(PAGE_CONTENT) + WORKS_WITH.join(' ');
+    expect(text).not.toMatch(INVENTED);
+    ['CMA CGM', 'COSCO', 'Evergreen', 'GST'].forEach((w) => expect(text).not.toContain(w));
+    expect(text).not.toContain('Everything your team needs');
   });
 });

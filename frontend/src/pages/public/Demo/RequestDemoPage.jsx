@@ -173,15 +173,8 @@ export default function RequestDemoPage() {
       });
       setSubmitted(true);
       window.scrollTo({ top: 100, behavior: 'smooth' });
-    } catch (err) {
-      console.error('Forwarder demo request submission error:', err);
-      // Resilient fallback so genuine forwarder inquiries are never blocked
-      setSubmittedLead({
-        ...payload,
-        id: 'FF-DEMO-' + Date.now(),
-      });
-      setSubmitted(true);
-      window.scrollTo({ top: 100, behavior: 'smooth' });
+    } catch {
+      setErrorMsg('Your request could not be sent. Please try again, or email us at hello@logisticshq.in.');
     } finally {
       setLoading(false);
     }
@@ -203,11 +196,11 @@ export default function RequestDemoPage() {
               <span className="ff-pulse-core" />
             </span>
             <Sparkles size={14} className="ff-badge-icon" />
-            <span>Newly Launched • Autonomous Operating System for Forwarders</span>
+            <span>Early access • Software for freight forwarders</span>
           </div>
 
           <h1 className="ff-title">
-            The Autonomous Operating Platform For{' '}
+            The Operating Platform For{' '}
             <span className="ff-title-gradient">Modern Freight Forwarders</span>
           </h1>
 
@@ -336,7 +329,7 @@ export default function RequestDemoPage() {
                       <span className="ff-tag">Control</span>
                     </div>
                     <p>
-                      Raise GST invoices from the job, record part and full payments, and give each person access only to what their role needs.
+                      Raise invoices from the job, record part and full payments, and give each person access only to what their role needs.
                     </p>
                   </div>
                 </div>

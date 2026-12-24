@@ -1,11 +1,12 @@
 import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, Check, HelpCircle, LayoutGrid, Minus, Workflow, Zap } from 'lucide-react';
+import { ArrowRight, Check, CheckCircle2, HelpCircle, LayoutGrid, Minus, Sparkles, Workflow, X, Zap } from 'lucide-react';
 import KnowledgeCTA from '../trade-intelligence/shared/KnowledgeCTA';
 import ProductIcon from './ProductIcon';
 import AppShot from './AppShot';
 import { CARRIER_CAPABILITIES, moduleById, moduleByPath } from './modules';
+import { PAGE_CONTENT, WORKS_WITH } from './content';
 import './product.css';
 
 const fadeUp = { initial: { opacity: 0, y: 24 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, amount: 0.2 } };
@@ -44,6 +45,85 @@ function CarrierTable() {
   );
 }
 
+function WorksWith() {
+  return (
+    <div className="prd-works" aria-label="Works with">
+      <span className="prd-works-label">Works with</span>
+      <ul>
+        {WORKS_WITH.map((w) => <li key={w}>{w}</li>)}
+      </ul>
+    </div>
+  );
+}
+
+function Shift({ rows }) {
+  return (
+    <section className="prd-section prd-shift-section">
+      <div className="prd-container">
+        <header className="prd-head">
+          <span className="prd-pill"><Sparkles size={15} aria-hidden="true" /> The difference</span>
+          <h2>Your day, before and after</h2>
+        </header>
+        <div className="prd-shift">
+          <div className="prd-shift-col prd-shift-col--before">
+            <h3><X size={18} aria-hidden="true" /> Without LogisticsHQ</h3>
+            <ul>{rows.map((r) => <li key={r.from}>{r.from}</li>)}</ul>
+          </div>
+          <div className="prd-shift-col prd-shift-col--after">
+            <h3><CheckCircle2 size={18} aria-hidden="true" /> With LogisticsHQ</h3>
+            <ul>{rows.map((r) => <li key={r.to}>{r.to}</li>)}</ul>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+Shift.propTypes = { rows: PropTypes.arrayOf(PropTypes.shape({ from: PropTypes.string, to: PropTypes.string })).isRequired };
+
+function Spotlight({ item, index }) {
+  return (
+    <motion.article className={`prd-spot${index % 2 ? ' prd-spot--flip' : ''}`} {...fadeUp} transition={{ duration: 0.5 }}>
+      <div className="prd-spot-media">
+        <div className="prd-spot-glow" aria-hidden="true" />
+        {item.shot
+          ? <AppShot src={item.image} alt={item.alt} />
+          : <img className="prd-spot-photo" src={item.image} alt={item.alt} loading="lazy" width="1600" height="900" />}
+      </div>
+      <div className="prd-spot-text">
+        <span className="prd-spot-kicker">{String(index + 1).padStart(2, '0')} · {item.kicker}</span>
+        <h3>{item.title}</h3>
+        <p>{item.text}</p>
+        <ul>
+          {item.bullets.map((b) => <li key={b}><Check size={16} aria-hidden="true" /> {b}</li>)}
+        </ul>
+      </div>
+    </motion.article>
+  );
+}
+Spotlight.propTypes = {
+  index: PropTypes.number.isRequired,
+  item: PropTypes.shape({
+    kicker: PropTypes.string, title: PropTypes.string, text: PropTypes.string, bullets: PropTypes.arrayOf(PropTypes.string),
+    image: PropTypes.string, alt: PropTypes.string, shot: PropTypes.bool,
+  }).isRequired,
+};
+
+function Scene({ scene }) {
+  return (
+    <section className="prd-scene" style={{ '--scene': `url(${scene.image})` }}>
+      <div className="prd-container">
+        <motion.div className="prd-scene-card" {...fadeUp} transition={{ duration: 0.5 }}>
+          <span className="prd-pill prd-pill--light">{scene.kicker}</span>
+          <h2>{scene.title}</h2>
+          <p>{scene.text}</p>
+          <Link to="/demo" className="prd-btn prd-btn--primary">Book a demo <ArrowRight size={18} aria-hidden="true" /></Link>
+        </motion.div>
+      </div>
+    </section>
+  );
+}
+Scene.propTypes = { scene: PropTypes.shape({ image: PropTypes.string, kicker: PropTypes.string, title: PropTypes.string, text: PropTypes.string }).isRequired };
+
 /**
  * Page frame for every product page (Services modules and Solutions teams):
  * hero with a real screenshot, what you can do, how it works, FAQ, related pages.
@@ -53,6 +133,7 @@ export default function ProductPage({ path }) {
   if (!page) return null;
   const section = path.startsWith('/solutions') ? { label: 'Solutions', to: '/solutions' } : { label: 'Platform', to: '/services' };
   const related = (page.related || []).map(moduleById).filter(Boolean);
+  const content = PAGE_CONTENT[page.id] || {};
 
   return (
     <div className={`prd-page prd-c-${page.color}`}>
@@ -91,14 +172,18 @@ export default function ProductPage({ path }) {
             <AppShot src={page.image} alt={page.imageAlt} tilt />
           </motion.div>
         </div>
+        <WorksWith />
       </section>
 
+      {content.shift && <Shift rows={content.shift} />}
+
       {/* ── What you can do ── */}
-      <section id="what-you-get" className="prd-section">
+      <section id="what-you-get" className="prd-section prd-section--tint">
         <div className="prd-container">
           <header className="prd-head">
             <span className="prd-pill"><Zap size={15} aria-hidden="true" /> What you can do</span>
-            <h2>Everything your team needs, nothing it doesn&apos;t</h2>
+            <h2>{content.featuresTitle || page.menuTitle}</h2>
+            {content.featuresSub && <p>{content.featuresSub}</p>}
           </header>
           <div className="prd-features">
             {page.features.map((f, i) => (
@@ -111,6 +196,23 @@ export default function ProductPage({ path }) {
           </div>
         </div>
       </section>
+
+      {content.scene && <Scene scene={content.scene} />}
+
+      {/* ── Spotlights ── */}
+      {content.spotlights && (
+        <section className="prd-section">
+          <div className="prd-container">
+            <header className="prd-head">
+              <span className="prd-pill"><LayoutGrid size={15} aria-hidden="true" /> A closer look</span>
+              <h2>See how it works in practice</h2>
+            </header>
+            <div className="prd-spots">
+              {content.spotlights.map((item, i) => <Spotlight key={item.title} item={item} index={i} />)}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* ── Carrier table (carrier connections only) ── */}
       {page.id === 'carrier-connections' && (
@@ -142,15 +244,6 @@ export default function ProductPage({ path }) {
                 </motion.li>
               ))}
             </ol>
-          </div>
-        </section>
-      )}
-
-      {/* ── Second screen ── */}
-      {page.secondImage && (
-        <section className="prd-section">
-          <div className="prd-container prd-container--narrow">
-            <AppShot src={page.secondImage} alt={page.secondImageAlt} />
           </div>
         </section>
       )}

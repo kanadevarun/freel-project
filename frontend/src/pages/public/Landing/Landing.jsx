@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { PageLoader, ScrollProgress, LogisticsCanvas, StaggerTitle, TiltCard, MagneticBtn, Timeline, StickyStackCards, Reveal, SectionHeader, StickyShowcase } from './LandingComponents';
+import { ArrowRight, Compass, Handshake, LockKeyhole } from 'lucide-react';
+import { TEAMS } from '../product/modules';
+import { PAGE_CONTENT } from '../product/content';
+import { PageLoader, ScrollProgress, TiltCard, MagneticBtn, Timeline, StickyStackCards, Reveal, SectionHeader, StickyShowcase } from './LandingComponents';
 import CinematicHero from './CinematicHero';
 import GlobalScale from './GlobalScale';
 import HowFreightMoves from './HowFreightMoves';
@@ -66,7 +69,7 @@ export default function Landing() {
           </Reveal>
           <div className="services-grid">
             {[
-              { img: '/images/air-freight/Figure_loading_mail_sacks_airplane_202606071514.jpeg', badge: 'Air Freight', title: 'Air jobs', desc: 'Quote, manage and bill air freight jobs alongside the rest of your work, with milestones you update as the cargo moves.', s1: 'Quotes', s1l: 'and bookings', s2: 'Milestones', s2l: 'by hand', to: '/services/air-freight' },
+              { img: '/images/product/scenes/air-cargo.webp', badge: 'Air Freight', title: 'Air jobs', desc: 'Quote, manage and bill air freight jobs alongside the rest of your work, with milestones you update as the cargo moves.', s1: 'Quotes', s1l: 'and bookings', s2: 'Milestones', s2l: 'by hand', to: '/services/air-freight' },
               { img: '/images/sea-freight/Figure_overlooking_container_ship_202606071550.jpeg', badge: 'Sea Freight', title: 'Ocean FCL & LCL', desc: 'Book with MSC and Maersk, search MSC and ONE sailings, and track with MSC, Maersk, ONE and Hapag-Lloyd.', s1: 'Bookings', s1l: 'to the carrier', s2: 'Tracking', s2l: 'from the carrier', to: '/services/sea-freight' },
               { img: '/images/road-freight/Figure_watching_semi_trucks_travel_202606071631.jpeg', badge: 'Road Transport', title: 'Road legs', desc: 'Truck legs and domestic moves on the same shipment as the main job, with documents and costs kept together.', s1: 'One', s1l: 'shipment record', s2: 'Costs', s2l: 'and invoices', to: '/services/road-transport' },
             ].map((s, i) => (
@@ -242,27 +245,48 @@ export default function Landing() {
         </div>
       </section>
 
+      {/* ═══ BY TEAM ═══ */}
+      <section className="section-padding desk-section">
+        <div className="container-lg">
+          <Reveal>
+            <SectionHeader label="Built for every desk" title="One System, Five Desks"
+              subtitle="Sales, pricing, operations, finance and management each get the screens they need, all working on the same records." />
+          </Reveal>
+          <div className="desk-grid">
+            {TEAMS.map((t, i) => (
+              <Reveal key={t.id} delay={`reveal-delay-${(i % 3) + 1}`}>
+                <Link to={t.path} className="desk-card" style={{ '--desk-img': `url(/images/product/scenes/${t.id}.webp)` }}>
+                  <span className="desk-tag">{t.menuTitle}</span>
+                  <strong>{PAGE_CONTENT[t.id]?.featuresTitle || t.menuTitle}</strong>
+                  <span className="desk-text">{PAGE_CONTENT[t.id]?.featuresSub}</span>
+                  <em>See how <ArrowRight size={16} aria-hidden="true" /></em>
+                </Link>
+              </Reveal>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* ═══ FIRST FORWARDERS ═══ */}
-      <section className="section-padding bg-white">
+      <section className="section-padding early-section">
         <div className="container-lg">
           <Reveal>
             <SectionHeader label="Early Access" title="Be One of Our First Forwarders"
               subtitle="LogisticsHQ is new. We are onboarding our first freight forwarders now, and working closely with each one." />
           </Reveal>
-          <div className="testimonial-grid">
+          <div className="early-grid">
             {[
-              { icon: '🤝', title: 'Set up with you', text: 'We set up your company with you: your team, your roles, your mailbox and your carrier accounts.' },
-              { icon: '🧭', title: 'Shape what comes next', text: 'Tell us what your desk needs. Early customers decide which carriers and features we add next.' },
-              { icon: '🔒', title: 'Your data stays yours', text: 'Each company\'s records are kept apart, and every request is checked against the person\'s role.' },
-            ].map((t, i) => (
-              <Reveal key={t.title} delay={`reveal-delay-${i + 1}`}>
-                <TiltCard>
-                  <div className="testimonial-card">
-                    <div className="early-icon" aria-hidden="true">{t.icon}</div>
-                    <div className="testimonial-name" style={{ fontSize: '1.15rem', marginBottom: 8 }}>{t.title}</div>
-                    <p className="testimonial-text" style={{ fontStyle: 'normal' }}>{t.text}</p>
-                  </div>
-                </TiltCard>
+              { Icon: Handshake, n: '01', title: 'Set up with you', text: 'We set up your company with you: your team, your roles, your mailbox and your carrier accounts.' },
+              { Icon: Compass, n: '02', title: 'Shape what comes next', text: 'Tell us what your desk needs. Early customers decide which carriers and features we add next.' },
+              { Icon: LockKeyhole, n: '03', title: 'Your data stays yours', text: 'Each company\'s records are kept apart, and every request is checked against the person\'s role.' },
+            ].map(({ Icon, n, title, text }, i) => (
+              <Reveal key={title} delay={`reveal-delay-${i + 1}`}>
+                <div className="early-card">
+                  <span className="early-num" aria-hidden="true">{n}</span>
+                  <span className="early-badge"><Icon size={24} aria-hidden="true" /></span>
+                  <strong>{title}</strong>
+                  <p>{text}</p>
+                </div>
               </Reveal>
             ))}
           </div>
