@@ -9,10 +9,18 @@ import {
 import toast from 'react-hot-toast';
 import communicationsService from '../../../services/communicationsService';
 import api from '../../../services/api';
+import { isDemoSession } from '../../../services/demoInterceptor';
 import './EmailSettingsPage.css';
+
+// The sample mailbox exists in demo mode only. On a real company it used to be
+// added whenever Gmail/Outlook wasn't set up, so a customer saw a "connected"
+// mailbox that never received or sent anything.
+const providerLabel = (p) => (p === 'gmail' ? 'Gmail' : 'Outlook');
+const notAvailable = (p) => `${providerLabel(p)} isn't available for your workspace yet. Please contact LogisticsHQ support.`;
 import ConfirmModal from './ConfirmModal';
 
 export default function EmailSettingsPage() {
+  const DEMO = isDemoSession();
   const [mailboxes, setMailboxes] = useState([]);
   const [activity, setActivity] = useState({
     total_emails_synchronized: 0,
@@ -179,11 +187,8 @@ export default function EmailSettingsPage() {
   const handleConnectProvider = async (providerName) => {
     // If provider is already known to be unconfigured on this server instance, connect demo fallback immediately
     if (oauthConfigs[providerName]?.configured === false) {
-      toast(
-        `${providerName === 'gmail' ? 'Google Workspace' : 'Microsoft Entra ID'} OAuth credentials are not configured on this server. Connecting simulated demo mailbox for local testing.`,
-        { icon: 'ℹ️' }
-      );
-      handleConnectDemoMailbox(providerName);
+      if (DEMO) handleConnectDemoMailbox(providerName);
+      else toast.error(notAvailable(providerName));
       return;
     }
 
@@ -206,13 +211,10 @@ export default function EmailSettingsPage() {
         error?.response?.data?.error?.code === 'PROVIDER_NOT_CONFIGURED';
 
       if (isConfigError) {
-        toast(
-          `${providerName === 'gmail' ? 'Google Workspace' : 'Microsoft Entra ID'} OAuth credentials are not configured on this server. Connecting simulated demo mailbox for local testing.`,
-          { icon: 'ℹ️' }
-        );
-        handleConnectDemoMailbox(providerName);
+        if (DEMO) handleConnectDemoMailbox(providerName);
+        else toast.error(notAvailable(providerName));
       } else {
-        toast.error(`Failed to initiate ${providerName} connection: ` + (error?.message || 'Server error'));
+        toast.error(`Could not open the ${providerLabel(providerName)} sign-in page. Please try again.`);
       }
     }
   };
@@ -238,7 +240,7 @@ export default function EmailSettingsPage() {
       const filtered = prev.filter(m => m.id !== newDemoAccount.id);
       return [newDemoAccount, ...filtered];
     });
-    toast.success(`Demo ${isGmail ? 'Gmail' : 'Outlook'} mailbox connected successfully!`);
+    toast.success(`Sample ${isGmail ? 'Gmail' : 'Outlook'} mailbox added.`);
   };
 
   // Mailbox Actions
@@ -417,14 +419,16 @@ export default function EmailSettingsPage() {
               <div className="ws-card-title-row">
                 <h2 className="ws-card-title">Connected Mailboxes</h2>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  {DEMO && (
                   <button
                     type="button"
                     className="ws-btn ws-btn-outline"
                     style={{ display: 'flex', alignItems: 'center', gap: 6 }}
                     onClick={() => handleConnectDemoMailbox('gmail')}
                   >
-                    <Sparkles size={16} /> Connect Demo Mailbox
+                    <Sparkles size={16} /> Use sample mailbox
                   </button>
+                  )}
                   <button
                     className="ws-btn ws-btn-primary"
                     style={{ background: '#0078d4', borderColor: '#0078d4', display: 'flex', alignItems: 'center', gap: 6 }}
@@ -462,7 +466,7 @@ export default function EmailSettingsPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <Info size={18} style={{ color: '#2563eb', flexShrink: 0 }} />
                   <span style={{ fontSize: '0.875rem', color: '#1e40af' }}>
-                    <strong>Live OAuth Pending Server Setup:</strong> Google Workspace &amp; Microsoft Entra ID credentials have not been configured on this instance. Live connection attempts will connect a simulated demo mailbox for local testing.
+                    <strong>Gmail and Outlook aren't available yet.</strong> Connecting mailboxes hasn't been switched on for your workspace. Please contact LogisticsHQ support.
                   </span>
                 </div>
               </div>
@@ -498,12 +502,14 @@ export default function EmailSettingsPage() {
                           </div>
                           <div style={{ fontWeight: 600, color: '#0f172a', fontSize: '1.125rem' }}>No connected mailboxes</div>
                           <div style={{ color: '#64748b', fontSize: '0.875rem', maxWidth: 420, margin: '0 auto', lineHeight: 1.6 }}>
-                            Connect your Microsoft Outlook or Gmail enterprise accounts to enable autonomous freight email triage, conversation threading, and RFQ generation.
+                            Connect your Outlook or Gmail inbox so customer emails, RFQs and replies show up in LogisticsHQ.
                           </div>
                             <div style={{ display: 'flex', gap: 12, marginTop: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
+                              {DEMO && (
                               <button type="button" className="ws-btn ws-btn-outline" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={() => handleConnectDemoMailbox('gmail')}>
-                                <Sparkles size={14} /> Connect Demo Mailbox
+                                <Sparkles size={14} /> Use sample mailbox
                               </button>
+                              )}
                               <button className="ws-btn ws-btn-primary" style={{ background: '#0078d4', borderColor: '#0078d4' }} onClick={() => handleConnectProvider('microsoft')}>
                                 Connect Outlook
                               </button>

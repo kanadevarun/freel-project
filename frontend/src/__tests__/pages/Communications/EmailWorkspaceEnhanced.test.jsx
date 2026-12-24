@@ -7,6 +7,9 @@ import AiRfqInsightsCard from '../../../pages/dashboard/Communications/component
 import EmailWorkspacePage from '../../../pages/dashboard/Communications/EmailWorkspacePage';
 import { communicationsService } from '../../../services/communicationsService';
 
+// The workspace tests use the sample mailbox, which only demo mode shows.
+vi.mock('../../../services/demoInterceptor', () => ({ isDemoSession: () => true }));
+
 vi.mock('../../../services/communicationsService', () => ({
   communicationsService: {
     getAccounts: vi.fn(),

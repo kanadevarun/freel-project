@@ -5,6 +5,9 @@ import { MemoryRouter } from 'react-router-dom';
 import EmailSettingsPage from '../../../pages/dashboard/Settings/EmailSettingsPage';
 import communicationsService from '../../../services/communicationsService';
 
+let demoMode = true;
+vi.mock('../../../services/demoInterceptor', () => ({ isDemoSession: () => demoMode }));
+
 vi.mock('../../../services/communicationsService', () => ({
   default: {
     getAccounts: vi.fn(),
@@ -138,7 +141,7 @@ describe('EmailSettingsPage Component (Task 11)', () => {
     await waitFor(() => {
       expect(screen.getByText('No connected mailboxes')).toBeInTheDocument();
     });
-    expect(screen.getByText(/Connect your Microsoft Outlook or Gmail enterprise accounts/i)).toBeInTheDocument();
+    expect(screen.getByText(/Connect your Outlook or Gmail inbox/i)).toBeInTheDocument();
   });
 
   it('renders mandatory governance safeguards with ENFORCED (LOCKED) badges', async () => {
@@ -296,7 +299,7 @@ describe('EmailSettingsPage Component (Task 11)', () => {
     });
   });
 
-  it('connects demo mailbox directly when Connect Demo Mailbox button clicked', async () => {
+  it('in demo mode, adds the sample mailbox from its button', async () => {
     communicationsService.getAccounts.mockResolvedValue([]);
 
     render(
@@ -309,7 +312,7 @@ describe('EmailSettingsPage Component (Task 11)', () => {
       expect(screen.getByText('No connected mailboxes')).toBeInTheDocument();
     });
 
-    const demoBtns = screen.getAllByRole('button', { name: /Connect Demo Mailbox/i });
+    const demoBtns = screen.getAllByRole('button', { name: /Use sample mailbox/i });
     expect(demoBtns.length).toBeGreaterThan(0);
     fireEvent.click(demoBtns[0]);
 
@@ -319,7 +322,7 @@ describe('EmailSettingsPage Component (Task 11)', () => {
     });
   });
 
-  it('gracefully handles unconfigured OAuth by connecting demo mailbox', async () => {
+  it('in demo mode, an unconfigured provider adds the sample mailbox', async () => {
     communicationsService.getAccounts.mockResolvedValue([]);
     communicationsService.getAuthorizeUrl.mockRejectedValue({
       code: 'PROVIDER_NOT_CONFIGURED',
@@ -343,5 +346,21 @@ describe('EmailSettingsPage Component (Task 11)', () => {
     await waitFor(() => {
       expect(screen.getByText('pricing.sea@freel-logistics.com')).toBeInTheDocument();
     });
+  });
+  it('for a real company, an unconfigured provider says so and adds no fake mailbox', async () => {
+    demoMode = false;
+    communicationsService.getAccounts.mockResolvedValue([]);
+    communicationsService.getAuthorizeUrl.mockRejectedValue({ code: 'PROVIDER_NOT_CONFIGURED', status: 503, message: 'not configured' });
+    render(
+      <MemoryRouter>
+        <EmailSettingsPage />
+      </MemoryRouter>
+    );
+    await waitFor(() => expect(screen.getByText('No connected mailboxes')).toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: /Use sample mailbox/i })).not.toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole('button', { name: /Connect Gmail/i })[0]);
+    await new Promise((r) => setTimeout(r, 300));
+    expect(screen.queryByText('pricing.sea@freel-logistics.com')).not.toBeInTheDocument();
+    demoMode = true;
   });
 });

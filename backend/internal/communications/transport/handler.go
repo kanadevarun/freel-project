@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -1395,7 +1396,8 @@ func (h *CommunicationsHandler) HandleCompleteOAuthRedirect(w http.ResponseWrite
 
 	account, err := h.svc.CompleteOAuth(r.Context(), providerParam, code, state)
 	if err != nil {
-		redirectURL := fmt.Sprintf("%s/dashboard/communications/accounts?connection=error&message=%s", frontendURL, url.QueryEscape(err.Error()))
+		log.Printf("[communications] completing %s sign-in failed: %v", providerParam, err)
+		redirectURL := fmt.Sprintf("%s/dashboard/communications/accounts?connection=error&message=%s", frontendURL, url.QueryEscape("The mailbox could not be connected. Please try again."))
 		http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
 		return
 	}
@@ -1812,7 +1814,8 @@ func (h *CommunicationsHandler) handleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, domain.ErrIdempotencyConflict):
 		utils.Error(w, http.StatusConflict, err.Error(), "IDEMPOTENCY_CONFLICT")
 	case errors.Is(err, domain.ErrProviderSendFailed):
-		utils.Error(w, http.StatusBadGateway, err.Error(), "PROVIDER_SEND_FAILED")
+		log.Printf("[communications] provider send failed: %v", err)
+		utils.Error(w, http.StatusBadGateway, "Your mail provider did not accept the email. Please try again.", "PROVIDER_SEND_FAILED")
 	case errors.Is(err, domain.ErrCRMRecordNotFound):
 		utils.Error(w, http.StatusNotFound, "CRM record not found in your organization", "CRM_RECORD_NOT_FOUND")
 	case errors.Is(err, domain.ErrDuplicateAssociation):
@@ -1820,15 +1823,17 @@ func (h *CommunicationsHandler) handleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, domain.ErrInvalidCRMEntityType):
 		utils.Error(w, http.StatusBadRequest, "Invalid CRM entity type (must be LEAD, CUSTOMER, or RFQ)", "INVALID_ENTITY_TYPE")
 	case errors.Is(err, provider.ErrProviderNotConfigured):
-		utils.Error(w, http.StatusServiceUnavailable, "Provider is not configured on the server. Please supply environment credentials.", "PROVIDER_NOT_CONFIGURED")
+		utils.Error(w, http.StatusServiceUnavailable, "This mail provider isn't available for your workspace yet.", "PROVIDER_NOT_CONFIGURED")
 	case errors.Is(err, provider.ErrProviderNotFound):
 		utils.Error(w, http.StatusBadRequest, "Unsupported or unregistered communications provider", "PROVIDER_NOT_FOUND")
 	case errors.Is(err, graph.ErrStateExpired):
-		utils.Error(w, http.StatusBadRequest, "OAuth authorization state has expired. Please initiate connection again.", "OAUTH_STATE_EXPIRED")
+		utils.Error(w, http.StatusBadRequest, "The sign-in took too long. Please connect the mailbox again.", "OAUTH_STATE_EXPIRED")
 	case errors.Is(err, graph.ErrStateNotFound):
-		utils.Error(w, http.StatusBadRequest, "OAuth authorization state is invalid or already consumed (replay prevented)", "OAUTH_STATE_INVALID")
+		utils.Error(w, http.StatusBadRequest, "This sign-in link has already been used or is not valid. Please connect the mailbox again.", "OAUTH_STATE_INVALID")
 	default:
-		utils.Error(w, http.StatusInternalServerError, err.Error(), "INTERNAL_SERVER_ERROR")
+		// Internal details (SQL, provider replies) stay in the log.
+		log.Printf("[communications] internal error: %v", err)
+		utils.Error(w, http.StatusInternalServerError, "Something went wrong. Please try again.", "INTERNAL_SERVER_ERROR")
 	}
 }
 

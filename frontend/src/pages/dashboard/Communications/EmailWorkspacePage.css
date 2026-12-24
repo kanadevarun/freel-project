@@ -1331,3 +1331,21 @@
 
 
 
+
+/* No mailbox connected (real accounts only; demo mode shows sample emails). */
+.email-no-mailbox {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
+  text-align: center; padding: 64px 24px; margin: 16px; border: 1px dashed #cbd5e1; border-radius: 14px;
+  background: #f8fafc; color: #475569;
+}
+.email-no-mailbox h2 { margin: 4px 0 0; font-size: 18px; color: #0f172a; }
+.email-no-mailbox p { margin: 0; max-width: 460px; font-size: 14px; line-height: 1.5; }
+.email-connect-btn {
+  margin-top: 8px; padding: 9px 18px; border-radius: 8px; background: #2563eb; color: #fff;
+  font-weight: 600; font-size: 14px; text-decoration: none;
+}
+.email-connect-btn:hover { background: #1d4ed8; }
+.email-retry-btn {
+  margin-left: auto; padding: 3px 10px; border: 1px solid currentColor; border-radius: 6px;
+  background: transparent; color: inherit; font-size: 12px; cursor: pointer;
+}

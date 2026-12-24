@@ -13,9 +13,9 @@ import {
   DEV_FIXTURE_ACCOUNT,
   DEV_FIXTURE_FOLDERS,
   DEV_FIXTURE_THREADS,
-  DEV_FIXTURE_THREAD_DETAIL,
   DEV_FIXTURE_THREAD_DETAILS_MAP,
 } from './fixtures/mockEmailData';
+import { isDemoSession } from '../../../services/demoInterceptor';
 import './EmailWorkspacePage.css';
 
 export default function EmailWorkspacePage() {
@@ -34,6 +34,11 @@ export default function EmailWorkspacePage() {
   const [isLoadingThreads, setIsLoadingThreads] = useState(false);
   const [isLoadingDetail, setIsLoadingDetail] = useState(false);
   const [isUsingDevFixtures, setIsUsingDevFixtures] = useState(false);
+  // Sample emails are for demo mode only. A real company with no mailbox, an
+  // empty folder or a failed load used to see invented MSC/ONE/Maersk emails.
+  const demo = isDemoSession();
+  const [noMailbox, setNoMailbox] = useState(false);
+  const [loadError, setLoadError] = useState('');
 
   // Responsive column navigation on tablet & mobile ('folders' | 'conversations' | 'reader')
   const [mobileView, setMobileView] = useState('conversations');
@@ -55,21 +60,30 @@ export default function EmailWorkspacePage() {
     setIsLoadingAccounts(true);
     try {
       const data = await communicationsService.getAccounts();
+      setLoadError('');
       if (Array.isArray(data) && data.length > 0) {
         setAccounts(data);
         setActiveAccount(data[0]);
         setIsUsingDevFixtures(false);
-      } else {
-        // Fallback to Development Fixtures if no mailboxes are connected yet
+        setNoMailbox(false);
+      } else if (demo) {
         setAccounts([DEV_FIXTURE_ACCOUNT]);
         setActiveAccount(DEV_FIXTURE_ACCOUNT);
         setIsUsingDevFixtures(true);
+      } else {
+        setAccounts([]);
+        setActiveAccount(null);
+        setNoMailbox(true);
       }
     } catch (err) {
-      console.warn('Backend communications accounts query failed, falling back to development fixture:', err);
-      setAccounts([DEV_FIXTURE_ACCOUNT]);
-      setActiveAccount(DEV_FIXTURE_ACCOUNT);
-      setIsUsingDevFixtures(true);
+      console.warn('Loading mailboxes failed:', err);
+      if (demo) {
+        setAccounts([DEV_FIXTURE_ACCOUNT]);
+        setActiveAccount(DEV_FIXTURE_ACCOUNT);
+        setIsUsingDevFixtures(true);
+      } else {
+        setLoadError('Could not load your mailboxes. Please try again.');
+      }
     } finally {
       setIsLoadingAccounts(false);
     }
@@ -83,7 +97,7 @@ export default function EmailWorkspacePage() {
 
   const loadFolders = async (accountId) => {
     try {
-      if (isUsingDevFixtures) {
+      if (accountId === DEV_FIXTURE_ACCOUNT.id) {
         setFolders(DEV_FIXTURE_FOLDERS);
         setActiveFolder(DEV_FIXTURE_FOLDERS[0]);
         return;
@@ -93,12 +107,13 @@ export default function EmailWorkspacePage() {
         setFolders(data);
         setActiveFolder(data[0]);
       } else {
-        setFolders(DEV_FIXTURE_FOLDERS);
-        setActiveFolder(DEV_FIXTURE_FOLDERS[0]);
+        setFolders([]);
+        setActiveFolder(null);
       }
     } catch (err) {
-      setFolders(DEV_FIXTURE_FOLDERS);
-      setActiveFolder(DEV_FIXTURE_FOLDERS[0]);
+      setFolders([]);
+      setActiveFolder(null);
+      setLoadError('Could not load folders for this mailbox. Please try again.');
     }
   };
 
@@ -111,31 +126,26 @@ export default function EmailWorkspacePage() {
   const loadThreads = async (accountId, folderId) => {
     setIsLoadingThreads(true);
     try {
-      if (isUsingDevFixtures) {
+      if (accountId === DEV_FIXTURE_ACCOUNT.id) {
         setThreads(DEV_FIXTURE_THREADS);
         const target = urlThreadId ? (DEV_FIXTURE_THREADS.find(t => String(t.id) === String(urlThreadId)) || DEV_FIXTURE_THREADS[0]) : DEV_FIXTURE_THREADS[0];
         setSelectedThread(target);
         return;
       }
       const data = await communicationsService.getThreads(accountId, { folderId });
-      const devMatch = urlThreadId ? DEV_FIXTURE_THREADS.find(t => String(t.id) === String(urlThreadId)) : null;
       if (Array.isArray(data) && data.length > 0) {
-        let combined = data;
-        if (devMatch && !data.some(t => String(t.id) === String(urlThreadId))) {
-          combined = [devMatch, ...data];
-        }
-        setThreads(combined);
-        const target = urlThreadId ? (combined.find(t => String(t.id) === String(urlThreadId)) || combined[0]) : combined[0];
+        setThreads(data);
+        const target = urlThreadId ? (data.find(t => String(t.id) === String(urlThreadId)) || data[0]) : data[0];
         setSelectedThread(target);
       } else {
-        setThreads(DEV_FIXTURE_THREADS);
-        const target = urlThreadId ? (DEV_FIXTURE_THREADS.find(t => String(t.id) === String(urlThreadId)) || DEV_FIXTURE_THREADS[0]) : DEV_FIXTURE_THREADS[0];
-        setSelectedThread(target);
+        // An empty folder is shown empty, not filled with sample emails.
+        setThreads([]);
+        setSelectedThread(null);
       }
     } catch (err) {
-      setThreads(DEV_FIXTURE_THREADS);
-      const target = urlThreadId ? (DEV_FIXTURE_THREADS.find(t => String(t.id) === String(urlThreadId)) || DEV_FIXTURE_THREADS[0]) : DEV_FIXTURE_THREADS[0];
-      setSelectedThread(target);
+      setThreads([]);
+      setSelectedThread(null);
+      setLoadError('Could not load emails. Please try again.');
     } finally {
       setIsLoadingThreads(false);
     }
@@ -168,23 +178,21 @@ export default function EmailWorkspacePage() {
     setIsLoadingDetail(true);
     try {
       const numId = Number(threadId);
-      if (isUsingDevFixtures && DEV_FIXTURE_THREAD_DETAILS_MAP[numId]) {
+      if (accountId === DEV_FIXTURE_ACCOUNT.id && DEV_FIXTURE_THREAD_DETAILS_MAP[numId]) {
         setThreadDetail(DEV_FIXTURE_THREAD_DETAILS_MAP[numId]);
         return;
       }
       const data = await communicationsService.getThreadDetail(accountId, threadId, signal);
       if (data && data.thread) {
         setThreadDetail(data);
-      } else if (DEV_FIXTURE_THREAD_DETAILS_MAP[numId]) {
-        setThreadDetail(DEV_FIXTURE_THREAD_DETAILS_MAP[numId]);
       } else {
         setThreadDetail({
           thread: selectedThread || { id: numId, subject: '(No subject)' },
           messages: [{
             id: numId * 10,
             thread_id: numId,
-            sender_name: selectedThread?.sender_name || 'Freight Contact',
-            sender_email: selectedThread?.sender_email || 'contact@carrier.com',
+            sender_name: selectedThread?.sender_name || '',
+            sender_email: selectedThread?.sender_email || '',
             subject: selectedThread?.subject || '(No subject)',
             body_text: selectedThread?.snippet || 'No message preview available.',
             body_html: `<p>${selectedThread?.snippet || 'No message preview available.'}</p>`,
@@ -198,8 +206,9 @@ export default function EmailWorkspacePage() {
       }
     } catch (err) {
       if (err.name !== 'CanceledError' && err.name !== 'AbortError') {
-        const numId = Number(threadId);
-        setThreadDetail(DEV_FIXTURE_THREAD_DETAILS_MAP[numId] || DEV_FIXTURE_THREAD_DETAIL);
+        // Never show a sample email in place of a real one that failed to load.
+        setThreadDetail(null);
+        setLoadError('Could not open this email. Please try again.');
       }
     } finally {
       setIsLoadingDetail(false);
@@ -405,13 +414,28 @@ export default function EmailWorkspacePage() {
         <div className="dev-fixtures-notice">
           <Info size={14} />
           <span>
-            <strong>Visual Development Preview:</strong> Displaying simulated logistics correspondence. 
-            Connect a live Outlook or Gmail mailbox in <a href="/dashboard/communications/accounts">Connected Accounts</a> to view synchronized enterprise emails.
+            <strong>Sample emails:</strong> this demo shows example emails.
+            Connect your Outlook or Gmail inbox in <a href="/dashboard/communications/accounts">Connected Accounts</a> to see your own.
           </span>
         </div>
       )}
 
-      {/* 3-Column Workspace Layout with Responsive Column Wrappers */}
+      {loadError && (
+        <div className="dev-fixtures-notice" role="alert" data-testid="email-load-error">
+          <Info size={14} />
+          <span>{loadError}</span>
+          <button type="button" className="email-retry-btn" onClick={loadAccounts}>Try again</button>
+        </div>
+      )}
+
+      {noMailbox && !isLoadingAccounts ? (
+        <div className="email-no-mailbox" data-testid="email-no-mailbox">
+          <Info size={28} />
+          <h2>No mailbox connected yet</h2>
+          <p>Connect your Outlook or Gmail inbox to read and send emails here, linked to your leads, RFQs and shipments.</p>
+          <a className="email-connect-btn" href="/dashboard/communications/accounts">Connect a mailbox</a>
+        </div>
+      ) : (
       <div className={`email-workspace-columns view-mode-${mobileView}`}>
         {/* Left Column: Accounts & Folders */}
         <div className="column-wrapper col-folders">
@@ -458,6 +482,7 @@ export default function EmailWorkspacePage() {
           />
         </div>
       </div>
+      )}
 
       {/* Full Outbound Email & Draft Composer Modal */}
       {composerConfig.isOpen && (
@@ -467,8 +492,8 @@ export default function EmailWorkspacePage() {
           originalMessage={composerConfig.originalMessage}
           initialDraft={composerConfig.initialDraft}
           onClose={() => setComposerConfig((prev) => ({ ...prev, isOpen: false }))}
-          accounts={accounts.length > 0 ? accounts : [DEV_FIXTURE_ACCOUNT]}
-          activeAccount={activeAccount || accounts[0] || DEV_FIXTURE_ACCOUNT}
+          accounts={accounts}
+          activeAccount={activeAccount || accounts[0] || null}
           defaultAccountId={activeAccount?.id || accounts[0]?.id}
           onSent={() => {
             setComposerConfig((prev) => ({ ...prev, isOpen: false }));

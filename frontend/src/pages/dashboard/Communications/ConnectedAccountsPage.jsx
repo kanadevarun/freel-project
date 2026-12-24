@@ -5,9 +5,14 @@ import {
 } from 'lucide-react';
 import { communicationsService } from '../../../services/communicationsService';
 import { DEV_FIXTURE_ACCOUNT } from './fixtures/mockEmailData';
+import { isDemoSession } from '../../../services/demoInterceptor';
+
+// The sample mailbox is for demo mode only: on a real company it only put a
+// fake account on screen, which never received or sent anything.
 import './ConnectedAccountsPage.css';
 
 export default function ConnectedAccountsPage() {
+  const DEMO = isDemoSession();
   const [accounts, setAccounts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -74,7 +79,7 @@ export default function ConnectedAccountsPage() {
       setConfirmDisconnectAccount(null);
       await fetchAccounts();
     } catch (err) {
-      alert(`Failed to disconnect account: ${err.message || 'Unknown error'}`);
+      alert(`Could not disconnect this mailbox: ${err.message || 'please try again.'}`);
     } finally {
       setDisconnectingId(null);
     }
@@ -91,7 +96,7 @@ export default function ConnectedAccountsPage() {
       await communicationsService.triggerSync(account.id, false);
       await fetchAccounts();
     } catch (err) {
-      alert(`Failed to synchronize account: ${err.message || 'Unknown error'}`);
+      alert(`Could not check this mailbox for new emails: ${err.message || 'please try again.'}`);
     } finally {
       setSyncingId(null);
     }
@@ -105,7 +110,7 @@ export default function ConnectedAccountsPage() {
         window.location.href = res.auth_url;
       }
     } catch (err) {
-      alert(err.message || `Failed to initiate ${connectProvider} OAuth`);
+      alert(err.message || 'Could not open the sign-in page. Please try again.');
     }
   };
 
@@ -151,7 +156,7 @@ export default function ConnectedAccountsPage() {
       case 'ERROR':
         return (
           <span className="comm-status-badge status-error">
-            <AlertCircle size={13} /> Sync Error
+            <AlertCircle size={13} /> Not receiving emails
           </span>
         );
       case 'DISCONNECTED':
@@ -172,7 +177,7 @@ export default function ConnectedAccountsPage() {
         <div>
           <h1 className="connected-accounts-title">Connected Accounts</h1>
           <p className="connected-accounts-subtitle">
-            Manage provider connections, mailbox ownership, and email synchronization for your enterprise workspace.
+            Connect the Outlook or Gmail inboxes your team uses, choose who can see each one, and check that new emails are coming in.
           </p>
         </div>
         <div className="header-actions">
@@ -213,10 +218,10 @@ export default function ConnectedAccountsPage() {
           <ShieldCheck size={20} className="security-icon" />
         </div>
         <div className="security-content">
-          <h2 className="security-title">Enterprise Security & Multi-Tenant Privacy</h2>
+          <h2 className="security-title">Your mailbox stays private and secure</h2>
           <p className="security-text">
-            LogisticsHQ connects to Microsoft Graph &amp; Google Gmail via OAuth 2.0 with PKCE. Tokens are stored encrypted at rest using AES-256-GCM. 
-            We never collect or store your passwords. Personal employee mailboxes remain strictly private and inaccessible to workspace administrators.
+            You sign in with Microsoft or Google directly; LogisticsHQ never sees or stores your password, and the access it gets is stored encrypted.
+            A mailbox marked private is visible only to its owner, not to admins.
           </p>
         </div>
       </div>
@@ -226,7 +231,7 @@ export default function ConnectedAccountsPage() {
         <div className="comm-alert-banner warning" role="status">
           <AlertCircle size={16} />
           <div>
-            <strong>Microsoft Entra ID Integration Pending Server Setup:</strong> Microsoft OAuth credentials (MICROSOFT_CLIENT_ID) have not been configured on this instance.
+            <strong>Outlook isn't available yet.</strong> Connecting Outlook mailboxes hasn't been switched on for your workspace. Please contact LogisticsHQ support.
           </div>
         </div>
       )}
@@ -235,7 +240,7 @@ export default function ConnectedAccountsPage() {
         <div className="comm-alert-banner warning" role="status" style={{ marginTop: '0.5rem' }}>
           <AlertCircle size={16} />
           <div>
-            <strong>Google Workspace Integration Pending Server Setup:</strong> Google OAuth credentials (GMAIL_CLIENT_ID) have not been configured on this instance.
+            <strong>Gmail isn't available yet.</strong> Connecting Gmail mailboxes hasn't been switched on for your workspace. Please contact LogisticsHQ support.
           </div>
         </div>
       )}
@@ -283,16 +288,16 @@ export default function ConnectedAccountsPage() {
               <Mail size={15} />
               Connect Microsoft Outlook
             </button>
-            {(!oauthConfigs.microsoft?.configured || !oauthConfigs.gmail?.configured) && (
+            {DEMO && (
               <button
                 type="button"
                 className="btn btn-outline-primary"
                 onClick={handleConnectDemo}
                 data-testid="connect-demo-mailbox-btn"
-                title="Connect a simulated Logistics Operations mailbox for local testing"
+                title="Add the sample mailbox used in the demo"
               >
                 <Sparkles size={15} />
-                Connect Demo Mailbox
+                Use sample mailbox
               </button>
             )}
           </div>
@@ -371,7 +376,7 @@ export default function ConnectedAccountsPage() {
                   title="Trigger manual delta synchronization"
                 >
                   <RefreshCw size={13} className={syncingId === account.id ? 'spin-icon' : ''} />
-                  {syncingId === account.id ? 'Syncing...' : 'Sync Now'}
+                  {syncingId === account.id ? 'Checking…' : 'Check for new emails'}
                 </button>
                 <button
                   type="button"
@@ -408,7 +413,7 @@ export default function ConnectedAccountsPage() {
                     Connect {connectProvider === 'microsoft' ? 'Microsoft Outlook' : 'Google Gmail'}
                   </h2>
                   <p className="modal-subtitle">
-                    {connectProvider === 'microsoft' ? 'Microsoft Entra ID OAuth 2.0 Integration' : 'Google Workspace OAuth 2.0 Integration'}
+                    {connectProvider === 'microsoft' ? 'Connect an Outlook mailbox' : 'Connect a Gmail mailbox'}
                   </p>
                 </div>
               </div>
@@ -419,9 +424,9 @@ export default function ConnectedAccountsPage() {
               <div className="info-callout">
                 <Info size={18} className="info-callout-icon" />
                 <div>
-                  <h3 className="font-semibold text-sm">OAuth 2.0 Delegated Permissions</h3>
+                  <h3 className="font-semibold text-sm">What LogisticsHQ will be allowed to do</h3>
                   <p className="text-sm text-muted mt-1">
-                    LogisticsHQ requests standard delegated permissions to synchronize freight communications:
+                    When you sign in, you'll be asked to allow:
                   </p>
                   {connectProvider === 'microsoft' ? (
                     <ul className="text-xs text-muted list-disc ml-5 mt-2 space-y-1">
@@ -482,20 +487,16 @@ export default function ConnectedAccountsPage() {
 
               <div className="provider-specs mt-4">
                 <div className="spec-row">
-                  <span className="spec-label">Authority</span>
-                  <span className="spec-val">{connectProvider === 'microsoft' ? 'login.microsoftonline.com/common' : 'accounts.google.com'}</span>
+                  <span className="spec-label">You sign in at</span>
+                  <span className="spec-val">{connectProvider === 'microsoft' ? 'Microsoft (login.microsoftonline.com)' : 'Google (accounts.google.com)'}</span>
                 </div>
                 <div className="spec-row">
-                  <span className="spec-label">Security Protocol</span>
-                  <span className="spec-val">OAuth 2.0 + PKCE (RFC 7636)</span>
+                  <span className="spec-label">Your password</span>
+                  <span className="spec-val">Never shared with LogisticsHQ</span>
                 </div>
                 <div className="spec-row">
-                  <span className="spec-label">Token Encryption</span>
-                  <span className="spec-val">AES-256-GCM at rest</span>
-                </div>
-                <div className="spec-row">
-                  <span className="spec-label">Delta Sync Engine</span>
-                  <span className="spec-val">{connectProvider === 'microsoft' ? 'MS Graph Delta API' : 'Gmail History API'}</span>
+                  <span className="spec-label">New emails</span>
+                  <span className="spec-val">Brought in automatically after you connect</span>
                 </div>
               </div>
             </div>
@@ -508,7 +509,7 @@ export default function ConnectedAccountsPage() {
               >
                 Close
               </button>
-              {!oauthConfigs[connectProvider]?.configured && (
+              {DEMO && !oauthConfigs[connectProvider]?.configured && (
                 <button
                   type="button"
                   className="btn btn-outline-primary"
@@ -516,20 +517,20 @@ export default function ConnectedAccountsPage() {
                     handleConnectDemo();
                     setConnectProvider(null);
                   }}
-                  title="Connect demo mailbox for development testing"
+                  title="Add the sample mailbox used in the demo"
                 >
                   <Sparkles size={14} />
-                  Use Demo Mailbox
+                  Use sample mailbox
                 </button>
               )}
               <button 
                 type="button" 
                 className="btn btn-primary" 
                 disabled={!oauthConfigs[connectProvider]?.configured}
-                title={oauthConfigs[connectProvider]?.configured ? `Launch ${connectProvider} authorization` : `${connectProvider} OAuth credentials pending server configuration`}
+                title={oauthConfigs[connectProvider]?.configured ? 'Opens the sign-in page' : 'Not available for your workspace yet'}
                 onClick={handleLaunchOAuth}
               >
-                Launch {connectProvider === 'microsoft' ? 'Microsoft' : 'Google'} Authorization
+                Continue to {connectProvider === 'microsoft' ? 'Microsoft' : 'Google'} sign-in
               </button>
             </div>
           </div>
@@ -549,7 +550,7 @@ export default function ConnectedAccountsPage() {
                 Are you sure you want to disconnect <strong>{confirmDisconnectAccount.email_address}</strong>?
               </p>
               <p className="text-xs text-muted mt-2">
-                This will purge all encrypted OAuth tokens and cancel real-time synchronization. Existing archived conversation threads in LogisticsHQ will remain preserved.
+                LogisticsHQ will stop receiving and sending email from this mailbox and forget its sign-in. Emails already brought into LogisticsHQ are kept.
               </p>
             </div>
             <div className="modal-footer">

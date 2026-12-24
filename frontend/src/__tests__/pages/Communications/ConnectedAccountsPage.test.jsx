@@ -34,7 +34,7 @@ describe('ConnectedAccountsPage Component', () => {
       expect(screen.getByText(/no email accounts connected/i)).toBeInTheDocument();
     });
 
-    expect(screen.getByText(/Enterprise Security & Multi-Tenant Privacy/i)).toBeInTheDocument();
+    expect(screen.getByText(/Your mailbox stays private and secure/i)).toBeInTheDocument();
   });
 
   it('displays configuration notice when Microsoft OAuth is not configured on server', async () => {
@@ -44,7 +44,7 @@ describe('ConnectedAccountsPage Component', () => {
     renderWithRouter(<ConnectedAccountsPage />);
 
     await waitFor(() => {
-      expect(screen.getByText(/Microsoft Entra ID Integration Pending Server Setup/i)).toBeInTheDocument();
+      expect(screen.getByText(/Outlook isn't available yet/i)).toBeInTheDocument();
     });
   });
 
@@ -87,15 +87,15 @@ describe('ConnectedAccountsPage Component', () => {
     fireEvent.click(screen.getAllByRole('button', { name: /connect outlook/i })[0]);
 
     expect(screen.getByRole('heading', { name: /connect microsoft outlook/i, level: 2 })).toBeInTheDocument();
-    expect(screen.getByText(/OAuth 2.0 Delegated Permissions/i)).toBeInTheDocument();
-    expect(screen.getByText(/login.microsoftonline.com\/common/i)).toBeInTheDocument();
+    expect(screen.getByText(/What LogisticsHQ will be allowed to do/i)).toBeInTheDocument();
+    expect(screen.getByText(/login.microsoftonline.com/i)).toBeInTheDocument();
 
     // Close button
     fireEvent.click(screen.getByRole('button', { name: /close modal/i }));
-    expect(screen.queryByText(/OAuth 2.0 Delegated Permissions/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/What LogisticsHQ will be allowed to do/i)).not.toBeInTheDocument();
   });
 
-  it('enables Launch Microsoft Authorization button when server is configured', async () => {
+  it('enables the Microsoft sign-in button when server is configured', async () => {
     communicationsService.getAccounts.mockResolvedValueOnce([]);
     communicationsService.getOAuthStatus.mockResolvedValueOnce({ configured: true, provider: 'OUTLOOK' });
     communicationsService.initiateOAuth.mockResolvedValueOnce({ auth_url: 'https://login.microsoftonline.com/authorize' });
@@ -108,7 +108,7 @@ describe('ConnectedAccountsPage Component', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: /connect outlook/i })[0]);
 
-    const launchBtn = screen.getByRole('button', { name: /launch microsoft authorization/i });
+    const launchBtn = screen.getByRole('button', { name: /continue to microsoft sign-in/i });
     expect(launchBtn).toBeEnabled();
 
     fireEvent.click(launchBtn);
@@ -139,7 +139,7 @@ describe('ConnectedAccountsPage Component', () => {
     fireEvent.click(disconnectBtn);
 
     expect(screen.getByRole('heading', { name: /disconnect mailbox/i })).toBeInTheDocument();
-    expect(screen.getByText(/purge/i)).toBeInTheDocument();
+    expect(screen.getByText(/forget its sign-in/i)).toBeInTheDocument();
 
     const confirmBtn = screen.getByRole('button', { name: /yes, disconnect/i });
     fireEvent.click(confirmBtn);

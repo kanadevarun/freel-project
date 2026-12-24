@@ -21,6 +21,10 @@ vi.mock('../../../services/communicationsService', () => ({
   },
 }));
 
+// Sample emails are shown in demo mode only; each test chooses the mode.
+let demoMode = true;
+vi.mock('../../../services/demoInterceptor', () => ({ isDemoSession: () => demoMode }));
+
 function renderWithRouter(ui) {
   return render(<BrowserRouter>{ui}</BrowserRouter>);
 }
@@ -28,6 +32,35 @@ function renderWithRouter(ui) {
 describe('EmailWorkspacePage Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    demoMode = true;
+  });
+
+  it('with a real account and no mailbox, asks to connect one instead of showing sample emails', async () => {
+    demoMode = false;
+    communicationsService.getAccounts.mockResolvedValueOnce([]);
+    renderWithRouter(<EmailWorkspacePage />);
+    await waitFor(() => expect(screen.getByTestId('email-no-mailbox')).toBeInTheDocument());
+    expect(screen.getByRole('link', { name: /Connect a mailbox/i })).toHaveAttribute('href', '/dashboard/communications/accounts');
+    expect(screen.queryByText(/Booking Confirmation: MSC ULYSSES/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Sample emails:/i)).not.toBeInTheDocument();
+  });
+
+  it('with a real account, a failed load shows an error, not sample emails', async () => {
+    demoMode = false;
+    communicationsService.getAccounts.mockRejectedValueOnce(new Error('boom'));
+    renderWithRouter(<EmailWorkspacePage />);
+    await waitFor(() => expect(screen.getByTestId('email-load-error')).toHaveTextContent('Could not load your mailboxes'));
+    expect(screen.queryByText(/MSC ULYSSES/i)).not.toBeInTheDocument();
+  });
+
+  it('an empty real folder stays empty', async () => {
+    demoMode = false;
+    communicationsService.getAccounts.mockResolvedValueOnce([{ id: 701, email_address: 'ops@x.com', display_name: 'Ops', status: 'CONNECTED' }]);
+    communicationsService.getFolders.mockResolvedValueOnce([{ id: 801, account_id: 701, display_name: 'Inbox', folder_type: 'INBOX' }]);
+    communicationsService.getThreads.mockResolvedValueOnce([]);
+    renderWithRouter(<EmailWorkspacePage />);
+    await waitFor(() => expect(communicationsService.getThreads).toHaveBeenCalled());
+    expect(screen.queryByText(/MSC ULYSSES/i)).not.toBeInTheDocument();
   });
 
   it('renders 3-column workspace with development fixtures fallback', async () => {
@@ -41,7 +74,7 @@ describe('EmailWorkspacePage Component', () => {
       expect(screen.getByText('Sent Items')).toBeInTheDocument();
     });
 
-    expect(screen.getByText(/Visual Development Preview/i)).toBeInTheDocument();
+    expect(screen.getByText(/Sample emails:/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Logistics Operations Desk/i)[0]).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /new message/i })).toBeInTheDocument();
 
