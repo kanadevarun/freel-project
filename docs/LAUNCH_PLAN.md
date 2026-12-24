@@ -125,3 +125,14 @@ All suites were run with everything above in place, against the real backend and
 - **New shipments showed made-up dates.** The journey stages were planned for today + 7, 14, 21 and 24 days, and the booking date stood in for the departure date. Stages now use the booking's departure and arrival dates and stay empty until those are known.
 - **"In Transit" on shipments that hadn't left.** The journey badge now names the stage reached ("Booked, not yet departed", "In transit", "Arrived at destination").
 - **A browser test failed now and then:** the Contracts tab test counted rows before the list had reloaded; it now waits for the list.
+
+## Before going live: checklist for the deploy (T20)
+
+- **Database:** a new database needs `make db-init` (loads `backend/up_mysql.sql`, then all migrations), then `go run ./cmd/seed -mode all` (or `-mode roles` for roles only). An existing database needs the new migrations, including `146_debit_notes`, `150`, `150b_audit_logs_columns` and `151`.
+- **Settings to set in production:** `GMAIL_WEBHOOK_TOKEN` (Gmail pushes are refused without it), the Cognito settings (sign-in and the admin portal need them), `CORS_ALLOWED_ORIGINS` if more sites than the two production domains call the API, and `APP_ENV=production`.
+- **Remove `multiStatements=true`** from `DB_URL` in each server's own `.env`. `.env.example` no longer has it; the local `backend/.env` still does.
+- **Demo mode:** with `VITE_DEMO_MODE` unset, signing in needs the real backend; a wrong password now shows an error instead of opening the demo. Set `VITE_DEMO_MODE=true` only for a demo build.
+- **File storage:** RFQ and shipment files are stored through `/api/v1/rfq-files` and `/api/v1/shipment-files`; the server's upload folder (or bucket) must persist between deploys.
+- **CI:** the GitHub workflow now runs MySQL, migrations, seed and all tests. It hasn't run on GitHub yet because nothing has been pushed.
+- **Old database dump:** `backend/freel_before_reset_20260815_135755.sql` is no longer tracked, but it is still in git history. It held test data only.
+- **Lint:** the frontend still has older lint errors in files these tasks didn't touch; new and changed code adds none.
