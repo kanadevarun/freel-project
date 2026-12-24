@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import {
   Upload,
@@ -30,6 +31,7 @@ import {
 } from 'lucide-react';
 import shipmentService from '../../../services/shipmentService';
 import { generateLogisticsDocumentPdf } from '../Documents/utils/logisticsDocumentPdfGenerator';
+import { openStoredFile } from '../../../services/fileAccess';
 import { useRBAC } from '../../../context/RBACContext';
 import CustomDropdown from './CustomDropdown';
 import {
@@ -46,7 +48,8 @@ import {
   DOC_SOURCES,
   CATEGORY_TABS,
   CATEGORY_DROPDOWN_OPTIONS,
-  DOC_TYPE_OPTIONS
+  DOC_TYPE_OPTIONS,
+  categoryOf,
 } from './shipmentDocumentConstants';
 import './Shipments.css';
 
@@ -175,6 +178,23 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
     }
   };
 
+  // A stored file is opened as it was uploaded; documents drafted in the app
+  // (no file) are printed from their details.
+  const openDocument = async (doc, mode) => {
+    if (doc.s3_key) {
+      try {
+        await openStoredFile(`/api/v1/documents/${doc.id}/download`, doc.file_name || 'document', mode);
+      } catch (err) {
+        toast.error(err?.message || 'This file could not be opened.');
+      }
+      return;
+    }
+    generateLogisticsDocumentPdf(
+      { ...doc, shipment_number: shipment?.shipment_number || doc.shipment_number || '', customer_name: shipment?.customer_name || doc.customer_name },
+      mode,
+    );
+  };
+
   const handleUploadSubmit = async (e) => {
     e.preventDefault();
     if (!selectedFile && !uploadDocName.trim()) {
@@ -186,25 +206,27 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
       setSubmittingUpload(true);
       setUploadError('');
 
-      const fileName = selectedFile ? selectedFile.name : `${uploadDocName.trim() || uploadType}.pdf`;
-      const fileSize = selectedFile ? selectedFile.size : 1024;
-      const mimeType = selectedFile?.type || 'application/pdf';
-
-      const payload = {
-        doc_type: uploadType,
-        document_name: uploadDocName.trim() || fileName,
+      const details = {
+        document_name: uploadDocName.trim() || selectedFile?.name || uploadType,
         category: uploadCategory,
         description: uploadDesc.trim(),
-        file_name: fileName,
-        file_size: fileSize,
-        mime_type: mimeType,
-        file_url: `/uploads/shipments/${shipmentId}/${uploadType}_${Date.now()}_${fileName}`,
         reference_number: uploadRefNum.trim() || undefined,
         document_date: uploadDocDate ? new Date(uploadDocDate).toISOString() : new Date().toISOString(),
         expires_at: uploadExpiry ? new Date(uploadExpiry).toISOString() : undefined,
       };
 
-      await shipmentService.uploadShipmentDocument(shipmentId, payload);
+      if (selectedFile) {
+        // The file itself is uploaded and stored with the shipment, then its
+        // details are added. (It used to save a made-up /uploads/... link and
+        // never send the file.)
+        const res = await shipmentService.uploadShipmentFile(shipmentId, selectedFile, uploadType);
+        const stored = res?.data || res;
+        if (!stored?.id) throw new Error('upload failed');
+        await shipmentService.updateShipmentDocument(shipmentId, stored.id, details);
+      } else {
+        // A record without a file, e.g. a document still to be received.
+        await shipmentService.uploadShipmentDocument(shipmentId, { doc_type: uploadType, ...details });
+      }
       setShowUploadModal(false);
       await fetchDocuments();
       if (onRefreshShipment) onRefreshShipment();
@@ -315,7 +337,7 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
     return documents.filter((doc) => {
       // Category filter
       if (activeTab !== DOC_CATEGORIES.ALL) {
-        const cat = doc.category || DOC_CATEGORIES.TRANSPORT;
+        const cat = categoryOf(doc);
         if (cat !== activeTab) return false;
       }
       // Status filter
@@ -369,6 +391,13 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
   };
 
   const missingRequirements = (compliance?.missing_documents || []).filter((r) => r.is_missing);
+  // Optional documents are listed too, but only required ones count as missing.
+  const missingRequiredCount = missingRequirements.filter((r) => r.requirement_level !== 'OPTIONAL').length;
+  // The header counts the required documents only (it used to count every
+  // approved file, e.g. "8/4 verified").
+  const requiredList = (compliance?.missing_documents || []).filter((r) => r.requirement_level !== 'OPTIONAL');
+  const requiredTotal = requiredList.length || compliance?.total_required || 0;
+  const requiredApproved = requiredList.filter((r) => r.status === 'APPROVED').length;
 
   // Recommended default documents for guided empty state
   const recommendedDocs = [
@@ -397,7 +426,7 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
                 {complianceState === COMPLIANCE_STATES.ATTENTION_REQUIRED && <AlertTriangle size={13} />}
                 {complianceState === COMPLIANCE_STATES.AT_RISK && <Clock size={13} />}
                 {complianceState === COMPLIANCE_STATES.BLOCKED && <ShieldAlert size={13} />}
-                {compCfg.label} · {compliance?.approved || 0}/{compliance?.total_required || 4} Verified
+                {compCfg.label} · {requiredApproved}/{requiredTotal} required approved
               </span>
             </div>
             <p className="sd-panel-desc">
@@ -531,12 +560,16 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
       </div>
 
       {/* ── 3. OPERATIONAL ATTENTION AREA (MISSING & EXPIRING QUEUE) ────────── */}
-      {missingRequirements.length > 0 ? (
+      {!compliance ? null : missingRequirements.length > 0 ? (
         <div className="sd-doc-attention-box">
           <div className="sd-doc-attention-header">
             <div className="sd-doc-attention-title">
               <AlertTriangle size={15} />
-              <span>Operational Attention: {missingRequirements.length} Required Document(s) Missing</span>
+              <span>
+                {missingRequiredCount > 0
+                  ? `${missingRequiredCount} required document${missingRequiredCount === 1 ? '' : 's'} missing`
+                  : 'Optional documents you may still need'}
+              </span>
             </div>
             <span className="sd-doc-attention-sub">
               Upload missing documents to clear compliance holds and unblock destination release.
@@ -576,7 +609,7 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
         <div className="sd-doc-healthy-banner">
           <ShieldCheck size={16} />
           <span>
-            <strong>Document Compliance Healthy:</strong> All mandatory operational and customs documents are uploaded and verified.
+            <strong>All documents in:</strong> every required document has been uploaded.
           </span>
         </div>
       )}
@@ -613,7 +646,7 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
             const count =
               tab.id === DOC_CATEGORIES.ALL
                 ? documents.length
-                : documents.filter((d) => (d.category || DOC_CATEGORIES.TRANSPORT) === tab.id).length;
+                : documents.filter((d) => categoryOf(d) === tab.id).length;
             return (
               <button
                 key={tab.id}
@@ -752,7 +785,7 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
                     {/* Category */}
                     <td>
                       <span className="sd-doc-type-tag" style={{ textTransform: 'capitalize' }}>
-                        {doc.category?.toLowerCase().replace(/_/g, ' ')}
+                        {categoryOf(doc)?.toLowerCase().replace(/_/g, ' ')}
                       </span>
                     </td>
 
@@ -898,8 +931,8 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
                               <button
                                 type="button"
                                 className="sd-table-action-btn sd-act-view"
-                                title="View Printable PDF"
-                                onClick={() => generateLogisticsDocumentPdf({ ...doc, shipment_number: shipment?.shipment_number || doc.shipment_number || 'SH-2026-001', customer_name: shipment?.customer_name || doc.customer_name }, 'view')}
+                                title={doc.s3_key ? 'Open the file' : 'View printable PDF'}
+                                onClick={() => openDocument(doc, 'view')}
                               >
                                 <Printer size={12} />
                               </button>
@@ -907,8 +940,8 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
                               <button
                                 type="button"
                                 className="sd-table-action-btn sd-act-download"
-                                title="Download PDF"
-                                onClick={() => generateLogisticsDocumentPdf({ ...doc, shipment_number: shipment?.shipment_number || doc.shipment_number || 'SH-2026-001', customer_name: shipment?.customer_name || doc.customer_name }, 'download')}
+                                title={doc.s3_key ? 'Download the file' : 'Download PDF'}
+                                onClick={() => openDocument(doc, 'download')}
                               >
                                 <Download size={12} />
                               </button>

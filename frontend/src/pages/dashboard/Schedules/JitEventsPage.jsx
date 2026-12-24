@@ -94,7 +94,7 @@ export default function JitEventsPage({ embedded = false }) {
           data-testid="tab-events-explorer"
         >
           <Search size={16} />
-          <span>JIT Events Explorer</span>
+          <span>Port call events</span>
         </button>
 
         <button
@@ -118,7 +118,7 @@ export default function JitEventsPage({ embedded = false }) {
           data-testid="tab-submit-timestamp"
         >
           <Send size={16} />
-          <span>Submit Operational Timestamp</span>
+          <span>Report a port call time</span>
         </button>
 
         <button

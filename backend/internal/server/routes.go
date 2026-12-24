@@ -749,6 +749,20 @@ func (s *Server) setupRoutes() {
 		r.With(rbacGuard.RequireModule(rbac.ResourceFinance)).Post("/billing/invoices/{id}/approve", s.billingHandler.ApproveInvoice)
 		r.With(rbacGuard.RequireModule(rbac.ResourceFinance)).Post("/billing/invoices/{id}/pay", s.billingHandler.PayInvoice)
 
+		// Files attached to an RFQ: anyone who can work on RFQs may upload them
+		// (sales and pricing can only read the Documents library). The file is
+		// stored like any company document and opened through its download link.
+		r.With(rbacGuard.RequireModule(rbac.ResourceRFQs)).Post("/rfq-files", func(w http.ResponseWriter, r *http.Request) {
+			s.documentsHandler.SetDB(s.db)
+			s.documentsHandler.UploadGeneralDocument(w, r)
+		})
+		// Files attached to a shipment, for anyone who can work on shipments. The
+		// upload checks the shipment belongs to the company.
+		r.With(rbacGuard.RequireModule(rbac.ResourceShipments)).Post("/shipment-files", func(w http.ResponseWriter, r *http.Request) {
+			s.documentsHandler.SetDB(s.db)
+			s.documentsHandler.UploadGeneralDocument(w, r)
+		})
+
 		// Aggregate Document & Invoice routes
 		r.Group(func(r chi.Router) {
 			r.Use(rbacGuard.RequireModule(rbac.ResourceDocuments))

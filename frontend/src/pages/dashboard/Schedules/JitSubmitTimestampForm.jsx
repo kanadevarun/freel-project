@@ -100,7 +100,7 @@ export default function JitSubmitTimestampForm({ onSuccess }) {
     }
 
     if (!formData.eventClassifierCode) {
-      errors.eventClassifierCode = 'Event Classifier Code is mandatory.';
+      errors.eventClassifierCode = 'Choose a time type.';
     }
 
     if (!dt) {
@@ -376,10 +376,10 @@ export default function JitSubmitTimestampForm({ onSuccess }) {
                   onChange={(e) => setFormData({ ...formData, facilityTypeCode: e.target.value })}
                   required
                 >
-                  <option value="BRTH">BRTH — Marine Berth</option>
-                  <option value="PBTH">PBTH — Pilot Boarding Station</option>
-                  <option value="ANCH">ANCH — Port Anchorage Ground</option>
-                  <option value="PILV">PILV — Pilot Vessel</option>
+                  <option value="BRTH">Berth</option>
+                  <option value="PBTH">Pilot boarding place</option>
+                  <option value="ANCH">Anchorage</option>
+                  <option value="PILV">Pilot boat</option>
                 </select>
               </div>
 
@@ -396,17 +396,17 @@ export default function JitSubmitTimestampForm({ onSuccess }) {
                   onChange={(e) => setFormData({ ...formData, operationsEventTypeCode: e.target.value })}
                   required
                 >
-                  <option value="ARRI">ARRI — Vessel Arrival</option>
-                  <option value="DEPA">DEPA — Vessel Departure</option>
-                  <option value="STRT">STRT — Start Operations</option>
-                  <option value="CMPL">CMPL — Complete Operations</option>
+                  <option value="ARRI">Vessel arrives</option>
+                  <option value="DEPA">Vessel departs</option>
+                  <option value="STRT">Cargo work starts</option>
+                  <option value="CMPL">Cargo work finished</option>
                 </select>
               </div>
 
               {/* Event Classifier */}
               <div className="jit-form-group">
                 <label htmlFor="eventClassifierCode" className="jit-label">
-                  Event Classifier *
+                  Time type *
                 </label>
                 <select
                   id="eventClassifierCode"
@@ -416,10 +416,10 @@ export default function JitSubmitTimestampForm({ onSuccess }) {
                   onChange={(e) => setFormData({ ...formData, eventClassifierCode: e.target.value })}
                   required
                 >
-                  <option value="ACT">ACT — Actual (Completed Event)</option>
-                  <option value="EST">EST — Estimated (Target Milestone)</option>
-                  <option value="PLN">PLN — Planned (Service Schedule)</option>
-                  <option value="REQ">REQ — Requested (Terminal Target)</option>
+                  <option value="ACT">Actual (it happened)</option>
+                  <option value="EST">Estimated</option>
+                  <option value="PLN">Planned (from the schedule)</option>
+                  <option value="REQ">Requested by the terminal</option>
                 </select>
               </div>
 

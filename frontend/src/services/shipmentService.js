@@ -270,6 +270,15 @@ export const shipmentService = {
     return api.post(`/api/v1/shipments/${shipmentId}/documents`, data);
   },
 
+  /** Upload the file itself for a shipment; the stored document is linked to it. */
+  uploadShipmentFile: async (shipmentId, file, docType) => {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('shipment_id', String(shipmentId));
+    if (docType) form.append('doc_type', docType);
+    return api.post('/api/v1/shipment-files', form);
+  },
+
   /**
    * Update document metadata or status.
    */

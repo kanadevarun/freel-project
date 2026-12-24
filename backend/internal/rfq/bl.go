@@ -18,6 +18,7 @@ import (
 	"github.com/freel/backend/internal/audit/domain"
 	"github.com/freel/backend/internal/carrier"
 	carrierDomain "github.com/freel/backend/internal/carrier/domain"
+	"github.com/freel/backend/internal/middleware"
 	carrierService "github.com/freel/backend/internal/carrier/service"
 	"github.com/freel/backend/internal/common/events"
 	"github.com/freel/backend/internal/rates"
@@ -726,9 +727,15 @@ func (b *businessLogic) CreateDocument(ctx context.Context, orgID, rfqID int32, 
 	}
 
 	now := time.Now()
+	// The person's name, not their role code ("SUPER_ADMIN") or a made-up team.
 	uploaderName := uploader
+	if userCtx, ok := middleware.GetUserContext(ctx); ok && userCtx.UserID > 0 {
+		if n := b.dl.UserDisplayName(ctx, orgID, userCtx.UserID); n != "" {
+			uploaderName = n
+		}
+	}
 	if uploaderName == "" {
-		uploaderName = "Operations Team"
+		uploaderName = "Unknown user"
 	}
 
 	doc := &spec.RFQDocument{

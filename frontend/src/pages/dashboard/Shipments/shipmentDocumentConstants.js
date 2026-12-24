@@ -74,6 +74,11 @@ export const DOC_STATUSES = {
 };
 
 export const DOC_STATUS_CONFIG = {
+  // Words used by the company documents service for the same steps.
+  PENDING_VERIFICATION: { label: 'Waiting for review', bg: '#eff6ff', fg: '#2563eb', border: '#bfdbfe' },
+  PENDING_APPROVAL: { label: 'Waiting for approval', bg: '#eff6ff', fg: '#2563eb', border: '#bfdbfe' },
+  VERIFIED: { label: 'Approved', bg: '#ecfdf5', fg: '#059669', border: '#a7f3d0' },
+  REQUIRES_ATTENTION: { label: 'Needs attention', bg: '#fef2f2', fg: '#dc2626', border: '#fecaca' },
   [DOC_STATUSES.APPROVED]: {
     label: 'Approved',
     bg: '#ecfdf5',
@@ -312,3 +317,11 @@ export const DOC_TYPE_OPTIONS = [
   { value: DOC_TYPES.CUSTOMER_DOCUMENT, label: 'Customer Instruction', category: DOC_CATEGORIES.OTHER },
   { value: DOC_TYPES.OTHER, label: 'Other Attachment', category: DOC_CATEGORIES.OTHER },
 ];
+
+// A document's category, from its own field or else from its type, so files
+// stored without one (e.g. uploaded on an RFQ) still land under the right tab.
+export function categoryOf(doc) {
+  if (doc?.category) return doc.category;
+  const t = String(doc?.doc_type || doc?.type || '').toUpperCase();
+  return DOC_TYPE_OPTIONS.find((o) => o.value === t)?.category || DOC_CATEGORIES.OTHER;
+}

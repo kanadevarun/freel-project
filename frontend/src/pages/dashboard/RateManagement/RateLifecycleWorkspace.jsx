@@ -324,7 +324,7 @@ export default function RateLifecycleWorkspace({ onViewRate, onViewContract }) {
                         </td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{rate.transport_mode}</div>
-                          <div style={{ fontSize: '11.5px', color: '#64748B' }}>{rate.equipment_type || 'General'} • v{rate.version_number}</div>
+                          <div style={{ fontSize: '11.5px', color: '#64748B' }}>{rate.equipment_type || 'Equipment not set'} • v{rate.version_number}</div>
                         </td>
                         <td>
                           <span style={{ fontWeight: 750, color: '#0F172A' }}>

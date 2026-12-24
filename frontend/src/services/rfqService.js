@@ -93,6 +93,18 @@ export const rfqService = {
   },
 
   /**
+   * Upload a file for an RFQ document. Returns the stored document; open it
+   * through /api/v1/documents/{id}/download.
+   */
+  uploadFile: async (file, { docType, customerId } = {}) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (docType) form.append('doc_type', docType);
+    if (customerId) form.append('customer_id', String(customerId));
+    return api.post('/api/v1/rfq-files', form);
+  },
+
+  /**
    * Update the lifecycle review status of a document.
    */
   updateDocumentStatus: async (id, documentId, data) => {

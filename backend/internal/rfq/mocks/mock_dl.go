@@ -769,3 +769,17 @@ func (mr *MockDatalayerMockRecorder) ApplyCarrierWebhookBookingUpdate(ctx, orgID
 
 
 
+
+// UserDisplayName mocks base method.
+func (m *MockDatalayer) UserDisplayName(ctx context.Context, orgID int32, userID int64) string {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UserDisplayName", ctx, orgID, userID)
+	ret0, _ := ret[0].(string)
+	return ret0
+}
+
+// UserDisplayName indicates an expected call of UserDisplayName.
+func (mr *MockDatalayerMockRecorder) UserDisplayName(ctx, orgID, userID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UserDisplayName", reflect.TypeOf((*MockDatalayer)(nil).UserDisplayName), ctx, orgID, userID)
+}

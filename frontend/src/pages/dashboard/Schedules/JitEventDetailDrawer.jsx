@@ -77,7 +77,7 @@ export default function JitEventDetailDrawer({ event, onClose }) {
         <div className="jit-drawer-header">
           <div className="jit-drawer-title-row">
             <span className="jph-tag" style={{ width: 'fit-content' }}>
-              DCSA JIT MILESTONE EVENT
+              PORT CALL EVENT
             </span>
             <h2 className="jit-drawer-title">
               {vessel.vesselName || 'Vessel'} • {opTypeInfo.label} ({classifierInfo.label})
@@ -120,7 +120,7 @@ export default function JitEventDetailDrawer({ event, onClose }) {
               </div>
 
               <div className="jit-data-item">
-                <span className="jit-data-label">Event Classifier</span>
+                <span className="jit-data-label">Time type</span>
                 <span className="jit-data-val">
                   <span className={`jit-badge ${classifierInfo.badgeClass}`}>
                     {event.eventClassifierCode || '—'} ({classifierInfo.label})
@@ -330,7 +330,7 @@ export default function JitEventDetailDrawer({ event, onClose }) {
             </h3>
             <div className="jit-grid-2">
               <div className="jit-data-item">
-                <span className="jit-data-label">UN/LOCODE</span>
+                <span className="jit-data-label">Port code</span>
                 <span className="jit-data-val" style={{ fontWeight: 700, color: '#1E3A8A' }}>
                   {loc.UNLocationCode || '—'}
                 </span>

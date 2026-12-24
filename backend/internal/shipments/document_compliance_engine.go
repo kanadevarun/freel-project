@@ -240,6 +240,23 @@ func getStandardDocumentRequirements(sh *spec.Shipment) []docRequirementDef {
 	}
 }
 
+// checklistStatus reads a document's status the same way whichever service
+// stored it: files uploaded through the company documents service use
+// PENDING_VERIFICATION / VERIFIED / REQUIRES_ATTENTION, and used to count as
+// missing on the shipment checklist even after they were uploaded.
+func checklistStatus(raw string) string {
+	st := strings.ToUpper(strings.TrimSpace(raw))
+	switch st {
+	case "PENDING_VERIFICATION", "PENDING_APPROVAL":
+		return spec.DocStatusUnderReview
+	case "VERIFIED":
+		return spec.DocStatusApproved
+	case "REQUIRES_ATTENTION":
+		return spec.DocStatusRejected
+	}
+	return st
+}
+
 // EvaluateDocumentCompliance determines the real-time compliance readiness, missing documents queue, and risk state of a shipment's documents.
 // In simple terms, this function:
 // 1. Analyzes all uploaded documents attached to the shipment.
@@ -260,7 +277,7 @@ func EvaluateDocumentCompliance(sh *spec.Shipment, docs []*spec.ShipmentDocument
 		norm := NormalizeDocType(d.DocType)
 		docsByType[norm] = append(docsByType[norm], d)
 
-		status := strings.ToUpper(strings.TrimSpace(d.Status))
+		status := checklistStatus(d.Status)
 
 		// Evaluate expiry relative to now
 		valStatus := ComputeDocumentValidityAt(d.ExpiresAt, now)
@@ -309,7 +326,7 @@ func EvaluateDocumentCompliance(sh *spec.Shipment, docs []*spec.ShipmentDocument
 		} else {
 			hasValid := false
 			for _, d := range existing {
-				st := strings.ToUpper(strings.TrimSpace(d.Status))
+				st := checklistStatus(d.Status)
 				if st == spec.DocStatusRejected {
 					currStatus = spec.DocStatusRejected
 				} else if st == spec.DocStatusExpired {

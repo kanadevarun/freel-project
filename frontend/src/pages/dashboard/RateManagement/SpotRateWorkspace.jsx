@@ -759,7 +759,7 @@ export default function SpotRateWorkspace() {
                               <div className="srd-qc-metric">
                                 <div className="srd-qc-metric-label">Free Days — Dest</div>
                                 <div className="srd-qc-metric-val srd-qc-metric-val--freedays">
-                                  {resp.free_days_destination ?? 14}d
+                                  {resp.free_days_destination != null ? `${resp.free_days_destination}d` : 'Not given'}
                                 </div>
                                 <div className="srd-qc-metric-sub">at destination port</div>
                               </div>
@@ -834,7 +834,7 @@ export default function SpotRateWorkspace() {
                           </div>
                           <div className="srd-cq-meta">
                             Validity: <strong>{resp.valid_from}</strong> to <strong>{resp.valid_until}</strong>
-                            &nbsp;•&nbsp; Routing: {resp.routing_notes || 'Direct service'}
+                            &nbsp;•&nbsp; Routing: {resp.routing_notes || 'Not given'}
                           </div>
                         </div>
                         <div className="srd-cq-total">
@@ -853,7 +853,7 @@ export default function SpotRateWorkspace() {
                         </div>
                         <div className="srd-pill">
                           <span className="srd-pill-label">Free Days (Dest)</span>
-                          <span className="srd-pill-val">{resp.free_days_destination ?? 14}d</span>
+                          <span className="srd-pill-val">{resp.free_days_destination != null ? `${resp.free_days_destination}d` : 'Not given'}</span>
                         </div>
                         <div className="srd-pill">
                           <span className="srd-pill-label">Free Days (Origin)</span>
@@ -948,7 +948,7 @@ export default function SpotRateWorkspace() {
                       </div>
                       <div className="srd-ov-field">
                         <div className="srd-ov-field-label">Target Currency</div>
-                        <div className="srd-ov-field-val">{selectedRequest.target_currency || 'USD'}</div>
+                        <div className="srd-ov-field-val">{selectedRequest.target_currency || 'Not set'}</div>
                       </div>
                       <div className="srd-ov-field">
                         <div className="srd-ov-field-label">Cargo Ready Date</div>

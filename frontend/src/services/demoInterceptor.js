@@ -46,6 +46,8 @@ import { contractOverview, effectiveContractStatus } from '../pages/dashboard/Co
 import { approvalStats, decide as decideApproval } from '../pages/dashboard/Approvals/approvalModel';
 import { applyInvoiceQuery, effectiveInvoiceStatus, invoiceKpis, withEffectiveStatus } from '../pages/dashboard/Finance/invoiceModel';
 import { buildDemoMissionControl } from './demoMissionControl';
+import { buildRfqDocuments, canChangeDocStatus } from './demoRfqDocuments';
+import { buildShipmentDocuments } from './demoShipmentDocuments';
 import { buildReport } from '../pages/dashboard/Reports/reportModel';
 import { cleanActivity, launchProblem, outreachAnalytics, stepProblem } from '../pages/dashboard/Outreach/outreachModel';
 import { buildAlerts, mergeAlerts } from '../pages/dashboard/Notifications/notificationModel';
@@ -97,6 +99,7 @@ let invoicesStore = loadStore('invoices', DEMO_INVOICES);
 let ratesStore = loadStore('rates', DEMO_RATES);
 let contractsStore = loadStore('contracts', DEMO_CONTRACTS);
 let documentsStore = loadStore('documents', DEMO_DOCUMENTS);
+let rfqDocumentsStore = loadStore('rfq_documents', []);
 let debitNotesStore = loadStore('debit_notes', DEMO_DEBIT_NOTES);
 let creditNotesStore = loadStore('credit_notes', DEMO_CREDIT_NOTES);
 let recommendationsStore = loadStore('recommendations', DEMO_RECOMMENDATIONS);
@@ -315,6 +318,66 @@ export function handleMockRequest(path, opts = {}) {
     const subRoute = parts[5];
 
     const rfq = rfqsStore.find((r) => r.id === rfqId) || rfqsStore[0];
+
+    // RFQ documents, with the server's checklist and status rules.
+    if (subRoute === 'documents') {
+      const docId = parts[6] ? parseInt(parts[6], 10) : null;
+      let body;
+      try {
+        body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {};
+      } catch {
+        body = {};
+      }
+      const mine = () => rfqDocumentsStore.filter((d) => d.rfq_id === rfq.id);
+      if (method === 'GET') return { success: true, data: buildRfqDocuments(mine()) };
+      if (method === 'POST' && !docId) {
+        const now = new Date().toISOString();
+        const doc = {
+          id: rfqDocumentsStore.reduce((m, d) => Math.max(m, d.id), 0) + 1,
+          org_id: 1,
+          rfq_id: rfq.id,
+          document_type: String(body.document_type || 'OTHER').toUpperCase(),
+          document_name: body.document_name || body.document_type || 'Document',
+          description: body.description || null,
+          status: body.file_name ? 'UPLOADED' : 'REQUESTED',
+          file_name: body.file_name || null,
+          file_url: body.file_url || null,
+          file_size: body.file_size || null,
+          mime_type: body.mime_type || null,
+          uploaded_by: DEMO_USER?.full_name || 'Demo user',
+          uploaded_at: now,
+          expires_at: body.expires_at || null,
+          created_at: now,
+          updated_at: now,
+        };
+        rfqDocumentsStore = [doc, ...rfqDocumentsStore];
+        saveStore('rfq_documents', rfqDocumentsStore);
+        return { success: true, data: doc };
+      }
+      const idx = rfqDocumentsStore.findIndex((d) => d.id === docId && d.rfq_id === rfq.id);
+      if (idx === -1) return { success: false, status: 404, error: { message: 'Document not found.' } };
+      if (parts[7] === 'status' && (method === 'PATCH' || method === 'PUT')) {
+        const target = String(body.status || '').toUpperCase();
+        if (!canChangeDocStatus(rfqDocumentsStore[idx].status, target)) {
+          return { success: false, status: 400, error: { message: `A ${rfqDocumentsStore[idx].status.toLowerCase().replaceAll('_', ' ')} document can't be marked ${target.toLowerCase().replaceAll('_', ' ')}.` } };
+        }
+        rfqDocumentsStore[idx] = {
+          ...rfqDocumentsStore[idx],
+          status: target,
+          rejection_reason: target === 'REJECTED' ? body.rejection_reason || null : null,
+          reviewed_by: DEMO_USER?.full_name || 'Demo user',
+          reviewed_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        };
+        saveStore('rfq_documents', rfqDocumentsStore);
+        return { success: true, data: rfqDocumentsStore[idx] };
+      }
+      if (method === 'DELETE') {
+        rfqDocumentsStore = rfqDocumentsStore.filter((_, i) => i !== idx);
+        saveStore('rfq_documents', rfqDocumentsStore);
+        return { success: true, data: { deleted: true } };
+      }
+    }
 
     if (subRoute === 'stage') {
       let body = {};
@@ -1512,28 +1575,51 @@ export function handleMockRequest(path, opts = {}) {
         const doc = documentsStore.find((d) => String(d.id) === String(docId)) || documentsStore[0];
         return buildLogisticsDocumentPdfBlob(doc);
       }
+      const parsed = () => {
+        try {
+          return opts?.body ? (typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body) : {};
+        } catch {
+          return {};
+        }
+      };
+      const docIdPart = cleanPath.split('/')[6];
+      // Edit a document's details: PATCH /api/v1/shipments/:id/documents/:docId
+      if ((method === 'PATCH' || method === 'PUT') && docIdPart) {
+        const idx = documentsStore.findIndex((d) => String(d.id) === String(docIdPart) && String(d.shipment_id) === String(shipment.id));
+        if (idx === -1) return { success: false, status: 404, error: { message: 'Document not found.' } };
+        const p = parsed();
+        documentsStore[idx] = { ...documentsStore[idx], ...p, title: p.document_name || documentsStore[idx].title, updated_at: new Date().toISOString() };
+        saveStore('documents', documentsStore);
+        return { success: true, data: documentsStore[idx] };
+      }
       if (method === 'POST') {
-        const payload = opts?.body ? (typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body) : {};
+        // A record without a file (files go through /api/v1/shipment-files).
+        const payload = parsed();
         const newDoc = {
           id: Date.now(),
-          document_number: payload.document_number || `DOC-${Date.now()}`,
-          doc_type: payload.doc_type || payload.type || 'PACKING_LIST',
-          title: payload.title || payload.document_name || payload.name || 'Shipment Document',
-          file_name: payload.file_name || 'document.pdf',
-          file_size_bytes: 145000,
-          status: 'VERIFIED',
+          doc_type: payload.doc_type || payload.type || 'OTHER',
+          title: payload.title || payload.document_name || payload.name || 'Shipment document',
+          document_name: payload.document_name || payload.title || null,
+          category: payload.category || null,
+          description: payload.description || null,
+          reference_number: payload.reference_number || null,
+          file_name: payload.file_name || null,
+          status: 'PENDING_VERIFICATION',
           shipment_id: shipment.id,
-          shipment_number: shipment.shipment_number || 'SH-2026-001',
-          customer_id: shipment.customer_id || 101,
-          customer_name: shipment.customer_name || 'Apex Global Logistics Corp',
-          uploaded_by: 'Current User',
+          shipment_number: shipment.shipment_number,
+          customer_id: shipment.customer_id || null,
+          customer_name: shipment.customer_name || null,
+          uploaded_by: DEMO_USER?.full_name || 'Demo user',
           created_at: new Date().toISOString(),
         };
         documentsStore.push(newDoc);
         saveStore('documents', documentsStore);
         return { success: true, data: newDoc, document: newDoc };
       }
-      return { success: true, data: documentsStore.filter((d) => d.shipment_id === shipment.id || String(d.shipment_id) === String(shipment.id)) };
+      return {
+        success: true,
+        data: buildShipmentDocuments(documentsStore.filter((d) => String(d.shipment_id) === String(shipment.id))),
+      };
     }
 
     if (subRoute === 'financials') {
@@ -3095,6 +3181,11 @@ export function handleMockRequest(path, opts = {}) {
       total: filtered.length,
       total_count: filtered.length,
     };
+  }
+
+  // Files attached to an RFQ or a shipment are stored like any company document.
+  if ((cleanPath === '/api/v1/rfq-files' || cleanPath === '/api/v1/shipment-files') && method === 'POST') {
+    return handleMockRequest('/api/v1/documents/upload', opts);
   }
 
   // ── Documents Endpoints ─────────────────────────────────────────────────────

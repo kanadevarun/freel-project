@@ -124,13 +124,17 @@ export default function RFQDetailPage() {
         rfqService.getRFQShipments(id).catch(() => null),
         rfqService.getActivity(id).catch(() => null)
       ]);
-      if (rfqRes?.data) setRfq(rfqRes.data);
-      if (reqRes?.data) setRequirements(reqRes.data);
-      if (docsRes?.data) setDocumentsData(docsRes.data);
+      // Replies are usually unwrapped already; these checks used to need a
+      // .data wrapper, so the page kept showing old data after any change.
+      const unwrap = (res) => (res && res.data !== undefined && !Array.isArray(res) ? res.data : res);
+      const freshRfq = unwrap(rfqRes);
+      if (freshRfq?.id) setRfq(freshRfq);
+      if (reqRes) setRequirements(unwrap(reqRes));
+      if (docsRes) setDocumentsData(unwrap(docsRes));
       if (quotesRes?.data || quotesRes) setQuotesData(quotesRes?.data || quotesRes);
       if (bookingsRes?.data || bookingsRes) setBookingHandoffData(bookingsRes?.data || bookingsRes);
       if (shipmentsRes?.data || shipmentsRes) setShipmentHandoffData(shipmentsRes?.data || shipmentsRes);
-      if (actRes?.data) setActivityData(actRes.data);
+      if (actRes) setActivityData(unwrap(actRes));
     } catch (err) {
       console.error('Failed to refresh RFQ workspace data:', err);
     }

@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { API_BASE_URL } from '../../../../utils/apiUrl';
+import toast from 'react-hot-toast';
 import {
   FileText,
   Upload,
@@ -25,6 +25,7 @@ import {
   RotateCcw
 } from 'lucide-react';
 import { rfqService } from '../../../../services/rfqService';
+import { openStoredFile, storedFilePath } from '../../../../services/fileAccess';
 
 const STATUS_CONFIG = {
   APPROVED: {
@@ -163,19 +164,28 @@ export default function RFQDocuments({ rfq, documentsData, onMutationSuccess }) 
       setActionLoading(true);
       setErrorMsg(null);
 
-      let finalFileName = selectedFile ? selectedFile.name : `${docType.toLowerCase()}_${Date.now()}.pdf`;
-      let finalFileSize = selectedFile ? selectedFile.size : 1024 * 350; // fallback standard size
-      let finalMimeType = selectedFile ? selectedFile.type : 'application/pdf';
-      let finalFileUrl = `${API_BASE_URL}/uploads/${finalFileName}`;
+      // The file itself is uploaded first; the RFQ document keeps its real
+      // download link. (It used to save a made-up /uploads/<name> link and
+      // never send the file.) Without a file, the document is recorded as
+      // requested from the customer.
+      let fileFields = {};
+      if (selectedFile) {
+        const res = await rfqService.uploadFile(selectedFile, { docType, customerId: rfq.customer_id });
+        const stored = res?.data || res;
+        if (!stored?.id) throw { message: 'The file could not be uploaded. Please try again.' };
+        fileFields = {
+          file_name: selectedFile.name,
+          file_url: `/api/v1/documents/${stored.id}/download`,
+          file_size: selectedFile.size,
+          mime_type: selectedFile.type || stored.mime_type || undefined,
+        };
+      }
 
       const payload = {
         document_type: docType,
         document_name: docName.trim(),
         description: docDesc.trim() || undefined,
-        file_name: finalFileName,
-        file_url: finalFileUrl,
-        file_size: finalFileSize,
-        mime_type: finalMimeType,
+        ...fileFields,
         expires_at: expiryDate ? new Date(expiryDate).toISOString() : undefined
       };
 
@@ -845,19 +855,25 @@ export default function RFQDocuments({ rfq, documentsData, onMutationSuccess }) 
                   📄 {drawerDoc.file_name || 'Attached file'}
                 </span>
                 {drawerDoc.file_url && (
-                  <a
-                    href={drawerDoc.file_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        await openStoredFile(storedFilePath(drawerDoc.file_url), drawerDoc.file_name || 'document');
+                      } catch (err) {
+                        // Older records point at a file that was never uploaded.
+                        toast.error(err?.message || 'This file could not be opened.');
+                      }
+                    }}
                     className="inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:text-indigo-700"
                   >
                     Open <ExternalLink className="w-3 h-3" />
-                  </a>
+                  </button>
                 )}
               </div>
               {drawerDoc.file_size && (
                 <div className="text-[11px] text-slate-400">
-                  Size: {(drawerDoc.file_size / 1024).toFixed(1)} KB • Type: {drawerDoc.mime_type || 'application/pdf'}
+                  Size: {(drawerDoc.file_size / 1024).toFixed(1)} KB{drawerDoc.mime_type ? ` • Type: ${drawerDoc.mime_type}` : ''}
                 </div>
               )}
             </div>

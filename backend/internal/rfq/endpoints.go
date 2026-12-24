@@ -371,12 +371,7 @@ func makeCreateDocumentEndpoint(bl BusinessLogic) endpoint.Endpoint {
 			return nil, err
 		}
 
-		uploader := "Operations Team"
-		if userCtx, ok := middleware.GetUserContext(ctx); ok && userCtx.Role != "" {
-			uploader = userCtx.Role
-		}
-
-		resp, err := bl.CreateDocument(ctx, orgID, req.RFQID, *req, uploader)
+		resp, err := bl.CreateDocument(ctx, orgID, req.RFQID, *req, "")
 		if err != nil {
 			return nil, err
 		}

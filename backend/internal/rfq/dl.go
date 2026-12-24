@@ -13,6 +13,8 @@ import (
 )
 
 type Datalayer interface {
+	// UserDisplayName is a member's name in that company, or "" if unknown.
+	UserDisplayName(ctx context.Context, orgID int32, userID int64) string
 	CreateRFQ(ctx context.Context, rfq *spec.RFQ) error
 	GetRFQByID(ctx context.Context, orgID, rfqID int32) (*spec.RFQ, error)
 	GetRFQByLeadID(ctx context.Context, orgID int32, leadID int64) (*spec.RFQ, error)
@@ -2078,4 +2080,13 @@ func sqlStringList(values []string) string {
 		quoted[i] = "'" + strings.ReplaceAll(v, "'", "''") + "'"
 	}
 	return strings.Join(quoted, ", ")
+}
+
+func (d *dataLayer) UserDisplayName(ctx context.Context, orgID int32, userID int64) string {
+	var name string
+	_ = d.db.GetContext(ctx, &name, `
+		SELECT COALESCE(NULLIF(TRIM(CONCAT_WS(' ', u.first_name, u.last_name)), ''), u.email, '')
+		FROM users u JOIN org_members m ON m.user_id = u.id AND m.org_id = ?
+		WHERE u.id = ? LIMIT 1`, orgID, userID)
+	return name
 }

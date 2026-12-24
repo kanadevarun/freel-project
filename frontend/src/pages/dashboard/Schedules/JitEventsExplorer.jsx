@@ -276,18 +276,18 @@ export default function JitEventsExplorer({ onSelectEvent }) {
                 value={filters.operationsEventTypeCode}
                 onChange={(e) => setFilters({ ...filters, operationsEventTypeCode: e.target.value })}
               >
-                <option value="">All Operations Milestones</option>
-                <option value="ARRI">ARRI — Vessel Arrival</option>
-                <option value="DEPA">DEPA — Vessel Departure</option>
-                <option value="STRT">STRT — Start Operations</option>
-                <option value="CMPL">CMPL — Complete Operations</option>
+                <option value="">All events</option>
+                <option value="ARRI">Vessel arrives</option>
+                <option value="DEPA">Vessel departs</option>
+                <option value="STRT">Cargo work starts</option>
+                <option value="CMPL">Cargo work finished</option>
               </select>
             </div>
 
             {/* Event Classifier */}
             <div className="jit-form-group">
               <label htmlFor="eventClassifierCode" className="jit-label">
-                Classifier
+                Time type
               </label>
               <select
                 id="eventClassifierCode"
@@ -296,11 +296,11 @@ export default function JitEventsExplorer({ onSelectEvent }) {
                 value={filters.eventClassifierCode}
                 onChange={(e) => setFilters({ ...filters, eventClassifierCode: e.target.value })}
               >
-                <option value="">All Classifiers (ACT, EST, PLN, REQ)</option>
-                <option value="ACT">ACT — Actual (Completed Event)</option>
-                <option value="EST">EST — Estimated (Predictive)</option>
-                <option value="PLN">PLN — Planned (Service Schedule)</option>
-                <option value="REQ">REQ — Requested (Terminal Target)</option>
+                <option value="">All time types</option>
+                <option value="ACT">Actual (it happened)</option>
+                <option value="EST">Estimated</option>
+                <option value="PLN">Planned (from the schedule)</option>
+                <option value="REQ">Requested by the terminal</option>
               </select>
             </div>
 
