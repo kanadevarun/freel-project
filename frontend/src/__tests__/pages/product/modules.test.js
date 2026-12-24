@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import {
   CARRIER_CAPABILITIES, CARRIER_CONNECTIONS, MODULES, PRODUCT_PAGES, TEAMS, TOOL_PAGES, moduleById,
 } from '../../../pages/public/product/modules';
-import { PAGE_CONTENT, WORKS_WITH } from '../../../pages/public/product/content';
+import { PAGE_CONTENT, USE_CASES, WORKS_WITH } from '../../../pages/public/product/content';
 import { metaForPath, sitemapPages } from '../../../seo/routeMeta';
 
 const root = globalThis.process.cwd();
@@ -99,5 +99,24 @@ describe('product pages (Services and Solutions)', () => {
     expect(text).not.toMatch(INVENTED);
     ['CMA CGM', 'COSCO', 'Evergreen', 'GST'].forEach((w) => expect(text).not.toContain(w));
     expect(text).not.toContain('Everything your team needs');
+  });
+});
+
+describe('product page use cases', () => {
+  it('every product page has three complete use cases', () => {
+    for (const page of PRODUCT_PAGES) {
+      const cases = USE_CASES[page.id];
+      expect(cases, page.id).toHaveLength(3);
+      for (const c of cases) {
+        expect(c.who && c.title && c.moment && c.outcome, `${page.id}: ${c.title}`).toBeTruthy();
+        expect(c.steps.length, `${page.id}: ${c.title}`).toBeGreaterThanOrEqual(2);
+      }
+    }
+  });
+
+  it('use cases make no numeric claims and name only connected carriers', () => {
+    const text = JSON.stringify(USE_CASES);
+    expect(text).not.toMatch(/\d+\s*%|\d+\s*x faster|\d[\d,]*\+/i);
+    expect(text).not.toMatch(/CMA CGM|COSCO|Evergreen|GST/i);
   });
 });

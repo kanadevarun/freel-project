@@ -236,3 +236,80 @@ export const PAGE_CONTENT = {
 
 /** Real integrations, shown as a strip on every product page. */
 export const WORKS_WITH = ['Gmail', 'Outlook', 'MSC', 'Maersk', 'ONE', 'Hapag-Lloyd', 'PDF quotes', 'CSV export'];
+
+/**
+ * Real-world use cases for each product page: a moment a forwarder knows,
+ * and what happens in LogisticsHQ. Only things the product really does.
+ */
+export const USE_CASES = {
+  'sales-crm': [
+    { who: 'Sales executive', title: 'A rate request lands at 6 pm', moment: 'A customer emails asking for a 40HC rate, Nhava Sheva to Rotterdam, while the salesperson who usually handles them is on leave.', steps: ['The email arrives in the shared inbox, linked to the customer', 'Route, container and dates are picked out for checking', 'A colleague turns it into an RFQ the same evening'], outcome: 'The customer gets an answer, not an out-of-office.' },
+    { who: 'Sales manager', title: 'Monday pipeline review', moment: 'The manager wants to know which leads went quiet last week and who owns them.', steps: ['Leads listed by stage with their owner', 'Every email and note on the lead\'s timeline', 'Stalled leads reassigned in a click'], outcome: 'The review takes minutes, and no lead is forgotten.' },
+    { who: 'New joiner', title: 'Taking over an existing account', moment: 'A new salesperson inherits a customer with two years of history.', steps: ['One customer page with contacts and terms', 'Every past RFQ, quote, shipment and invoice', 'Email threads kept with the customer'], outcome: 'They start the first call already knowing the account.' },
+  ],
+  quotes: [
+    { who: 'Pricing executive', title: 'Quoting a lane you price every week', moment: 'The same customer asks for Mundra to Jebel Ali again, with a slightly different cargo.', steps: ['Start from the saved lane template', 'Adjust the charges that changed', 'Margin updates as each line is edited'], outcome: 'A consistent quote in a fraction of the time.' },
+    { who: 'Branch manager', title: 'A discount that needs a second look', moment: 'A salesperson wants to cut the margin to win a large account.', steps: ['The quote goes to the manager for approval', 'Buy, sell and margin shown per charge', 'Approved, or sent back with a note'], outcome: 'No price leaves the building without a check.' },
+    { who: 'Customer service', title: '"Did they accept the quote?"', moment: 'Operations asks whether the customer said yes before booking space.', steps: ['The quote is sent as a PDF or secure link', 'The customer accepts or declines online', 'The answer is recorded on the quote'], outcome: 'Accepted quotes go straight to booking, with proof.' },
+  ],
+  'carrier-bookings': [
+    { who: 'Operations executive', title: 'Booking space on an accepted quote', moment: 'The customer accepted and the cargo is ready in ten days.', steps: ['Create the booking from the accepted quote', 'Send it to MSC or Maersk from the same screen', 'Follow its status until the carrier confirms'], outcome: 'No retyping into the carrier\'s website.' },
+    { who: 'Pricing desk', title: 'Checking sailings before quoting', moment: 'The customer needs the cargo in Antwerp by a fixed date.', steps: ['Search MSC and ONE point-to-point sailings', 'Compare departures and transit times', 'Quote with a sailing you know exists'], outcome: 'Promises the schedule can actually keep.' },
+    { who: 'Operations lead', title: 'Bookings nobody is chasing', moment: 'A few bookings have been with the carrier for days without an answer.', steps: ['Bookings waiting on the carrier counted on their own', 'Each one shows when it was sent', 'Follow up before the cut-off'], outcome: 'Problems found while there is still time to fix them.' },
+  ],
+  shipments: [
+    { who: 'Customer service', title: '"Where is my container?"', moment: 'A customer calls for an update on a shipment to Hamburg.', steps: ['Open the shipment by booking or container number', 'See milestones and the latest carrier event', 'Answer on the call'], outcome: 'An answer in seconds, not after three emails.' },
+    { who: 'Operations lead', title: 'Starting the day with problems first', moment: 'Twenty shipments are moving; only a few need attention.', steps: ['Shipments with open problems listed first', 'Late arrivals marked with how late they are', 'Notes and documents on each shipment'], outcome: 'The team spends its time where it matters.' },
+    { who: 'Documentation', title: 'Finding the right B/L copy', moment: 'Finance needs the bill of lading to raise the invoice.', steps: ['Documents kept on the shipment', 'B/L and container numbers searchable', 'Everyone sees the same file'], outcome: 'No digging through email attachments.' },
+  ],
+  billing: [
+    { who: 'Accounts executive', title: 'Invoicing a delivered shipment', moment: 'A shipment has arrived and the customer should be billed today.', steps: ['Start the invoice from the shipment\'s charges', 'Lines and totals worked out for you', 'Issue it and send it to the customer'], outcome: 'Billing the same day, from numbers that match the quote.' },
+    { who: 'Finance manager', title: 'Chasing what is overdue', moment: 'Month-end is close and some customers are late.', steps: ['Overdue invoices marked at a glance', 'Part payments recorded as they arrive', 'Balance due shown on every invoice'], outcome: 'Collections follow facts, not guesswork.' },
+    { who: 'Accounts executive', title: 'Correcting a charge after the fact', moment: 'A customer disputes a destination charge on an issued invoice.', steps: ['Raise a debit or credit note against the invoice', 'Keep the original untouched', 'The balance updates'], outcome: 'A clean record of what changed and why.' },
+  ],
+  'team-control': [
+    { who: 'Owner', title: 'Onboarding a new branch', moment: 'A second office opens with its own sales and operations people.', steps: ['Invite each person by email', 'Give them a role that fits their desk', 'They see only what their role allows'], outcome: 'A new team working on day one, safely.' },
+    { who: 'Admin', title: 'Someone leaves the company', moment: 'A salesperson resigns and their access must end today.', steps: ['Deactivate the user', 'Their leads and RFQs stay with the company', 'Reassign their work to a colleague'], outcome: 'Access ends; the customers stay.' },
+    { who: 'Owner', title: 'Keeping finance numbers private', moment: 'Sales should not see invoice balances or margins across the business.', steps: ['Roles set what each desk can view and change', 'The server checks every request', 'Approvals kept for sensitive steps'], outcome: 'Each team sees what it needs, nothing more.' },
+  ],
+  'carrier-connections': [
+    { who: 'Admin', title: 'Connecting your MSC account', moment: 'The company already has MSC API access and wants to use it in LogisticsHQ.', steps: ['Add your own credentials in Settings', 'They are stored encrypted for your company', 'Bookings, schedules and tracking start working'], outcome: 'Your carrier, your contract, inside one workspace.' },
+    { who: 'Operations', title: 'Tracking across four carriers', moment: 'This month\'s shipments are split across MSC, Maersk, ONE and Hapag-Lloyd.', steps: ['Tracking from each connected carrier', 'Events shown on the shipment', 'One screen for all of them'], outcome: 'No more four websites and four logins.' },
+    { who: 'Pricing', title: 'Contract rates when you need them', moment: 'A quote needs this quarter\'s contract rate for a lane.', steps: ['Contract rates from MSC, Maersk and ONE', 'Looked up next to the quote', 'Priced from real numbers'], outcome: 'Quotes built on the rate you actually pay.' },
+  ],
+  'rate-comparison': [
+    { who: 'Pricing executive', title: 'Two carriers, one lane', moment: 'The customer wants the cheapest option to Rotterdam, but transit time matters too.', steps: ['Put the options side by side', 'Compare cost, margin and sailing', 'Quote the one that fits the customer'], outcome: 'A choice you can explain to the customer.' },
+    { who: 'Sales', title: 'Offering options in one quote', moment: 'The customer asks for a faster and a cheaper option.', steps: ['Price both from the same RFQ', 'Margin shown for each', 'Send them together'], outcome: 'The customer picks; you keep the margin on both.' },
+    { who: 'Branch manager', title: 'Spotting margin leaks', moment: 'Margins on a lane have slipped over the last few months.', steps: ['Review quotes for that lane', 'See buy, sell and margin per charge', 'Fix the template'], outcome: 'Leaks caught before they become a habit.' },
+  ],
+  compliance: [
+    { who: 'Documentation', title: 'Every document on the shipment', moment: 'The B/L, invoice and packing list arrive in different emails.', steps: ['Upload them to the shipment', 'Everyone sees the same file', 'Nothing lives only in one inbox'], outcome: 'The right paper, found in one place.' },
+    { who: 'Owner', title: 'Who changed what', moment: 'A quote price changed and nobody remembers who did it.', steps: ['Changes recorded with the person and time', 'Approvals kept on the record', 'Visible to the people allowed to see it'], outcome: 'Answers from the record, not from memory.' },
+    { who: 'Admin', title: 'Customer data kept apart', moment: 'Each forwarder\'s data must stay their own.', steps: ['Every record belongs to one company', 'Every request checked against the user\'s role', 'Carrier credentials stored encrypted'], outcome: 'Your data stays yours.' },
+  ],
+  'for-sales': [
+    { who: 'Sales executive', title: 'Answer first, win more', moment: 'Three forwarders get the same enquiry; the fastest good answer wins.', steps: ['The enquiry becomes an RFQ in one step', 'Pricing sees it immediately', 'The quote goes out the same day'], outcome: 'You are the first credible answer in the customer\'s inbox.' },
+    { who: 'Sales executive', title: 'Following up without a spreadsheet', moment: 'Quotes were sent last week and some customers have gone quiet.', steps: ['Sent quotes listed with their status', 'Valid-until dates in view', 'Follow up before they expire'], outcome: 'Fewer quotes lost to silence.' },
+    { who: 'Sales manager', title: 'Knowing the team\'s week', moment: 'The manager wants to see enquiries, quotes and wins by person.', steps: ['RFQs and quotes by owner', 'Won and lost counts', 'Leads by stage'], outcome: 'Coaching based on what really happened.' },
+  ],
+  'for-pricing': [
+    { who: 'Pricing desk', title: 'Twenty RFQs before lunch', moment: 'Monday morning brings a queue of rate requests.', steps: ['RFQs by stage with a readiness check', 'Missing details flagged before pricing', 'Templates for the lanes you quote often'], outcome: 'Time spent pricing, not chasing details.' },
+    { who: 'Pricing desk', title: 'A quote that needs approval', moment: 'The margin is below the usual level for this customer.', steps: ['Send it for manager approval', 'The manager sees every charge', 'Approved quotes go out'], outcome: 'Fast where it can be, checked where it must be.' },
+    { who: 'Pricing desk', title: 'Contract rate to hand', moment: 'The quote needs the current contract rate for a lane.', steps: ['Contract rates from connected carriers', 'Next to the quote you are building', 'Buy rate filled from real numbers'], outcome: 'Margins you can trust.' },
+  ],
+  'for-operations': [
+    { who: 'Operations executive', title: 'From accepted quote to confirmed space', moment: 'The customer accepted; the clock is now running.', steps: ['Create the booking from the quote', 'Send it to the carrier', 'The shipment opens on confirmation'], outcome: 'No double entry between sales and operations.' },
+    { who: 'Operations lead', title: 'The morning check', moment: 'Bookings, departures and problems all need a look before 10 am.', steps: ['Bookings waiting on the carrier', 'Shipments with problems first', 'Late arrivals marked'], outcome: 'The day planned around what needs action.' },
+    { who: 'Operations executive', title: 'Updating the customer', moment: 'A vessel is delayed and the customer should hear it from you.', steps: ['Carrier events on the shipment', 'Delay shown in days', 'Notes kept for the next person'], outcome: 'The customer hears it first from you.' },
+  ],
+  'for-finance': [
+    { who: 'Accounts', title: 'Billing from the job, not from email', moment: 'A shipment is done and the charges are scattered across emails.', steps: ['Invoice from the shipment\'s charges', 'Totals worked out from the lines', 'Sent to the customer'], outcome: 'Invoices that match what was quoted.' },
+    { who: 'Finance manager', title: 'Cash coming in', moment: 'The owner asks what is due this week and what is overdue.', steps: ['Balances and due dates on every invoice', 'Overdue ones marked', 'Payments recorded as they arrive'], outcome: 'A clear answer, ready when asked.' },
+    { who: 'Accounts', title: 'No payment on a draft', moment: 'A payment arrives for an invoice that was never issued.', steps: ['Only issued invoices take payments', 'Overpayments are blocked', 'Every payment on the record'], outcome: 'The books stay right.' },
+  ],
+  'for-owners': [
+    { who: 'Owner', title: 'The whole business on one screen', moment: 'You want to know how the week went without asking five people.', steps: ['Enquiries, quotes and bookings in one place', 'Shipments and their problems', 'Invoices and what is overdue'], outcome: 'Decisions from facts, not from phone calls.' },
+    { who: 'Owner', title: 'Growing without losing control', moment: 'The team doubles and processes start to slip.', steps: ['Roles for every desk', 'Approval before quotes go out', 'One record from enquiry to payment'], outcome: 'More people, the same standards.' },
+    { who: 'Owner', title: 'When a key person leaves', moment: 'A senior salesperson resigns with all their customer knowledge.', steps: ['Every email, quote and note is on record', 'Their work reassigned', 'Their access ended'], outcome: 'The knowledge stays with the company.' },
+  ],
+};
