@@ -4,6 +4,8 @@ import { motion } from 'framer-motion';
 import KnowledgeBreadcrumb from '../shared/KnowledgeBreadcrumb';
 import { findItemByPath, liveItems, liveCounts, sectionAnchor, TI_HUB_PATH } from '../catalog';
 import { joinWaitlist, isValidEmail } from '../../../../services/waitlistService';
+import { CheckCircle2 } from 'lucide-react';
+import TiIcon from '../shared/TiIcon';
 import './ComingSoonPage.css';
 
 /**
@@ -66,7 +68,7 @@ export default function TradeIntelligenceComingSoon({ title, icon, category, bac
     { emoji: '🗺️', label: 'Port & Airport Index',desc: 'UN/LOCODE and IATA codes' },
     { emoji: '📊', label: 'Trade Insights',       desc: 'Lane and market analysis' },
     { emoji: '🛡️', label: 'Compliance Hub',       desc: 'HS codes, dangerous goods' },
-    { emoji: '🤝', label: 'Case Studies',         desc: 'Real-world logistics wins' },
+    { emoji: '🤝', label: 'Case Studies',         desc: 'How forwarders solve common problems' },
   ];
 
   return (
@@ -112,7 +114,7 @@ export default function TradeIntelligenceComingSoon({ title, icon, category, bac
           {/* Icon bubble */}
           <div className="cs-icon-ring">
             <div className="cs-icon-inner">
-              <span className="cs-icon-emoji">{pageIcon}</span>
+              <span className="cs-icon-emoji"><TiIcon name={pageIcon} size={40} /></span>
             </div>
           </div>
 
@@ -137,7 +139,7 @@ export default function TradeIntelligenceComingSoon({ title, icon, category, bac
         >
           {status === 'done' ? (
             <div className="cs-notify-success" role="status">
-              <span>✅</span>
+              <CheckCircle2 size={20} aria-hidden="true" />
               <span>You're on the list. We'll email you when <strong>{pageTitle}</strong> goes live.</span>
             </div>
           ) : (
@@ -180,7 +182,7 @@ export default function TradeIntelligenceComingSoon({ title, icon, category, bac
                 animate={{ opacity: 1, y:  0  }}
                 transition={{ duration: 0.4, delay: 0.35 + i * 0.06 }}
               >
-                <span className="cs-fc-emoji">{f.emoji}</span>
+                <span className="cs-fc-emoji"><TiIcon name={f.emoji} size={24} /></span>
                 <div>
                   <div className="cs-fc-label">{f.label}</div>
                   <div className="cs-fc-desc">{f.desc}</div>

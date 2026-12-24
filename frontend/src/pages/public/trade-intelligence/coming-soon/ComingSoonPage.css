@@ -479,3 +479,5 @@
   .cs-subtitle { font-size: 1.08rem; }
   .cs-stat-val { font-size: 1.7rem; }
 }
+.cs-icon-emoji, .cs-fc-emoji { display: inline-flex; align-items: center; justify-content: center; color: #0f766e; }
+.cs-notify-success { display: flex; align-items: center; gap: 10px; }

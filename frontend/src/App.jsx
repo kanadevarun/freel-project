@@ -41,10 +41,7 @@ const DangerousGoodsPage = lazyWithRetry(() => import('./pages/public/trade-inte
 const HsnCodesPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/references/hsn-codes/Page'));
 const TradeProfilesPage = lazyWithRetry(() => import('./pages/public/trade-intelligence/references/country-trade-profiles/Page'));
 
-const BlogIndex = lazyWithRetry(() => import('./pages/public/Blog/BlogIndex'));
-const EngineeringBlog = lazyWithRetry(() => import('./pages/public/Blog/EngineeringBlog'));
-const DesignBlog = lazyWithRetry(() => import('./pages/public/Blog/DesignBlog'));
-const IndustryBlog = lazyWithRetry(() => import('./pages/public/Blog/IndustryBlog'));
+const BlogPage = lazyWithRetry(() => import('./pages/public/Blog/BlogPage'));
 const About = lazyWithRetry(() => import('./pages/public/About/About'));
 const Contact = lazyWithRetry(() => import('./pages/public/Contact/Contact'));
 const RequestDemoPage = lazyWithRetry(() => import('./pages/public/Demo/RequestDemoPage'));
@@ -488,10 +485,10 @@ export default function App() {
               <Route path="/solutions/edi" element={<ComingSoonPage title="EDI Support" icon="🧩" category="Integrations" />} />
 
               {/* Blog */}
-              <Route path="/blog" element={<BlogIndex />} />
-              <Route path="/blog/engineering" element={<EngineeringBlog />} />
-              <Route path="/blog/design" element={<DesignBlog />} />
-              <Route path="/blog/industry" element={<IndustryBlog />} />
+              <Route path="/blog" element={<BlogPage />} />
+              <Route path="/blog/engineering" element={<BlogPage category="engineering" />} />
+              <Route path="/blog/design" element={<BlogPage category="design" />} />
+              <Route path="/blog/industry" element={<BlogPage category="industry" />} />
 
               {/* Company */}
               <Route path="/about" element={<About />} />
