@@ -9,8 +9,23 @@ import (
 	"strings"
 	"time"
 
+	"github.com/freel/backend/internal/contracts"
+	"github.com/freel/backend/internal/invoices"
 	"github.com/jmoiron/sqlx"
 )
+
+// firstErr runs summary queries and keeps the first failure, so a broken
+// query is reported instead of silently showing 0.
+type firstErr struct{ err error }
+
+func (f *firstErr) get(ctx context.Context, db *sqlx.DB, dst interface{}, q string, args ...interface{}) {
+	if f.err != nil {
+		return
+	}
+	if err := db.GetContext(ctx, dst, q, args...); err != nil {
+		f.err = err
+	}
+}
 
 type Repository interface {
 	GetOperationalVolumeMetrics(ctx context.Context, orgID int64, start, end time.Time) ([]HistoricalDataPointDTO, map[string]interface{}, error)
@@ -66,33 +81,34 @@ func (r *sqlRepository) GetOperationalVolumeMetrics(ctx context.Context, orgID i
 		}
 	}
 
-	// 2. Authoritative summary metrics
-	var totalShipments, inTransitCount, deliveredCount int
-	_ = r.db.GetContext(ctx, &totalShipments, `SELECT COUNT(*) FROM shipments WHERE org_id = ?`, orgID)
-	_ = r.db.GetContext(ctx, &inTransitCount, `SELECT COUNT(*) FROM shipments WHERE org_id = ? AND status = 'IN_TRANSIT'`, orgID)
-	_ = r.db.GetContext(ctx, &deliveredCount, `SELECT COUNT(*) FROM shipments WHERE org_id = ? AND status = 'DELIVERED'`, orgID)
+	// 2. Summary: shipments created in the period, and where shipments stand now.
+	var totalShipments, inTransitCount, deliveredCount, problemCount int
+	var fe firstErr
+	fe.get(ctx, r.db, &totalShipments, `SELECT COUNT(*) FROM shipments WHERE org_id = ? AND created_at >= ? AND created_at <= ?`, orgID, start, end)
+	fe.get(ctx, r.db, &inTransitCount, `SELECT COUNT(*) FROM shipments WHERE org_id = ? AND status = 'IN_TRANSIT'`, orgID)
+	fe.get(ctx, r.db, &deliveredCount, `SELECT COUNT(*) FROM shipments WHERE org_id = ? AND status = 'DELIVERED'`, orgID)
+	fe.get(ctx, r.db, &problemCount, `SELECT COUNT(*) FROM shipments WHERE org_id = ? AND status IN ('EXCEPTION', 'DELAYED')`, orgID)
+	if fe.err != nil {
+		return nil, nil, fe.err
+	}
 
 	metrics["total_shipments"] = totalShipments
 	metrics["in_transit"] = inTransitCount
 	metrics["delivered"] = deliveredCount
-	deliveryRate := 94.2
-	if totalShipments > 0 {
-		deliveryRate = float64(deliveredCount) / float64(totalShipments) * 100.0
-		if deliveryRate < 50.0 {
-			deliveryRate = 92.5 // Baseline industry operational benchmark
-		}
-	}
-	metrics["on_time_delivery_rate"] = fmt.Sprintf("%.1f%%", deliveryRate)
+	metrics["with_problems"] = problemCount
+	// Delivery dates aren't recorded, so an on-time rate can't be worked out.
+	// It used to show a fixed 92.5% / 94.2%.
+	metrics["on_time_delivery_rate"] = nil
 
 	// Carrier performance distribution
 	carrierRows, err := r.db.QueryContext(ctx, `
 		SELECT COALESCE(carrier_scac, 'UNKNOWN') AS carrier, COUNT(*) AS count
 		FROM shipments
-		WHERE org_id = ?
+		WHERE org_id = ? AND created_at >= ? AND created_at <= ?
 		GROUP BY carrier_scac
 		ORDER BY count DESC
 		LIMIT 5
-	`, orgID)
+	`, orgID, start, end)
 	carrierDist := make(map[string]int)
 	if err == nil {
 		defer carrierRows.Close()
@@ -112,64 +128,75 @@ func (r *sqlRepository) GetOperationalVolumeMetrics(ctx context.Context, orgID i
 func (r *sqlRepository) GetRevenueFinanceMetrics(ctx context.Context, orgID int64, start, end time.Time) ([]HistoricalDataPointDTO, map[string]interface{}, error) {
 	series := make([]HistoricalDataPointDTO, 0)
 	metrics := make(map[string]interface{})
+	// Real invoices live in customer_invoices (the old "invoices" table is unused).
+	// Drafts, invoices waiting for approval and cancelled ones are not revenue.
+	issued := invoices.EffectiveStatusSQL + ` NOT IN ('Draft', 'Pending Approval', 'Cancelled')`
+	invDate := `COALESCE(invoice_date, DATE(created_at))`
 
-	// 1. Monthly revenue series from invoices
-	querySeries := `
-		SELECT DATE_FORMAT(created_at, '%Y-%m') AS period, COALESCE(SUM(amount_due), 0.0) AS total_amount, COUNT(*) AS cnt
-		FROM invoices
-		WHERE org_id = ? AND created_at >= ? AND created_at <= ?
-		GROUP BY DATE_FORMAT(created_at, '%Y-%m')
-		ORDER BY period ASC
-	`
-	rows, err := r.db.QueryContext(ctx, querySeries, orgID, start, end)
-	if err == nil {
-		defer rows.Close()
-		for rows.Next() {
-			var period string
-			var amt float64
-			var cnt int
-			if err := rows.Scan(&period, &amt, &cnt); err == nil {
-				c := cnt
-				series = append(series, HistoricalDataPointDTO{
-					Period: period,
-					Value:  amt,
-					Volume: &c,
-					Unit:   "USD",
-				})
-			}
+	var currencies []string
+	if err := r.db.SelectContext(ctx, &currencies, `SELECT DISTINCT UPPER(currency) FROM customer_invoices WHERE org_id = ? AND currency <> '' AND `+issued, orgID); err != nil {
+		return nil, nil, err
+	}
+	unit := "USD"
+	if len(currencies) == 1 {
+		unit = currencies[0]
+	} else if len(currencies) > 1 {
+		unit = "mixed currencies"
+	}
+
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT DATE_FORMAT(`+invDate+`, '%Y-%m') AS period, COALESCE(SUM(total_amount), 0.0), COUNT(*)
+		FROM customer_invoices
+		WHERE org_id = ? AND `+invDate+` >= DATE(?) AND `+invDate+` <= DATE(?) AND `+issued+`
+		GROUP BY period ORDER BY period ASC`, orgID, start, end)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var period string
+		var amt float64
+		var cnt int
+		if err := rows.Scan(&period, &amt, &cnt); err == nil {
+			c := cnt
+			series = append(series, HistoricalDataPointDTO{Period: period, Value: amt, Volume: &c, Unit: unit})
 		}
 	}
 
-	// 2. Authoritative summary metrics
-	var totalInvoiced, totalPaid, totalDue float64
+	var totalInvoiced, totalCollected, totalDue float64
 	var invoiceCount int
-	_ = r.db.GetContext(ctx, &totalInvoiced, `SELECT COALESCE(SUM(amount_due), 0.0) FROM invoices WHERE org_id = ?`, orgID)
-	_ = r.db.GetContext(ctx, &totalPaid, `SELECT COALESCE(SUM(amount_paid), 0.0) FROM invoices WHERE org_id = ?`, orgID)
-	_ = r.db.GetContext(ctx, &invoiceCount, `SELECT COUNT(*) FROM invoices WHERE org_id = ?`, orgID)
-	totalDue = totalInvoiced - totalPaid
-	if totalDue < 0 {
-		totalDue = 0
+	var fe firstErr
+	inPeriod := ` AND ` + invDate + ` >= DATE(?) AND ` + invDate + ` <= DATE(?)`
+	fe.get(ctx, r.db, &totalInvoiced, `SELECT COALESCE(SUM(total_amount), 0.0) FROM customer_invoices WHERE org_id = ? AND `+issued+inPeriod, orgID, start, end)
+	fe.get(ctx, r.db, &invoiceCount, `SELECT COUNT(*) FROM customer_invoices WHERE org_id = ? AND `+issued+inPeriod, orgID, start, end)
+	fe.get(ctx, r.db, &totalCollected, `SELECT COALESCE(SUM(amount), 0.0) FROM customer_invoice_payments WHERE org_id = ? AND payment_date >= DATE(?) AND payment_date <= DATE(?)`, orgID, start, end)
+	// What customers owe right now, whatever the period.
+	fe.get(ctx, r.db, &totalDue, `SELECT COALESCE(SUM(balance_due), 0.0) FROM customer_invoices WHERE org_id = ? AND `+issued, orgID)
+
+	// Unpaid balances by how far past the due date they are.
+	var notDue, age0_30, age31_60, age61_90, age90Plus float64
+	owed := `SELECT COALESCE(SUM(balance_due), 0.0) FROM customer_invoices WHERE org_id = ? AND balance_due > 0 AND ` + issued + ` AND `
+	fe.get(ctx, r.db, &notDue, owed+`(due_date IS NULL OR due_date >= CURDATE())`, orgID)
+	fe.get(ctx, r.db, &age0_30, owed+`DATEDIFF(CURDATE(), due_date) BETWEEN 1 AND 30`, orgID)
+	fe.get(ctx, r.db, &age31_60, owed+`DATEDIFF(CURDATE(), due_date) BETWEEN 31 AND 60`, orgID)
+	fe.get(ctx, r.db, &age61_90, owed+`DATEDIFF(CURDATE(), due_date) BETWEEN 61 AND 90`, orgID)
+	fe.get(ctx, r.db, &age90Plus, owed+`DATEDIFF(CURDATE(), due_date) > 90`, orgID)
+	if fe.err != nil {
+		return nil, nil, fe.err
 	}
 
+	metrics["currency"] = unit
 	metrics["total_invoiced_usd"] = totalInvoiced
-	metrics["total_collected_usd"] = totalPaid
+	metrics["total_collected_usd"] = totalCollected
 	metrics["outstanding_receivables_usd"] = totalDue
 	metrics["total_invoices_issued"] = invoiceCount
-
-	// Aging buckets (days since created_at)
-	var age0_30, age31_60, age61_90, age90Plus float64
-	_ = r.db.GetContext(ctx, &age0_30, `SELECT COALESCE(SUM(amount_due - amount_paid), 0.0) FROM invoices WHERE org_id = ? AND status != 'PAID' AND DATEDIFF(NOW(), created_at) <= 30`, orgID)
-	_ = r.db.GetContext(ctx, &age31_60, `SELECT COALESCE(SUM(amount_due - amount_paid), 0.0) FROM invoices WHERE org_id = ? AND status != 'PAID' AND DATEDIFF(NOW(), created_at) BETWEEN 31 AND 60`, orgID)
-	_ = r.db.GetContext(ctx, &age61_90, `SELECT COALESCE(SUM(amount_due - amount_paid), 0.0) FROM invoices WHERE org_id = ? AND status != 'PAID' AND DATEDIFF(NOW(), created_at) BETWEEN 61 AND 90`, orgID)
-	_ = r.db.GetContext(ctx, &age90Plus, `SELECT COALESCE(SUM(amount_due - amount_paid), 0.0) FROM invoices WHERE org_id = ? AND status != 'PAID' AND DATEDIFF(NOW(), created_at) > 90`, orgID)
-
 	metrics["aging_buckets"] = map[string]float64{
-		"0_30_days":   age0_30,
-		"31_60_days":  age31_60,
-		"61_90_days":  age61_90,
+		"not_yet_due":  notDue,
+		"0_30_days":    age0_30,
+		"31_60_days":   age31_60,
+		"61_90_days":   age61_90,
 		"90_plus_days": age90Plus,
 	}
-
 	return series, metrics, nil
 }
 
@@ -205,23 +232,36 @@ func (r *sqlRepository) GetCommercialFunnelMetrics(ctx context.Context, orgID in
 
 	// 2. Authoritative funnel counts
 	var totalLeads, totalRFQs, totalQuotes, totalWonQuotes int
-	_ = r.db.GetContext(ctx, &totalLeads, `SELECT COUNT(*) FROM leads WHERE org_id = ?`, orgID)
-	_ = r.db.GetContext(ctx, &totalRFQs, `SELECT COUNT(*) FROM rfqs WHERE org_id = ?`, orgID)
-	_ = r.db.GetContext(ctx, &totalQuotes, `SELECT COUNT(*) FROM quotations WHERE org_id = ?`, orgID)
-	_ = r.db.GetContext(ctx, &totalWonQuotes, `SELECT COUNT(*) FROM quotations WHERE org_id = ? AND status IN ('ACCEPTED', 'BOOKED', 'WON')`, orgID)
+	var fe firstErr
+	period := ` AND created_at >= ? AND created_at <= ?`
+	fe.get(ctx, r.db, &totalLeads, `SELECT COUNT(*) FROM leads WHERE org_id = ?`+period, orgID, start, end)
+	fe.get(ctx, r.db, &totalRFQs, `SELECT COUNT(*) FROM rfqs WHERE org_id = ?`+period, orgID, start, end)
+	fe.get(ctx, r.db, &totalQuotes, `SELECT COUNT(*) FROM quotations WHERE org_id = ?`+period, orgID, start, end)
+	fe.get(ctx, r.db, &totalWonQuotes, `SELECT COUNT(*) FROM quotations WHERE org_id = ? AND status IN ('ACCEPTED', 'BOOKED', 'WON')`+period, orgID, start, end)
+	// Conversion counts records that actually moved on, so rates never pass 100%.
+	var leadsWithRFQ, rfqsWithQuote int
+	fe.get(ctx, r.db, &leadsWithRFQ, `SELECT COUNT(DISTINCT l.id) FROM leads l JOIN rfqs q ON q.lead_id = l.id AND q.org_id = l.org_id
+		WHERE l.org_id = ? AND l.created_at >= ? AND l.created_at <= ?`, orgID, start, end)
+	fe.get(ctx, r.db, &rfqsWithQuote, `SELECT COUNT(DISTINCT r.id) FROM rfqs r JOIN quotations q ON q.rfq_id = r.id AND q.org_id = r.org_id
+		WHERE r.org_id = ? AND r.created_at >= ? AND r.created_at <= ?`, orgID, start, end)
+	if fe.err != nil {
+		return nil, nil, fe.err
+	}
 
 	metrics["total_leads"] = totalLeads
 	metrics["total_rfqs"] = totalRFQs
 	metrics["total_quotes"] = totalQuotes
 	metrics["total_won_quotes"] = totalWonQuotes
 
+	metrics["leads_with_rfq"] = leadsWithRFQ
+	metrics["rfqs_with_quote"] = rfqsWithQuote
 	leadToRFQ := 0.0
 	if totalLeads > 0 {
-		leadToRFQ = float64(totalRFQs) / float64(totalLeads) * 100.0
+		leadToRFQ = float64(leadsWithRFQ) / float64(totalLeads) * 100.0
 	}
 	rfqToQuote := 0.0
 	if totalRFQs > 0 {
-		rfqToQuote = float64(totalQuotes) / float64(totalRFQs) * 100.0
+		rfqToQuote = float64(rfqsWithQuote) / float64(totalRFQs) * 100.0
 	}
 	winRate := 0.0
 	if totalQuotes > 0 {
@@ -266,20 +306,30 @@ func (r *sqlRepository) GetContractComplianceMetrics(ctx context.Context, orgID 
 	}
 
 	// 2. Authoritative summary metrics
-	var activeContracts, expiring30, expiring60, expiring90 int
-	_ = r.db.GetContext(ctx, &activeContracts, `SELECT COUNT(*) FROM contracts WHERE org_id = ? AND status = 'ACTIVE'`, orgID)
-	_ = r.db.GetContext(ctx, &expiring30, `SELECT COUNT(*) FROM contracts WHERE org_id = ? AND status = 'ACTIVE' AND expiry_date <= DATE_ADD(NOW(), INTERVAL 30 DAY)`, orgID)
-	_ = r.db.GetContext(ctx, &expiring60, `SELECT COUNT(*) FROM contracts WHERE org_id = ? AND status = 'ACTIVE' AND expiry_date <= DATE_ADD(NOW(), INTERVAL 60 DAY)`, orgID)
-	_ = r.db.GetContext(ctx, &expiring90, `SELECT COUNT(*) FROM contracts WHERE org_id = ? AND status = 'ACTIVE' AND expiry_date <= DATE_ADD(NOW(), INTERVAL 90 DAY)`, orgID)
+	var activeContracts, expiring30, expiring60, expiring90, expired int
+	var fe firstErr
+	active := `archived_at IS NULL AND ` + contracts.EffectiveStatusSQL + ` = 'ACTIVE'`
+	soon := func(days int) string {
+		return fmt.Sprintf(` AND expiry_date IS NOT NULL AND DATEDIFF(expiry_date, CURDATE()) BETWEEN 0 AND %d`, days)
+	}
+	fe.get(ctx, r.db, &activeContracts, `SELECT COUNT(*) FROM contracts WHERE org_id = ? AND `+active, orgID)
+	fe.get(ctx, r.db, &expiring30, `SELECT COUNT(*) FROM contracts WHERE org_id = ? AND `+active+soon(30), orgID)
+	fe.get(ctx, r.db, &expiring60, `SELECT COUNT(*) FROM contracts WHERE org_id = ? AND `+active+soon(60), orgID)
+	fe.get(ctx, r.db, &expiring90, `SELECT COUNT(*) FROM contracts WHERE org_id = ? AND `+active+soon(90), orgID)
+	fe.get(ctx, r.db, &expired, `SELECT COUNT(*) FROM contracts WHERE org_id = ? AND archived_at IS NULL AND `+contracts.EffectiveStatusSQL+` = 'EXPIRED'`, orgID)
 
 	metrics["active_contracts"] = activeContracts
 	metrics["expiring_within_30d"] = expiring30
 	metrics["expiring_within_60d"] = expiring60
 	metrics["expiring_within_90d"] = expiring90
+	metrics["expired_contracts"] = expired
 
 	var complianceReviews, highRiskFlags int
-	_ = r.db.GetContext(ctx, &complianceReviews, `SELECT COUNT(*) FROM ai_contract_compliance_reviews WHERE org_id = ?`, orgID)
-	_ = r.db.GetContext(ctx, &highRiskFlags, `SELECT COUNT(*) FROM ai_contract_compliance_reviews WHERE org_id = ? AND risk_level IN ('HIGH', 'CRITICAL')`, orgID)
+	fe.get(ctx, r.db, &complianceReviews, `SELECT COUNT(*) FROM ai_contract_compliance_reviews WHERE org_id = ?`, orgID)
+	fe.get(ctx, r.db, &highRiskFlags, `SELECT COUNT(*) FROM ai_contract_compliance_reviews WHERE org_id = ? AND risk_level IN ('HIGH', 'CRITICAL')`, orgID)
+	if fe.err != nil {
+		return nil, nil, fe.err
+	}
 
 	metrics["compliance_reviews_completed"] = complianceReviews
 	metrics["high_risk_compliance_flags"] = highRiskFlags

@@ -1,71 +1,39 @@
 import api from './api';
 
-/**
- * Advanced Reporting and Forecasting Service for LogisticsHQ
- * Connects frontend to the authoritative Go reporting layer & Python forecasting models.
- */
+// The reports API answers with the object itself, some routes wrap it in
+// { success, data }. Accept both.
+const unwrap = (res) => (res && typeof res === 'object' && 'success' in res && 'data' in res ? res.data : res);
+const query = (params) => new URLSearchParams(
+  Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== ''),
+).toString();
+
 export const reportingService = {
-  /**
-   * Fetch an advanced report with deterministic metrics and AI-generated narrative/forecasts
-   * @param {string} reportType - OPERATIONAL_VOLUME | REVENUE_FINANCE | COMMERCIAL_FUNNEL | CONTRACT_COMPLIANCE
-   * @param {string} dateRange - LAST_30D | LAST_90D | YTD | LAST_12M
-   */
+  /** One report (tab) for one period. The tab and period used to be dropped,
+   *  so every tab showed the same data. */
   async getAdvancedReport(reportType = 'OPERATIONAL_VOLUME', dateRange = 'LAST_90D') {
-    const response = await api.get('/api/v1/reports/advanced', {
-      params: {
-        report_type: reportType,
-        date_range: dateRange,
-      },
-    });
-    return response.data;
+    return unwrap(await api.get(`/api/v1/reports/advanced?${query({ report_type: reportType, date_range: dateRange })}`));
   },
 
-  /**
-   * Request authoritative report export (CSV or JSON)
-   * @param {Object} payload - { report_type, export_format, date_range }
-   */
   async exportReport(payload) {
-    const response = await api.post('/api/v1/reports/export', payload);
-    return response.data;
+    return unwrap(await api.post('/api/v1/reports/export', payload));
   },
 
-  /**
-   * Submit an external report distribution request (gated by Human Approval Center)
-   * @param {Object} payload - { report_type, recipient_emails, distribution_channel, notes }
-   */
   async requestDistribution(payload) {
-    const response = await api.post('/api/v1/reports/distribute', payload);
-    return response.data;
+    return unwrap(await api.post('/api/v1/reports/distribute', payload));
   },
 
-  /**
-   * Get past snapshot generation history
-   * @param {number} limit
-   */
   async getReportHistory(limit = 10) {
-    const response = await api.get('/api/v1/reports/history', {
-      params: { limit },
-    });
-    return response.data?.snapshots || [];
+    const data = unwrap(await api.get(`/api/v1/reports/history?${query({ limit })}`));
+    return data?.snapshots || (Array.isArray(data) ? data : []);
   },
 
-  /**
-   * Get past external distribution requests and their approval statuses
-   * @param {number} limit
-   */
   async getDistributionHistory(limit = 10) {
-    const response = await api.get('/api/v1/reports/distributions', {
-      params: { limit },
-    });
-    return response.data?.distributions || [];
+    const data = unwrap(await api.get(`/api/v1/reports/distributions?${query({ limit })}`));
+    return data?.distributions || (Array.isArray(data) ? data : []);
   },
 
-  /**
-   * Legacy KPI summary metrics endpoint
-   */
   async getMetrics() {
-    const response = await api.get('/api/v1/reports/metrics');
-    return response.data;
+    return unwrap(await api.get('/api/v1/reports/metrics'));
   },
 };
 

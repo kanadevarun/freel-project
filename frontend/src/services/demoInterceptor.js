@@ -46,6 +46,7 @@ import { listCustomers, customerKpis, healthStatusFromScore } from '../pages/das
 import { contractOverview, effectiveContractStatus } from '../pages/dashboard/Contracts/contractModel';
 import { approvalStats, decide as decideApproval } from '../pages/dashboard/Approvals/approvalModel';
 import { applyInvoiceQuery, effectiveInvoiceStatus, invoiceKpis, withEffectiveStatus } from '../pages/dashboard/Finance/invoiceModel';
+import { buildReport } from '../pages/dashboard/Reports/reportModel';
 
 function loadStore(key, fallback) {
   try {
@@ -2024,6 +2025,35 @@ export function handleMockRequest(path, opts = {}) {
   }
 
   // ── Invoices Endpoints ──────────────────────────────────────────────────────
+  // Reports: worked out from the demo records by the server's rules.
+  if (cleanPath === '/api/v1/reports/advanced') {
+    const q = new URLSearchParams(path.split('?')[1] || '');
+    return buildReport(q.get('report_type') || 'OPERATIONAL_VOLUME', q.get('date_range') || 'LAST_90D', {
+      shipments: shipmentsStore, invoices: invoicesStore, quotations: quotationsStore,
+      rfqs: rfqsStore, leads: leadsStore, contracts: contractsStore,
+    });
+  }
+  if (cleanPath === '/api/v1/reports/export' && method === 'POST') {
+    const readBody = () => {
+      try { return typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch { return {}; }
+    };
+    const body = readBody();
+    const rep = buildReport(body.report_type || 'OPERATIONAL_VOLUME', body.date_range || 'LAST_90D', {
+      shipments: shipmentsStore, invoices: invoicesStore, quotations: quotationsStore,
+      rfqs: rfqsStore, leads: leadsStore, contracts: contractsStore,
+    });
+    const json = body.export_format === 'JSON';
+    const csv = [`Report Type,${rep.report_type},Date Range,${rep.date_range}`, 'Period,Metric Value,Volume/Count,Status',
+      ...rep.historical_series.map((p) => `${p.period},${Number(p.value).toFixed(2)},${p.volume},ACTUAL`)].join('\n');
+    return {
+      id: Date.now(), status: 'COMPLETED', report_type: rep.report_type, export_format: json ? 'JSON' : 'CSV',
+      export_content: json ? JSON.stringify(rep, null, 2) : `${csv}\n`,
+      file_name: `LogisticsHQ_${rep.report_type}.${json ? 'json' : 'csv'}`,
+    };
+  }
+  if (cleanPath === '/api/v1/reports/history') return { snapshots: [] };
+  if (cleanPath === '/api/v1/reports/distributions') return { distributions: [] };
+
   if (cleanPath.startsWith('/api/v1/invoices')) {
     // 1. KPI Stats
     if (cleanPath.includes('kpi-stats')) {

@@ -333,30 +333,35 @@ func (s *serviceImpl) ListDistributions(ctx context.Context, orgID int64, limit 
 	return s.repo.ListDistributionRequests(ctx, orgID, limit)
 }
 
-// Backwards compatibility for MVP
+// GetMetrics returns the last 90 days' real conversion, win rate and revenue.
 func (s *serviceImpl) GetMetrics(ctx context.Context, orgID int32) (*spec.GetMetricsResponse, error) {
+	return realMetrics(ctx, s.repo, int64(orgID))
+}
+
+func realMetrics(ctx context.Context, repo Repository, orgID int64) (*spec.GetMetricsResponse, error) {
 	now := time.Now()
 	start := now.AddDate(0, 0, -90)
-	_, funMetrics, _ := s.repo.GetCommercialFunnelMetrics(ctx, int64(orgID), start, now)
-	_, finMetrics, _ := s.repo.GetRevenueFinanceMetrics(ctx, int64(orgID), start, now)
-
-	leadConv := 24.5
-	rfqConv := 68.2
-	winRate := 42.1
-	revenue := 125000.00
-
-	if finMetrics != nil {
-		if rev, ok := finMetrics["total_invoiced_usd"].(float64); ok && rev > 0 {
-			revenue = rev
-		}
+	_, fun, err := repo.GetCommercialFunnelMetrics(ctx, orgID, start, now)
+	if err != nil {
+		return nil, err
 	}
-
-	_ = funMetrics
-
+	_, fin, err := repo.GetRevenueFinanceMetrics(ctx, orgID, start, now)
+	if err != nil {
+		return nil, err
+	}
+	pct := func(part, whole interface{}) float64 {
+		p, _ := part.(int)
+		w, _ := whole.(int)
+		if w == 0 {
+			return 0
+		}
+		return float64(p) / float64(w) * 100
+	}
+	revenue, _ := fin["total_invoiced_usd"].(float64)
 	return &spec.GetMetricsResponse{
-		LeadConversion: leadConv,
-		RFQConversion:  rfqConv,
-		WinRate:        winRate,
+		LeadConversion: pct(fun["leads_with_rfq"], fun["total_leads"]),
+		RFQConversion:  pct(fun["rfqs_with_quote"], fun["total_rfqs"]),
+		WinRate:        pct(fun["total_won_quotes"], fun["total_quotes"]),
 		Revenue:        revenue,
 	}, nil
 }

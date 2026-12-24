@@ -78,7 +78,7 @@ export default function ReportsPage() {
       setReportData(data);
     } catch (err) {
       console.error('Failed to load advanced report:', err);
-      toast.error('Failed to load authoritative report data.');
+      toast.error('The report could not be loaded. Please try again.');
     } finally {
       setLoading(false);
     }
@@ -90,7 +90,7 @@ export default function ReportsPage() {
 
   const handleExport = async (format) => {
     try {
-      toast.loading(`Generating authoritative ${format} export...`, { id: 'export-toast' });
+      toast.loading(`Preparing your ${format} file...`, { id: 'export-toast' });
       const res = await reportingService.exportReport({
         report_type: activeTab,
         export_format: format,
@@ -204,6 +204,11 @@ export default function ReportsPage() {
 
   const chartData = buildChartData();
 
+  const money = (val, currency) => {
+    const code = currency && currency !== 'mixed currencies' ? `${currency} ` : (currency ? 'Mixed currencies ' : '');
+    return `${code}${Number(val || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
   // Render Metric Cards depending on the active report type
   const renderAuthoritativeMetrics = () => {
     if (!reportData || !reportData.authoritative_metrics) return null;
@@ -213,24 +218,24 @@ export default function ReportsPage() {
       return (
         <div className="metrics-strip">
           <div className="metric-card">
-            <span className="metric-label">Total Shipments</span>
+            <span className="metric-label">New shipments in period</span>
             <span className="metric-value">{m.total_shipments ?? 0}</span>
-            <span className="fact-badge">Measured Fact • MariaDB</span>
+            <span className="fact-badge">From your records</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Delivered Shipments</span>
+            <span className="metric-label">Delivered</span>
             <span className="metric-value text-emerald">{m.delivered ?? 0}</span>
-            <span className="fact-badge">Measured Fact • MariaDB</span>
+            <span className="fact-badge">From your records</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">In-Transit Freight</span>
+            <span className="metric-label">In transit now</span>
             <span className="metric-value text-blue">{m.in_transit ?? 0}</span>
-            <span className="fact-badge">Measured Fact • MariaDB</span>
+            <span className="fact-badge">From your records</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">On-Time Delivery Rate</span>
-            <span className="metric-value">{m.on_time_delivery_rate || '0.0%'}</span>
-            <span className="fact-badge">Deterministic Calculation</span>
+            <span className="metric-label">Shipments with problems</span>
+            <span className="metric-value text-amber">{m.with_problems ?? 0}</span>
+            <span className="fact-badge">Delayed or with an open exception</span>
           </div>
         </div>
       );
@@ -240,30 +245,30 @@ export default function ReportsPage() {
       return (
         <div className="metrics-strip">
           <div className="metric-card">
-            <span className="metric-label">Total Invoiced</span>
+            <span className="metric-label">Invoiced in period</span>
             <span className="metric-value text-blue">
-              ${(m.total_invoiced_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              {money(m.total_invoiced_usd, m.currency)}
             </span>
-            <span className="fact-badge">Measured Fact • MariaDB</span>
+            <span className="fact-badge">From your records</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Total Collected</span>
+            <span className="metric-label">Collected in period</span>
             <span className="metric-value text-emerald">
-              ${(m.total_collected_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              {money(m.total_collected_usd, m.currency)}
             </span>
-            <span className="fact-badge">Measured Fact • MariaDB</span>
+            <span className="fact-badge">From your records</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Outstanding Receivables</span>
+            <span className="metric-label">Owed to you now</span>
             <span className="metric-value text-amber">
-              ${(m.outstanding_receivables_usd || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+              {money(m.outstanding_receivables_usd, m.currency)}
             </span>
-            <span className="fact-badge">Measured Fact • MariaDB</span>
+            <span className="fact-badge">From your records</span>
           </div>
           <div className="metric-card">
             <span className="metric-label">Invoices Issued</span>
             <span className="metric-value">{m.total_invoices_issued ?? 0}</span>
-            <span className="fact-badge">Deterministic Count</span>
+            <span className="fact-badge">From your records</span>
           </div>
         </div>
       );
@@ -273,24 +278,24 @@ export default function ReportsPage() {
       return (
         <div className="metrics-strip">
           <div className="metric-card">
-            <span className="metric-label">Total Leads</span>
+            <span className="metric-label">New leads</span>
             <span className="metric-value">{m.total_leads ?? 0}</span>
-            <span className="fact-badge">Measured Fact • MariaDB</span>
+            <span className="fact-badge">From your records</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">RFQs Generated</span>
+            <span className="metric-label">New RFQs</span>
             <span className="metric-value">{m.total_rfqs ?? 0}</span>
-            <span className="fact-badge">Measured Fact • MariaDB</span>
+            <span className="fact-badge">From your records</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Quotations Won</span>
+            <span className="metric-label">Quotes accepted</span>
             <span className="metric-value text-emerald">{m.total_won_quotes ?? 0}</span>
-            <span className="fact-badge">Measured Fact • MariaDB</span>
+            <span className="fact-badge">From your records</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Overall Win Rate</span>
+            <span className="metric-label">Win rate</span>
             <span className="metric-value text-blue">{m.overall_win_rate || '0.0%'}</span>
-            <span className="fact-badge">Deterministic Conversion</span>
+            <span className="fact-badge">Won ÷ all quotes in the period</span>
           </div>
         </div>
       );
@@ -300,24 +305,24 @@ export default function ReportsPage() {
       return (
         <div className="metrics-strip">
           <div className="metric-card">
-            <span className="metric-label">Active Master Contracts</span>
+            <span className="metric-label">Active contracts</span>
             <span className="metric-value text-emerald">{m.active_contracts ?? 0}</span>
-            <span className="fact-badge">Measured Fact • MariaDB</span>
+            <span className="fact-badge">From your records</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Expiring within 30 Days</span>
+            <span className="metric-label">Ending in 30 days</span>
             <span className="metric-value text-amber">{m.expiring_within_30d ?? 0}</span>
-            <span className="fact-badge">Deterministic Calculation</span>
+            <span className="fact-badge">Worked out from your records</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Expiring within 60 Days</span>
+            <span className="metric-label">Ending in 60 days</span>
             <span className="metric-value">{m.expiring_within_60d ?? 0}</span>
-            <span className="fact-badge">Deterministic Calculation</span>
+            <span className="fact-badge">Worked out from your records</span>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Compliance Audits Done</span>
-            <span className="metric-value">{m.compliance_reviews_completed ?? 0}</span>
-            <span className="fact-badge">Audit Verification</span>
+            <span className="metric-label">Expired</span>
+            <span className="metric-value">{m.expired_contracts ?? 0}</span>
+            <span className="fact-badge">From your records</span>
           </div>
         </div>
       );
@@ -333,19 +338,19 @@ export default function ReportsPage() {
         <div className="reports-title-area">
           <div className="title-row">
             <h1>Advanced Reporting & Forecasting</h1>
-            <span className="system-pill">Authoritative Analytics</span>
+            <span className="system-pill">Your business at a glance</span>
           </div>
           <p>
-            Deterministic business metrics from MariaDB combined with calibrated statistical forecasting from the Python AI Sidecar.
+            Numbers worked out from your own shipments, quotes, invoices and contracts. Forecasts, when shown, are estimates.
           </p>
         </div>
 
         <div className="reports-header-actions">
-          <button className="btn-secondary" onClick={() => handleExport('CSV')} title="Download Authoritative CSV">
+          <button className="btn-secondary" onClick={() => handleExport('CSV')} title="Download as a spreadsheet (CSV)">
             <FileSpreadsheet size={16} />
             <span>Export CSV</span>
           </button>
-          <button className="btn-secondary" onClick={() => handleExport('JSON')} title="Download Authoritative JSON">
+          <button className="btn-secondary" onClick={() => handleExport('JSON')} title="Download as JSON">
             <FileCode size={16} />
             <span>Export JSON</span>
           </button>
@@ -355,7 +360,7 @@ export default function ReportsPage() {
             title="External distribution requires Human Approval"
           >
             <Send size={16} />
-            <span>Distribute Report (HITL Gate)</span>
+            <span>Send report (needs approval)</span>
           </button>
           <button className="btn-icon" onClick={openHistoryModal} title="View Snapshot & Distribution History">
             <History size={18} />
@@ -405,7 +410,7 @@ export default function ReportsPage() {
       {loading ? (
         <div className="reports-loading-state">
           <div className="spinner"></div>
-          <p>Compiling authoritative business metrics & querying forecasting sidecar...</p>
+          <p>Loading your report...</p>
         </div>
       ) : (
         <div className="reports-grid">
@@ -417,19 +422,19 @@ export default function ReportsPage() {
             <div className="card-header-row">
               <div>
                 <h3>
-                  {REPORT_TABS.find((t) => t.id === activeTab)?.label} Trend & Calibrated Projection
+                  {REPORT_TABS.find((t) => t.id === activeTab)?.label} trend
                 </h3>
                 <p className="card-subtitle">
-                  Historical actuals from MariaDB plotted alongside Python AI statistical projections with confidence intervals.
+                  Month by month from your records. A forecast appears only when there is enough history.
                 </p>
               </div>
 
               <div className="chart-legend-indicators">
                 <span className="legend-item">
-                  <span className="legend-dot actual-dot"></span> Actual Measured (Fact)
+                  <span className="legend-dot actual-dot"></span> Actual
                 </span>
                 <span className="legend-item">
-                  <span className="legend-dot forecast-dot"></span> Projected Forecast (Model-generated)
+                  <span className="legend-dot forecast-dot"></span> Forecast (estimate)
                 </span>
               </div>
             </div>
@@ -437,8 +442,8 @@ export default function ReportsPage() {
             {chartData.length === 0 ? (
               <div className="chart-empty-state">
                 <Info size={32} />
-                <p>No activity records found in MariaDB for {dateRange}.</p>
-                <span className="empty-sub">Once records are processed, authoritative trend lines will render here.</span>
+                <p>Nothing recorded in this period yet.</p>
+                <span className="empty-sub">The chart fills in as shipments, quotes and invoices are added.</span>
               </div>
             ) : (
               <div className="chart-wrapper">
@@ -496,9 +501,9 @@ export default function ReportsPage() {
               <div className="forecast-safeguard-banner">
                 <AlertCircle size={18} className="safeguard-icon" />
                 <div className="safeguard-text">
-                  <strong>Statistical Forecasting Unavailable: Insufficient Historical Series</strong>
+                  <strong>Not enough history for a forecast yet</strong>
                   <p>
-                    LogisticsHQ safety guidelines require at least 3 historical periods to calculate statistical projections without fabrication.
+                    A forecast needs at least 3 months of records, so none is shown rather than a guess.
                     As more activity is logged over time, projected lines will automatically calibrate.
                   </p>
                 </div>
@@ -535,29 +540,29 @@ export default function ReportsPage() {
                 <span className="ai-source-badge">
                   <Sparkles size={14} /> AI Narrative & Trend Insights
                 </span>
-                <span className="ai-runtime-pill">Python AI Sidecar</span>
+                <span className="ai-runtime-pill">AI summary</span>
                 <span className="fact-check-badge">
-                  <ShieldCheck size={14} /> Grounded in Real Data
+                  <ShieldCheck size={14} /> Based on your records
                 </span>
               </div>
 
               <div className="model-notice">
                 <Info size={14} />
-                <span>Model-generated interpretation. Forecasts and recommendations are estimates, not facts.</span>
+                <span>Written by AI from your numbers. Forecasts and suggestions are estimates.</span>
               </div>
             </div>
 
             {/* Executive Narrative */}
             <div className="executive-narrative-box">
-              <h4>Executive Summary</h4>
-              <p>{reportData?.executive_narrative || 'No analytical commentary available for this reporting window.'}</p>
+              <h4>Summary</h4>
+              <p>{reportData?.executive_narrative || 'No AI summary for this period.'}</p>
             </div>
 
             {/* Two-column insights: Observed Trends & Detected Anomalies */}
             <div className="insights-columns">
               <div className="insight-column">
                 <h4>
-                  <TrendingUp size={16} /> Observed Statistical Trends
+                  <TrendingUp size={16} /> Trends
                 </h4>
                 {reportData?.trend_insights && reportData.trend_insights.length > 0 ? (
                   <div className="trend-items-list">
@@ -585,13 +590,13 @@ export default function ReportsPage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="empty-sub">No distinct trend movements detected in current sample.</p>
+                  <p className="empty-sub">No clear trend yet.</p>
                 )}
               </div>
 
               <div className="insight-column">
                 <h4>
-                  <AlertCircle size={16} /> Detected Statistical Anomalies
+                  <AlertCircle size={16} /> Unusual changes
                 </h4>
                 {reportData?.anomalies && reportData.anomalies.length > 0 ? (
                   <div className="anomaly-items-list">
@@ -610,7 +615,7 @@ export default function ReportsPage() {
                 ) : (
                   <div className="no-anomalies-box">
                     <CheckCircle2 size={16} className="text-emerald" />
-                    <span>All observed data points fall within standard operational tolerances (&lt;28% variance).</span>
+                    <span>No unusual changes found.</span>
                   </div>
                 )}
               </div>
@@ -756,7 +761,7 @@ export default function ReportsPage() {
                 <div className="history-sections">
                   {/* Snapshots Table */}
                   <div className="history-subcard">
-                    <h4>Authoritative Report Snapshots</h4>
+                    <h4>Saved reports</h4>
                     {snapshotsHistory.length === 0 ? (
                       <p className="empty-sub">No snapshots generated yet.</p>
                     ) : (
@@ -797,7 +802,7 @@ export default function ReportsPage() {
 
                   {/* Distribution Requests Table */}
                   <div className="history-subcard">
-                    <h4>External Distribution Requests & HITL Status</h4>
+                    <h4>Report sending requests and approvals</h4>
                     {distributionsHistory.length === 0 ? (
                       <p className="empty-sub">No external distribution requests recorded.</p>
                     ) : (

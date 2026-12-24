@@ -20,12 +20,6 @@ func NewDataLayer(db *sqlx.DB) Datalayer {
 }
 
 func (d *dataLayer) GetMetrics(ctx context.Context, orgID int32) (*spec.GetMetricsResponse, error) {
-	// For MVP, returning mocked aggregated metrics.
-	// In production, these would be complex aggregation queries.
-	return &spec.GetMetricsResponse{
-		LeadConversion: 24.5,
-		RFQConversion:  68.2,
-		WinRate:        42.1,
-		Revenue:        125000.00,
-	}, nil
+	// Real figures for the last 90 days (this used to return fixed numbers).
+	return realMetrics(ctx, NewRepository(d.db), int64(orgID))
 }

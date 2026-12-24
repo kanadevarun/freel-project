@@ -91,3 +91,6 @@ var manualStatuses = map[string]bool{
 	"Issued":           true,
 	"Cancelled":        true,
 }
+
+// EffectiveStatusSQL lets other packages (reports) count invoices the same way.
+const EffectiveStatusSQL = effectiveStatusSQL

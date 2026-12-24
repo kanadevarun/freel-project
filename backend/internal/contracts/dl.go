@@ -167,6 +167,9 @@ func (d *dataLayer) GetContractByID(ctx context.Context, orgID, contractID int64
 
 // effectiveStatusSQL is the status a contract really has today: one still saved
 // as ACTIVE after its expiry date counts as EXPIRED.
+// EffectiveStatusSQL lets other packages (reports) count contracts the same way.
+const EffectiveStatusSQL = effectiveStatusSQL
+
 const effectiveStatusSQL = "(CASE WHEN status = 'ACTIVE' AND expiry_date IS NOT NULL AND expiry_date < CURDATE() THEN 'EXPIRED' ELSE status END)"
 
 // contractStatusCondition filters by effective status. Archived contracts only
