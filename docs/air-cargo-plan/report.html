@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LogisticsHQ: Airline Cargo API Development Plan</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --navy:#0f2a4a; --teal:#0e7490; --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --soft:#f1f5f9; --green:#047857; --amber:#b45309; --red:#b91c1c; }
+  * { box-sizing: border-box; }
+  body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1, h2, h3 { color: var(--navy); line-height: 1.2; margin: 0; }
+  h2 { font-size: 17pt; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 2px solid var(--teal); }
+  h3 { font-size: 12pt; margin: 5mm 0 2mm; }
+  p { margin: 0 0 3mm; }
+  ul, ol { margin: 0 0 3mm; padding-left: 5mm; }
+  li { margin-bottom: 1.2mm; }
+  section { page-break-before: always; }
+  .cover { height: 258mm; display: flex; flex-direction: column; justify-content: space-between; background: linear-gradient(150deg, #0f2a4a 0%, #134e6f 55%, #0e7490 100%); color: #fff; padding: 22mm 18mm; border-radius: 3mm; }
+  .cover .tag { font-size: 10pt; letter-spacing: .18em; text-transform: uppercase; opacity: .8; }
+  .cover h1 { color: #fff; font-size: 34pt; margin-top: 8mm; letter-spacing: -.01em; }
+  .cover .sub { font-size: 14pt; margin-top: 5mm; max-width: 140mm; opacity: .9; }
+  .cover .meta { font-size: 10pt; opacity: .85; border-top: 1px solid rgba(255,255,255,.35); padding-top: 5mm; }
+  .plane { font-size: 60pt; opacity: .15; position: absolute; }
+  .callout { background: #ecfeff; border-left: 4px solid var(--teal); padding: 3mm 4mm; border-radius: 2mm; margin: 3mm 0 4mm; }
+  .callout.warn { background: #fffbeb; border-left-color: var(--amber); }
+  .callout strong { color: var(--navy); }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 4mm; font-size: 8.6pt; page-break-inside: auto; }
+  tr { page-break-inside: avoid; }
+  th { background: var(--navy); color: #fff; text-align: left; padding: 2mm 2.5mm; font-weight: 600; }
+  td { border-bottom: 1px solid var(--line); padding: 1.6mm 2.2mm; vertical-align: top; }
+  tr:nth-child(even) td { background: #f8fafc; }
+  .pill { display: inline-block; padding: .3mm 2mm; border-radius: 10mm; font-size: 8pt; font-weight: 700; white-space: nowrap; }
+  .g { background: #d1fae5; color: var(--green); } .a { background: #fef3c7; color: var(--amber); } .r { background: #fee2e2; color: var(--red); } .b { background: #dbeafe; color: #1d4ed8; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+  .card { border: 1px solid var(--line); border-top: 3px solid var(--teal); border-radius: 2mm; padding: 3mm 4mm; page-break-inside: avoid; }
+  .card h4 { margin: 0 0 1.5mm; color: var(--navy); font-size: 10.5pt; }
+  .card p, .card li { font-size: 9.5pt; }
+  .phase { border: 1px solid var(--line); border-left: 5px solid var(--teal); border-radius: 2mm; padding: 2.4mm 4mm; margin-bottom: 2.4mm; page-break-inside: avoid; }
+  .phase .when { float: right; font-size: 9pt; color: var(--muted); font-weight: 700; }
+  .phase h4 { margin: 0 0 1.5mm; color: var(--navy); font-size: 11pt; }
+  .flow { display: flex; gap: 1.5mm; flex-wrap: wrap; margin: 2mm 0 4mm; }
+  .flow span { background: var(--soft); border: 1px solid var(--line); border-radius: 2mm; padding: 1.5mm 2.5mm; font-size: 9pt; font-weight: 600; color: var(--navy); }
+  .flow span.arrow { background: none; border: 0; color: var(--muted); padding: 1.5mm 0; }
+  code { font-family: Menlo, monospace; font-size: 8.8pt; background: var(--soft); padding: .2mm 1mm; border-radius: 1mm; }
+  pre { font-family: Menlo, monospace; font-size: 8.3pt; background: #0f172a; color: #e2e8f0; padding: 3mm 4mm; border-radius: 2mm; white-space: pre-wrap; page-break-inside: avoid; }
+  .muted { color: var(--muted); font-size: 9pt; }
+  .src li { font-size: 8.5pt; word-break: break-all; }
+  .toc li { margin-bottom: 1.6mm; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div>
+    <div class="tag">LogisticsHQ &middot; Internal development plan</div>
+    <h1>Airline Cargo API<br>Development Plan</h1>
+    <div class="sub">How LogisticsHQ moves to air freight first: which airline and marketplace APIs to connect, how forwarders will quote, book and track through them, what access each needs, and how we test it.</div>
+  </div>
+  <div class="meta">Prepared 25 December 2026 &middot; For the LogisticsHQ product and engineering team<br>Status: proposal for discussion. Provider facts were checked on the web on this date; prices and access terms must be confirmed with each provider.</div>
+</div>
+
+<section>
+  <h2>1. The short version</h2>
+  <div class="callout"><strong>Recommendation:</strong> go live on air freight in two tracks. First connect <strong>one booking marketplace</strong> (cargo.one, WebCargo by Freightos or CargoAi) so forwarders can quote and book many airlines from day one. In parallel, connect <strong>direct airline APIs</strong> for the carriers that matter most on Indian lanes and publish real developer portals: Qatar Airways Cargo, Cathay Cargo, Lufthansa Cargo and Air France KLM Martinair Cargo. Start with <strong>tracking by air waybill</strong>, because it is the easiest access to get and is useful to every forwarder immediately.</div>
+  <h3>Why this order</h3>
+  <ul>
+    <li><strong>Coverage fast.</strong> No single airline gives coverage. Marketplaces already have dozens of airlines connected behind one API, including carriers with no public portal (Emirates SkyCargo is on WebCargo and Pelicargo; Air India Cargo is on cargo.one).</li>
+    <li><strong>Better terms where it counts.</strong> Direct APIs let a forwarder use its own contract rates and allotments with its main airlines, which marketplaces may not show.</li>
+    <li><strong>Tracking first is low risk.</strong> Tracking APIs are the most openly available (Lufthansa Cargo and Qatar Airways Cargo list them publicly), need no commercial contract in most cases, and give us live data to build and test the air model against.</li>
+    <li><strong>Standards are moving our way.</strong> IATA made ONE Record its preferred data-sharing standard from 1 January 2026. Modelling our air data on ONE Record now avoids a rewrite later.</li>
+  </ul>
+  <h3>What we must build before any API</h3>
+  <p>Today the product is sea-first. The booking form asks for vessel, voyage and DCSA container codes, even when the carrier is an airline (the demo booking for Emirates SkyCargo shows a container-code notice). Air freight needs its own model: air waybill number, pieces and dimensions, chargeable weight, special handling codes, flight segments and air status events. That work comes first (Phase 0).</p>
+  <h3>Contents</h3>
+  <ol class="toc">
+    <li>The short version</li>
+    <li>How an air shipment flows, and what LogisticsHQ must hold</li>
+    <li>Ways to connect: marketplaces, direct airlines, ONE Record, tracking providers</li>
+    <li>Airline by airline: what exists today</li>
+    <li>Access, accounts and subscriptions</li>
+    <li>Architecture inside LogisticsHQ</li>
+    <li>Delivery plan by phase</li>
+    <li>Testing strategy</li>
+    <li>Risks, open questions and next steps</li>
+    <li>Sources</li>
+  </ol>
+</section>
+
+<section>
+  <h2>2. How an air shipment flows</h2>
+  <p>A forwarder's air job moves through these steps. Each one maps to an API call or an incoming status update.</p>
+  <div class="flow">
+    <span>Customer enquiry</span><span class="arrow">&rarr;</span><span>Quote (rates + flights)</span><span class="arrow">&rarr;</span><span>Book space</span><span class="arrow">&rarr;</span><span>Air waybill issued</span><span class="arrow">&rarr;</span><span>Cargo received (RCS)</span><span class="arrow">&rarr;</span><span>Departed (DEP)</span><span class="arrow">&rarr;</span><span>Arrived (ARR / RCF)</span><span class="arrow">&rarr;</span><span>Ready / notified (NFD)</span><span class="arrow">&rarr;</span><span>Delivered (DLV)</span>
+  </div>
+  <p class="muted">Status codes in brackets are the standard IATA air cargo status messages (FSU) that airlines and tracking APIs report. We normalise every provider's statuses onto this list.</p>
+
+  <h3>What LogisticsHQ must store for air (new)</h3>
+  <table>
+    <tr><th style="width:28%">Field</th><th>Why it matters</th></tr>
+    <tr><td>Air waybill (AWB) number</td><td>The key for booking and tracking. Format: 3-digit airline prefix + 8 digits, where the last digit is a check digit (the first 7 serial digits modulo 7). We validate it before calling any API.</td></tr>
+    <tr><td>House AWB (HAWB)</td><td>The forwarder's own waybill for each consolidated customer shipment, linked to the master AWB.</td></tr>
+    <tr><td>Pieces, weight, dimensions</td><td>Per piece or per line. Needed to work out volume and chargeable weight, and required by booking APIs.</td></tr>
+    <tr><td>Chargeable weight</td><td>The higher of actual weight and volumetric weight (volume in cm&sup3; &divide; 6,000 is the common IATA factor). Airlines price on this. We already have a volumetric-weight calculator on the public site to reuse.</td></tr>
+    <tr><td>Special handling codes</td><td>For example DGR (dangerous goods), PER (perishables), PIL (pharma), AVI (live animals), VAL (valuables). These change acceptance, price and documents.</td></tr>
+    <tr><td>Flight segments</td><td>Flight number, date, origin and destination airport (IATA 3-letter code) per leg. Our Airport Directory already holds the codes.</td></tr>
+    <tr><td>Product / service level</td><td>Each airline names its products differently (general cargo, express, temperature-controlled). We store the airline's code and a plain label.</td></tr>
+    <tr><td>Booking reference and status</td><td>Airline booking reference, confirmed or waitlisted, and the time limit to tender cargo.</td></tr>
+    <tr><td>Tracking events</td><td>Every status update with time, airport and pieces/weight, normalised to the FSU list above.</td></tr>
+  </table>
+  <div class="callout"><strong>Product rule:</strong> keep sea and air side by side, not merged. A booking has a mode; the form, validation and carrier list change with it. Existing sea features (MSC, Maersk, ONE, Hapag-Lloyd) keep working.</div>
+</section>
+
+<section>
+  <h2>3. Ways to connect</h2>
+  <table>
+    <tr><th style="width:18%">Option</th><th style="width:30%">What it gives</th><th style="width:26%">Good</th><th>Watch out</th></tr>
+    <tr><td><strong>Booking marketplaces</strong><br><span class="muted">cargo.one, WebCargo by Freightos, CargoAi</span></td><td>One API to quote and book many airlines; status webhooks; often tracking too.</td><td>Fastest coverage. Includes airlines with no public portal. One integration to maintain.</td><td>Commercial agreement needed for API access; per-booking or subscription fees are not published. Forwarder's own contract rates may not appear. Dependence on one vendor.</td></tr>
+    <tr><td><strong>Direct airline APIs</strong></td><td>Quote, book, amend, cancel and track with one airline, using the forwarder's own account.</td><td>Forwarder's own rates and allotments. No middleman fee. Closest to live data.</td><td>Access is usually by approval and agreement. Each airline's API is different. Many airlines have no public API.</td></tr>
+    <tr><td><strong>IATA ONE Record</strong></td><td>A common data model and API for sharing shipment data between airlines, forwarders and handlers.</td><td>Future-proof; preferred IATA standard since 1 Jan 2026; adopted by Lufthansa Cargo, Cathay Pacific and others for parts of the flow.</td><td>Not mandatory and uneven: an IATA survey put readiness below 50%. Legacy Cargo-IMP and Cargo-XML still run alongside. Use it as our data model now; connect where airlines offer it.</td></tr>
+    <tr><td><strong>Tracking-only providers</strong><br><span class="muted">e.g. TrackingMore, aggregator tracking APIs</span></td><td>Track an AWB across hundreds of airlines.</td><td>Covers the long tail of airlines for tracking quickly.</td><td>No booking. Data freshness and source vary; check how each gets its data before relying on it.</td></tr>
+  </table>
+
+  <h3>Our choice</h3>
+  <div class="grid2">
+    <div class="card"><h4>Marketplace: shortlist two, pick one</h4><p>Run a two-week technical and commercial check of <strong>cargo.one</strong> (public docs at docs.cargo.one with quote and booking endpoints and webhooks) and <strong>CargoAi</strong> (CargoCONNECT; claims 115+ e-bookable airlines and 260+ tracked). Keep <strong>WebCargo</strong> as the third option: its forwarder booking tool is free, but API access is a paid module under commercial agreement. Score on: airlines on Indian lanes, API quality, sandbox, cost per booking, and whether a SaaS platform like ours can connect on behalf of many forwarders.</p></div>
+    <div class="card"><h4>Direct: four airlines first</h4><p><strong>Qatar Airways Cargo</strong> (tracking, booking, availability and rate, schedules listed with free API keys), <strong>Cathay Cargo</strong> (developer portal with quote, booking, cancel, track and push status), <strong>Lufthansa Cargo</strong> (tracking and routing open; smartBooking by agreement) and <strong>Air France KLM Martinair Cargo</strong> (Cargo Sales API: quote and book, allotments, tracking; access case by case). Emirates SkyCargo next, by host-to-host agreement or through a marketplace.</p></div>
+  </div>
+</section>
+
+<section>
+  <h2>4. Airline by airline: what exists today</h2>
+  <p class="muted">Checked on the web on 25 December 2026. "Not found" means our search found no public developer portal, not that none exists. Confirm with each airline.</p>
+  <table>
+    <tr><th style="width:17%">Airline</th><th style="width:31%">APIs found</th><th style="width:17%">Access</th><th style="width:15%">Testing</th><th>Notes for India lanes</th></tr>
+    <tr><td><strong>Qatar Airways Cargo</strong></td><td>Tracking (AWB, flights, movements), Booking, Availability &amp; Rate, Flight Schedule. Own developer portal plus listings on the IATA developer hub.</td><td><span class="pill g">Free API key listed</span><br>Booking likely needs an agent account</td><td>Staging endpoints existed (2021 hackathon); confirm current sandbox</td><td>Strong Doha hub coverage from Indian metros. Best first direct booking candidate.</td></tr>
+    <tr><td><strong>Cathay Cargo</strong></td><td>Quote (rates, schedules, capacity), Booking, booking detail and cancel, Track &amp; Trace, push status updates.</td><td><span class="pill a">By onboarding</span></td><td>Portal supports test runs before development</td><td>Hong Kong hub for India&ndash;Asia/US. Also uses ONE Record for e-AWB and tracking.</td></tr>
+    <tr><td><strong>Lufthansa Cargo</strong></td><td>Open: Routing Offer, Shipment Tracking, Tracking Subscribe, Station Information. By agreement: smartBooking (offers, create/update/get/delete booking), rates and capacity.</td><td><span class="pill g">Tracking open</span> <span class="pill a">Booking by agreement</span></td><td>Sandbox label on IATA hub; booking sandbox unconfirmed</td><td>Frankfurt hub for India&ndash;Europe. Early large-scale ONE Record production user.</td></tr>
+    <tr><td><strong>Air France KLM Martinair Cargo</strong></td><td>Cargo Sales API (quote &amp; book, allotment management, tracking); Cargo Service API (shipment list, status, notifications).</td><td><span class="pill a">Case by case</span></td><td>QA developer portal exists</td><td>Paris/Amsterdam for India&ndash;Europe. myCargo web portal as fallback.</td></tr>
+    <tr><td><strong>Emirates SkyCargo</strong></td><td>No public developer portal found. Host-to-host connection offered to forwarders' systems (bookings, amendments, cancellations, track and trace).</td><td><span class="pill r">Direct agreement</span></td><td>Via partner</td><td>Bookable on WebCargo and Pelicargo. Huge India&ndash;Dubai volume: reach it through the marketplace first.</td></tr>
+    <tr><td><strong>Air India Cargo</strong></td><td>No public API found. Own cargo portal for forwarders (separate account). Bookable on cargo.one: general cargo up to 2,500 kg on international services.</td><td><span class="pill b">Via cargo.one</span></td><td>Via cargo.one</td><td>Home carrier; important for international from India. Domestic not covered by that offer.</td></tr>
+    <tr><td><strong>IndiGo CarGo</strong></td><td>No API or e-booking integration found. Accepts cargo from shippers directly or through cargo agents.</td><td><span class="pill r">Not available</span></td><td>&mdash;</td><td>Large domestic network. Track via a tracking provider; book manually for now.</td></tr>
+    <tr><td><strong>Singapore Airlines, Turkish, Etihad</strong></td><td>No own developer portal found in our search. Listed as reachable via CargoAi. Turkish Cargo is implementing ONE Record tracking.</td><td><span class="pill b">Via marketplace</span></td><td>Via marketplace</td><td>Cover through the chosen marketplace; revisit direct later.</td></tr>
+  </table>
+
+  <h3>Marketplaces</h3>
+  <table>
+    <tr><th style="width:17%">Provider</th><th style="width:43%">What we found</th><th>Commercial</th></tr>
+    <tr><td><strong>cargo.one</strong></td><td>API reference with examples, SSO and TMS guides, changelog; create-quote and create-booking endpoints with webhooks (docs.cargo.one). Used by Kuehne+Nagel (Offer &amp; Book API suite) and inside Descartes TMS. Carries Air India Cargo.</td><td>Enterprise API; pricing and sandbox not published. Ask.</td></tr>
+    <tr><td><strong>WebCargo by Freightos</strong></td><td>Rate management and e-booking across 55&ndash;75+ carriers; booking API for forwarders, carriers and TMS partners. Carries Emirates SkyCargo.</td><td>Book Air is free for forwarders; API integrations are paid modules under commercial agreement.</td></tr>
+    <tr><td><strong>CargoAi</strong></td><td>CargoCONNECT air cargo APIs and a developer portal; claims 115+ e-bookable airlines and tracking across 260+ airlines via 8 APIs.</td><td>Not published. Ask.</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>5. Access, accounts and subscriptions</h2>
+  <div class="callout warn"><strong>Honest gap:</strong> none of the airlines or marketplaces we checked publish API prices. Every figure must come from the provider. Below is what to ask, and the business prerequisites that are true regardless of price.</div>
+
+  <h3>Who owns the airline account</h3>
+  <p>LogisticsHQ is software; the <strong>forwarder</strong> is the airline's customer. Bookings are made under the forwarder's own agent account (IATA agent code, airline customer number), and the forwarder pays the airline. So we build it the way our sea carrier connections already work: <strong>each company connects its own airline and marketplace accounts</strong> in Settings &rarr; Carriers, and we store those credentials encrypted per company.</p>
+  <p>For marketplaces we ask for a <strong>platform (partner) agreement</strong>: LogisticsHQ integrates once, and each forwarder links its own marketplace account. This is the key commercial question to settle first.</p>
+
+  <h3>Forwarder prerequisites in India</h3>
+  <ul>
+    <li><strong>Agent accreditation.</strong> Booking directly with most airlines requires being an IATA cargo agent (with CASS settlement) or working through a general sales agent. Smaller forwarders often book through a GSA or a consolidator.</li>
+    <li><strong>e-AWB agreement.</strong> IATA's India e-AWB procedures require an EDI agreement between airline and forwarder (bilateral, or the IATA Multilateral e-AWB Agreement) before electronic air waybills. Some routes still need paper.</li>
+    <li><strong>Customs is separate.</strong> Airline APIs do not file Indian customs (ICEGATE). Keep customs as its own step.</li>
+  </ul>
+
+  <h3>Questions for every provider</h3>
+  <table>
+    <tr><th style="width:30%">Topic</th><th>Ask</th></tr>
+    <tr><td>Access model</td><td>Self-service key, approval, or contract? Can a software platform connect on behalf of many forwarders?</td></tr>
+    <tr><td>Price</td><td>Per call, per booking, monthly subscription or free? Minimums? Who is billed: LogisticsHQ or the forwarder?</td></tr>
+    <tr><td>Sandbox</td><td>Is there a test environment with test AWBs and fake bookings? How close is it to production? How long to get credentials?</td></tr>
+    <tr><td>Limits and SLA</td><td>Rate limits, uptime commitment, support contact, incident notices, change and deprecation policy.</td></tr>
+    <tr><td>Data</td><td>Standard used (ONE Record, Cargo-XML, own JSON)? Webhooks or polling for status? Which status codes?</td></tr>
+    <tr><td>Rights</td><td>May we store rates and show them to the forwarder's users? Caching allowed? How long?</td></tr>
+    <tr><td>Coverage</td><td>Which airlines and stations, especially from DEL, BOM, BLR, MAA, HYD, CCU, AMD? Special cargo (DGR, pharma, perishables) bookable by API?</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>6. Architecture inside LogisticsHQ</h2>
+  <p>We already have a carrier adapter layer for sea (capabilities such as bookings, schedules and tracking per carrier, credentials per company, a registry of adapters). Air reuses the pattern, with its own model.</p>
+  <pre>                 LogisticsHQ (Go backend)
+  RFQ / Quote ──► Air Quote service ──► Air carrier registry
+  Booking     ──► Air Booking service      ├─ marketplace adapter (cargo.one or CargoAi)
+  Tracking    ──► Air Tracking service     ├─ Qatar Airways Cargo adapter
+                     │                      ├─ Cathay Cargo adapter
+  Webhooks ◄─────────┘                      ├─ Lufthansa Cargo adapter
+  (status push)                             └─ AF KLM Martinair Cargo adapter
+       │
+       ▼
+  Status normaliser (FSU codes) ──► shipment timeline, alerts, customer updates</pre>
+
+  <h3>Building blocks</h3>
+  <div class="grid2">
+    <div class="card"><h4>Air adapter interface</h4><ul><li>Capabilities: Quote, Book, Amend, Cancel, Track, Subscribe, Schedules.</li><li>Each adapter declares what it supports; the UI only offers what works for that airline.</li><li>Same per-company encrypted credentials as sea carriers.</li></ul></div>
+    <div class="card"><h4>Canonical air model (ONE Record shaped)</h4><ul><li>Shipment, Piece, Booking, Waybill, LogisticsEvent, matching ONE Record names.</li><li>Adapters translate each provider's format to this model.</li><li>Later, a ONE Record server endpoint can expose it directly.</li></ul></div>
+    <div class="card"><h4>Reliability</h4><ul><li>Idempotency key on every booking so a retry never books twice.</li><li>Timeouts, retries with backoff, and a clear "airline did not answer" message.</li><li>Every request and response logged (without secrets) for support.</li></ul></div>
+    <div class="card"><h4>Status and alerts</h4><ul><li>Webhooks where offered, polling otherwise (with sensible intervals).</li><li>Normalise to FSU codes; flag delays and discrepancies (pieces or weight not matching).</li><li>Reuse existing notifications and the shipment timeline.</li></ul></div>
+  </div>
+
+  <h3>Frontend changes</h3>
+  <ul>
+    <li><strong>Mode switch</strong> on RFQ, quote and booking: Air or Sea. Air shows pieces/dimensions, chargeable weight, special handling and airports instead of containers and ports.</li>
+    <li><strong>Quote screen</strong> showing offers side by side: airline, routing, flights, transit time, price on chargeable weight, and source (direct or marketplace).</li>
+    <li><strong>Air booking form</strong> without vessel, voyage and container codes; AWB entry with live check-digit validation.</li>
+    <li><strong>Tracking</strong>: AWB search, timeline of FSU events, and per-segment flight status.</li>
+    <li><strong>Settings &rarr; Carriers</strong>: connect airline and marketplace accounts, with a "test connection" button.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>7. Delivery plan by phase</h2>
+  <p class="muted">Durations are our estimates for a small team and depend heavily on how fast each provider grants access. Commercial and access steps run in parallel with engineering from week 1.</p>
+
+  <div class="phase"><span class="when">Weeks 1&ndash;3</span><h4>Phase 0: Air foundations</h4>
+    <ul><li>Air data model and database tables (AWB, HAWB, pieces, chargeable weight, special handling, segments, events).</li><li>Mode switch in RFQ, quote, booking and shipment screens; air booking form.</li><li>AWB validation, chargeable-weight logic, FSU status list, airport codes from our directory.</li><li><strong>Business, same weeks:</strong> apply for developer access with Qatar, Cathay, Lufthansa and AF KLM; start marketplace conversations (cargo.one, CargoAi, WebCargo).</li></ul>
+    <p class="muted">Done when: a forwarder can create an air RFQ, quote and booking by hand, with correct chargeable weight.</p></div>
+
+  <div class="phase"><span class="when">Weeks 3&ndash;6</span><h4>Phase 1: Tracking by AWB</h4>
+    <ul><li>Lufthansa Cargo and Qatar Airways Cargo tracking adapters (openly available).</li><li>One tracking source for the long tail (marketplace tracking or a tracking provider).</li><li>Timeline, delay alerts, customer status updates.</li></ul>
+    <p class="muted">Done when: any AWB on these airlines shows live events in LogisticsHQ, and delays raise an alert.</p></div>
+
+  <div class="phase"><span class="when">Weeks 5&ndash;10</span><h4>Phase 2: Quote and book through one marketplace</h4>
+    <ul><li>Pick the marketplace after the two-week check; sign the platform agreement.</li><li>Adapter for quote, book, cancel and status webhooks; offers shown in the quote screen.</li><li>Pilot with one or two friendly forwarders on real lanes.</li></ul>
+    <p class="muted">Done when: a pilot forwarder books a real air shipment from LogisticsHQ and sees it confirmed and tracked.</p></div>
+
+  <div class="phase"><span class="when">Weeks 9&ndash;16</span><h4>Phase 3: Direct airlines</h4>
+    <ul><li>Qatar Airways Cargo booking, then Cathay Cargo, then AF KLM Martinair and Lufthansa smartBooking as access is granted.</li><li>Forwarder's own contract rates and allotments alongside marketplace offers.</li></ul>
+    <p class="muted">Done when: at least two airlines are bookable directly with the forwarder's own account.</p></div>
+
+  <div class="phase"><span class="when">Week 16 onwards</span><h4>Phase 4: Paperless and standards</h4>
+    <ul><li>e-AWB data submission where the forwarder has the e-AWB agreement.</li><li>ONE Record connections with airlines that offer them; Emirates SkyCargo host-to-host if agreed.</li><li>Indian domestic carriers when they open APIs.</li></ul></div>
+</section>
+
+<section>
+  <h2>8. Testing strategy</h2>
+  <p>Airline systems are real money and real cargo space. We never test a live booking without the airline's agreement. Testing climbs a ladder, and each step must pass before the next.</p>
+  <table>
+    <tr><th style="width:22%">Level</th><th style="width:43%">What we test</th><th>How</th></tr>
+    <tr><td><strong>1. Unit tests</strong></td><td>AWB check digit, chargeable weight, unit conversions, status mapping from each provider to FSU, money and currency.</td><td>Go and JavaScript tests in CI on every push. Known AWB samples and edge cases (zero weight, oversized pieces, DGR).</td></tr>
+    <tr><td><strong>2. Contract tests</strong></td><td>That our adapter sends exactly what each API expects and reads every field it returns.</td><td>Recorded sandbox responses saved as fixtures; tests fail if a provider changes its format.</td></tr>
+    <tr><td><strong>3. Mock carrier server</strong></td><td>Timeouts, errors, partial confirmations, waitlists, duplicate retries, webhooks out of order.</td><td>A small fake server used in CI and local development; no real airline needed.</td></tr>
+    <tr><td><strong>4. Sandbox end to end</strong></td><td>Full quote &rarr; book &rarr; amend &rarr; cancel &rarr; track per provider.</td><td>Each provider's test environment with test credentials. Automated browser test runs the flow through the LogisticsHQ screens.</td></tr>
+    <tr><td><strong>5. Production, read only</strong></td><td>Tracking on real AWBs from pilot forwarders.</td><td>Compare our timeline with the airline's own website for a sample each day.</td></tr>
+    <tr><td><strong>6. Production pilot bookings</strong></td><td>Real bookings with one or two forwarders, agreed with the airline.</td><td>Daily reconciliation: every booking in LogisticsHQ matches the airline's record (reference, pieces, weight, flight, price).</td></tr>
+  </table>
+
+  <h3>Acceptance checklist per airline or marketplace</h3>
+  <ul>
+    <li>Quote returns offers within an agreed time, with price on chargeable weight and clear validity.</li>
+    <li>Booking confirms or waitlists clearly; a repeated click never creates a second booking.</li>
+    <li>Amend and cancel work and update our records.</li>
+    <li>All status events arrive and map correctly; no "unknown" statuses in a week of pilot traffic.</li>
+    <li>Errors from the airline are shown in plain words with a next step.</li>
+    <li>Credentials are stored encrypted per company and never appear in logs.</li>
+    <li>Monitoring shows error rate and response time per provider, with an alert on failures.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>9. Risks, open questions and next steps</h2>
+  <h3>Risks</h3>
+  <table>
+    <tr><th style="width:30%">Risk</th><th>What we do</th></tr>
+    <tr><td>Airlines slow to grant API access</td><td>Start applications in week 1; marketplace track keeps us moving; tracking needs least approval.</td></tr>
+    <tr><td>Marketplace costs eat the margin</td><td>Get prices before choosing; keep direct airlines for high-volume lanes.</td></tr>
+    <tr><td>Our customers are not IATA agents</td><td>Support booking through a GSA or the forwarder's consolidator; marketplace accounts may suit smaller forwarders.</td></tr>
+    <tr><td>Provider changes its API</td><td>Contract tests catch it; change-notice contacts with each provider.</td></tr>
+    <tr><td>Double or wrong bookings</td><td>Idempotency keys, confirmation screen with full summary, daily reconciliation.</td></tr>
+    <tr><td>Sea code assumptions leak into air</td><td>Separate air model and forms; tests that air bookings never ask for containers or vessels.</td></tr>
+  </table>
+
+  <h3>Decisions the team needs to make</h3>
+  <ol>
+    <li>Which marketplace to evaluate first: cargo.one or CargoAi (WebCargo as backup)?</li>
+    <li>Which four lanes matter most to our first customers (for example BOM&ndash;DXB, DEL&ndash;FRA, BLR&ndash;SIN, MAA&ndash;JFK)? This decides which airlines go first.</li>
+    <li>Are our pilot forwarders IATA agents, or do they book through GSAs?</li>
+    <li>Do we charge forwarders extra for airline connections, or include them in the plan?</li>
+  </ol>
+
+  <h3>Next steps this week</h3>
+  <ol>
+    <li>Register on the Qatar Airways Cargo, Cathay Cargo, Lufthansa Cargo and Air France KLM developer portals and request access.</li>
+    <li>Book intro calls with cargo.one and CargoAi; send them the questions in section 5.</li>
+    <li>Engineering: start Phase 0 (air model and mode switch) and the Lufthansa/Qatar tracking adapters.</li>
+    <li>Pick two pilot forwarders and their top lanes.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>10. Sources</h2>
+  <p class="muted">Checked 25 December 2026. Third-party profiles (apis.io, API Evangelist) and vendor blogs are indicative only; confirm with providers.</p>
+  <ul class="src">
+    <li>Lufthansa Developer Center, Cargo: https://developer.lufthansa.com/docs/read/api_details/cargo/Cargo</li>
+    <li>IATA developer hub, Cargo APIs: https://api.developer.iata.org/category/Cargo</li>
+    <li>Lufthansa Cargo API profile (third party): https://github.com/api-evangelist/lufthansa-cargo</li>
+    <li>Lufthansa Cargo digital services: https://www.lufthansa-cargo.com/en/-/lufthansa-cargo-expanding-its-range-of-digital-services</li>
+    <li>Air France KLM Developer Portal, Cargo: https://developer.airfranceklm.com/products/cargo</li>
+    <li>Air France KLM Cargo Tracking API docs: https://klmprod.mashery.com/docs/cargo/cargo_tracking_api</li>
+    <li>AF KLM Martinair myCargo: https://www.afklcargo.com/WW/en/cg_content/mycargo</li>
+    <li>Qatar Airways Cargo on IATA hub, Availability: https://api.developer.iata.org/qatar-airways-qatar-airways-cargo/api/availability</li>
+    <li>Qatar Airways Cargo on IATA hub, Flight Schedule: https://api.developer.iata.org/qatar-airways-qatar-airways-cargo/api/flight-schedule/details</li>
+    <li>Cathay Cargo APIs: https://www.cathaycargo.com/en-us/help-and-support/cathaycargo-APIs.html</li>
+    <li>Cathay Cargo developer portal and DB Schenker API: https://news.cathaypacific.com/cathay-cargo-opens-api-connection-for-db-schenker-s-agents-to-access-book-and-confirm-cathay-cargo-s-inventory</li>
+    <li>Emirates SkyCargo and DB Schenker: https://www.skycargo.com/media-centre/emirates-skycargo-launches-direct-connection-with-db-schenker/</li>
+    <li>Emirates SkyCargo on Pelicargo: https://www.aircargonews.net/technology/2026/05/emirates-skycargo-places-capacity-on-pelicargo/</li>
+    <li>Emirates SkyCargo on WebCargo: https://mediaoffice.ae/en/news/2022/september/26-09/emirates-skycargo-upgrades-customers-to-a-seamless-booking-experience-with-webcargo</li>
+    <li>Emirates SkyCargo API profile (third party): https://apis.io/providers/emirates-skycargo/</li>
+    <li>Air India Cargo and cargo.one: https://www.cargo.one/press/air-india-cargo-announcement</li>
+    <li>Air India Cargo portal FAQ: https://cargo.airindia.com/in/en/icargo-faq.html</li>
+    <li>IndiGo CarGo FAQ: https://www.goindigo.in/cargo/frequently-asked-questions.html</li>
+    <li>IATA e-AWB SOP, Mumbai: https://www.iata.org/contentassets/b559d10aeb734d5196332b4953dcf312/e-awb-sop-bom.pdf</li>
+    <li>cargo.one API and TMS: https://cargo.one/forwarders/solutions/api-tms-integration</li>
+    <li>Kuehne+Nagel and cargo.one: https://theloadstar.com/ls_press_release/kuehnenagel-enters-partnership-with-cargo-one-to-digitally-connect-with-dozens-of-airlines-globally/</li>
+    <li>WebCargo by Freightos: https://www.webcargo.co/ and https://www.webcargo.co/blog/strategic-approaches-to-digital-integration-apis/</li>
+    <li>WebCargo Booking API profile (third party): https://apis.io/apis/freightos/freightos-webcargo-booking-api/</li>
+    <li>CargoAi CargoCONNECT: https://www.cargoai.co/products/cargoconnect/</li>
+    <li>IATA on ONE Record and supply chain resilience: https://www.iata.org/en/pressroom/2025-releases/2025-04-15-01/</li>
+    <li>ONE Record takes off (2026): https://cargoforwarder.eu/2026/07/19/one-record-takes-off-a-turning-point-for-digital-air-cargo/</li>
+    <li>IATA ONE Record survey: https://cargonewswire.com/iata-survey-shows-growing-awareness-of-one-record-and-areas-for-further-support-2/</li>
+  </ul>
+</section>
+
+</body>
+</html>
