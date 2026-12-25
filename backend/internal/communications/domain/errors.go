@@ -15,6 +15,7 @@ var (
 	ErrTenantMismatch          = errors.New("communications: tenant organization isolation violation")
 	ErrInvalidAccountData      = errors.New("communications: invalid email account parameters")
 	ErrDuplicateAccount        = errors.New("communications: email account already registered for organization")
+	ErrMailboxNotSignedIn      = errors.New("communications: mailbox is not signed in")
 	ErrInvalidRecipient        = errors.New("communications: one or more recipient email addresses are invalid")
 	ErrEmptySubject            = errors.New("communications: subject cannot be empty")
 	ErrEmptyBody               = errors.New("communications: message body cannot be empty")

@@ -125,7 +125,9 @@ describe('EmailComposerModal Component', () => {
 
     const [calledAccountId, calledPayload, calledIdempotencyKey] = communicationsService.sendEmail.mock.calls[0];
     expect(calledAccountId).toBe(1);
-    expect(calledPayload.to).toEqual([{ name: '', email: 'client@cargo.com' }]);
+    // Field names must match the server's SendEmailRequest (to_recipients, not to).
+    expect(calledPayload.to_recipients).toEqual([{ name: '', email: 'client@cargo.com' }]);
+    expect(calledPayload.to).toBeUndefined();
     expect(calledPayload.subject).toBe('Rate Confirmation #808');
     expect(calledPayload.body_text).toBe('Please see attached booking note.');
     expect(calledIdempotencyKey).toBeTruthy();
@@ -165,6 +167,7 @@ describe('EmailComposerModal Component', () => {
     await waitFor(() => {
       expect(communicationsService.createDraft).toHaveBeenCalledTimes(1);
     });
+    expect(communicationsService.createDraft.mock.calls[0][1]).toHaveProperty('to_recipients');
 
     expect(screen.getByRole('status')).toHaveTextContent(/draft saved successfully/i);
     expect(onDraftSavedMock).toHaveBeenCalled();

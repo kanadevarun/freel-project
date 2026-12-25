@@ -3,6 +3,7 @@ package communications_test
 import (
 	"context"
 	"fmt"
+	"log"
 	"sort"
 	"testing"
 	"time"
@@ -109,6 +110,19 @@ func seedBenchmarkData(ctx context.Context, db *sqlx.DB, orgID int64, accountID 
 	return tx.Commit()
 }
 
+func cleanupBenchmarkData(ctx context.Context, db *sqlx.DB, orgID, accountID int64) {
+	for _, q := range []string{
+		`DELETE i FROM comm_ai_insights i JOIN comm_threads t ON t.id = i.thread_id
+			WHERE t.org_id = ? AND t.account_id = ? AND t.provider_thread_id LIKE 'bench-thread-%'`,
+		`DELETE FROM comm_messages WHERE org_id = ? AND account_id = ? AND provider_message_id LIKE 'bench-msg-%'`,
+		`DELETE FROM comm_threads WHERE org_id = ? AND account_id = ? AND provider_thread_id LIKE 'bench-thread-%'`,
+	} {
+		if _, err := db.ExecContext(ctx, q, orgID, accountID); err != nil {
+			log.Printf("benchmark cleanup: %v", err)
+		}
+	}
+}
+
 func calculatePercentiles(durations []time.Duration) (p50, p95, p99 time.Duration) {
 	if len(durations) == 0 {
 		return 0, 0, 0
@@ -134,6 +148,8 @@ func BenchmarkCommunicationsRepository(b *testing.B) {
 	if err := seedBenchmarkData(ctx, db, orgID, accountID); err != nil {
 		b.Fatalf("Failed to seed benchmark data: %v", err)
 	}
+	// The benchmark seeds into a real mailbox; remove its rows so they never show in the Email Workspace.
+	b.Cleanup(func() { cleanupBenchmarkData(context.Background(), db, orgID, accountID) })
 
 	repo := repository.NewRepository(db)
 

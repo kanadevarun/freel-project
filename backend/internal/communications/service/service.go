@@ -1322,7 +1322,7 @@ func (s *communicationsService) CompleteOAuth(ctx context.Context, providerName 
 // GetValidAccessToken retrieves and decrypts the access token, refreshing it if expired or near expiry.
 func (s *communicationsService) GetValidAccessToken(ctx context.Context, account *domain.EmailAccount) (string, error) {
 	if account == nil || account.AccessTokenEncrypted == nil {
-		return "", errors.New("mailbox has no stored access token")
+		return "", domain.ErrMailboxNotSignedIn
 	}
 
 	// Check if token is still valid with 5-minute safety margin
@@ -1346,7 +1346,7 @@ func (s *communicationsService) GetValidAccessToken(ctx context.Context, account
 	}
 
 	if account.RefreshTokenEncrypted == nil {
-		return "", errors.New("cannot refresh token: no refresh token stored")
+		return "", fmt.Errorf("cannot refresh token, no refresh token stored: %w", domain.ErrMailboxNotSignedIn)
 	}
 
 	decryptedRefreshToken, err := s.cipher.Decrypt(*account.RefreshTokenEncrypted)

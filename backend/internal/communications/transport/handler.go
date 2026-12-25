@@ -1807,6 +1807,8 @@ func (h *CommunicationsHandler) handleError(w http.ResponseWriter, err error) {
 		utils.Error(w, http.StatusNotFound, "Shipment change not found", "SHIPMENT_CHANGE_NOT_FOUND")
 	case errors.Is(err, domain.ErrInvalidAccountData):
 		utils.Error(w, http.StatusBadRequest, "Invalid account configuration", "INVALID_INPUT")
+	case errors.Is(err, domain.ErrMailboxNotSignedIn):
+		utils.Error(w, http.StatusConflict, "This mailbox is not signed in. Reconnect it in Connected Accounts, then send again.", "MAILBOX_NOT_SIGNED_IN")
 	case errors.Is(err, domain.ErrInvalidRecipient):
 		utils.Error(w, http.StatusBadRequest, err.Error(), "INVALID_RECIPIENT")
 	case errors.Is(err, domain.ErrEmptySubject), errors.Is(err, domain.ErrEmptyBody):

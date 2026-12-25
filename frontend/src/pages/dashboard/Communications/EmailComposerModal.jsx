@@ -3,6 +3,7 @@ import {
   Mail, Send, X, Paperclip, AlertCircle, CheckCircle2,
   Save, Loader2, Trash2, ChevronDown
 } from 'lucide-react';
+import { parseEmailList, toEmailHtml } from './emailFormat';
 import { communicationsService } from '../../../services/communicationsService';
 
 const MAX_ATTACHMENT_SIZE_BYTES = 26214400; // 25 MB
@@ -16,22 +17,6 @@ function generateIdempotencyKey() {
     return crypto.randomUUID();
   }
   return `idemp-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-}
-
-function parseEmailList(input) {
-  if (!input || !input.trim()) return [];
-  return input
-    .split(/[,;\n]/)
-    .map((s) => s.trim())
-    .filter((s) => s.length > 0)
-    .map((addr) => {
-      // Check if format is "Name <email@example.com>"
-      const match = addr.match(/^(.*?)\s*<(.+?)>$/);
-      if (match) {
-        return { name: match[1].trim(), email: match[2].trim() };
-      }
-      return { name: '', email: addr };
-    });
 }
 
 function formatRecipientList(pairs) {
@@ -209,12 +194,12 @@ export default function EmailComposerModal({
     setErrorMessage(null);
     try {
       const payload = {
-        to: parseEmailList(toInput),
-        cc: parseEmailList(ccInput),
-        bcc: parseEmailList(bccInput),
+        to_recipients: parseEmailList(toInput),
+        cc_recipients: parseEmailList(ccInput),
+        bcc_recipients: parseEmailList(bccInput),
         subject: subject.trim(),
         body_text: bodyText,
-        body_html: `<div style="font-family: sans-serif; font-size: 14px; color: #1e293b;">${bodyText.replace(/\n/g, '<br/>')}</div>`,
+        body_html: toEmailHtml(bodyText),
       };
 
       let result;
@@ -262,12 +247,12 @@ export default function EmailComposerModal({
 
     try {
       const payload = {
-        to: toRecipients,
-        cc: parseEmailList(ccInput),
-        bcc: parseEmailList(bccInput),
+        to_recipients: toRecipients,
+        cc_recipients: parseEmailList(ccInput),
+        bcc_recipients: parseEmailList(bccInput),
         subject: subject.trim(),
         body_text: bodyText,
-        body_html: `<div style="font-family: sans-serif; font-size: 14px; color: #1e293b;">${bodyText.replace(/\n/g, '<br/>')}</div>`,
+        body_html: toEmailHtml(bodyText),
         attachments: attachments.map((a) => ({
           file_name: a.file_name,
           content_type: a.content_type,
@@ -298,7 +283,7 @@ export default function EmailComposerModal({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
+    <div className="modal-backdrop email-composer-backdrop" onClick={onClose}>
       <div
         className="modal-card modal-compose email-composer-modal"
         data-testid="email-composer-modal"

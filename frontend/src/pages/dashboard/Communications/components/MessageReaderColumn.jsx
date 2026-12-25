@@ -1068,7 +1068,7 @@ export default function MessageReaderColumn({
         <div className="reply-action-bar">
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
+            className="btn btn-primary btn-sm"
             onClick={() => onReply && latestMsg && onReply(latestMsg)}
           >
             <Reply size={14} />
