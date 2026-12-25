@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { isAir } from '../../../utils/air';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 
 import {
@@ -1083,14 +1084,14 @@ export default function TrackingDetailPage() {
             </div>
 
             <div className="trkd-meta-unit">
-              <span className="trkd-meta-lbl">Container</span>
+              <span className="trkd-meta-lbl">{isAir(shipment.transport_mode) ? 'MAWB' : 'Container'}</span>
               <div className="trkd-meta-val-row">
                 <span className="trkd-mono">
-                  {containerList[0] || 'Not set'}
+                  {(isAir(shipment.transport_mode) ? shipment.mbl_number : containerList[0]) || 'Not set'}
                 </span>
                 <button
                   className="trkd-btn-copy"
-                  onClick={() => copyToClipboard(containerList[0], 'container')}
+                  onClick={() => (isAir(shipment.transport_mode) ? copyToClipboard(shipment.mbl_number, 'container') : copyToClipboard(containerList[0], 'container'))}
                   title="Copy Container Number"
                 >
                   {copiedKey === 'container' ? <Check size={11} /> : <Copy size={11} />}
@@ -1119,9 +1120,9 @@ export default function TrackingDetailPage() {
               <Ship size={15} />
             </div>
             <div className="trkd-carrier-body">
-              <span className="trkd-spec-lbl">VESSEL / VOYAGE</span>
-              <strong className="trkd-spec-title">{shipment.vessel_name || latestPosition?.vessel_name || 'Not set'}</strong>
-              <span className="trkd-spec-sub">{shipment.voyage_number ? `Voyage ${shipment.voyage_number}` : ''}</span>
+              <span className="trkd-spec-lbl">{isAir(shipment.transport_mode) ? 'FLIGHT' : 'VESSEL / VOYAGE'}</span>
+              <strong className="trkd-spec-title">{(isAir(shipment.transport_mode) ? shipment.flight_number : shipment.vessel_name || latestPosition?.vessel_name) || 'Not set'}</strong>
+              <span className="trkd-spec-sub">{!isAir(shipment.transport_mode) && shipment.voyage_number ? `Voyage ${shipment.voyage_number}` : ''}</span>
             </div>
           </div>
 
@@ -1457,11 +1458,11 @@ export default function TrackingDetailPage() {
                     <strong className="trkd-ir-val mono">{shipment.booking_number || 'Not set'}</strong>
                   </div>
                   <div className="trkd-intel-row">
-                    <span className="trkd-ir-lbl">Master Bill of Lading</span>
+                    <span className="trkd-ir-lbl">{isAir(shipment.transport_mode) ? 'Master air waybill' : 'Master Bill of Lading'}</span>
                     <strong className="trkd-ir-val mono">{intelligence?.lineage?.mbl_number || shipment.mbl_number || 'Not set'}</strong>
                   </div>
                   <div className="trkd-intel-row">
-                    <span className="trkd-ir-lbl">Carrier Line</span>
+                    <span className="trkd-ir-lbl">{isAir(shipment.transport_mode) ? 'Airline' : 'Carrier Line'}</span>
                     <strong className="trkd-ir-val">{shipment.carrier_name || shipment.carrier_scac || 'Not set'}</strong>
                   </div>
                 </div>

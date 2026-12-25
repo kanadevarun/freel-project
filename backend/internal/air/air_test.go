@@ -1,6 +1,10 @@
 package air
 
-import "testing"
+import (
+	"context"
+	"testing"
+	"time"
+)
 
 func TestNormalizeAWB(t *testing.T) {
 	cases := []struct {
@@ -47,5 +51,58 @@ func TestNormalizeModeAndStatus(t *testing.T) {
 	}
 	if StatusLabel("dep") != "Departed" || StatusLabel("XYZ") != "" {
 		t.Fatal("StatusLabel")
+	}
+}
+
+func TestMilestone(t *testing.T) {
+	cases := []struct{ code, airport, dest, want string }{
+		{"BKD", "DEL", "FRA", "BOOKED"},
+		{"DEP", "DEL", "FRA", "DEPARTED"},
+		{"ARR", "DXB", "FRA", "IN_TRANSIT"}, // transit airport
+		{"ARR", "FRA", "FRA", "ARRIVED"},
+		{"rcf", "fra", "FRA", "ARRIVED"},
+		{"NFD", "FRA", "FRA", "ARRIVED"},
+		{"DLV", "FRA", "FRA", "DELIVERED"},
+	}
+	for _, c := range cases {
+		if got := Milestone(c.code, c.airport, c.dest); got != c.want {
+			t.Errorf("Milestone(%s,%s,%s) = %s, want %s", c.code, c.airport, c.dest, got, c.want)
+		}
+	}
+}
+
+func TestSimulatedTrackerOnlyPastEvents(t *testing.T) {
+	etd := time.Date(2027, 1, 20, 10, 0, 0, 0, time.UTC)
+	eta := etd.Add(9 * time.Hour)
+	at := func(now time.Time) []TrackEvent {
+		ev, _ := SimulatedTracker{Now: func() time.Time { return now }}.Track(context.Background(),
+			TrackRequest{AWB: "020-12345675", Origin: "DEL", Destination: "FRA", Flight: "LH 761", ETD: &etd, ETA: &eta})
+		return ev
+	}
+	if got := at(etd.Add(-72 * time.Hour)); len(got) != 0 {
+		t.Fatalf("before booking: want no events, got %d", len(got))
+	}
+	got := at(etd.Add(time.Hour))
+	if len(got) != 4 || got[3].Code != "DEP" || got[3].Airport != "DEL" {
+		t.Fatalf("an hour after departure: want BKD,RCS,MAN,DEP, got %+v", got)
+	}
+	if got := at(eta.Add(48 * time.Hour)); len(got) != 8 || got[7].Code != "DLV" || got[7].Airport != "FRA" {
+		t.Fatalf("two days after arrival: want all 8 ending in DLV at FRA, got %+v", got)
+	}
+	if got, _ := (SimulatedTracker{Now: time.Now}).Track(context.Background(), TrackRequest{}); got != nil {
+		t.Fatalf("no ETD: want nil, got %+v", got)
+	}
+}
+
+func TestResolveTrackerProductionHasNoSimulator(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("AIR_TRACKING_PROVIDER", "simulated")
+	if tr, err := ResolveTracker(); err != ErrNoTracker || tr != nil {
+		t.Fatalf("production must not get the simulator, got %v %v", tr, err)
+	}
+	t.Setenv("APP_ENV", "development")
+	t.Setenv("AIR_TRACKING_PROVIDER", "")
+	if tr, err := ResolveTracker(); err != nil || tr.Name() != "AIR_SIMULATED" {
+		t.Fatalf("development: want simulator, got %v %v", tr, err)
 	}
 }

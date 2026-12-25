@@ -1296,14 +1296,17 @@ func (r *repository) GetPositionHistory(ctx context.Context, orgID int64, shipme
 
 func (r *repository) GetCarrierEventsForShipment(ctx context.Context, orgID int64, shipmentID int64) ([]*spec.CarrierTrackingEvent, error) {
 	query := `
-		SELECT id, org_id, event_id, source_type, carrier_scac,
-		       booking_number, container_number, mbl_number, hbl_number,
-		       vessel_name, voyage_number, milestone_code, event_time,
-		       location, raw_description, raw_payload, shipment_id,
-		       matching_status, processing_status, received_at, updated_at
+		SELECT id, org_id, event_id, COALESCE(source_type, '') AS source_type, COALESCE(carrier_scac, '') AS carrier_scac,
+		       COALESCE(booking_number, '') AS booking_number, COALESCE(container_number, '') AS container_number,
+		       COALESCE(mbl_number, '') AS mbl_number, COALESCE(hbl_number, '') AS hbl_number,
+		       COALESCE(vessel_name, '') AS vessel_name, COALESCE(voyage_number, '') AS voyage_number,
+		       COALESCE(milestone_code, '') AS milestone_code, event_time,
+		       COALESCE(location, '') AS location, COALESCE(raw_description, '') AS raw_description, raw_payload, shipment_id,
+		       COALESCE(matching_status, '') AS matching_status, COALESCE(processing_status, '') AS processing_status,
+		       created_at AS received_at, updated_at
 		FROM carrier_tracking_events
 		WHERE org_id = ? AND shipment_id = ?
-		ORDER BY event_time DESC, received_at DESC
+		ORDER BY event_time DESC, created_at DESC
 	`
 	var list []*spec.CarrierTrackingEvent
 	err := r.db.SelectContext(ctx, &list, query, orgID, shipmentID)

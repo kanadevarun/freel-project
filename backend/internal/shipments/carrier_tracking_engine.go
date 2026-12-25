@@ -89,6 +89,9 @@ func (e *CarrierTrackingEngine) SyncShipmentTracking(ctx context.Context, orgID 
 	if sh == nil {
 		return nil, fmt.Errorf("shipment %d not found", shipmentID)
 	}
+	if isAirShipment(sh) {
+		return e.syncAirTracking(ctx, orgID, sh, actor)
+	}
 
 	// 2. Resolve Carrier SCAC
 	scac := strings.ToUpper(strings.TrimSpace(sh.CarrierSCAC))

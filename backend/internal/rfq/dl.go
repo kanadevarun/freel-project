@@ -2059,6 +2059,14 @@ func (d *dataLayer) CreateShipmentFromBookingTx(ctx context.Context, orgID int32
 		case "ARRIVED":
 			planned = eta
 		}
+		desc := sm.desc
+		where := booking.OriginPort
+		if sm.code == "ARRIVED" || sm.code == "DELIVERED" {
+			where = booking.DestinationPort
+		}
+		if air.NormalizeMode(booking.TransportMode) == air.ModeAir {
+			desc = air.MilestoneText(sm.code)
+		}
 		var actual *time.Time
 		if sm.st == "COMPLETED" {
 			now := time.Now()
@@ -2068,7 +2076,7 @@ func (d *dataLayer) CreateShipmentFromBookingTx(ctx context.Context, orgID int32
 			INSERT INTO shipment_milestones (
 				shipment_id, milestone_code, description, planned_date, actual_date, status, location, notes
 			) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-		`, shipmentID, sm.code, sm.desc, planned, actual, sm.st, booking.OriginPort, "Auto-initialized from confirmed booking")
+		`, shipmentID, sm.code, desc, planned, actual, sm.st, where, "Auto-initialized from confirmed booking")
 	}
 
 	// Record activity

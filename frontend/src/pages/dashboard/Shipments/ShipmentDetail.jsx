@@ -1,5 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { isAir } from '../../../utils/air';
+import { AIRPORTS } from '../../public/trade-intelligence/references/airport-directory/data';
+
+const AIRPORT_BY_CODE = Object.fromEntries(AIRPORTS.map((a) => [a.iata, a]));
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { journeyStageLabel } from './journeyStage';
@@ -418,6 +421,10 @@ export default function ShipmentDetail() {
         flag: info.flag,
         fullName: `${info.name} (${cleanCode})`
       };
+    }
+    const airport = AIRPORT_BY_CODE[cleanCode];
+    if (airport) {
+      return { code: cleanCode, name: airport.city, country: airport.country, flag: '', fullName: `${airport.name} (${cleanCode})` };
     }
     return { code: cleanCode, name: '', country: '', flag: '📍', fullName: cleanCode };
   };
@@ -1025,7 +1032,7 @@ export default function ShipmentDetail() {
                   <span className="sd-jport-code">{originPort.code}</span>
                   {originPort.country && <span className="sd-jport-country">{originPort.country.toUpperCase()}</span>}
                 </div>
-                <div className="sd-jport-city">{originPort.name || 'Origin Port'}</div>
+                <div className="sd-jport-city">{originPort.name || (isAir(shipment.transport_mode) ? 'Origin airport' : 'Origin Port')}</div>
                 <div className="sd-jport-date">
                   <span className="sd-jport-date-lbl">
                     {trackingSummary?.actual_etd || shipment.actual_departure ? 'Departed:' : 'Planned ETD:'}
@@ -1096,7 +1103,7 @@ export default function ShipmentDetail() {
                   <span className="sd-jport-code">{destPort.code}</span>
                   {destPort.country && <span className="sd-jport-country">{destPort.country.toUpperCase()}</span>}
                 </div>
-                <div className="sd-jport-city">{destPort.name || 'Destination Port'}</div>
+                <div className="sd-jport-city">{destPort.name || (isAir(shipment.transport_mode) ? 'Destination airport' : 'Destination Port')}</div>
                 <div className="sd-jport-date">
                   <span className="sd-jport-date-lbl">
                     {trackingSummary?.actual_arrival || shipment.actual_arrival ? 'Arrived:' : 'Planned ETA:'}
@@ -1511,7 +1518,7 @@ export default function ShipmentDetail() {
                         {tsCfg.label}
                       </span>
                     </div>
-                    <p className="sd-panel-desc">Real-time container journey telemetry and schedule variance metrics.</p>
+                    <p className="sd-panel-desc">Planned and actual dates, and how far the shipment is from its schedule.</p>
                   </div>
 
                   {trackingSummary ? (

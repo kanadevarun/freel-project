@@ -1813,7 +1813,7 @@ func (s *serviceImpl) GetLatestTrackingPosition(ctx context.Context, orgID int64
 		return nil, svcerror.NewServiceError(svcerror.ErrResourceNotFound)
 	}
 
-	provider := ResolveTrackingProvider()
+	provider := trackingProviderFor(sh)
 	pos, err := provider.GetLatestPosition(ctx, orgID, sh)
 	if err != nil {
 		return nil, err
@@ -1835,7 +1835,7 @@ func (s *serviceImpl) GetTrackingPositionHistory(ctx context.Context, orgID int6
 		return nil, svcerror.NewServiceError(svcerror.ErrResourceNotFound)
 	}
 
-	provider := ResolveTrackingProvider()
+	provider := trackingProviderFor(sh)
 	return provider.GetPositionHistory(ctx, orgID, sh, limit)
 }
 
@@ -1848,7 +1848,7 @@ func (s *serviceImpl) GetTrackingRoute(ctx context.Context, orgID int64, shipmen
 		return nil, svcerror.NewServiceError(svcerror.ErrResourceNotFound)
 	}
 
-	provider := ResolveTrackingProvider()
+	provider := trackingProviderFor(sh)
 	return provider.GetRoute(ctx, orgID, sh)
 }
 
@@ -1861,8 +1861,14 @@ func (s *serviceImpl) GetTrackingEventsList(ctx context.Context, orgID int64, sh
 		return nil, svcerror.NewServiceError(svcerror.ErrResourceNotFound)
 	}
 
-	provider := ResolveTrackingProvider()
-	return provider.GetTrackingEvents(ctx, orgID, sh)
+	provider := trackingProviderFor(sh)
+	events, err := provider.GetTrackingEvents(ctx, orgID, sh)
+	if err == nil && len(events) == 0 {
+		if dbEvents, dbErr := s.repo.GetCarrierEventsForShipment(ctx, orgID, shipmentID); dbErr == nil {
+			events = NormalizeCarrierEvents(dbEvents)
+		}
+	}
+	return events, err
 }
 
 func (s *serviceImpl) GetShipmentTrackingIntelligence(ctx context.Context, orgID int64, shipmentID int64) (*spec.ShipmentTrackingIntelligence, error) {
@@ -1877,7 +1883,7 @@ func (s *serviceImpl) GetShipmentTrackingIntelligence(ctx context.Context, orgID
 	milestones, _ := s.repo.GetMilestones(ctx, shipmentID)
 	exceptions, _ := s.repo.GetExceptions(ctx, orgID, shipmentID)
 
-	provider := ResolveTrackingProvider()
+	provider := trackingProviderFor(sh)
 	providerMeta := provider.GetMetadata()
 
 	// Data Fallback Hierarchy: Provider -> Persisted Database Telemetry -> Unavailable
@@ -1985,7 +1991,7 @@ func (s *serviceImpl) GetTrackingMonitoringSummary(ctx context.Context, orgID in
 		return nil, svcerror.NewServiceError(svcerror.ErrResourceNotFound)
 	}
 
-	provider := ResolveTrackingProvider()
+	provider := trackingProviderFor(sh)
 	providerMeta := provider.GetMetadata()
 	pos, _ := provider.GetLatestPosition(ctx, orgID, sh)
 	if pos == nil {
@@ -2218,7 +2224,7 @@ func (s *serviceImpl) RefreshShipmentTracking(ctx context.Context, orgID int64, 
 		}
 	}
 
-	provider := ResolveTrackingProvider()
+	provider := trackingProviderFor(sh)
 	providerMeta := provider.GetMetadata()
 
 	// 1. Authoritative: Create persistent TrackingRefreshRunRecord (STARTED)

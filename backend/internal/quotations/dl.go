@@ -1674,13 +1674,25 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 			milestoneQuery := `
 				INSERT INTO shipment_milestones (shipment_id, milestone_code, description, planned_date, status, updated_at)
 				VALUES
-					(?, 'BOOKED', 'Booking confirmed with carrier', NOW(), 'COMPLETED', NOW()),
-					(?, 'DEPARTED', 'Vessel departed origin port', ?, 'PLANNED', NOW()),
-					(?, 'IN_TRANSIT', 'Cargo in ocean/air transit', NULL, 'PLANNED', NOW()),
-					(?, 'ARRIVED', 'Vessel arrived at destination port', ?, 'PLANNED', NOW()),
-					(?, 'DELIVERED', 'Cargo delivered to final consignee', NULL, 'PLANNED', NOW())
+					(?, 'BOOKED', ?, NOW(), 'COMPLETED', NOW()),
+					(?, 'DEPARTED', ?, ?, 'PLANNED', NOW()),
+					(?, 'IN_TRANSIT', ?, NULL, 'PLANNED', NOW()),
+					(?, 'ARRIVED', ?, ?, 'PLANNED', NOW()),
+					(?, 'DELIVERED', ?, NULL, 'PLANNED', NOW())
 			`
-			_, _ = tx.ExecContext(ctx, milestoneQuery, sID, sID, req.ETD, sID, sID, req.ETA, sID)
+			text := map[string]string{
+				"BOOKED": "Booking confirmed with carrier", "DEPARTED": "Vessel departed origin port",
+				"IN_TRANSIT": "Cargo in ocean transit", "ARRIVED": "Vessel arrived at destination port",
+				"DELIVERED": "Cargo delivered to final consignee",
+			}
+			if air.NormalizeMode(q.TransportMode) == air.ModeAir {
+				for k := range text {
+					text[k] = air.MilestoneText(k)
+				}
+			}
+			_, _ = tx.ExecContext(ctx, milestoneQuery,
+				sID, text["BOOKED"], sID, text["DEPARTED"], req.ETD, sID, text["IN_TRANSIT"],
+				sID, text["ARRIVED"], req.ETA, sID, text["DELIVERED"])
 		}
 	}
 

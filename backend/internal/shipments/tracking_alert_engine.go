@@ -134,6 +134,15 @@ func BuildTrackingJourney(
 		{Code: spec.ARRIVED, Label: "Arrived at Destination Port"},
 		{Code: spec.DELIVERED, Label: "Cargo Delivered"},
 	}
+	if isAirShipment(sh) {
+		milestoneDefinitions = milestoneDefinitions[:0]
+		for _, code := range []string{spec.BOOKED, spec.DEPARTED, spec.IN_TRANSIT, spec.ARRIVED, spec.DELIVERED} {
+			milestoneDefinitions = append(milestoneDefinitions, struct {
+				Code  string
+				Label string
+			}{code, airJourneyLabel[code]})
+		}
+	}
 
 	journeyMilestones := make([]spec.TrackingJourneyMilestone, 0, len(milestoneDefinitions))
 	currentFound := false
@@ -304,7 +313,7 @@ func GenerateTrackingAlerts(
 				Type:        "ETA_AT_RISK",
 				Severity:    "WARNING",
 				Title:       "Destination ETA at Risk",
-				Description: "Vessel arrival projection is currently running behind the planned delivery schedule.",
+				Description: "Arrival is running behind the planned schedule.",
 				CreatedAt:   now,
 			})
 		}
@@ -331,7 +340,7 @@ func GenerateTrackingAlerts(
 				CreatedAt:   pos.RecordedAt,
 			})
 		}
-	} else {
+	} else if !isAirShipment(sh) { // air cargo has no vessel position feed
 		alerts = append(alerts, spec.TrackingAlert{
 			ID:          "alert-telemetry-unavail",
 			Type:        "MISSING_TRACKING_DATA",
