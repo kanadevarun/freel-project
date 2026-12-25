@@ -19,6 +19,7 @@ import (
 // mockRepo is a lightweight in-memory repository mock for service tests.
 type mockRepo struct {
 	commRepo.Repository
+	nonMemberEmails      []string
 	accounts             map[int64]*domain.EmailAccount
 	threads              map[int64]*domain.EmailThread
 	folders              map[int64][]domain.EmailFolder
@@ -54,6 +55,15 @@ func (m *mockRepo) CreateAccount(ctx context.Context, account *domain.EmailAccou
 	}
 	m.accounts[account.ID] = account
 	return nil
+}
+
+func (m *mockRepo) IsActiveMemberEmail(ctx context.Context, orgID int64, email string) (bool, error) {
+	for _, e := range m.nonMemberEmails {
+		if e == email {
+			return false, nil
+		}
+	}
+	return true, nil
 }
 
 func (m *mockRepo) GetAccountByEmail(ctx context.Context, orgID int64, email string) (*domain.EmailAccount, error) {

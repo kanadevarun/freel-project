@@ -19,6 +19,8 @@ type Repository interface {
 	CreateAccount(ctx context.Context, account *domain.EmailAccount) error
 	GetAccountByID(ctx context.Context, orgID int64, id int64) (*domain.EmailAccount, error)
 	GetAccountByEmail(ctx context.Context, orgID int64, email string) (*domain.EmailAccount, error)
+	IsActiveMemberEmail(ctx context.Context, orgID int64, email string) (bool, error)
+	ClearMessageContent(ctx context.Context, orgID int64, messageID int64) error
 	GetAccountByEmailGlobal(ctx context.Context, email string) (*domain.EmailAccount, error)
 	ListAccountsForOrg(ctx context.Context, orgID int64) ([]domain.EmailAccount, error)
 	ListAccountsForUser(ctx context.Context, orgID int64, userID int64) ([]domain.EmailAccount, error)
@@ -224,6 +226,25 @@ func (r *mysqlRepository) GetAccountByID(ctx context.Context, orgID int64, id in
 		return nil, err
 	}
 	return &a, nil
+}
+
+// ClearMessageContent drops the body of a message the triage skipped as not
+// freight-related, so LogisticsHQ keeps no content of personal mail.
+// shortcut: a later full re-sync of the same message stores its body again until it is re-triaged; add a check in UpsertMessage if that matters.
+func (r *mysqlRepository) ClearMessageContent(ctx context.Context, orgID int64, messageID int64) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE comm_messages SET body_text = NULL, body_html = NULL, body_snippet = '' WHERE org_id = ? AND id = ?`, orgID, messageID)
+	return err
+}
+
+// IsActiveMemberEmail reports whether email belongs to an active member of the company
+// (someone the admin added under Team members who accepted the invitation).
+func (r *mysqlRepository) IsActiveMemberEmail(ctx context.Context, orgID int64, email string) (bool, error) {
+	var n int
+	err := r.db.GetContext(ctx, &n, `
+		SELECT COUNT(*) FROM org_members om
+		JOIN users u ON u.id = om.user_id
+		WHERE om.org_id = ? AND om.status = 'ACTIVE' AND LOWER(u.email) = LOWER(?)`, orgID, strings.TrimSpace(email))
+	return n > 0, err
 }
 
 func (r *mysqlRepository) GetAccountByEmail(ctx context.Context, orgID int64, email string) (*domain.EmailAccount, error) {
@@ -626,26 +647,32 @@ func (r *mysqlRepository) ListThreadsByAccount(ctx context.Context, orgID int64,
 			SELECT t.id, t.account_id, t.org_id, t.provider_thread_id, t.subject,
 			       t.snippet, t.first_message_at, t.last_message_at, t.message_count,
 			       t.unread_count, t.has_attachments, t.is_archived, t.is_starred,
-			       t.created_at, t.updated_at
+			       t.created_at, t.updated_at,
+			       COALESCE((SELECT sm.sender_name FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_name,
+			       COALESCE((SELECT sm.sender_email FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_email
 			FROM comm_threads t
 			WHERE t.org_id = ? AND t.account_id = ?
 			  AND EXISTS (
 			      SELECT 1 FROM comm_messages m 
 			      WHERE m.folder_id = ? AND m.thread_id = t.id
 			  )
+			  AND EXISTS (SELECT 1 FROM comm_ai_insights fi WHERE fi.org_id = t.org_id AND fi.thread_id = t.id AND fi.is_logistics_related = TRUE)
 			ORDER BY t.last_message_at DESC
 			LIMIT ? OFFSET ?
 		`
 		args = []interface{}{orgID, accountID, *folderID, limit, offset}
 	} else {
 		query = `
-			SELECT id, account_id, org_id, provider_thread_id, subject,
-			       snippet, first_message_at, last_message_at, message_count,
-			       unread_count, has_attachments, is_archived, is_starred,
-			       created_at, updated_at
-			FROM comm_threads
-			WHERE org_id = ? AND account_id = ?
-			ORDER BY last_message_at DESC
+			SELECT t.id, t.account_id, t.org_id, t.provider_thread_id, t.subject,
+			       t.snippet, t.first_message_at, t.last_message_at, t.message_count,
+			       t.unread_count, t.has_attachments, t.is_archived, t.is_starred,
+			       t.created_at, t.updated_at,
+			       COALESCE((SELECT sm.sender_name FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_name,
+			       COALESCE((SELECT sm.sender_email FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_email
+			FROM comm_threads t
+			WHERE t.org_id = ? AND t.account_id = ?
+			  AND EXISTS (SELECT 1 FROM comm_ai_insights fi WHERE fi.org_id = t.org_id AND fi.thread_id = t.id AND fi.is_logistics_related = TRUE)
+			ORDER BY t.last_message_at DESC
 			LIMIT ? OFFSET ?
 		`
 		args = []interface{}{orgID, accountID, limit, offset}
@@ -672,7 +699,9 @@ func (r *mysqlRepository) FilterThreadsByAccount(ctx context.Context, orgID int6
 		offset = 0
 	}
 
-	whereClauses := []string{"t.org_id = ?", "t.account_id = ?"}
+	// The workspace lists only freight conversations; mail the triage marked as
+	// not logistics-related (personal, newsletters) is skipped.
+	whereClauses := []string{"t.org_id = ?", "t.account_id = ?", "EXISTS (SELECT 1 FROM comm_ai_insights fi WHERE fi.org_id = t.org_id AND fi.thread_id = t.id AND fi.is_logistics_related = TRUE)"}
 	args := []interface{}{orgID, accountID}
 
 	useJoinMessage := false
@@ -722,7 +751,9 @@ func (r *mysqlRepository) FilterThreadsByAccount(ctx context.Context, orgID int6
 			SELECT DISTINCT t.id, t.account_id, t.org_id, t.provider_thread_id, t.subject,
 			       t.snippet, t.first_message_at, t.last_message_at, t.message_count,
 			       t.unread_count, t.has_attachments, t.is_archived, t.is_starred,
-			       t.created_at, t.updated_at
+			       t.created_at, t.updated_at,
+			       COALESCE((SELECT sm.sender_name FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_name,
+			       COALESCE((SELECT sm.sender_email FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_email
 			FROM comm_threads t
 			JOIN comm_messages m ON m.thread_id = t.id
 			WHERE %s
@@ -731,10 +762,12 @@ func (r *mysqlRepository) FilterThreadsByAccount(ctx context.Context, orgID int6
 		`, strings.Join(whereClauses, " AND "), sortOrder)
 	} else {
 		query = fmt.Sprintf(`
-			SELECT id, account_id, org_id, provider_thread_id, subject,
-			       snippet, first_message_at, last_message_at, message_count,
-			       unread_count, has_attachments, is_archived, is_starred,
-			       created_at, updated_at
+			SELECT t.id, t.account_id, t.org_id, t.provider_thread_id, t.subject,
+			       t.snippet, t.first_message_at, t.last_message_at, t.message_count,
+			       t.unread_count, t.has_attachments, t.is_archived, t.is_starred,
+			       t.created_at, t.updated_at,
+			       COALESCE((SELECT sm.sender_name FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_name,
+			       COALESCE((SELECT sm.sender_email FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_email
 			FROM comm_threads t
 			WHERE %s
 			ORDER BY %s

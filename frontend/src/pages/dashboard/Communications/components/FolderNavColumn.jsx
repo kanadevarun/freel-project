@@ -106,7 +106,7 @@ export default function FolderNavColumn({
                 ) : (
                   <>
                     <CheckCircle2 size={11} className="text-success" />
-                    <span>Synced {formatSyncTime(activeAccount.last_synced_at)}</span>
+                    <span>{activeAccount.last_synced_at ? `Synced ${formatSyncTime(activeAccount.last_synced_at)}` : 'Not synced yet'}</span>
                   </>
                 )}
               </div>

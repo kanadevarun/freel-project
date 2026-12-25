@@ -49,6 +49,10 @@ func newMockRepository() *mockRepository {
 	}
 }
 
+func (m *mockRepository) IsActiveMemberEmail(ctx context.Context, orgID int64, email string) (bool, error) {
+	return true, nil
+}
+
 func (m *mockRepository) GetAccountByID(ctx context.Context, orgID int64, id int64) (*domain.EmailAccount, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

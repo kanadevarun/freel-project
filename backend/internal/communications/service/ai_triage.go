@@ -137,6 +137,11 @@ func (s *aiTriageService) ProcessMessage(ctx context.Context, orgID int64, messa
 		if err := s.repo.UpsertAIInsight(ctx, insight); err != nil {
 			return nil, err
 		}
+		if processingStatus == domain.ProcessingStatusExcluded {
+			if err := s.repo.ClearMessageContent(ctx, orgID, msg.ID); err != nil {
+				return nil, fmt.Errorf("failed to drop skipped email content: %w", err)
+			}
+		}
 		return insight, nil
 	}
 

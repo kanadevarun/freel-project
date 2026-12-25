@@ -139,7 +139,7 @@
 }
 
 .btn-primary {
-  background: var(--primary);
+  background: var(--primary, #2563eb);
   color: white;
   border: none;
   padding: 0 1.25rem;
@@ -156,7 +156,7 @@
   justify-content: center;
 }
 .btn-primary:hover {
-  background: var(--primary-hover);
+  background: var(--primary-hover, #1d4ed8);
   box-shadow: 0 4px 6px rgba(37, 99, 235, 0.3);
 }
 

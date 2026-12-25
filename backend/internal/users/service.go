@@ -106,7 +106,13 @@ func (s *serviceImpl) InviteUser(ctx context.Context, orgID int64, req InviteUse
 
 	// 4. Send the beautifully formatted HTML invitation email.
 	// We pass the target email, the secure token, and the organization name to the template.
-	err = s.notifService.SendInviteEmail(ctx, req.Email, token, req.OrgName)
+	// The company name comes from our own records, never from the request, so an
+	// invitation email can't be made to look like it is from another company.
+	orgName, nameErr := s.repo.GetOrgName(ctx, orgID)
+	if nameErr != nil || strings.TrimSpace(orgName) == "" {
+		orgName = "your team"
+	}
+	err = s.notifService.SendInviteEmail(ctx, req.Email, token, orgName)
 	if err != nil {
 		// Log the error. Ideally, we might want to clean up the invitation here or enqueue a retry.
 		return fmt.Errorf("failed to send invitation email: %w", err)

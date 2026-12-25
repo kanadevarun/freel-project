@@ -272,7 +272,7 @@ func main() {
 		log.Println("📧 Notifications: Using SMTP Mail Provider")
 		emailNotifSvc = notifications.NewSMTPService(
 			cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUsername, cfg.SMTPPassword,
-			notifications.DefaultFromEmail, notifications.DefaultTemplateDir, cfg.FrontendURL,
+			cfg.MailFrom, notifications.DefaultTemplateDir, cfg.FrontendURL,
 		)
 	} else if cfg.MailProvider == notifications.MailProviderSES {
 		log.Println("📧 Notifications: Using AWS SES Mail Provider")
@@ -281,7 +281,11 @@ func main() {
 			log.Fatalf("failed to load AWS config for SES: %v", err)
 		}
 		sesClient := ses.NewFromConfig(awsCfg)
-		emailNotifSvc = notifications.NewSESService(sesClient, cfg.SESFromEmail, notifications.DefaultTemplateDir)
+		sesFrom := cfg.SESFromEmail
+		if sesFrom == "" {
+			sesFrom = cfg.MailFrom
+		}
+		emailNotifSvc = notifications.NewSESService(sesClient, sesFrom, notifications.DefaultTemplateDir)
 	} else {
 		log.Println("📧 Notifications: Using Mock Provider")
 		emailNotifSvc = notifications.NewMockInAppService(eventBus)

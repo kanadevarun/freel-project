@@ -290,7 +290,7 @@ export default function AiRfqInsightsCard({
       {/* Action Footer */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.5rem' }}>
         <div style={{ fontSize: '0.75rem', color: '#6b7280' }}>
-          Human-in-the-loop review ensures zero unintended rate commitments.
+          Nothing is quoted or booked until you review it.
         </div>
         <div style={{ display: 'flex', gap: '0.5rem' }}>
           {missingFields.length > 0 && (

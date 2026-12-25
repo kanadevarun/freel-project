@@ -63,7 +63,7 @@ const (
 	MailProviderSMTP = "smtp"
 	MailProviderSES  = "ses"
 
-	DefaultFromEmail   = "logisticshq26@gmail.com"
+	DefaultFromEmail   = "support@logisticshq.in"
 	DefaultTemplateDir = "internal/notifications/templates"
 )
 

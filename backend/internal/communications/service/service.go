@@ -1247,6 +1247,16 @@ func (s *communicationsService) CompleteOAuth(ctx context.Context, providerName 
 
 	scopesJoined := strings.Join(tokenResult.Scopes, " ")
 
+	// Only mailboxes of people the admin added under Team members (and who accepted)
+	// may be connected, so no outside inbox is ever read.
+	isMember, err := s.repo.IsActiveMemberEmail(ctx, state.OrgID, tokenResult.AccountEmail)
+	if err != nil {
+		return nil, fmt.Errorf("failed to check team membership: %w", err)
+	}
+	if !isMember {
+		return nil, domain.ErrMailboxNotTeamMember
+	}
+
 	// Check if this mailbox is already connected in this organization
 	existing, err := s.repo.GetAccountByEmail(ctx, state.OrgID, tokenResult.AccountEmail)
 	var account *domain.EmailAccount

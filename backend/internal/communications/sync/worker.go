@@ -138,6 +138,12 @@ func (w *SyncWorker) processJob(job SyncJob) {
 		return
 	}
 
+	// Stop reading a mailbox once its owner is no longer an active team member.
+	if isMember, err := w.repo.IsActiveMemberEmail(ctx, acc.OrgID, acc.EmailAddress); err != nil || !isMember {
+		log.Printf("[COMM_SYNC] Skipping account %d: mailbox is not an active team member's email (err=%v)", job.AccountID, err)
+		return
+	}
+
 	token, err := w.tokenManager.GetValidAccessToken(ctx, acc)
 	if err != nil {
 		log.Printf("[COMM_SYNC] Failed to get valid access token for account %d: %v", job.AccountID, err)

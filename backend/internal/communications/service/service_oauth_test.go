@@ -151,6 +151,23 @@ func TestService_OAuthLifecycle(t *testing.T) {
 		assert.Contains(t, err.Error(), "invalid or expired oauth state")
 	})
 
+	t.Run("CompleteOAuth refuses a mailbox that is not a team member's email", func(t *testing.T) {
+		repo.nonMemberEmails = []string{"dispatcher@freel-logistics.com"}
+		defer func() { repo.nonMemberEmails = nil }()
+		authURL, err := svc.InitiateOAuth(ctx, "OUTLOOK", domain.AccessLevelPrivate, nil)
+		require.NoError(t, err)
+		rest := authURL[len("https://login.microsoftonline.com/common/oauth2/v2.0/authorize?state="):]
+		token := rest
+		for i, c := range rest {
+			if c == '&' {
+				token = rest[:i]
+				break
+			}
+		}
+		_, err = svc.CompleteOAuth(ctx, "OUTLOOK", "auth-code-valid", token)
+		assert.ErrorIs(t, err, domain.ErrMailboxNotTeamMember)
+	})
+
 	t.Run("CompleteOAuth with non-existent state fails", func(t *testing.T) {
 		_, err := svc.CompleteOAuth(ctx, "OUTLOOK", "auth-code-valid", "random-fake-state-token")
 		assert.Error(t, err)

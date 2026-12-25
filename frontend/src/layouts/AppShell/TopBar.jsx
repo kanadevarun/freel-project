@@ -448,6 +448,7 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
       };
     }
     if (path.includes('/dashboard/quotations')) return { title: 'Commercial Quotations', subtitle: 'Customer rate proposals & margin calculations' };
+    if (path.includes('/dashboard/communications/email')) return { title: 'Email Workspace', subtitle: 'Freight emails from your team\'s mailboxes' };
     if (path.includes('/dashboard/rate-management')) return { title: 'Rate Management', subtitle: 'Your carriers\' buy rates' };
     if (path.includes('/dashboard/contracts')) return { title: 'Customer & Carrier Contracts', subtitle: 'Volume commitments & service agreements' };
     if (path.includes('/dashboard/customers')) return { title: 'Customer Accounts', subtitle: 'Shippers, consignees & trade partners' };

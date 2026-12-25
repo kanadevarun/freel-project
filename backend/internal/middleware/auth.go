@@ -154,6 +154,27 @@ func (m *AuthMiddleware) RequireAuth(next http.Handler) http.Handler {
 				OrgID:     orgID,
 				Role:      role,
 			}
+			// Development only: act as a real member (their own company and role), e.g. an
+			// employee who just accepted an invitation, to test what that role can do.
+			if asEmail := strings.TrimSpace(r.Header.Get("X-Test-User-Email")); asEmail != "" && m.db != nil {
+				var member struct {
+					UserID int64  `db:"user_id"`
+					OrgID  int64  `db:"org_id"`
+					Role   string `db:"role"`
+				}
+				err := m.db.GetContext(r.Context(), &member, `
+					SELECT u.id AS user_id, om.org_id, r.name AS role
+					FROM users u
+					JOIN org_members om ON u.id = om.user_id AND om.status = 'ACTIVE'
+					JOIN roles r ON om.role_id = r.id
+					WHERE u.email = ?
+					ORDER BY om.org_id LIMIT 1`, asEmail)
+				if err != nil {
+					http.Error(w, "No active member with that email", http.StatusUnauthorized)
+					return
+				}
+				userCtx = UserContext{CognitoID: "mock-cognito-id", UserID: member.UserID, OrgID: member.OrgID, Role: member.Role}
+			}
 			ctx := context.WithValue(r.Context(), UserContextKey, userCtx)
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return

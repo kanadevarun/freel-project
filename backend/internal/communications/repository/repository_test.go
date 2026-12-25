@@ -221,7 +221,7 @@ func TestRepository_FolderAndThreadOperations(t *testing.T) {
 			time.Now(), time.Now(),
 		)
 
-		mock.ExpectQuery("SELECT (.+) FROM comm_threads WHERE org_id = \\? AND account_id = \\?").
+		mock.ExpectQuery("SELECT (.+) FROM comm_threads t WHERE t.org_id = \\? AND t.account_id = \\? AND EXISTS \\(SELECT 1 FROM comm_ai_insights fi").
 			WithArgs(orgID, accountID, 50, 0).
 			WillReturnRows(threadRows)
 

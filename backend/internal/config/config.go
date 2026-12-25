@@ -43,6 +43,7 @@ type Config struct {
 
 	// Notifications
 	MailProvider        string
+	MailFrom            string
 	SMTPHost            string
 	SMTPPort            string
 	SMTPUsername        string
@@ -116,6 +117,7 @@ func LoadConfig() *Config {
 		AdminAPIKey:         os.Getenv("ADMIN_API_KEY"),
 		InternalServiceToken: getEnv("INTERNAL_SERVICE_TOKEN", getEnv("INTERNAL_SERVICE_KEY", os.Getenv("AI_SIDECAR_SERVICE_KEY"))),
 		MailProvider:        os.Getenv("MAIL_PROVIDER"),
+		MailFrom:            getEnv("MAIL_FROM", "support@logisticshq.in"),
 		SMTPHost:            os.Getenv("SMTP_HOST"),
 		SMTPPort:            os.Getenv("SMTP_PORT"),
 		SMTPUsername:        os.Getenv("SMTP_USERNAME"),

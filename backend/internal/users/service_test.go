@@ -69,8 +69,9 @@ func TestInviteUser(t *testing.T) {
 					Return(nil)
 
 				// However, the notification service fails to send the email.
+				mock.repo.EXPECT().GetOrgName(gomock.Any(), int64(1)).Return("Freel Global Logistics", nil)
 				mock.notifService.EXPECT().
-					SendInviteEmail(gomock.Any(), "test@logisticshq.in", gomock.Any(), gomock.Any()).
+					SendInviteEmail(gomock.Any(), "test@logisticshq.in", gomock.Any(), "Freel Global Logistics").
 					Return(errors.New("SES delivery failed"))
 			},
 		},
@@ -91,8 +92,9 @@ func TestInviteUser(t *testing.T) {
 					CreateInvitation(gomock.Any(), gomock.Any()).
 					Return(nil)
 
+				mock.repo.EXPECT().GetOrgName(gomock.Any(), int64(1)).Return("Freel Global Logistics", nil)
 				mock.notifService.EXPECT().
-					SendInviteEmail(gomock.Any(), "test@logisticshq.in", gomock.Any(), gomock.Any()).
+					SendInviteEmail(gomock.Any(), "test@logisticshq.in", gomock.Any(), "Freel Global Logistics").
 					Return(nil)
 			},
 		},

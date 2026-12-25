@@ -41,6 +41,13 @@ func (m *mockAITriageRepo) GetAIInsightByMessageID(ctx context.Context, orgID in
 	return ins, nil
 }
 
+func (m *mockAITriageRepo) ClearMessageContent(ctx context.Context, orgID int64, messageID int64) error {
+	if msg, ok := m.messages[messageID]; ok {
+		msg.BodyText, msg.BodyHTML, msg.BodySnippet = nil, nil, ""
+	}
+	return nil
+}
+
 func (m *mockAITriageRepo) UpsertAIInsight(ctx context.Context, insight *domain.AIInsight) error {
 	m.insights[insight.MessageID] = insight
 	return nil
@@ -155,5 +162,34 @@ func TestAITriage_CompletePipeline(t *testing.T) {
 		assert.False(t, insight.IsLogisticsRelated)
 		assert.Equal(t, domain.ProcessingStatusExcluded, insight.ProcessingStatus)
 		assert.Equal(t, domain.ReviewStatusDismissed, insight.ReviewStatus)
+		assert.Nil(t, repo.messages[1003].BodyText, "content of skipped mail must not be kept")
+	})
+
+	t.Run("Only freight mail is kept: personal and newsletter mail is skipped", func(t *testing.T) {
+		cases := []struct {
+			subject, body string
+			keep          bool
+		}{
+			{"RFQ: 2 x 40HC Nhava Sheva to Rotterdam", "Please quote ocean freight FOB for 2 x 40HC, cargo ready 10 Jan.", true},
+			{"Quote request air freight DEL to FRA", "Need a rate for 350 kg air cargo, 3 pieces, ready next week.", true},
+			{"Dinner on Saturday?", "Are you free for dinner this weekend with the family?", false},
+			{"Your weekly newsletter", "Top 10 recipes and travel deals for you this week.", false},
+		}
+		for i, c := range cases {
+			repo := newMockAITriageRepo()
+			id := int64(2000 + i)
+			body := c.body
+			repo.messages[id] = &domain.EmailMessage{ID: id, AccountID: 1, ThreadID: 600 + id, OrgID: 10,
+				SenderEmail: "someone@example.com", Subject: c.subject, BodyText: &body, ReceivedAt: time.Now()}
+			insight, err := commService.NewAITriageService(repo, nil, nil).ProcessMessage(context.Background(), 10, id)
+			require.NoError(t, err)
+			assert.Equal(t, c.keep, insight.IsLogisticsRelated, c.subject)
+			if c.keep {
+				assert.NotNil(t, repo.messages[id].BodyText, c.subject)
+			} else {
+				assert.Equal(t, domain.ProcessingStatusExcluded, insight.ProcessingStatus, c.subject)
+				assert.Nil(t, repo.messages[id].BodyText, c.subject)
+			}
+		}
 	})
 }

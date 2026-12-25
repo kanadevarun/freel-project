@@ -142,6 +142,21 @@ func (mr *MockRepositoryMockRecorder) GetMemberRoleName(ctx, orgID, userID any) 
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetMemberRoleName", reflect.TypeOf((*MockRepository)(nil).GetMemberRoleName), ctx, orgID, userID)
 }
 
+// GetOrgName mocks base method.
+func (m *MockRepository) GetOrgName(ctx context.Context, orgID int64) (string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "GetOrgName", ctx, orgID)
+	ret0, _ := ret[0].(string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// GetOrgName indicates an expected call of GetOrgName.
+func (mr *MockRepositoryMockRecorder) GetOrgName(ctx, orgID any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "GetOrgName", reflect.TypeOf((*MockRepository)(nil).GetOrgName), ctx, orgID)
+}
+
 // GetRoleNameByID mocks base method.
 func (m *MockRepository) GetRoleNameByID(ctx context.Context, orgID, roleID int64) (string, error) {
 	m.ctrl.T.Helper()

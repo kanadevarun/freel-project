@@ -622,51 +622,61 @@ func (s *Service) AcceptInvite(ctx context.Context, req AcceptInviteRequest) err
 		return errors.New("invalid or expired invitation token")
 	}
 
-	secretHash := ComputeSecretHash(s.cfg.CognitoClientSecret, inv.Email, s.cfg.CognitoClientID)
-
-	// Fetch Organization Name for Cognito Custom Attribute if required
-	var orgName string
-	_ = s.db.GetContext(ctx, &orgName, `SELECT name FROM organizations WHERE id = ?`, inv.OrgID)
-
-	signUpInput := &cognitoidentityprovider.SignUpInput{
-		ClientId:   &s.cfg.CognitoClientID,
-		Username:   &inv.Email,
-		Password:   &req.Password,
-		SecretHash: &secretHash,
-		UserAttributes: []types.AttributeType{
-			{Name: stringPtr("email"), Value: &inv.Email},
-			{Name: stringPtr("name"), Value: &req.FullName},
-			{Name: stringPtr("custom:company_name"), Value: &orgName},
-		},
+	// Local development has no Cognito pool: the invitation still creates the
+	// member and role here, so the onboarding flow can be tested end to end.
+	devWithoutCognito := s.cfg.CognitoClientID == "" && (s.cfg.AppEnv == "development" || s.cfg.AppEnv == "test")
+	if s.cfg.CognitoClientID == "" && !devWithoutCognito {
+		return errors.New("sign-in is not configured on this server")
 	}
-
-	_, err = s.client.SignUp(ctx, signUpInput)
-	if err != nil {
-		// If user already exists in cognito, we might still want to link them to the org
-		// For simplicity, we assume they are new or fail. To be robust, we'd check if error is UsernameExistsException.
-		if !strings.Contains(err.Error(), "UsernameExistsException") {
-			return fmt.Errorf("failed to register user in identity provider: %w", err)
-		}
+	if devWithoutCognito {
+		log.Printf("[AUTH] development: accepting invitation for %s without Cognito sign-up", inv.Email)
 	} else {
-		// Automatically confirm the user and mark email as verified since they used an invitation link
-		if s.cfg.CognitoUserPoolID != "" {
-			_, confirmErr := s.client.AdminConfirmSignUp(ctx, &cognitoidentityprovider.AdminConfirmSignUpInput{
-				UserPoolId: &s.cfg.CognitoUserPoolID,
-				Username:   &inv.Email,
-			})
-			if confirmErr != nil {
-				log.Printf("[AUTH ERROR] AdminConfirmSignUp failed for invited user %s: %v", inv.Email, confirmErr)
+		secretHash := ComputeSecretHash(s.cfg.CognitoClientSecret, inv.Email, s.cfg.CognitoClientID)
+
+		// Fetch Organization Name for Cognito Custom Attribute if required
+		var orgName string
+		_ = s.db.GetContext(ctx, &orgName, `SELECT name FROM organizations WHERE id = ?`, inv.OrgID)
+
+		signUpInput := &cognitoidentityprovider.SignUpInput{
+			ClientId:   &s.cfg.CognitoClientID,
+			Username:   &inv.Email,
+			Password:   &req.Password,
+			SecretHash: &secretHash,
+			UserAttributes: []types.AttributeType{
+				{Name: stringPtr("email"), Value: &inv.Email},
+				{Name: stringPtr("name"), Value: &req.FullName},
+				{Name: stringPtr("custom:company_name"), Value: &orgName},
+			},
+		}
+
+		_, err = s.client.SignUp(ctx, signUpInput)
+		if err != nil {
+			// If user already exists in cognito, we might still want to link them to the org
+			// For simplicity, we assume they are new or fail. To be robust, we'd check if error is UsernameExistsException.
+			if !strings.Contains(err.Error(), "UsernameExistsException") {
+				return fmt.Errorf("failed to register user in identity provider: %w", err)
 			}
+		} else {
+			// Automatically confirm the user and mark email as verified since they used an invitation link
+			if s.cfg.CognitoUserPoolID != "" {
+				_, confirmErr := s.client.AdminConfirmSignUp(ctx, &cognitoidentityprovider.AdminConfirmSignUpInput{
+					UserPoolId: &s.cfg.CognitoUserPoolID,
+					Username:   &inv.Email,
+				})
+				if confirmErr != nil {
+					log.Printf("[AUTH ERROR] AdminConfirmSignUp failed for invited user %s: %v", inv.Email, confirmErr)
+				}
 			
-			_, updateErr := s.client.AdminUpdateUserAttributes(ctx, &cognitoidentityprovider.AdminUpdateUserAttributesInput{
-				UserPoolId: &s.cfg.CognitoUserPoolID,
-				Username:   &inv.Email,
-				UserAttributes: []types.AttributeType{
-					{Name: stringPtr("email_verified"), Value: stringPtr("true")},
-				},
-			})
-			if updateErr != nil {
-				log.Printf("[AUTH ERROR] AdminUpdateUserAttributes failed for invited user %s: %v", inv.Email, updateErr)
+				_, updateErr := s.client.AdminUpdateUserAttributes(ctx, &cognitoidentityprovider.AdminUpdateUserAttributesInput{
+					UserPoolId: &s.cfg.CognitoUserPoolID,
+					Username:   &inv.Email,
+					UserAttributes: []types.AttributeType{
+						{Name: stringPtr("email_verified"), Value: stringPtr("true")},
+					},
+				})
+				if updateErr != nil {
+					log.Printf("[AUTH ERROR] AdminUpdateUserAttributes failed for invited user %s: %v", inv.Email, updateErr)
+				}
 			}
 		}
 	}

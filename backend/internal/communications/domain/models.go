@@ -99,20 +99,20 @@ type DraftRequest struct {
 
 // ReplyRequest contains input for replying to an existing email thread.
 type ReplyRequest struct {
-	Comment       string             `json:"comment"`
-	BodyHTML      string             `json:"body_html,omitempty"`
-	ToRecipients  []EmailAddressPair `json:"to_recipients,omitempty"`
-	CCRecipients  []EmailAddressPair `json:"cc_recipients,omitempty"`
-	Attachments   []AttachmentInput  `json:"attachments,omitempty"`
+	Comment      string             `json:"comment"`
+	BodyHTML     string             `json:"body_html,omitempty"`
+	ToRecipients []EmailAddressPair `json:"to_recipients,omitempty"`
+	CCRecipients []EmailAddressPair `json:"cc_recipients,omitempty"`
+	Attachments  []AttachmentInput  `json:"attachments,omitempty"`
 }
 
 // ForwardRequest contains input for forwarding an email to new recipients.
 type ForwardRequest struct {
-	Comment       string             `json:"comment"`
-	BodyHTML      string             `json:"body_html,omitempty"`
-	ToRecipients  []EmailAddressPair `json:"to_recipients"`
-	CCRecipients  []EmailAddressPair `json:"cc_recipients,omitempty"`
-	Attachments   []AttachmentInput  `json:"attachments,omitempty"`
+	Comment      string             `json:"comment"`
+	BodyHTML     string             `json:"body_html,omitempty"`
+	ToRecipients []EmailAddressPair `json:"to_recipients"`
+	CCRecipients []EmailAddressPair `json:"cc_recipients,omitempty"`
+	Attachments  []AttachmentInput  `json:"attachments,omitempty"`
 }
 
 // EmailOutboundOperation tracks outbound email lifecycle and idempotency.
@@ -307,6 +307,8 @@ type EmailThread struct {
 	IsArchived       bool      `db:"is_archived" json:"is_archived"`
 	IsStarred        bool      `db:"is_starred" json:"is_starred"`
 	IsRestricted     bool      `db:"-" json:"is_restricted"`
+	SenderName       string    `db:"sender_name" json:"sender_name,omitempty"` // latest message's sender (list views)
+	SenderEmail      string    `db:"sender_email" json:"sender_email,omitempty"`
 	CreatedAt        time.Time `db:"created_at" json:"created_at"`
 	UpdatedAt        time.Time `db:"updated_at" json:"updated_at"`
 }
@@ -326,37 +328,37 @@ type ThreadFilter struct {
 
 // EmailMessage represents a single email within a thread.
 type EmailMessage struct {
-	ID                 int64      `db:"id" json:"id"`
-	AccountID          int64      `db:"account_id" json:"account_id"`
-	ThreadID           int64      `db:"thread_id" json:"thread_id"`
-	FolderID           *int64     `db:"folder_id" json:"folder_id,omitempty"`
-	OrgID              int64      `db:"org_id" json:"org_id"`
-	ProviderMessageID  string     `db:"provider_message_id" json:"provider_message_id"`
-	ProviderThreadID   string     `db:"-" json:"provider_thread_id,omitempty"`
-	InternetMessageID  *string    `db:"internet_message_id" json:"internet_message_id,omitempty"`
-	ConversationIndex  *string    `db:"conversation_index" json:"conversation_index,omitempty"`
-	SenderName         string     `db:"sender_name" json:"sender_name"`
-	SenderEmail        string     `db:"sender_email" json:"sender_email"`
-	RecipientsRaw      string     `db:"recipients" json:"-"`
-	Recipients         []EmailAddressPair `json:"recipients"`
-	CCRecipientsRaw    *string    `db:"cc_recipients" json:"-"`
-	CCRecipients       []EmailAddressPair `json:"cc_recipients,omitempty"`
-	BCCRecipientsRaw   *string    `db:"bcc_recipients" json:"-"`
-	BCCRecipients      []EmailAddressPair `json:"bcc_recipients,omitempty"`
-	Subject            string     `db:"subject" json:"subject"`
-	BodySnippet        string     `db:"body_snippet" json:"body_snippet"`
-	BodyText           *string    `db:"body_text" json:"body_text,omitempty"`
-	BodyHTML           *string    `db:"body_html" json:"body_html,omitempty"`
-	HasAttachments     bool       `db:"has_attachments" json:"has_attachments"`
-	IsRead             bool       `db:"is_read" json:"is_read"`
-	IsDraft            bool       `db:"is_draft" json:"is_draft"`
-	IsRestricted       bool       `db:"-" json:"is_restricted"`
-	SentAt             *time.Time `db:"sent_at" json:"sent_at,omitempty"`
-	ReceivedAt         time.Time  `db:"received_at" json:"received_at"`
-	InReplyTo          *string    `db:"in_reply_to" json:"in_reply_to,omitempty"`
-	ReferencesHeader   *string    `db:"references_header" json:"references_header,omitempty"`
-	CreatedAt          time.Time  `db:"created_at" json:"created_at"`
-	Attachments        []EmailAttachment `json:"attachments,omitempty"`
+	ID                int64              `db:"id" json:"id"`
+	AccountID         int64              `db:"account_id" json:"account_id"`
+	ThreadID          int64              `db:"thread_id" json:"thread_id"`
+	FolderID          *int64             `db:"folder_id" json:"folder_id,omitempty"`
+	OrgID             int64              `db:"org_id" json:"org_id"`
+	ProviderMessageID string             `db:"provider_message_id" json:"provider_message_id"`
+	ProviderThreadID  string             `db:"-" json:"provider_thread_id,omitempty"`
+	InternetMessageID *string            `db:"internet_message_id" json:"internet_message_id,omitempty"`
+	ConversationIndex *string            `db:"conversation_index" json:"conversation_index,omitempty"`
+	SenderName        string             `db:"sender_name" json:"sender_name"`
+	SenderEmail       string             `db:"sender_email" json:"sender_email"`
+	RecipientsRaw     string             `db:"recipients" json:"-"`
+	Recipients        []EmailAddressPair `json:"recipients"`
+	CCRecipientsRaw   *string            `db:"cc_recipients" json:"-"`
+	CCRecipients      []EmailAddressPair `json:"cc_recipients,omitempty"`
+	BCCRecipientsRaw  *string            `db:"bcc_recipients" json:"-"`
+	BCCRecipients     []EmailAddressPair `json:"bcc_recipients,omitempty"`
+	Subject           string             `db:"subject" json:"subject"`
+	BodySnippet       string             `db:"body_snippet" json:"body_snippet"`
+	BodyText          *string            `db:"body_text" json:"body_text,omitempty"`
+	BodyHTML          *string            `db:"body_html" json:"body_html,omitempty"`
+	HasAttachments    bool               `db:"has_attachments" json:"has_attachments"`
+	IsRead            bool               `db:"is_read" json:"is_read"`
+	IsDraft           bool               `db:"is_draft" json:"is_draft"`
+	IsRestricted      bool               `db:"-" json:"is_restricted"`
+	SentAt            *time.Time         `db:"sent_at" json:"sent_at,omitempty"`
+	ReceivedAt        time.Time          `db:"received_at" json:"received_at"`
+	InReplyTo         *string            `db:"in_reply_to" json:"in_reply_to,omitempty"`
+	ReferencesHeader  *string            `db:"references_header" json:"references_header,omitempty"`
+	CreatedAt         time.Time          `db:"created_at" json:"created_at"`
+	Attachments       []EmailAttachment  `json:"attachments,omitempty"`
 }
 
 // EmailAttachment represents an attached file or inline asset.
@@ -391,38 +393,38 @@ type EmailProviderSubscription struct {
 
 // EmailLeadAssociation associates a conversation thread or message with a CRM Lead.
 type EmailLeadAssociation struct {
-	ID                  int64     `db:"id" json:"id"`
-	OrgID               int64     `db:"org_id" json:"org_id"`
-	ThreadID            int64     `db:"thread_id" json:"thread_id"`
-	MessageID           *int64    `db:"message_id" json:"message_id,omitempty"`
-	LeadID              int64     `db:"lead_id" json:"lead_id"`
-	AssociatedByUserID  int64     `db:"associated_by_user_id" json:"associated_by_user_id"`
-	AssociationType     string    `db:"association_type" json:"association_type"` // MANUAL_LINK, AUTOMATIC_MATCH, AI_CLASSIFIED
-	CreatedAt           time.Time `db:"created_at" json:"created_at"`
+	ID                 int64     `db:"id" json:"id"`
+	OrgID              int64     `db:"org_id" json:"org_id"`
+	ThreadID           int64     `db:"thread_id" json:"thread_id"`
+	MessageID          *int64    `db:"message_id" json:"message_id,omitempty"`
+	LeadID             int64     `db:"lead_id" json:"lead_id"`
+	AssociatedByUserID int64     `db:"associated_by_user_id" json:"associated_by_user_id"`
+	AssociationType    string    `db:"association_type" json:"association_type"` // MANUAL_LINK, AUTOMATIC_MATCH, AI_CLASSIFIED
+	CreatedAt          time.Time `db:"created_at" json:"created_at"`
 }
 
 // EmailCustomerAssociation associates a conversation thread or message with a CRM Customer.
 type EmailCustomerAssociation struct {
-	ID                  int64     `db:"id" json:"id"`
-	OrgID               int64     `db:"org_id" json:"org_id"`
-	ThreadID            int64     `db:"thread_id" json:"thread_id"`
-	MessageID           *int64    `db:"message_id" json:"message_id,omitempty"`
-	CustomerID          int64     `db:"customer_id" json:"customer_id"`
-	AssociatedByUserID  int64     `db:"associated_by_user_id" json:"associated_by_user_id"`
-	AssociationType     string    `db:"association_type" json:"association_type"`
-	CreatedAt           time.Time `db:"created_at" json:"created_at"`
+	ID                 int64     `db:"id" json:"id"`
+	OrgID              int64     `db:"org_id" json:"org_id"`
+	ThreadID           int64     `db:"thread_id" json:"thread_id"`
+	MessageID          *int64    `db:"message_id" json:"message_id,omitempty"`
+	CustomerID         int64     `db:"customer_id" json:"customer_id"`
+	AssociatedByUserID int64     `db:"associated_by_user_id" json:"associated_by_user_id"`
+	AssociationType    string    `db:"association_type" json:"association_type"`
+	CreatedAt          time.Time `db:"created_at" json:"created_at"`
 }
 
 // EmailRFQAssociation associates a conversation thread or message with a CRM RFQ.
 type EmailRFQAssociation struct {
-	ID                  int64     `db:"id" json:"id"`
-	OrgID               int64     `db:"org_id" json:"org_id"`
-	ThreadID            int64     `db:"thread_id" json:"thread_id"`
-	MessageID           *int64    `db:"message_id" json:"message_id,omitempty"`
-	RFQID               int64     `db:"rfq_id" json:"rfq_id"`
-	AssociatedByUserID  int64     `db:"associated_by_user_id" json:"associated_by_user_id"`
-	AssociationType     string    `db:"association_type" json:"association_type"` // MANUAL_LINK, REFERENCE_MATCH, AUTOMATIC_MATCH
-	CreatedAt           time.Time `db:"created_at" json:"created_at"`
+	ID                 int64     `db:"id" json:"id"`
+	OrgID              int64     `db:"org_id" json:"org_id"`
+	ThreadID           int64     `db:"thread_id" json:"thread_id"`
+	MessageID          *int64    `db:"message_id" json:"message_id,omitempty"`
+	RFQID              int64     `db:"rfq_id" json:"rfq_id"`
+	AssociatedByUserID int64     `db:"associated_by_user_id" json:"associated_by_user_id"`
+	AssociationType    string    `db:"association_type" json:"association_type"` // MANUAL_LINK, REFERENCE_MATCH, AUTOMATIC_MATCH
+	CreatedAt          time.Time `db:"created_at" json:"created_at"`
 }
 
 // CRMEntitySearchResult represents a normalized search result for linking conversations.
@@ -442,7 +444,7 @@ type CRMAssociationSuggestion struct {
 	EntityID        int64   `json:"entity_id"`
 	Name            string  `json:"name"`
 	ContactEmail    string  `json:"contact_email,omitempty"`
-	Confidence      string  `json:"confidence"` // HIGH, MEDIUM, LOW
+	Confidence      string  `json:"confidence"`     // HIGH, MEDIUM, LOW
 	MatchedSignal   string  `json:"matched_signal"` // CONTACT_EMAIL, CUSTOMER_DOMAIN, RFQ_REFERENCE, CORRIDOR_MATCH, THREAD_CONTINUITY
 	Reason          string  `json:"reason"`
 	IsAlreadyLinked bool    `json:"is_already_linked"`
@@ -557,24 +559,24 @@ const (
 
 // ExtractedFreightDetails represents structured RFQ entities extracted by AI/heuristics
 type ExtractedFreightDetails struct {
-	Origin              string   `json:"origin"`
-	Destination         string   `json:"destination"`
-	OriginPortCode      string   `json:"origin_port_code,omitempty"`
-	DestinationPortCode string   `json:"destination_port_code,omitempty"`
-	TransportMode       string   `json:"transport_mode,omitempty"` // OCEAN, AIR, ROAD
-	CargoDescription    string   `json:"cargo_description,omitempty"`
-	Commodity           string   `json:"commodity,omitempty"`
-	ContainerType       string   `json:"container_type,omitempty"` // 20GP, 40GP, 40HC, etc.
-	ContainerCount      int      `json:"container_count,omitempty"`
-	PackageCount        int      `json:"package_count,omitempty"`
-	WeightKg            float64  `json:"weight_kg,omitempty"`
-	VolumeCbm           float64  `json:"volume_cbm,omitempty"`
-	Incoterms           string   `json:"incoterms,omitempty"`
-	CargoReadyDate      string   `json:"cargo_ready_date,omitempty"`
-	IsDangerousGoods    bool     `json:"is_dangerous_goods,omitempty"`
-	SpecialHandling     string   `json:"special_handling,omitempty"`
-	CustomerID          *int32   `json:"customer_id,omitempty"`
-	CustomerName        string   `json:"customer_name,omitempty"`
+	Origin              string  `json:"origin"`
+	Destination         string  `json:"destination"`
+	OriginPortCode      string  `json:"origin_port_code,omitempty"`
+	DestinationPortCode string  `json:"destination_port_code,omitempty"`
+	TransportMode       string  `json:"transport_mode,omitempty"` // OCEAN, AIR, ROAD
+	CargoDescription    string  `json:"cargo_description,omitempty"`
+	Commodity           string  `json:"commodity,omitempty"`
+	ContainerType       string  `json:"container_type,omitempty"` // 20GP, 40GP, 40HC, etc.
+	ContainerCount      int     `json:"container_count,omitempty"`
+	PackageCount        int     `json:"package_count,omitempty"`
+	WeightKg            float64 `json:"weight_kg,omitempty"`
+	VolumeCbm           float64 `json:"volume_cbm,omitempty"`
+	Incoterms           string  `json:"incoterms,omitempty"`
+	CargoReadyDate      string  `json:"cargo_ready_date,omitempty"`
+	IsDangerousGoods    bool    `json:"is_dangerous_goods,omitempty"`
+	SpecialHandling     string  `json:"special_handling,omitempty"`
+	CustomerID          *int32  `json:"customer_id,omitempty"`
+	CustomerName        string  `json:"customer_name,omitempty"`
 }
 
 // AIInsight represents the AI classification and RFQ extraction metadata for an incoming email
@@ -703,16 +705,16 @@ type WebhookEventSummary struct {
 
 // OutboundOperationSummary models an operational audit entry for an outbound message dispatch.
 type OutboundOperationSummary struct {
-	ID             int64      `json:"id" db:"id"`
-	AccountID      int64      `json:"account_id" db:"account_id"`
-	EmailAddress   string     `json:"email_address" db:"email_address"`
-	UserID         int64      `json:"user_id" db:"user_id"`
-	IdempotencyKey string     `json:"idempotency_key" db:"idempotency_key"`
-	OperationType  string     `json:"operation_type" db:"operation_type"`
-	Status         string     `json:"status" db:"status"`
-	ErrorMessage   *string    `json:"error_message,omitempty" db:"error_message"`
-	CreatedAt      time.Time  `json:"created_at" db:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at" db:"updated_at"`
+	ID             int64     `json:"id" db:"id"`
+	AccountID      int64     `json:"account_id" db:"account_id"`
+	EmailAddress   string    `json:"email_address" db:"email_address"`
+	UserID         int64     `json:"user_id" db:"user_id"`
+	IdempotencyKey string    `json:"idempotency_key" db:"idempotency_key"`
+	OperationType  string    `json:"operation_type" db:"operation_type"`
+	Status         string    `json:"status" db:"status"`
+	ErrorMessage   *string   `json:"error_message,omitempty" db:"error_message"`
+	CreatedAt      time.Time `json:"created_at" db:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
 }
 
 // Intent Constants (Quotation & Follow-up Lifecycle)
@@ -763,5 +765,3 @@ type PrepareQuotationDraftResponse struct {
 	BodyHTML        string  `json:"body_html"`
 	BodyText        string  `json:"body_text"`
 }
-
-

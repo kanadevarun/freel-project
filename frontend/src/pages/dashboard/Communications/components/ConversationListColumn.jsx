@@ -99,6 +99,9 @@ export default function ConversationListColumn({
 
   return (
     <div className="comm-column comm-thread-column">
+      <p className="comm-freight-only-note" style={{ margin: '0.6rem 1rem 0', padding: '6px 10px', fontSize: '0.72rem', lineHeight: 1.4, color: '#0f766e', background: '#f0fdfa', border: '1px solid #ccfbf1', borderRadius: '8px' }}>
+        Only freight emails are shown here: RFQs, quotes, bookings and shipment updates. Personal and other mail is skipped and its content is not kept.
+      </p>
       {/* Folder Title and Stats Header */}
       <div className="comm-thread-folder-title-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem 0.25rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -214,7 +217,7 @@ export default function ConversationListColumn({
             <MessageSquare size={32} className="text-muted mb-2" />
             <p className="font-semibold text-sm">No conversations found</p>
             <p className="text-xs text-muted">
-              {searchQuery ? 'Try clearing your search filters' : `No messages in ${folderName}`}
+              {searchQuery ? 'Try clearing your search filters' : `No freight emails in ${folderName} yet`}
             </p>
           </div>
         ) : (

@@ -40,8 +40,8 @@ export default function AuthLayout() {
 
             <ul className="auth-trust-bullets">
               <li><CheckCircle size={18} className="auth-bullet-icon" /> Post RFQs & Get Quotes</li>
-              <li><CheckCircle size={18} className="auth-bullet-icon" /> Compare Rates Instantly</li>
-              <li><CheckCircle size={18} className="auth-bullet-icon" /> Track Shipments in Real-time</li>
+              <li><CheckCircle size={18} className="auth-bullet-icon" /> Compare Your Carrier Rates</li>
+              <li><CheckCircle size={18} className="auth-bullet-icon" /> Track Every Shipment</li>
               <li><CheckCircle size={18} className="auth-bullet-icon" /> Manage Documents Securely</li>
               <li><CheckCircle size={18} className="auth-bullet-icon" /> Access Global Trade Intelligence</li>
             </ul>
@@ -55,8 +55,8 @@ export default function AuthLayout() {
                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                 </div>
                 <div className="auth-stat-data">
-                  <strong>12,000+</strong>
-                  <span>Shipments Managed</span>
+                  <strong>4 carriers</strong>
+                  <span>MSC, Maersk, ONE, Hapag-Lloyd</span>
                 </div>
               </div>
               
@@ -65,16 +65,16 @@ export default function AuthLayout() {
                   <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/><path d="M2 12h20"/></svg>
                 </div>
                 <div className="auth-stat-data">
-                  <strong>190+</strong>
-                  <span>Countries Connected</span>
+                  <strong>18 free tools</strong>
+                  <span>Guides, calculators, references</span>
                 </div>
               </div>
             </div>
 
             {/* Footer Line */}
             <p className="auth-footer-trust-line">
-              Trusted by importers, exporters, and logistics<br />
-              companies worldwide.
+              Built for freight forwarders, from first<br />
+              enquiry to final invoice.
             </p>
           </div>
         </div>

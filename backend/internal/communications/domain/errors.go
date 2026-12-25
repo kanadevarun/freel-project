@@ -7,6 +7,7 @@ var (
 	ErrForbiddenPrivateMailbox = errors.New("communications: access forbidden to private employee mailbox")
 	ErrForbiddenTeamMailbox    = errors.New("communications: access forbidden to shared team mailbox")
 	ErrAccountNotFound         = errors.New("communications: email account not found")
+	ErrMailboxNotTeamMember    = errors.New("communications: this mailbox is not a team member's email; add the person under Team members first")
 	ErrFolderNotFound          = errors.New("communications: folder not found")
 	ErrThreadNotFound          = errors.New("communications: thread not found")
 	ErrMessageNotFound         = errors.New("communications: message not found")

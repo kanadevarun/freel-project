@@ -81,7 +81,6 @@ export default function InviteModal({ isOpen, onClose, onSuccess }) {
       await api.post('/api/v1/users/invite', {
         email,
         role_id: parseInt(roleId, 10),
-        org_name: 'Your Company',
       });
       toast.success('Invitation sent successfully.');
       onSuccess();
