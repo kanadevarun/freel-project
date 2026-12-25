@@ -95,6 +95,7 @@ type NotificationPreferences struct {
 	NewRFQReceived        bool      `json:"new_rfq_received" db:"new_rfq_received"`
 	NewQuoteReceived      bool      `json:"new_quote_received" db:"new_quote_received"`
 	ShipmentStatusUpdates bool      `json:"shipment_status_updates" db:"shipment_status_updates"`
+	CustomerStatusEmails  bool      `json:"customer_status_emails" db:"customer_status_emails"`
 	ShipmentExceptions    bool      `json:"shipment_exceptions" db:"shipment_exceptions"`
 	InvitationAccepted    bool      `json:"invitation_accepted" db:"invitation_accepted"`
 	InvoicePaymentEvents  bool      `json:"invoice_payment_events" db:"invoice_payment_events"`
@@ -108,6 +109,7 @@ type UpdateNotificationPreferencesRequest struct {
 	NewRFQReceived        bool `json:"new_rfq_received"`
 	NewQuoteReceived      bool `json:"new_quote_received"`
 	ShipmentStatusUpdates bool `json:"shipment_status_updates"`
+	CustomerStatusEmails  bool `json:"customer_status_emails"`
 	ShipmentExceptions    bool `json:"shipment_exceptions"`
 	InvitationAccepted    bool `json:"invitation_accepted"`
 	InvoicePaymentEvents  bool `json:"invoice_payment_events"`

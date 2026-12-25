@@ -440,6 +440,7 @@ func main() {
 	// Wire Carrier Integration Engine into Modules (Task 4, 5, 6)
 	carrierIntegrationSvc.SetDB(db)
 	shipmentsSvc.SetCarrierService(carrierIntegrationSvc)
+	shipmentsSvc.SetStatusMailer(emailNotifSvc)
 	rateSvc.SetCarrierIntegrationService(carrierIntegrationSvc)
 	rfqBL.SetCarrierIntegrationService(carrierIntegrationSvc)
 

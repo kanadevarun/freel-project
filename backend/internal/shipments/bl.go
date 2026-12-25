@@ -89,6 +89,7 @@ type Service interface {
 
 	// Carrier Integration Engine (Task 4)
 	SetCarrierService(carrierSvc carrierService.CarrierService)
+	SetStatusMailer(m StatusMailer)
 }
 
 type serviceImpl struct {
@@ -97,6 +98,7 @@ type serviceImpl struct {
 	eventBus              events.Bus
 	backendBaseURL        string // e.g. "http://backend:8080" — no trailing slash
 	carrierTrackingEngine *CarrierTrackingEngine
+	mailer                StatusMailer
 }
 
 func NewService(repo Repository, db *sqlx.DB, eventBus events.Bus, backendBaseURL string) Service {
@@ -110,6 +112,15 @@ func NewService(repo Repository, db *sqlx.DB, eventBus events.Bus, backendBaseUR
 
 func (s *serviceImpl) SetCarrierService(carrierSvc carrierService.CarrierService) {
 	s.carrierTrackingEngine = NewCarrierTrackingEngine(s.db, s.repo, carrierSvc, s.eventBus)
+	s.carrierTrackingEngine.mailer = s.mailer
+}
+
+// SetStatusMailer lets tracking email customers about air status changes.
+func (s *serviceImpl) SetStatusMailer(m StatusMailer) {
+	s.mailer = m
+	if s.carrierTrackingEngine != nil {
+		s.carrierTrackingEngine.mailer = m
+	}
 }
 
 func (s *serviceImpl) CreateFromRFQ(ctx context.Context, rfqID int64) (*spec.Shipment, error) {

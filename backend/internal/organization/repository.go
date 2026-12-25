@@ -131,12 +131,13 @@ func (r *repository) GetNotificationPreferences(ctx context.Context, orgID int64
 
 func (r *repository) UpdateNotificationPreferences(ctx context.Context, prefs *NotificationPreferences) error {
 	query := `INSERT INTO org_notification_preferences 
-		(org_id, new_rfq_received, new_quote_received, shipment_status_updates, shipment_exceptions, invitation_accepted, invoice_payment_events, system_security_alerts, created_at, updated_at)
-		VALUES (:org_id, :new_rfq_received, :new_quote_received, :shipment_status_updates, :shipment_exceptions, :invitation_accepted, :invoice_payment_events, :system_security_alerts, NOW(), NOW())
+		(org_id, new_rfq_received, new_quote_received, shipment_status_updates, customer_status_emails, shipment_exceptions, invitation_accepted, invoice_payment_events, system_security_alerts, created_at, updated_at)
+		VALUES (:org_id, :new_rfq_received, :new_quote_received, :shipment_status_updates, :customer_status_emails, :shipment_exceptions, :invitation_accepted, :invoice_payment_events, :system_security_alerts, NOW(), NOW())
 		ON DUPLICATE KEY UPDATE 
 		new_rfq_received = VALUES(new_rfq_received),
 		new_quote_received = VALUES(new_quote_received),
 		shipment_status_updates = VALUES(shipment_status_updates),
+		customer_status_emails = VALUES(customer_status_emails),
 		shipment_exceptions = VALUES(shipment_exceptions),
 		invitation_accepted = VALUES(invitation_accepted),
 		invoice_payment_events = VALUES(invoice_payment_events),

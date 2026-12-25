@@ -64,6 +64,7 @@ type CarrierTrackingEngine struct {
 	carrierSvc carrierService.CarrierService
 	registry   *carrierAdapters.AdapterRegistry
 	eventBus   events.Bus
+	mailer     StatusMailer
 }
 
 // NewCarrierTrackingEngine initializes a new tracking engine.

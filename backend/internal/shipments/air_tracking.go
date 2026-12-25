@@ -89,6 +89,7 @@ func (e *CarrierTrackingEngine) syncAirTracking(ctx context.Context, orgID int64
 
 	newEvents := 0
 	newStatus := sh.Status
+	var statusEvent air.TrackEvent
 	for _, ev := range events {
 		milestone := air.Milestone(ev.Code, ev.Airport, sh.DestinationPort)
 		text := fmt.Sprintf("%s · %s %s", ev.Code, ev.Description, ev.Airport)
@@ -129,6 +130,9 @@ func (e *CarrierTrackingEngine) syncAirTracking(ctx context.Context, orgID int64
 		if ShouldAdvanceStatus(newStatus, milestone) {
 			newStatus = milestone
 		}
+		if milestone == newStatus {
+			statusEvent = ev
+		}
 	}
 
 	if _, err := tx.ExecContext(ctx, `UPDATE shipments SET status = ?, updated_at = NOW() WHERE id = ? AND org_id = ?`,
@@ -146,6 +150,7 @@ func (e *CarrierTrackingEngine) syncAirTracking(ctx context.Context, orgID int64
 	if newStatus != sh.Status {
 		_ = e.repo.CreateActivity(ctx, orgID, "SHIPMENT", sh.ID, spec.SHIPMENT_STATUS_UPDATED,
 			fmt.Sprintf("Status moved to %s from air waybill events", newStatus), actor)
+		e.emailAirStatus(ctx, orgID, sh, newStatus, statusEvent, awb, tracker.Name() == "AIR_SIMULATED", actor)
 	}
 
 	freshness := spec.TrackingFreshnessLive

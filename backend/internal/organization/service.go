@@ -154,6 +154,7 @@ func (s *service) UpdateNotificationPreferences(ctx context.Context, id int64, r
 		NewRFQReceived:        req.NewRFQReceived,
 		NewQuoteReceived:      req.NewQuoteReceived,
 		ShipmentStatusUpdates: req.ShipmentStatusUpdates,
+		CustomerStatusEmails:  req.CustomerStatusEmails,
 		ShipmentExceptions:    req.ShipmentExceptions,
 		InvitationAccepted:    req.InvitationAccepted,
 		InvoicePaymentEvents:  req.InvoicePaymentEvents,

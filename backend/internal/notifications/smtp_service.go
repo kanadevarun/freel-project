@@ -9,6 +9,7 @@ import (
 	"log"
 	"net/smtp"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -86,8 +87,12 @@ func (s *smtpServiceImpl) send(to []string, subject string, htmlBody string, tex
 
 // SendEmail sends a generic email.
 func (s *smtpServiceImpl) SendEmail(ctx context.Context, to, subject, body string) error {
-	// For basic text emails, we can wrap it in basic HTML or just send as HTML
-	return s.send([]string{to}, subject, body, body)
+	// Plain-text bodies keep their line breaks in the HTML part.
+	htmlBody := body
+	if !strings.HasPrefix(strings.TrimSpace(body), "<") {
+		htmlBody = "<p>" + strings.ReplaceAll(template.HTMLEscapeString(body), "\n", "<br>") + "</p>"
+	}
+	return s.send([]string{to}, subject, htmlBody, body)
 }
 
 func (s *smtpServiceImpl) SendWhatsApp(ctx context.Context, phone, message string) error {

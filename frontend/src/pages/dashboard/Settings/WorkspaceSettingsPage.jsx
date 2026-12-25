@@ -108,6 +108,7 @@ export default function WorkspaceSettingsPage() {
     new_rfq_received: true,
     new_quote_received: true,
     shipment_status_updates: true,
+    customer_status_emails: false,
     shipment_exceptions: true,
     invitation_accepted: true,
     invoice_payment_events: true,
@@ -209,7 +210,7 @@ export default function WorkspaceSettingsPage() {
 
   const checkNotificationDirty = (currentForm) => {
     const fields = [
-      'new_rfq_received', 'new_quote_received', 'shipment_status_updates',
+      'new_rfq_received', 'new_quote_received', 'shipment_status_updates', 'customer_status_emails',
       'shipment_exceptions', 'invitation_accepted', 'invoice_payment_events',
       'system_security_alerts'
     ];
@@ -500,6 +501,17 @@ export default function WorkspaceSettingsPage() {
                   </div>
                   <label className="ws-toggle-switch">
                     <input type="checkbox" name="shipment_status_updates" checked={notificationForm.shipment_status_updates} onChange={onNotificationChange} disabled={!canEdit} />
+                    <span className="ws-toggle-slider"></span>
+                  </label>
+                </div>
+
+                <div className="ws-field" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div>
+                    <label className="ws-label" style={{ marginBottom: 4 }}>Email customers about air shipments</label>
+                    <div style={{ fontSize: 13, color: '#64748b' }}>Emails the customer's contact when their air shipment departs, arrives and is delivered. Off until you turn it on.</div>
+                  </div>
+                  <label className="ws-toggle-switch">
+                    <input type="checkbox" name="customer_status_emails" checked={!!notificationForm.customer_status_emails} onChange={onNotificationChange} disabled={!canEdit} aria-label="Email customers about air shipments" />
                     <span className="ws-toggle-slider"></span>
                   </label>
                 </div>
