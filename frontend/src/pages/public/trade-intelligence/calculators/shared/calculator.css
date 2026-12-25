@@ -331,3 +331,4 @@
 @media (prefers-reduced-motion: reduce) {
   .calc-chip { animation: none; }
 }
+.calc-preview-icon, .calc-more-icon { color: #0f766e; }

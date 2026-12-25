@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import PropTypes from 'prop-types';
 import { findItemByPath, isLive, sectionAnchor } from '../catalog';
+import TiIcon from './TiIcon';
 import './knowledge.css';
 import './KnowledgeSidebar.css';
 
@@ -21,7 +22,7 @@ export default function KnowledgeSidebar({ currentPath, title }) {
         {others.map((item) => (
           <li key={item.id}>
             <Link to={item.path} className="kn-sidebar-link">
-              <span className="kn-sidebar-icon" aria-hidden="true">{item.icon}</span>
+              <span className="kn-sidebar-icon" aria-hidden="true"><TiIcon name={item.icon} size={18} /></span>
               <span className="kn-sidebar-label">{item.title}</span>
               {!isLive(item) && <span className="kn-soon-pill">Soon</span>}
             </Link>

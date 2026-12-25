@@ -1,3 +1,4 @@
+import { Container, ShieldCheck, Truck, Waves } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -16,13 +17,13 @@ import RealTradeMistakes from './RealTradeMistakes';
    DATA
 ───────────────────────────────────────── */
 const JOURNEY = [
-  { id: 1, label: 'Factory',          emoji: '🏭' },
-  { id: 2, label: 'Export',           emoji: '🚛' },
-  { id: 3, label: 'Origin Port',      emoji: '🏗️' },
-  { id: 4, label: 'Ocean',            emoji: '🚢' },
-  { id: 5, label: 'Destination Port', emoji: '🏗️' },
-  { id: 6, label: 'Import',           emoji: '🛡️' },
-  { id: 7, label: 'Warehouse',        emoji: '🏬' },
+  { id: 1, label: 'Factory',          Icon: Factory },
+  { id: 2, label: 'Export',           Icon: Truck },
+  { id: 3, label: 'Origin Port',      Icon: Container },
+  { id: 4, label: 'Ocean',            Icon: Ship },
+  { id: 5, label: 'Destination Port', Icon: Container },
+  { id: 6, label: 'Import',           Icon: ShieldCheck },
+  { id: 7, label: 'Warehouse',        Icon: Warehouse },
 ];
 
 // riskAt  = transfer point index (1–7), the dot position on the bar
@@ -184,7 +185,7 @@ export default function IncotermsPage() {
               return (
                 <div key={step.id} className="inc-js-node">
                   <div className={`inc-js-icon ${hovered && step.id <= hovered.riskAt ? 'js-active-seller' : hovered && hovered.costTo && step.id <= hovered.costTo ? 'js-active-cost' : hovered ? 'js-active-buyer' : ''}`}>
-                    <span className="inc-js-emoji">{step.emoji}</span>
+                    <span className="inc-js-emoji"><step.Icon size={22} aria-hidden="true" /></span>
                   </div>
                   {i < JOURNEY.length - 1 && (
                     <div className={`inc-js-arrow ${hovered && step.id < hovered.riskAt ? 'arr-seller' : hovered && hovered.costTo && step.id < hovered.costTo ? 'arr-cost' : hovered ? 'arr-buyer' : ''}`}>→</div>
@@ -208,13 +209,13 @@ export default function IncotermsPage() {
             {/* Left sidebar */}
             <div className="inc-matrix-sidebar">
               <div className="inc-sb-card">
-                <div className="inc-sb-icon">🌊</div>
+                <div className="inc-sb-icon"><Waves size={22} aria-hidden="true" /></div>
                 <div className="inc-sb-title">SEA FREIGHT ONLY</div>
                 <div className="inc-sb-desc">Used only for sea and inland waterway transport.</div>
               </div>
               <div className="inc-sb-spacer"/>
               <div className="inc-sb-card inc-sb-universal">
-                <div className="inc-sb-icon">🚚</div>
+                <div className="inc-sb-icon"><Truck size={22} aria-hidden="true" /></div>
                 <div className="inc-sb-title">ALL TRANSPORT MODES</div>
                 <div className="inc-sb-desc">Can be used for any mode of transport.</div>
               </div>
@@ -385,7 +386,7 @@ function IncotermBarRow({ term, rowIndex = 0, isHovered, onEnter, onLeave }) {
 
       {/* Mode pill */}
       <div className={`inc-br-pill ${term.type === 'sea' ? 'pill-sea' : 'pill-any'}`}>
-        {term.type === 'sea' ? '🌊 Sea Only' : '🚚 Any Mode'}
+        {term.type === 'sea' ? 'Sea only' : 'Any mode'}
       </div>
     </div>
   );

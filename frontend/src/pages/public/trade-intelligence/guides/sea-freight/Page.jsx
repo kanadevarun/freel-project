@@ -176,7 +176,7 @@ export default function SeaFreightPage() {
   return (
     <div className="gk-page sf-page">
       <GuideHero
-        eyebrow={<>🚢 Sea Freight Guide</>}
+        eyebrow={<>Sea Freight Guide</>}
         title={<>Ship Containers <br />Across Oceans <span className="gk-grad">Without</span><br /><span className="gk-grad">Costly Surprises</span></>}
         lead="How containers really move from an Indian factory to a buyer overseas: booking, FCL or LCL, every charge on the quote, the documents and the free days that decide your final cost."
         image="/images/guides/sea-hero.webp"

@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowDown, BookOpen, HelpCircle, Library, LayoutGrid, Search } from 'lucide-react';
 import KnowledgeBreadcrumb from '../../shared/KnowledgeBreadcrumb';
 import KnowledgeCTA from '../../shared/KnowledgeCTA';
+import TiIcon from '../../shared/TiIcon';
 import SectionHeader from '../../shared/SectionHeader';
 import { findItemByPath, isLive, sectionAnchor, sectionById } from '../../catalog';
 import '../../calculators/shared/calculator.css';
@@ -121,7 +122,7 @@ export default function ReferenceLayout({ path, hero, subtitle, children, explai
           <div className="calc-more-grid">
             {others.map((o) => (
               <Link key={o.id} to={o.path} className="calc-more-card">
-                <span className="calc-more-icon" aria-hidden="true">{o.icon}</span>
+                <span className="calc-more-icon" aria-hidden="true"><TiIcon name={o.icon} size={22} /></span>
                 <strong>{o.title}</strong>
                 <span>{o.desc}</span>
                 <span className="calc-more-go" aria-hidden="true">{isLive(o) ? 'Open →' : 'Coming soon'}</span>

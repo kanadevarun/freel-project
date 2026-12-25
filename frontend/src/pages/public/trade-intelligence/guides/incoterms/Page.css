@@ -841,7 +841,7 @@
   position: relative;
   padding: 140px 24px;
   text-align: center;
-  background-image: url('https://images.unsplash.com/photo-1494412574643-ff11b0a5c1c3?ixlib=rb-4.0.3&auto=format&fit=crop&w=2070&q=80');
+  background-image: url('/images/trade-intelligence/container-terminal.webp');
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
@@ -940,3 +940,4 @@
   .inc-matrix-sidebar { flex-direction: column; }
   .inc-sb-card { border-right: none; border-bottom: 1px solid #e8e4dd; }
 }
+.inc-js-emoji, .inc-sb-icon { display: inline-flex; align-items: center; justify-content: center; color: #0f766e; }

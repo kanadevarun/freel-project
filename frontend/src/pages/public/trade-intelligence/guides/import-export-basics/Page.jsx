@@ -8,6 +8,23 @@ import {
 } from 'lucide-react';
 import { motion, useAnimation } from 'framer-motion';
 import './Page.css';
+import PropTypes from 'prop-types';
+import { Building2, CalendarDays, Container, Download, Factory, Handshake, Leaf, Pill, Shirt, Ship, Tag, Upload, Wheat } from 'lucide-react';
+
+/* Emoji keys in the data below are drawn as SVG icons (no emoji as icons). */
+const GLYPHS = {
+  '📄': FileText, '🚢': Ship, '🛃': ShieldCheck, '📦': Package, '📍': MapPin, '🏷': Tag, '🏭': Factory, '🏗': Container,
+  '🚚': Truck, '🚛': Truck, '🏬': Warehouse, '🏢': Building2, '💊': Pill, '🌾': Wheat, '🍃': Leaf, '👕': Shirt,
+  '🌐': Globe, '🤝': Handshake, '📥': Download, '📤': Upload, '📅': CalendarDays, '🛡': ShieldCheck, '👥': Users,
+  '✈': Plane, '🎓': GraduationCap,
+};
+function Glyph({ e, size = 22 }) {
+  if (typeof e !== 'string') return e ?? null;
+  const Icon = GLYPHS[e.replace('\uFE0F', '')];
+  return Icon ? <Icon size={size} strokeWidth={2} aria-hidden="true" /> : e;
+}
+Glyph.propTypes = { e: PropTypes.node, size: PropTypes.number };
+
 
 /* ─────────────────────────────────────────
    STATS
@@ -266,7 +283,7 @@ function TradeJourneyIllustration() {
             <circle cx={cx} cy={cy} r="11" fill="#eff6ff" />
             {/* Emoji text */}
             <text x={cx} y={cy + 5} textAnchor="middle" fontSize="11" className="ieb-node-emoji">
-              {node.emoji}
+              <Glyph e={node.emoji} />
             </text>
             {/* Label */}
             <text
@@ -430,7 +447,7 @@ function JourneySVG() {
             {/* Emoji */}
             <text x={cx} y={cy + 2} textAnchor="middle" fontSize="18"
               dominantBaseline="middle" className="ieb-node-emoji">
-              {step.emoji}
+              <Glyph e={step.emoji} />
             </text>
             {/* Step number badge */}
             <circle cx={cx + 18} cy={cy - 18} r="9" fill="url(#us2Grad)" />
@@ -521,7 +538,7 @@ function UnderstandingSection() {
               transition={{ duration: 0.45, delay: 0.1 }}
             >
               <div className="us2-dc-header">
-                <span className="us2-dc-icon-badge us2-dc-icon-badge--import">📥</span>
+                <span className="us2-dc-icon-badge us2-dc-icon-badge--import"><Glyph e="📥" /></span>
                 <h3 className="us2-dc-title us2-dc-title--import">Import</h3>
               </div>
               <p className="us2-dc-def">
@@ -547,7 +564,7 @@ function UnderstandingSection() {
               transition={{ duration: 0.45, delay: 0.2 }}
             >
               <div className="us2-dc-header">
-                <span className="us2-dc-icon-badge us2-dc-icon-badge--export">📤</span>
+                <span className="us2-dc-icon-badge us2-dc-icon-badge--export"><Glyph e="📤" /></span>
                 <h3 className="us2-dc-title us2-dc-title--export">Export</h3>
               </div>
               <p className="us2-dc-def">
@@ -557,7 +574,7 @@ function UnderstandingSection() {
               <ul className="us2-dc-list">
                 {EXPORT_EXAMPLES.map((ex, i) => (
                   <li key={i} className="us2-dc-item">
-                    <span className="us2-dc-emoji">{ex.emoji}</span>
+                    <span className="us2-dc-emoji"><Glyph e={ex.emoji} /></span>
                     <span>{ex.text}</span>
                   </li>
                 ))}
@@ -735,14 +752,14 @@ function GlobalTradeJourney() {
                 <span className="gtj-sc-live"><span className="gtj-sc-dot" />LIVE</span>
               </div>
               <div className="gtj-sc-row">
-                <span className="gtj-sc-icon">📦</span>
+                <span className="gtj-sc-icon"><Glyph e="📦" /></span>
                 <div>
                   <div className="gtj-sc-label">Container Status</div>
                   <div className="gtj-sc-val gtj-sc-val--transit">IN TRANSIT</div>
                 </div>
               </div>
               <div className="gtj-sc-row">
-                <span className="gtj-sc-icon">📅</span>
+                <span className="gtj-sc-icon"><Glyph e="📅" /></span>
                 <div>
                   <div className="gtj-sc-label">Estimated Arrival</div>
                   <div className="gtj-sc-val gtj-sc-val--blue">14 DAYS</div>
@@ -750,7 +767,7 @@ function GlobalTradeJourney() {
                 </div>
               </div>
               <div className="gtj-sc-row">
-                <span className="gtj-sc-icon">📍</span>
+                <span className="gtj-sc-icon"><Glyph e="📍" /></span>
                 <div>
                   <div className="gtj-sc-label">Tracking</div>
                   <div className="gtj-sc-val gtj-sc-val--green">LIVE</div>
@@ -759,14 +776,14 @@ function GlobalTradeJourney() {
               </div>
               <div className="gtj-sc-divider" />
               <div className="gtj-sc-row">
-                <span className="gtj-sc-icon">🏷</span>
+                <span className="gtj-sc-icon"><Glyph e="🏷" /></span>
                 <div>
                   <div className="gtj-sc-label">Container No.</div>
                   <div className="gtj-sc-val gtj-sc-val--mono">MSKU 483920</div>
                 </div>
               </div>
               <div className="gtj-sc-row">
-                <span className="gtj-sc-icon">🛡</span>
+                <span className="gtj-sc-icon"><Glyph e="🛡" /></span>
                 <div>
                   <div className="gtj-sc-label">Customs Status</div>
                   <div className="gtj-sc-val gtj-sc-val--green">CLEARED ✓</div>
@@ -840,7 +857,7 @@ function GlobalTradeJourney() {
                   </div>
                 )}
                 <div className="gtj-tl-milestone">
-                  <span className="gtj-tl-emoji">{m.emoji}</span>
+                  <span className="gtj-tl-emoji"><Glyph e={m.emoji} /></span>
                   <div className="gtj-tl-day">{m.day}</div>
                   <div className="gtj-tl-name">{m.label}</div>
                 </div>
@@ -930,8 +947,8 @@ const ECOSYSTEM = [
 
 const MTP_STATS = [
   { icon: '👥', val: '8+',      title: 'Key Participants',              desc: 'In every international shipment' },
-  { icon: '🌐', val: '195+',    title: 'Countries Trading Daily',       desc: 'Connected through global trade' },
-  { icon: '🚢', val: '90%',     title: 'Trade Coordinated by Freight Professionals', desc: 'Ensuring smooth movement worldwide' },
+  { icon: '🌐', val: 'Worldwide', title: 'Trade Between Countries',     desc: 'Connected through global trade' },
+  { icon: '🚢', val: 'Door to door', title: 'Coordinated by Freight Forwarders', desc: 'One partner arranging every leg' },
   { icon: '📦', val: 'Millions',title: 'Shipments Managed Every Year',  desc: 'Across industries and continents' },
 ];
 
@@ -979,7 +996,7 @@ function MeetTheParticipants() {
                 {ECOSYSTEM.map((e, i) => (
                   <div key={i} className="mtp-eco-item">
                     <div className="mtp-eco-left-part">
-                      <div className="mtp-eco-icon">{e.icon}</div>
+                      <div className="mtp-eco-icon"><Glyph e={e.icon} /></div>
                       <div className="mtp-eco-text">
                         <strong>{e.name}</strong>
                         <span>{e.sub}</span>
@@ -1033,7 +1050,7 @@ function MeetTheParticipants() {
               initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }} transition={{ duration: 0.55, delay: 0.1 }}>
               <div className="mtp-insight-left">
-                <div className="mtp-insight-icon">✈️</div>
+                <div className="mtp-insight-icon"><Glyph e="✈" /></div>
                 <div className="mtp-insight-text">
                   <p className="mtp-insight-headline">
                     Think of a Freight Forwarder as the{' '}
@@ -1064,7 +1081,7 @@ function MeetTheParticipants() {
             <motion.div key={i} className="mtp-stat"
               initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }} transition={{ duration: 0.4, delay: i * 0.08 }}>
-              <div className="mtp-stat-icon">{s.icon}</div>
+              <div className="mtp-stat-icon"><Glyph e={s.icon} /></div>
               <div>
                 <div className="mtp-stat-val">{s.val}</div>
                 <div className="mtp-stat-title">{s.title}</div>
@@ -1111,7 +1128,7 @@ function GlobalStatsStrip() {
             viewport={{ once: true }}
             transition={{ duration: 0.4, delay: i * 0.1 }}
           >
-            <div className="gss-stat-icon">{s.icon}</div>
+            <div className="gss-stat-icon"><Glyph e={s.icon} /></div>
             <div className="gss-stat-body">
               <div className="gss-stat-val">{s.val}</div>
               <div className="gss-stat-title">{s.title}</div>
@@ -1361,7 +1378,7 @@ function EssentialTradeDocuments() {
         <div className="ed-stats-strip">
           {DOC_STATS.map((s, i) => (
             <div key={i} className="ed-stat">
-              <div className="ed-stat-icon-wrap">{s.icon}</div>
+              <div className="ed-stat-icon-wrap"><Glyph e={s.icon} /></div>
               <div className="ed-stat-content">
                 <div className="ed-stat-val">{s.val}</div>
                 <div className="ed-stat-title" style={{ whiteSpace: 'pre-line' }}>{s.title}</div>
@@ -1496,7 +1513,7 @@ function TransportationModes() {
                   {step.img ? (
                     <img src={`/images/import-export/documents_new/${step.img}`} alt={step.title} className="tm-journey-img" />
                   ) : (
-                    <div className="tm-journey-img" style={{display:'flex', alignItems:'center', justifyContent:'center'}}>{step.icon}</div>
+                    <div className="tm-journey-img" style={{display:'flex', alignItems:'center', justifyContent:'center'}}><Glyph e={step.icon} /></div>
                   )}
                   <div className="tm-journey-text">
                     <strong>{step.title}</strong>
@@ -1630,7 +1647,7 @@ function TransportationModes() {
         <div className="tm-stats">
           {TM_STATS.map((s, i) => (
             <div key={i} className="tm-stat">
-              <div className="tm-stat-val">{s.icon} {s.val}</div>
+              <div className="tm-stat-val"><Glyph e={s.icon} /> {s.val}</div>
               <div className="tm-stat-title" style={{whiteSpace: 'pre-line'}}>{s.title}</div>
               <div className="tm-stat-desc" style={{whiteSpace: 'pre-line'}}>{s.desc}</div>
             </div>
@@ -2635,7 +2652,7 @@ function PaymentFinanceSection() {
         {/* FINAL CTA */}
         <motion.div className="pay-final-cta" initial={{opacity:0, y:20}} whileInView={{opacity:1, y:0}} viewport={{once:true}}>
           <div className="pay-fc-left">
-            <div className="pay-fc-icon">🎓</div>
+            <div className="pay-fc-icon"><Glyph e="🎓" /></div>
             <div className="pay-fc-text">
               <h3>Great progress!</h3>
               <p>You now understand how international payments work.</p>
@@ -2741,7 +2758,7 @@ export default function ImportExportBasicsPage() {
               {STATS.map((s, i) => (
                 <div key={i} className="ieb-stat-item">
                   {i > 0 && <div className="ieb-stat-sep" />}
-                  <span className="ieb-stat-ic" style={{ color: s.color }}>{s.icon}</span>
+                  <span className="ieb-stat-ic" style={{ color: s.color }}><Glyph e={s.icon} /></span>
                   <div>
                     <strong>{s.val}</strong>
                     <span>{s.lbl}</span>
@@ -2775,7 +2792,7 @@ export default function ImportExportBasicsPage() {
                 transition={{ duration: 0.55, delay: 0.4 + card.delay }}
                 style={{ '--card-accent': card.color }}
               >
-                <span className="ieb-fc-emoji">{card.emoji}</span>
+                <span className="ieb-fc-emoji"><Glyph e={card.emoji} /></span>
                 <div className="ieb-fc-text">
                   <strong>{card.title}</strong>
                   <span>{card.sub}</span>
@@ -2839,7 +2856,7 @@ export default function ImportExportBasicsPage() {
                 )}
 
                 <div className="ieb-rc-step">{item.step}</div>
-                <div className="ieb-rc-icon">{item.icon}</div>
+                <div className="ieb-rc-icon"><Glyph e={item.icon} /></div>
                 <h3 className="ieb-rc-title">{item.title}</h3>
                 <p className="ieb-rc-desc">{item.desc}</p>
                 <button className="ieb-rc-cta">

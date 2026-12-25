@@ -132,7 +132,7 @@ export default function HsnCodesPage() {
               return (
                 <article key={s.num} className="hsn-section">
                   <header className="hsn-section-head">
-                    <span className="hsn-section-icon" aria-hidden="true">{s.icon}</span>
+                    <span className="hsn-section-icon" aria-hidden="true">{s.num}</span>
                     <div>
                       <span className="hsn-section-kicker">Section {s.num} · Ch. {s.from === s.to ? s.from : `${s.from}–${s.to}`}</span>
                       <h4>{s.title}</h4>

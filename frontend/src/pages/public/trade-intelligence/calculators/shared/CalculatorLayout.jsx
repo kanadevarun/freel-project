@@ -4,6 +4,7 @@ import { motion } from 'framer-motion';
 import { ArrowDown, BookOpen, Calculator, HelpCircle, LayoutGrid, Sparkles } from 'lucide-react';
 import KnowledgeBreadcrumb from '../../shared/KnowledgeBreadcrumb';
 import KnowledgeCTA from '../../shared/KnowledgeCTA';
+import TiIcon from '../../shared/TiIcon';
 import SectionHeader from '../../shared/SectionHeader';
 import { findItemByPath, sectionAnchor, sectionById } from '../../catalog';
 import { HERO_CONTENT } from './heroContent';
@@ -72,7 +73,7 @@ export default function CalculatorLayout({
             <motion.div className="calc-hero-right" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.6, delay: 0.1 }} aria-hidden="true">
               <div className="calc-preview">
                 <div className="calc-preview-head">
-                  <span className="calc-preview-icon">{item?.icon}</span>
+                  <span className="calc-preview-icon"><TiIcon name={item?.icon} size={22} /></span>
                   <div>
                     <span className="calc-preview-kicker">Worked example</span>
                     <strong>{hero.example.title}</strong>
@@ -142,7 +143,7 @@ export default function CalculatorLayout({
           <div className="calc-more-grid">
             {others.map((o) => (
               <Link key={o.id} to={o.path} className="calc-more-card">
-                <span className="calc-more-icon" aria-hidden="true">{o.icon}</span>
+                <span className="calc-more-icon" aria-hidden="true"><TiIcon name={o.icon} size={22} /></span>
                 <strong>{o.title}</strong>
                 <span>{o.desc}</span>
                 <span className="calc-more-go" aria-hidden="true">Open →</span>

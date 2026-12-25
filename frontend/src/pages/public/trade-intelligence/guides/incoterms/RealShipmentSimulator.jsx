@@ -286,7 +286,7 @@ export default function RealShipmentSimulator() {
                   <FactoryIcon />
                 </div>
                 <div className="rss-rc-header">
-                  <div className="rss-rc-icon">🏭</div>
+                  <div className="rss-rc-icon"><FactoryIcon /></div>
                   <h4 className="rss-rc-title">Seller Responsibilities</h4>
                 </div>
                 <ul className="rss-rc-list">
@@ -314,7 +314,7 @@ export default function RealShipmentSimulator() {
                   <WarehouseIcon />
                 </div>
                 <div className="rss-rc-header">
-                  <div className="rss-rc-icon">🏢</div>
+                  <div className="rss-rc-icon"><Building2 size={24} aria-hidden="true" /></div>
                   <h4 className="rss-rc-title">Buyer Responsibilities</h4>
                 </div>
                 <ul className="rss-rc-list">
@@ -385,7 +385,7 @@ export default function RealShipmentSimulator() {
             <div className="rss-cost-card seller">
               <div className="rss-cc-top">
                 <div className="rss-cc-info">
-                  <div className="rss-cc-label">💰 Seller Cost</div>
+                  <div className="rss-cc-label">Seller cost</div>
                   <div className="rss-cc-value">{data.sellerCost}</div>
                 </div>
                 <MiniDonutChart percent={data.sellerCostPercent} colorClass="seller" />
@@ -412,7 +412,7 @@ export default function RealShipmentSimulator() {
             <div className="rss-cost-card buyer">
               <div className="rss-cc-top">
                 <div className="rss-cc-info">
-                  <div className="rss-cc-label">💰 Buyer Cost</div>
+                  <div className="rss-cc-label">Buyer cost</div>
                   <div className="rss-cc-value">{data.buyerCost}</div>
                 </div>
                 <MiniDonutChart percent={data.buyerCostPercent} colorClass="buyer" />

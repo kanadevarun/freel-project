@@ -190,7 +190,7 @@ export default function CustomsClearancePage() {
   return (
     <div className="gk-page cc-page">
       <GuideHero
-        eyebrow={<>🛃 Customs Clearance Guide</>}
+        eyebrow={<>Customs Clearance Guide</>}
         title={<>Clear Indian Customs <span className="gk-grad">Faster,</span><br /><span className="gk-grad">With Fewer Holds</span></>}
         lead="What happens between the port gate and your warehouse: the filings, the risk checks, the duty and the documents that decide whether your shipment clears in hours or in weeks."
         image="/images/guides/customs-hero.webp"
