@@ -105,7 +105,7 @@ describe('EmailSettingsPage Component (Task 11)', () => {
     );
 
     await waitFor(() => {
-      expect(screen.getByText('Email Settings & Configuration')).toBeInTheDocument();
+      expect(screen.getByText('Email settings')).toBeInTheDocument();
     });
 
     // Check summary metrics

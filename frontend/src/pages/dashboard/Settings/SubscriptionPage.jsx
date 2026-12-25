@@ -10,7 +10,10 @@ import {
   Link2,
   Database,
   ArrowRight,
-  AlertCircle
+  AlertCircle,
+  Crown,
+  Star,
+  Rocket
 } from 'lucide-react';
 import { subscriptionAPI } from '../../../services/api/subscription';
 import ConfirmModal from './ConfirmModal';
@@ -292,9 +295,9 @@ export default function SubscriptionPage() {
           
           <div className="current-plan-hero">
             <div className="plan-icon-wrapper">
-              {current_plan?.name === 'Growth' ? <div className="plan-crown">👑</div> : 
-               current_plan?.name === 'Professional' ? <div className="plan-star">⭐</div> : 
-               <div className="plan-rocket">🚀</div>}
+              {current_plan?.name === 'Growth' ? <Crown size={24} aria-hidden="true" /> :
+               current_plan?.name === 'Professional' ? <Star size={24} aria-hidden="true" /> :
+               <Rocket size={24} aria-hidden="true" />}
             </div>
             <div className="plan-hero-details">
               <h4>{current_plan?.name || 'No active plan'}</h4>
@@ -316,12 +319,14 @@ export default function SubscriptionPage() {
             </div>
           </div>
 
-          <div className="plan-features-list-wrapper">
-            <p className="plan-features-title">Features included:</p>
-            <ul className="plan-features-list">
-              {current_plan && renderFeatures(current_plan.features)}
-            </ul>
-          </div>
+          {current_plan && (
+            <div className="plan-features-list-wrapper">
+              <p className="plan-features-title">Features included:</p>
+              <ul className="plan-features-list">
+                {renderFeatures(current_plan.features)}
+              </ul>
+            </div>
+          )}
 
           {subscription?.cancel_at_period_end ? (
              <button className="btn-manage-plan" onClick={handleReactivate} disabled={isLoading}>
@@ -329,7 +334,7 @@ export default function SubscriptionPage() {
              </button>
           ) : (
              <button className="btn-manage-plan" onClick={() => document.getElementById('available-plans-section').scrollIntoView({behavior: 'smooth'})}>
-                Manage Plan
+                {current_plan ? 'Manage Plan' : 'See plans'}
              </button>
           )}
         </div>
@@ -437,7 +442,7 @@ export default function SubscriptionPage() {
                   
                   <div className="plan-card-header">
                     <div className="plan-icon">
-                      {plan.name === 'Growth' ? '👑' : plan.name === 'Professional' ? '⭐' : '🚀'}
+                      {plan.name === 'Growth' ? <Crown size={20} aria-hidden="true" /> : plan.name === 'Professional' ? <Star size={20} aria-hidden="true" /> : <Rocket size={20} aria-hidden="true" />}
                     </div>
                     <h3>{plan.name}</h3>
                   </div>

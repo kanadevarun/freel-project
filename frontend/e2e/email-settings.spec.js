@@ -27,7 +27,7 @@ test.describe('TASK 11 — LogisticsHQ Email Settings & Configuration Management
     expect(page.url()).toContain('/dashboard/settings/email-settings');
 
     // Verify Header and Subtitle
-    await expect(page.locator('h1.ws-title')).toContainText('Email Settings & Configuration');
+    await expect(page.locator('h1.ws-title')).toContainText('Email settings');
     await expect(page.locator('.ws-subtitle')).toBeVisible();
 
     // Verify the 4 KPI telemetry cards

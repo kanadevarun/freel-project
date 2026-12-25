@@ -108,3 +108,89 @@
   .settings-sidebar { width: 210px; padding: 1.1rem 0.9rem; }
   .settings-sidebar-header { font-size: 1.3rem; margin-bottom: 1.25rem; }
 }
+
+/* ── Settings frame: one look for every settings page ───────────────────────
+   A compact menu that hugs its links (no tall empty card), and every page
+   starting on the same left edge with the same header size. */
+.settings-layout { gap: 1.75rem; align-items: flex-start; }
+
+.settings-sidebar {
+  width: 228px;
+  align-self: flex-start;
+  top: 16px;
+  padding: 1.1rem 0.75rem 1rem;
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 18px -8px rgba(15, 23, 42, 0.08);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+.settings-sidebar-header {
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #0f172a;
+  margin: 0 0 1rem;
+  padding: 0 0.6rem;
+}
+.settings-nav-section { margin-bottom: 1.1rem; }
+.settings-nav-title {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  margin-bottom: 0.35rem;
+  padding-left: 0.6rem;
+}
+.settings-nav-list { gap: 2px; }
+.settings-nav-link {
+  position: relative;
+  padding: 0.55rem 0.6rem;
+  min-height: 40px;
+  font-size: 0.875rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.settings-nav-link:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+.settings-nav-link.active { background: #eff6ff; }
+.settings-nav-link.active::before {
+  content: '';
+  position: absolute;
+  left: -0.75rem;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #2563eb;
+}
+
+/* Every page starts at the same left edge; forms stay a readable width. */
+.settings-content > :is(.cpg, .ws-page, .subscription-page, .users-page, .roles-page, .audit-logs-page) {
+  margin: 0;
+  padding: 0.25rem 0 3rem;
+  max-width: 1180px;
+}
+.settings-content > :is(.cpg, .ws-page:not(.email-settings-page)) { max-width: 920px; }
+.settings-content > .cpg { padding-bottom: 8rem; } /* room for its save bar */
+
+/* One header style across pages. */
+.settings-content :is(.cpg-title, .ws-title, .settings-page-title, .users-header h1, .roles-header h1, .audit-page-title) {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  color: #0f172a;
+  margin: 0;
+}
+.settings-content :is(.cpg-subtitle, .ws-subtitle, .settings-page-subtitle, .users-header p, .roles-header p, .audit-page-subtitle) {
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #64748b;
+  margin: 0.3rem 0 0;
+  max-width: 62ch;
+}
+
+@media (max-width: 1365px) {
+  .settings-layout { gap: 1.25rem; }
+  .settings-sidebar { width: 204px; padding: 1rem 0.6rem; }
+  .settings-sidebar-header { font-size: 0.78rem; margin-bottom: 0.8rem; }
+  .settings-nav-link.active::before { left: -0.6rem; }
+}

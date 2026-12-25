@@ -1028,3 +1028,26 @@
     font-size: 0.75rem;
   }
 }
+
+/* Fit the table to the page: fixed column widths, one-line time, long
+   records and names end in "…" (full text on hover) instead of pushing
+   the Result column off the edge. */
+.audit-table { table-layout: fixed; }
+.th-time { width: 13%; }
+.th-actor { width: 21%; }
+.th-action { width: 14%; }
+.th-module { width: 19%; }
+.th-record { width: 18%; }
+.th-result { width: 11%; }
+.th-action-arrow { width: 4%; }
+.td-time .time-primary, .td-time .time-secondary { white-space: nowrap; }
+.audit-table td { overflow: hidden; }
+.actor-info, .module-info { min-width: 0; }
+.td-record .record-label,
+.actor-name, .actor-role, .module-primary, .module-secondary {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

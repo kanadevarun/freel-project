@@ -356,10 +356,10 @@ export default function EmailSettingsPage() {
           <div className="ws-title-icon">
             <Mail size={24} />
           </div>
-          Email Settings & Configuration
+          Email settings
         </h1>
         <p className="ws-subtitle">
-          Manage enterprise mailbox connections, AI logistics triage policies, structured RFQ extraction parameters, and mandatory review safeguards.
+          Connect your team's mailboxes and choose how freight emails (RFQs, quotes, bookings) are picked out and checked before anything is sent.
         </p>
       </div>
 
@@ -446,7 +446,7 @@ export default function EmailSettingsPage() {
                 </div>
               </div>
               <p className="ws-card-desc">
-                Monitored freight mailboxes for customer communications, rate inquiries, and AI-assisted RFQ extraction.
+                The mailboxes LogisticsHQ reads for customer emails and rate requests.
               </p>
             </div>
 
@@ -689,7 +689,7 @@ export default function EmailSettingsPage() {
 
             <div style={{ padding: '12px 24px', background: '#f8fafc', borderTop: '1px solid #e2e8f0', fontSize: '0.875rem', color: '#475569', display: 'flex', alignItems: 'center', gap: 8, borderBottomLeftRadius: 8, borderBottomRightRadius: 8 }}>
               <Info size={16} color="#3b82f6" />
-              Tenant Mailbox Security: Tokens are encrypted at rest with AES-256-GCM. Personal mailboxes remain strictly isolated.
+              Your mailbox sign-ins are stored encrypted, and a private mailbox is only ever visible to its owner.
             </div>
           </div>
 
@@ -698,7 +698,7 @@ export default function EmailSettingsPage() {
             <div className="ws-card-header borderless">
               <h2 className="ws-card-title">AI Email Processing</h2>
               <p className="ws-card-desc" style={{ marginTop: 4 }}>
-                Configure real-time classification, conversation thread tracking, and smart filtering policies.
+                Choose which emails are sorted automatically and which non-freight mail is skipped.
               </p>
             </div>
 

@@ -597,3 +597,8 @@ input:disabled + .ws-toggle-slider {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* Section headers: icon beside the title, not stacked above it. */
+.ws-page .ws-card-header { display: flex; flex-direction: row; align-items: center; gap: 14px; }
+.ws-page .ws-card-icon { flex-shrink: 0; width: 40px; height: 40px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: #eff6ff; color: #2563eb; }
+.ws-page .ws-card-title-wrap { min-width: 0; }
