@@ -2,14 +2,15 @@ import { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import ReferenceLayout from '../shared/ReferenceLayout';
 import { RefFilters } from '../shared/RefControls';
-import { Segmented } from '../../calculators/shared/CalcUI';
+import { NumberField, Segmented } from '../../calculators/shared/CalcUI';
 import { countBy } from '../shared/search';
-import { CONTAINER_FAMILIES, CONTAINER_SPECS, formatLength, formatVolume, formatWeight } from './data';
-import { Boxes, PackageCheck, Truck } from 'lucide-react';
+import { CONTAINER_FAMILIES, CONTAINER_SPECS, USABLE_SHARE, formatLength, formatVolume, formatWeight, suggestContainers } from './data';
+import ContainerDrawing from './ContainerDrawing';
+import './containers.css';
+import { Boxes, CheckCircle2, PackageCheck, Truck } from 'lucide-react';
 import { CodeAnatomy, ConceptGrid, StatStrip } from '../shared/Explainers';
 
 const PATH = '/reference/container-sizes';
-const MAX_LENGTH = Math.max(...CONTAINER_SPECS.map((c) => c.internal.l));
 const COLOURS = { dry: '#14b8a6', reefer: '#3b82f6', 'open-top': '#f59e0b', 'flat-rack': '#8b5cf6' };
 
 const HERO = {
@@ -32,12 +33,65 @@ const HERO = {
   section: { title: 'Every common container, side by side', subtitle: 'Inside dimensions, door opening, volume and weight limits. Switch units or filter by type.' },
 };
 
+function FitFinder() {
+  const [cbm, setCbm] = useState('');
+  const [kg, setKg] = useState('');
+  const options = suggestContainers(cbm, kg);
+  const best = options.find((o) => o.count === 1);
+  const fallback = !best && options.length ? options[options.length - 1] : null; // largest box, several of them
+  const pick = best || fallback;
+  return (
+    <section className="cs-fit" aria-labelledby="cs-fit-title">
+      <div className="cs-fit-copy">
+        <span className="cs-fit-kicker">Quick check</span>
+        <h3 id="cs-fit-title">Which container fits my cargo?</h3>
+        <p>Enter your shipment&apos;s total volume and weight. We assume about {Math.round(USABLE_SHARE * 100)}% of a box can really be filled once cartons and gaps are counted.</p>
+        <div className="cs-fit-inputs">
+          <NumberField label="Total volume" value={cbm} onChange={setCbm} suffix="CBM" placeholder="e.g. 24" />
+          <NumberField label="Total weight" value={kg} onChange={setKg} suffix="kg" placeholder="e.g. 9000" />
+        </div>
+      </div>
+      <div className="cs-fit-result" aria-live="polite">
+        {!pick ? (
+          <p className="cs-fit-empty">Your best container shows here.</p>
+        ) : (
+          <>
+            <span className="cs-fit-label">{best ? 'Best fit' : 'Too big for one box'}</span>
+            <p className="cs-fit-pick">{pick.count > 1 ? `${pick.count} × ` : ''}{pick.spec.name}</p>
+            <div className="cs-fit-bars">
+              <Meter label="Space used" pct={pick.volumePct} />
+              <Meter label="Weight used" pct={pick.weightPct} />
+            </div>
+            <ul className="cs-fit-list">
+              {options.map((o) => (
+                <li key={o.spec.id} className={o === pick ? 'is-pick' : ''}>
+                  <span>{o.spec.name}</span>
+                  <span>{o.count === 1 ? <><CheckCircle2 size={15} aria-hidden="true" /> Fits</> : `${o.count} boxes`}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Meter({ label, pct }) {
+  return (
+    <div className="cs-meter">
+      <div className="cs-meter-top"><span>{label}</span><strong>{pct}%</strong></div>
+      <div className="cs-meter-track"><div style={{ width: `${Math.min(100, pct)}%` }} /></div>
+    </div>
+  );
+}
+
+Meter.propTypes = { label: PropTypes.string.isRequired, pct: PropTypes.number.isRequired };
+
 function ContainerCard({ c, units }) {
   const colour = COLOURS[c.family];
-  const width = `${Math.round((c.internal.l / MAX_LENGTH) * 100)}%`;
-  const boxClass = c.family === 'open-top' ? ' ref-box--open' : c.family === 'flat-rack' ? ' ref-box--flat' : '';
   return (
-    <article className="ref-card">
+    <article className="ref-card cs-card">
       <div className="ref-card-head">
         <div>
           <span className="ref-card-kicker">{CONTAINER_FAMILIES.find((f) => f.id === c.family)?.label} · {c.teu} TEU</span>
@@ -45,10 +99,8 @@ function ContainerCard({ c, units }) {
         </div>
         <span className="ref-code ref-code--muted" title="ISO 6346 size and type code">{c.iso}</span>
       </div>
-      <div className="ref-box-track" aria-hidden="true">
-        <div className={`ref-box${boxClass}`} style={{ '--w': width, '--c': colour, '--h': `${Math.round((c.internal.h / 2.7) * 40)}px` }} />
-      </div>
-      <dl className="ref-specs">
+      <ContainerDrawing c={c} colour={colour} units={units} />
+      <dl className="ref-specs cs-specs">
         <div className="ref-span">
           <dt>Inside (L × W × H)</dt>
           <dd>{formatLength(c.internal.l, units)} × {formatLength(c.internal.w, units)} × {formatLength(c.internal.h, units)}</dd>
@@ -131,13 +183,14 @@ export default function ContainerSizesPage() {
         { q: 'Why does my carrier quote a different tare or payload?', a: 'Every container has its own tare and maximum gross weight printed on its doors. The figures here are typical for the type; the box you receive may differ by a few hundred kilograms.' },
       ]}
     >
+      <FitFinder />
       <div className="ref-toolbar">
         <div className="ref-toolbar-row">
           <RefFilters label="Container type" options={filters} value={family} onChange={setFamily} />
           <Segmented label="Units" value={units} onChange={setUnits} options={[{ value: 'metric', label: 'Metric' }, { value: 'imperial', label: 'Imperial' }]} />
         </div>
       </div>
-      <div className="ref-cards">
+      <div className="ref-cards cs-cards">
         {shown.map((c) => <ContainerCard key={c.id} c={c} units={units} />)}
       </div>
 

@@ -100,3 +100,29 @@ export function formatVolume(cbm, units) {
 export function formatWeight(kg, units) {
   return units === 'imperial' ? `${num(kg * KG_TO_LB)} lb` : `${num(kg)} kg`;
 }
+
+/** Share of a closed container's capacity you can really fill once cartons and gaps are counted. */
+export const USABLE_SHARE = 0.85;
+
+/**
+ * Which dry container carries this cargo? Checks each dry box against usable
+ * volume (85% of capacity) and payload, and returns them smallest first with
+ * the number of boxes each needs. The first entry with count 1 is the pick.
+ */
+export function suggestContainers(cbm, kg) {
+  const volume = Math.max(0, Number(cbm) || 0);
+  const weight = Math.max(0, Number(kg) || 0);
+  if (!volume && !weight) return [];
+  return CONTAINER_SPECS.filter((c) => c.family === 'dry')
+    .map((c) => {
+      const usable = c.capacityCbm * USABLE_SHARE;
+      const count = Math.max(1, Math.ceil(volume / usable), Math.ceil(weight / c.payloadKg));
+      return {
+        spec: c,
+        count,
+        volumePct: Math.round((volume / (usable * count)) * 100),
+        weightPct: Math.round((weight / (c.payloadKg * count)) * 100),
+      };
+    })
+    .sort((a, b) => a.count * a.spec.capacityCbm - b.count * b.spec.capacityCbm);
+}
