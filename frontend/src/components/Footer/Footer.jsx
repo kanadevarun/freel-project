@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import LogisticsHQLogo from '../Brand/LogisticsHQLogo';
 import './Footer.css';
+import { CONTACT } from '../../constants/contact';
 
 const columns = [
   {
@@ -77,7 +78,7 @@ export default function Footer() {
             © {new Date().getFullYear()} LogisticsHQ. All rights reserved.
           </div>
           <div className="footer-socials">
-            <a href="mailto:hello@logisticshq.in" className="social-link">hello@logisticshq.in</a>
+            <a href={`mailto:${CONTACT.email}`} className="social-link">{CONTACT.email}</a>
           </div>
         </div>
       </div>

@@ -1,645 +1,295 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
+import PropTypes from 'prop-types';
 import { Link } from 'react-router-dom';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
-  Ship,
-  Plane,
-  Anchor,
-  Zap,
-  CheckCircle2,
-  ShieldCheck,
-  Globe,
-  BarChart3,
-  Building2,
-  Mail,
-  Phone,
-  User,
-  ArrowRight,
-  Sparkles,
-  Layers,
-  FileText,
-  Check,
-  Briefcase,
-  TrendingUp,
-  Truck,
-  Cpu,
-  Lock,
-  Compass
+  Anchor, ArrowRight, CalendarCheck, CheckCircle2, ChevronDown, FileText, Inbox, Lock, Mail, MessageSquare,
+  Phone, Plane, Receipt, Ship, ShieldCheck, Sparkles, Users, Zap,
 } from 'lucide-react';
 import api from '../../../services/api';
+import { CONTACT } from '../../../constants/contact';
 import './RequestDemoPage.css';
 
-// Checkboxes tailored specifically for the Freight Forwarding & NVOCC industry
-const FF_CAPABILITY_OPTIONS = [
-  { id: 'sales-inbox', label: 'Shared inbox & sales CRM', icon: Globe, desc: 'Gmail or Outlook as a team inbox, with leads and customers' },
-  { id: 'rfq-quoting', label: 'RFQs & quotes with margin', icon: Zap, desc: 'Quotes built charge by charge, with approval before sending' },
-  { id: 'carrier-bookings', label: 'Carrier bookings & schedules', icon: Anchor, desc: 'Bookings to MSC and Maersk; sailing search for MSC and ONE' },
-  { id: 'container-tracking', label: 'Shipment & container tracking', icon: Ship, desc: 'Milestones from MSC, Maersk, ONE and Hapag-Lloyd; late shipments flagged' },
-  { id: 'documents', label: 'Documents on every shipment', icon: FileText, desc: 'Upload, approve or reject B/Ls, invoices and certificates' },
-  { id: 'customs', label: 'Customs work on the job', icon: Compass, desc: 'Customs documents, HSN codes and holds kept with the shipment' },
-  { id: 'billing', label: 'Invoices & payments', icon: ShieldCheck, desc: 'Invoices from the shipment, part payments and overdue balances' },
-  { id: 'team-roles', label: 'Team roles & approvals', icon: Cpu, desc: 'Access set by role, with approvals for sensitive steps' },
-  { id: 'air-road', label: 'Air jobs & road legs', icon: Plane, desc: 'Air and truck work on the same quotes, shipments and invoices' },
-  { id: 'trucking', label: 'Something else', icon: Truck, desc: 'Tell us in the notes below what you want to see' },
+// What a forwarder can ask to see. Labels are stored in the request, so keep them stable.
+const MODULES = [
+  { label: 'Shared inbox & sales CRM', icon: Inbox },
+  { label: 'RFQs & quotes with margin', icon: Zap },
+  { label: 'Carrier bookings & schedules', icon: Anchor },
+  { label: 'Shipment & container tracking', icon: Ship },
+  { label: 'Documents on every shipment', icon: FileText },
+  { label: 'Invoices & payments', icon: Receipt },
+  { label: 'Team roles & approvals', icon: Users },
+  { label: 'Air jobs & road legs', icon: Plane },
 ];
 
+const ROLES = ['Owner / director', 'Sales', 'Pricing desk', 'Operations', 'Finance', 'Something else'];
+const VOLUMES = ['Under 50', '50 to 250', '250 to 1,000', 'Over 1,000'];
+
+const AGENDA = [
+  { title: 'An enquiry becomes an RFQ', text: 'A customer email turns into an RFQ with route, cargo and dates filled in.', img: '/images/product/rfqs.webp' },
+  { title: 'A quote with your margin', text: 'Buy and sell on every charge, approval before it goes out.', img: '/images/product/quotations.webp' },
+  { title: 'Booked with the carrier', text: 'Bookings to MSC and Maersk, and sailing search, from the job.', img: '/images/product/bookings.webp' },
+  { title: 'Tracked to delivery', text: 'Milestones from MSC, Maersk, ONE and Hapag-Lloyd; late jobs flagged.', img: '/images/product/shipment-detail.webp' },
+  { title: 'Invoiced and paid', text: 'Invoices from the shipment, part payments and overdue balances.', img: '/images/product/invoices.webp' },
+];
+
+const PROMISES = [
+  { icon: ShieldCheck, title: 'Your data kept apart', text: 'Every company in LogisticsHQ sees only its own customers, rates and shipments.' },
+  { icon: Users, title: 'Set up with you', text: 'We help connect your carriers and inbox, and bring in your customers.' },
+  { icon: Lock, title: 'Your customers stay yours', text: 'We build software for forwarders. We never sell freight or contact your shippers.' },
+];
+
+const FAQS = [
+  { q: 'Who is the demo for?', a: 'Freight forwarders and their sales, pricing, operations and finance teams. Bring whoever does the work today.' },
+  { q: 'Which carriers are connected?', a: 'MSC, Maersk, ONE and Hapag-Lloyd. Bookings work with MSC and Maersk; tracking works with all four.' },
+  { q: 'Can we use our own data?', a: 'Yes. Tell us your main lanes in the notes and we will show LogisticsHQ with shipments like yours.' },
+  { q: 'Is LogisticsHQ ready to use?', a: 'We are onboarding our first forwarders now. Early teams are set up with us directly.' },
+];
+
+const EMPTY = { fullName: '', email: '', companyName: '', phone: '', role: ROLES[0], volume: VOLUMES[1], message: '' };
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function useFade(delay = 0) {
+  const reduce = useReducedMotion();
+  return reduce ? {} : { initial: { opacity: 0, y: 18 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: '-40px' }, transition: { duration: 0.45, delay } };
+}
+
+function Field({ id, label, optional, children }) {
+  return (
+    <div className="rd-field">
+      <label htmlFor={id}>{label}{optional && <span className="rd-opt"> (optional)</span>}</label>
+      {children}
+    </div>
+  );
+}
+Field.propTypes = { id: PropTypes.string.isRequired, label: PropTypes.string.isRequired, optional: PropTypes.bool, children: PropTypes.node };
+
+function Success({ lead }) {
+  return (
+    <div className="rd-success" role="status">
+      <span className="rd-success-icon"><CheckCircle2 size={34} aria-hidden="true" /></span>
+      <h2>Request received</h2>
+      <p>Thanks, {lead.full_name.split(' ')[0]}. Someone from the LogisticsHQ team will read it and reply to <strong>{lead.email}</strong> to set up a time.</p>
+      <ol className="rd-next">
+        <li><span>1</span><div><strong>We read it</strong>A real person reads every request.</div></li>
+        <li><span>2</span><div><strong>We reply by email</strong>Usually within one business day, with times to talk.</div></li>
+        <li><span>3</span><div><strong>We show you around</strong>{lead.services ? `Starting with ${lead.services.split(', ').slice(0, 2).join(' and ')}.` : 'With your kind of shipments.'}</div></li>
+      </ol>
+      <div className="rd-success-links">
+        <Link to="/services" className="rd-btn rd-btn--ghost-dark">Explore the product <ArrowRight size={16} aria-hidden="true" /></Link>
+        <Link to="/trade-intelligence" className="rd-btn rd-btn--ghost-dark">Free trade tools</Link>
+      </div>
+    </div>
+  );
+}
+Success.propTypes = { lead: PropTypes.shape({ full_name: PropTypes.string, email: PropTypes.string, services: PropTypes.string }).isRequired };
+
 export default function RequestDemoPage() {
-  const [formData, setFormData] = useState({
-    fullName: '',
-    email: '',
-    companyName: '',
-    phone: '',
-    country: '',
-    roleInForwarding: 'Head of Freight Operations / VP Logistics',
-    primaryCorridor: 'Transpacific (Asia ⇄ North America)',
-    shipmentVolume: '250 - 1,000 TEU / Shipments',
-    currentTms: 'Spreadsheets & Manual / Seeking New OS',
-    message: '',
-  });
-
-  const [selectedCapabilities, setSelectedCapabilities] = useState([
-    'RFQs & quotes with margin',
-    'Carrier bookings & schedules',
-    'Shipment & container tracking',
-  ]);
-
+  const [form, setForm] = useState(EMPTY);
+  const [modules, setModules] = useState([MODULES[1].label, MODULES[2].label, MODULES[3].label]);
   const [loading, setLoading] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [submittedLead, setSubmittedLead] = useState(null);
-  const [errorMsg, setErrorMsg] = useState('');
+  const [lead, setLead] = useState(null);
+  const [error, setError] = useState('');
+  const [openFaq, setOpenFaq] = useState(0);
+  const fade = useFade();
 
-  const handleChange = (e) => {
-    setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
-    if (errorMsg) setErrorMsg('');
+  const onChange = (e) => {
+    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+    if (error) setError('');
   };
+  const toggle = (label) => setModules((m) => (m.includes(label) ? m.filter((x) => x !== label) : [...m, label]));
 
-  const toggleCapability = (label) => {
-    setSelectedCapabilities(prev =>
-      prev.includes(label) ? prev.filter(item => item !== label) : [...prev, label]
-    );
-  };
-
-  const handleSubmit = async (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.fullName.trim() || !formData.email.trim() || !formData.companyName.trim()) {
-      setErrorMsg('Please complete required fields: Full Name, Business Email, and Forwarding Company Name.');
+    if (!form.fullName.trim() || !form.email.trim() || !form.companyName.trim()) {
+      setError('Please fill in your name, work email and company.');
       return;
     }
-
+    if (!EMAIL_RE.test(form.email.trim())) {
+      setError('Please enter a valid work email.');
+      return;
+    }
     setLoading(true);
-    setErrorMsg('');
-
-    // Format rich metadata for forwarder inquiries
-    const messageNotes = [
-      formData.message ? `Notes: ${formData.message.trim()}` : null,
-      `Forwarder Role: ${formData.roleInForwarding}`,
-      `Primary Corridor: ${formData.primaryCorridor}`,
-      `Current TMS: ${formData.currentTms}`,
-    ].filter(Boolean).join(' | ');
-
+    setError('');
     const payload = {
-      full_name: formData.fullName.trim(),
-      email: formData.email.trim(),
-      company_name: formData.companyName.trim(),
-      phone: formData.phone.trim() || undefined,
-      country: formData.country.trim() || undefined,
-      company_size: formData.roleInForwarding,
-      shipment_volume: formData.shipmentVolume,
-      message: messageNotes,
-      services: selectedCapabilities.join(', '),
+      full_name: form.fullName.trim(),
+      email: form.email.trim(),
+      company_name: form.companyName.trim(),
+      phone: form.phone.trim() || undefined,
+      company_size: form.role,
+      shipment_volume: `${form.volume} shipments / month`,
+      message: [form.message.trim() ? `Notes: ${form.message.trim()}` : null, `Role: ${form.role}`].filter(Boolean).join(' | '),
+      services: modules.join(', '),
       source: 'WEBSITE_FF_DEMO_PAGE',
     };
-
     try {
-      let response;
       try {
-        response = await api.post('/api/v1/sportal/demo-requests', payload);
+        await api.post('/api/v1/sportal/demo-requests', payload);
       } catch {
-        response = await api.post('/api/v1/demo-requests', payload);
+        await api.post('/api/v1/demo-requests', payload);
       }
-
-      setSubmittedLead({
-        ...payload,
-        id: response?.data?.id || response?.id || 'FF-DEMO-' + Date.now(),
-      });
-      setSubmitted(true);
-      window.scrollTo({ top: 100, behavior: 'smooth' });
+      setLead(payload);
+      document.getElementById('rd-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch {
-      setErrorMsg('Your request could not be sent. Please try again, or email us at hello@logisticshq.in.');
+      setError(`Your request could not be sent. Please try again, or email us at ${CONTACT.email}.`);
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="ff-demo-page">
-      {/* Background Ambient Glow & Mesh Elements */}
-      <div className="ff-bg-mesh" />
-      <div className="ff-glow-orb ff-glow-orb-1" />
-      <div className="ff-glow-orb ff-glow-orb-2" />
-
-      {/* ═══ HERO SECTION ═══ */}
-      <section className="ff-hero">
-        <div className="ff-hero-inner">
-          <div className="ff-badge">
-            <span className="ff-badge-live-pulse">
-              <span className="ff-pulse-ping" />
-              <span className="ff-pulse-core" />
-            </span>
-            <Sparkles size={14} className="ff-badge-icon" />
-            <span>Early access • Software for freight forwarders</span>
-          </div>
-
-          <h1 className="ff-title">
-            The Operating Platform For{' '}
-            <span className="ff-title-gradient">Modern Freight Forwarders</span>
-          </h1>
-
-          <p className="ff-subtitle">
-            Enquiries, quotes with margin, carrier bookings, tracking and invoices, in one workspace built for forwarders.
-          </p>
-
-          {/* Forwarder Authentic Metrics Ribbon */}
-          <div className="ff-metrics-ribbon">
-            <div className="ff-metric-item">
-              <span className="ff-metric-val">Email</span>
-              <span className="ff-metric-lbl">To RFQ, Without Retyping</span>
+    <div className="rd-page">
+      {/* Hero: pitch on the left, form on the right, both in the first screen */}
+      <section className="rd-hero">
+        <div className="rd-hero-bg" aria-hidden="true" />
+        <div className="rd-wrap rd-hero-grid">
+          <motion.div className="rd-pitch" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
+            <span className="rd-badge"><Sparkles size={14} aria-hidden="true" /> Early access for freight forwarders</span>
+            <h1>See LogisticsHQ run <span className="rd-grad">your forwarding desk</span></h1>
+            <p className="rd-lede">A walkthrough with your own lanes: from the customer&apos;s email to the quote, the carrier booking, the tracking and the invoice.</p>
+            <ul className="rd-checks">
+              <li><CheckCircle2 size={20} aria-hidden="true" /> Shown by the people who build it</li>
+              <li><CheckCircle2 size={20} aria-hidden="true" /> Your carriers: MSC, Maersk, ONE, Hapag-Lloyd</li>
+              <li><CheckCircle2 size={20} aria-hidden="true" /> Reply within one business day</li>
+            </ul>
+            <div className="rd-hero-shot">
+              <img src="/images/product/quotations.webp" alt="The LogisticsHQ quotations screen" />
+              <span className="rd-chip rd-chip--a"><Zap size={14} aria-hidden="true" /> Margin on every charge</span>
+              <span className="rd-chip rd-chip--b"><Anchor size={14} aria-hidden="true" /> Booked with the carrier</span>
             </div>
-            <div className="ff-metric-divider" />
-            <div className="ff-metric-item">
-              <span className="ff-metric-val">4</span>
-              <span className="ff-metric-lbl">Ocean Carriers Connected</span>
-            </div>
-            <div className="ff-metric-divider" />
-            <div className="ff-metric-item">
-              <span className="ff-metric-val">Margin</span>
-              <span className="ff-metric-lbl">On Every Charge</span>
-            </div>
-            <div className="ff-metric-divider" />
-            <div className="ff-metric-item">
-              <span className="ff-metric-val">Yours</span>
-              <span className="ff-metric-lbl">Your Customers Stay Yours</span>
-            </div>
-          </div>
+          </motion.div>
+
+          <motion.div id="rd-form-card" className="rd-card" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.55, delay: 0.1 }}>
+            {lead ? <Success lead={lead} /> : (
+              <form onSubmit={onSubmit} noValidate aria-describedby={error ? 'rd-error' : undefined}>
+                <div className="rd-card-head">
+                  <span className="rd-card-icon"><CalendarCheck size={22} aria-hidden="true" /></span>
+                  <div>
+                    <h2>Book your demo</h2>
+                    <p>Takes a minute. No payment details.</p>
+                  </div>
+                </div>
+
+                <div className="rd-row">
+                  <Field id="fullName" label="Full name">
+                    <input id="fullName" name="fullName" autoComplete="name" placeholder="Your name" value={form.fullName} onChange={onChange} required />
+                  </Field>
+                  <Field id="email" label="Work email">
+                    <input id="email" name="email" type="email" autoComplete="email" placeholder="you@company.com" value={form.email} onChange={onChange} required />
+                  </Field>
+                </div>
+                <div className="rd-row">
+                  <Field id="companyName" label="Company">
+                    <input id="companyName" name="companyName" autoComplete="organization" placeholder="Your forwarding company" value={form.companyName} onChange={onChange} required />
+                  </Field>
+                  <Field id="phone" label="Phone" optional>
+                    <input id="phone" name="phone" type="tel" autoComplete="tel" placeholder="+91" value={form.phone} onChange={onChange} />
+                  </Field>
+                </div>
+                <div className="rd-row">
+                  <Field id="role" label="Your role">
+                    <select id="role" name="role" value={form.role} onChange={onChange}>{ROLES.map((r) => <option key={r}>{r}</option>)}</select>
+                  </Field>
+                  <Field id="volume" label="Shipments a month">
+                    <select id="volume" name="volume" value={form.volume} onChange={onChange}>{VOLUMES.map((v) => <option key={v}>{v}</option>)}</select>
+                  </Field>
+                </div>
+
+                <fieldset className="rd-mods">
+                  <legend>What do you want to see?</legend>
+                  <div className="rd-mod-grid">
+                    {MODULES.map(({ label, icon: Icon }) => {
+                      const on = modules.includes(label);
+                      return (
+                        <button key={label} type="button" className={`rd-mod${on ? ' is-on' : ''}`} aria-pressed={on} onClick={() => toggle(label)}>
+                          <Icon size={17} aria-hidden="true" /> <span>{label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </fieldset>
+
+                <Field id="message" label="Your main lanes or questions" optional>
+                  <textarea id="message" name="message" rows={3} placeholder="e.g. Nhava Sheva to Rotterdam FCL, mostly MSC; we quote from email today" value={form.message} onChange={onChange} />
+                </Field>
+
+                {error && <p id="rd-error" className="rd-error" role="alert">{error}</p>}
+
+                <button type="submit" className="rd-submit" disabled={loading}>
+                  {loading ? 'Sending…' : <>Book my demo <ArrowRight size={18} aria-hidden="true" /></>}
+                </button>
+                <p className="rd-fine"><Lock size={13} aria-hidden="true" /> Used only to arrange your demo.</p>
+              </form>
+            )}
+          </motion.div>
         </div>
       </section>
 
-      {/* ═══ MAIN DUAL-COLUMN CONTAINER ═══ */}
-      <section className="ff-main-section">
-        <div className="ff-grid-container">
-
-          {/* ── LEFT COLUMN: FREIGHT FORWARDER FOCUS ── */}
-          <div className="ff-left-col">
-            
-            {/* What to Expect Card */}
-            <div className="ff-card ff-expect-card">
-              <div className="ff-card-accent-bar-left" />
-              <div className="ff-card-badge">
-                <Compass size={14} className="text-sky-600" />
-                <span>A walk-through with your own lanes</span>
-              </div>
-              <h2 className="ff-card-heading">What to Expect in Your Forwarding Demo</h2>
-              <p className="ff-card-subheading">
-                No generic sales slides. We configure a live forwarder control room reflecting your active maritime trade lanes, air routes, and shipper quoting tariffs.
-              </p>
-
-              <div className="ff-steps-timeline">
-                
-                {/* Step 1 */}
-                <div className="ff-step-item">
-                  <div className="ff-step-badge">
-                    <Ship size={18} />
-                  </div>
-                  <div className="ff-step-info">
-                    <div className="ff-step-header">
-                      <h4>1. RFQs From Your Inbox</h4>
-                      <span className="ff-tag">Sales</span>
-                    </div>
-                    <p>
-                      Connect Gmail or Outlook, turn a customer's email into an RFQ, and see the checklist of what is still missing before you price it.
-                    </p>
-                  </div>
+      {/* Agenda: what the walkthrough covers, with real screens */}
+      <section className="rd-section">
+        <div className="rd-wrap">
+          <header className="rd-head">
+            <span className="rd-pill">In the demo</span>
+            <h2>One job, start to finish</h2>
+            <p>We follow a shipment like yours through LogisticsHQ, the way your team would.</p>
+          </header>
+          <motion.ol className="rd-agenda" {...fade}>
+            {AGENDA.map((a, i) => (
+              <li key={a.title} className="rd-step">
+                <div className="rd-step-shot"><img src={a.img} alt="" loading="lazy" /></div>
+                <div className="rd-step-body">
+                  <span className="rd-step-n">{String(i + 1).padStart(2, '0')}</span>
+                  <h3>{a.title}</h3>
+                  <p>{a.text}</p>
                 </div>
+              </li>
+            ))}
+          </motion.ol>
+        </div>
+      </section>
 
-                {/* Step 2 */}
-                <div className="ff-step-item">
-                  <div className="ff-step-badge">
-                    <Zap size={18} />
-                  </div>
-                  <div className="ff-step-info">
-                    <div className="ff-step-header">
-                      <h4>2. Quotes With Margins And Approval</h4>
-                      <span className="ff-tag highlight">Pricing</span>
-                    </div>
-                    <p>
-                      Price each charge with a buy and a sell rate, check contract rates from MSC, Maersk and ONE, send the quote for approval, and record the customer's answer.
-                    </p>
-                  </div>
-                </div>
+      {/* Promises */}
+      <section className="rd-band">
+        <div className="rd-wrap rd-promises">
+          {PROMISES.map(({ icon: Icon, title, text }) => (
+            <motion.div key={title} className="rd-promise" {...fade}>
+              <span><Icon size={22} aria-hidden="true" /></span>
+              <h3>{title}</h3>
+              <p>{text}</p>
+            </motion.div>
+          ))}
+        </div>
+      </section>
 
-                {/* Step 3 */}
-                <div className="ff-step-item">
-                  <div className="ff-step-badge">
-                    <Anchor size={18} />
+      {/* FAQ + direct contact */}
+      <section className="rd-section">
+        <div className="rd-wrap rd-faq-grid">
+          <div>
+            <header className="rd-head rd-head--left">
+              <span className="rd-pill">Questions</span>
+              <h2>Before you book</h2>
+            </header>
+            <div className="rd-faqs">
+              {FAQS.map((f, i) => {
+                const open = openFaq === i;
+                return (
+                  <div key={f.q} className={`rd-faq${open ? ' is-open' : ''}`}>
+                    <button type="button" aria-expanded={open} aria-controls={`rd-faq-${i}`} onClick={() => setOpenFaq(open ? -1 : i)}>
+                      {f.q} <ChevronDown size={18} aria-hidden="true" />
+                    </button>
+                    <div id={`rd-faq-${i}`} hidden={!open}><p>{f.a}</p></div>
                   </div>
-                  <div className="ff-step-info">
-                    <div className="ff-step-header">
-                      <h4>3. Carrier Bookings & Tracking</h4>
-                      <span className="ff-tag">Visibility</span>
-                    </div>
-                    <p>
-                      Send bookings to MSC and Maersk, search MSC and ONE schedules, and follow container milestones from MSC, Maersk, ONE and Hapag-Lloyd, with late shipments flagged.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Step 4 */}
-                <div className="ff-step-item">
-                  <div className="ff-step-badge">
-                    <FileText size={18} />
-                  </div>
-                  <div className="ff-step-info">
-                    <div className="ff-step-header">
-                      <h4>4. Documents On Every Shipment</h4>
-                      <span className="ff-tag">Documentation</span>
-                    </div>
-                    <p>
-                      Keep invoices, packing lists, bills of lading and certificates on the shipment, approve or reject each one, and see holds and missing papers as problems.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Step 5 */}
-                <div className="ff-step-item">
-                  <div className="ff-step-badge">
-                    <Cpu size={18} />
-                  </div>
-                  <div className="ff-step-info">
-                    <div className="ff-step-header">
-                      <h4>5. Invoices, Payments & Roles</h4>
-                      <span className="ff-tag">Control</span>
-                    </div>
-                    <p>
-                      Raise invoices from the job, record part and full payments, and give each person access only to what their role needs.
-                    </p>
-                  </div>
-                </div>
-
-              </div>
+                );
+              })}
             </div>
-
-            {/* Forwarder Sovereignty Commitment */}
-            <div className="ff-card ff-sovereignty-card">
-              <div className="ff-sovereignty-icon">
-                <ShieldCheck size={28} />
-              </div>
-              <div className="ff-sovereignty-text">
-                <h3>Our Forwarder-First Pledge</h3>
-                <p>
-                  We are strictly a software partner to freight forwarders. We do not operate assets, broker freight, or compete for your shipper clients. Your rates, shipper contacts, and margin data are encrypted and permanently sovereign.
-                </p>
-              </div>
-            </div>
-
-            {/* Testimonial Quote */}
-            <div className="ff-card ff-quote-card">
-              <div className="ff-quote-mark">“</div>
-              <p className="ff-quote-body">
-                LogisticsHQ is new, and we are onboarding our first forwarders now. Early teams get set up with us directly, and what they tell us shapes what we build next.
-              </p>
-              <div className="ff-quote-footer">
-                <div className="ff-avatar">HQ</div>
-                <div>
-                  <div className="ff-author-name">The LogisticsHQ team</div>
-                  <div className="ff-author-title">Early access for freight forwarders</div>
-                </div>
-              </div>
-            </div>
-
           </div>
-
-          {/* ── RIGHT COLUMN: HIGH-CONVERSION FORWARDER FORM ── */}
-          <div className="ff-right-col">
-            {submitted ? (
-              <div className="ff-card ff-success-card animate-fadeIn">
-                <div className="ff-success-icon-ring">
-                  <CheckCircle2 size={44} className="text-emerald-600" />
-                </div>
-                <h3 className="ff-success-title">Forwarder Demo Request Confirmed!</h3>
-                <p className="ff-success-desc">
-                  Thank you for reaching out. Someone from the LogisticsHQ team will read your request and reply by email to set up a time.
-                </p>
-
-                <div className="ff-success-summary">
-                  <div className="ff-summary-row">
-                    <span className="ff-summary-label">Contact:</span>
-                    <span className="ff-summary-val">{submittedLead?.full_name} ({submittedLead?.email})</span>
-                  </div>
-                  <div className="ff-summary-row">
-                    <span className="ff-summary-label">Forwarding Firm:</span>
-                    <span className="ff-summary-val">{submittedLead?.company_name}</span>
-                  </div>
-                  <div className="ff-summary-row">
-                    <span className="ff-summary-label">Role & Volume:</span>
-                    <span className="ff-summary-val">{submittedLead?.company_size} • {submittedLead?.shipment_volume}</span>
-                  </div>
-                  {submittedLead?.services && (
-                    <div className="ff-summary-row">
-                      <span className="ff-summary-label">Priority Modules:</span>
-                      <span className="ff-summary-val ff-summary-tags">{submittedLead?.services}</span>
-                    </div>
-                  )}
-                  <div className="ff-summary-row highlight">
-                    <span className="ff-summary-label">Target Response:</span>
-                    <span className="ff-summary-val text-sky-600 font-semibold">Within 1 business day</span>
-                  </div>
-                </div>
-
-                <div className="ff-success-actions">
-                  <Link to="/services" className="ff-btn-primary">
-                    Explore the platform <ArrowRight size={16} />
-                  </Link>
-                  <Link to="/" className="ff-btn-ghost">
-                    Return to Homepage
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <div className="ff-card ff-form-card">
-                <div className="ff-card-accent-bar" />
-                <div className="ff-form-header">
-                  <div className="ff-form-badge">
-                    <Sparkles size={13} className="text-sky-600" />
-                    <span>A demo with the people who build it</span>
-                  </div>
-                  <h3>Request Your Forwarder Demo</h3>
-                  <p>Tell us how your team works and we will walk you through LogisticsHQ with your carriers and your kind of shipments.</p>
-                </div>
-
-                {errorMsg && (
-                  <div className="ff-form-error">
-                    <span>{errorMsg}</span>
-                  </div>
-                )}
-
-                <form onSubmit={handleSubmit} className="ff-form">
-                  
-                  {/* Row 1: Full Name & Business Email */}
-                  <div className="ff-form-row ff-row-2">
-                    <div className="ff-form-group">
-                      <label htmlFor="fullName">
-                        Full Name <span className="ff-req">*</span>
-                      </label>
-                      <div className="ff-input-wrap">
-                        <User size={16} className="ff-input-icon" />
-                        <input
-                          id="fullName"
-                          name="fullName"
-                          type="text"
-                          required
-                          value={formData.fullName}
-                          onChange={handleChange}
-                          placeholder="e.g. Sarah Jenkins"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="ff-form-group">
-                      <label htmlFor="email">
-                        Work Email <span className="ff-req">*</span>
-                      </label>
-                      <div className="ff-input-wrap">
-                        <Mail size={16} className="ff-input-icon" />
-                        <input
-                          id="email"
-                          name="email"
-                          type="email"
-                          required
-                          value={formData.email}
-                          onChange={handleChange}
-                          placeholder="sarah@globalforwarding.com"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Row 2: Forwarding Company Name & Phone */}
-                  <div className="ff-form-row ff-row-2">
-                    <div className="ff-form-group">
-                      <label htmlFor="companyName">
-                        Forwarding Firm Name <span className="ff-req">*</span>
-                      </label>
-                      <div className="ff-input-wrap">
-                        <Building2 size={16} className="ff-input-icon" />
-                        <input
-                          id="companyName"
-                          name="companyName"
-                          type="text"
-                          required
-                          value={formData.companyName}
-                          onChange={handleChange}
-                          placeholder="e.g. Apex Ocean & Air Forwarding"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="ff-form-group">
-                      <label htmlFor="phone">
-                        Direct Phone / WhatsApp
-                      </label>
-                      <div className="ff-input-wrap">
-                        <Phone size={16} className="ff-input-icon" />
-                        <input
-                          id="phone"
-                          name="phone"
-                          type="tel"
-                          value={formData.phone}
-                          onChange={handleChange}
-                          placeholder="+1 (555) 234-5678"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Row 3: Role in Forwarding & Country */}
-                  <div className="ff-form-row ff-row-2">
-                    <div className="ff-form-group">
-                      <label htmlFor="roleInForwarding">Your Role in the Forwarding Firm</label>
-                      <div className="ff-input-wrap">
-                        <Briefcase size={16} className="ff-input-icon" />
-                        <select
-                          id="roleInForwarding"
-                          name="roleInForwarding"
-                          value={formData.roleInForwarding}
-                          onChange={handleChange}
-                        >
-                          <option value="Managing Director / Forwarder Owner">Managing Director / Forwarder Owner</option>
-                          <option value="Head of Freight Operations / VP Logistics">Head of Freight Operations / VP Logistics</option>
-                          <option value="Ocean / Air Freight Product Manager">Ocean / Air Freight Product Manager</option>
-                          <option value="Pricing Desk & Procurement Lead">Pricing Desk & Procurement Lead</option>
-                          <option value="Digital Transformation & IT Director">Digital Transformation & IT Director</option>
-                          <option value="Branch Manager / Freight Broker">Branch Manager / Freight Broker</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="ff-form-group">
-                      <label htmlFor="country">Country / HQ Location</label>
-                      <div className="ff-input-wrap">
-                        <Globe size={16} className="ff-input-icon" />
-                        <input
-                          id="country"
-                          name="country"
-                          type="text"
-                          value={formData.country}
-                          onChange={handleChange}
-                          placeholder="e.g. United States, Singapore, India"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Row 4: Primary Corridor & Monthly Volume & Current TMS */}
-                  <div className="ff-form-row ff-row-3">
-                    <div className="ff-form-group">
-                      <label htmlFor="primaryCorridor">Primary Trade Corridor</label>
-                      <select
-                        id="primaryCorridor"
-                        name="primaryCorridor"
-                        value={formData.primaryCorridor}
-                        onChange={handleChange}
-                      >
-                        <option value="Transpacific (Asia ⇄ North America)">Transpacific (Asia ⇄ NA)</option>
-                        <option value="Asia ⇄ Europe (FEWB / Med)">Asia ⇄ Europe (FEWB)</option>
-                        <option value="Intra-Asia & Regional">Intra-Asia Regional</option>
-                        <option value="Transatlantic (Europe ⇄ NA)">Transatlantic (Europe ⇄ NA)</option>
-                        <option value="Middle East & Indian Subcontinent">Middle East & ISC</option>
-                        <option value="Latin America & Cross-Border">Latin America & Cross-Border</option>
-                        <option value="Global / Multi-Corridor Forwarder">Global / Multi-Corridor</option>
-                      </select>
-                    </div>
-
-                    <div className="ff-form-group">
-                      <label htmlFor="shipmentVolume">Monthly Forwarding Volume</label>
-                      <select
-                        id="shipmentVolume"
-                        name="shipmentVolume"
-                        value={formData.shipmentVolume}
-                        onChange={handleChange}
-                      >
-                        <option value="< 50 TEU / Shipments">&lt; 50 TEU / shipments</option>
-                        <option value="50 - 250 TEU / Shipments">50 - 250 TEU / mo</option>
-                        <option value="250 - 1,000 TEU / Shipments">250 - 1,000 TEU / mo</option>
-                        <option value="1,000 - 5,000 TEU / Shipments">1,000 - 5,000 TEU / mo</option>
-                        <option value="5,000+ TEU / Shipments">More than 5,000 TEU / mo</option>
-                      </select>
-                    </div>
-
-                    <div className="ff-form-group">
-                      <label htmlFor="currentTms">Primary Forwarder TMS</label>
-                      <select
-                        id="currentTms"
-                        name="currentTms"
-                        value={formData.currentTms}
-                        onChange={handleChange}
-                      >
-                        <option value="CargoWise (WiseTech Global)">CargoWise</option>
-                        <option value="Magaya Supply Chain">Magaya</option>
-                        <option value="Descartes Systems">Descartes</option>
-                        <option value="In-House / Proprietary Forwarder TMS">Proprietary / In-House</option>
-                        <option value="Spreadsheets & Manual / Seeking New OS">Manual / Seeking Modern TMS</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* ── FORWARDER CAPABILITIES CHECKBOXES ── */}
-                  <div className="ff-form-group ff-checkbox-section">
-                    <div className="ff-checkbox-header">
-                      <label>Forwarder Capabilities of Greatest Interest</label>
-                      <span className="ff-subtext">Select all workflows you want demonstrated in the live session</span>
-                    </div>
-
-                    <div className="ff-capability-grid">
-                      {FF_CAPABILITY_OPTIONS.map((item) => {
-                        const Icon = item.icon;
-                        const isSelected = selectedCapabilities.includes(item.label);
-                        return (
-                          <div
-                            key={item.id}
-                            role="checkbox"
-                            aria-checked={isSelected}
-                            tabIndex={0}
-                            onClick={() => toggleCapability(item.label)}
-                            onKeyDown={(e) => {
-                              if (e.key === ' ' || e.key === 'Enter') {
-                                e.preventDefault();
-                                toggleCapability(item.label);
-                              }
-                            }}
-                            className={`ff-capability-pill ${isSelected ? 'selected' : ''}`}
-                          >
-                            <div className={`ff-pill-checkbox ${isSelected ? 'checked' : ''}`}>
-                              {isSelected ? <Check size={12} strokeWidth={3} /> : null}
-                            </div>
-                            <div className="ff-pill-icon">
-                              <Icon size={16} />
-                            </div>
-                            <div className="ff-pill-content">
-                              <span className="ff-pill-title">{item.label}</span>
-                              <span className="ff-pill-desc">{item.desc}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Key Challenges / Port Requirements */}
-                  <div className="ff-form-group">
-                    <label htmlFor="message">
-                      Key Operational Bottlenecks or Port Corridors <span className="ff-optional">(Optional)</span>
-                    </label>
-                    <textarea
-                      id="message"
-                      name="message"
-                      rows={2}
-                      value={formData.message}
-                      onChange={handleChange}
-                      placeholder="e.g. Carrier quotation delays, high LA/Long Beach demurrage penalties, CargoWise EDI sync..."
-                    />
-                  </div>
-
-                  {/* Submit Action */}
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="ff-submit-btn"
-                  >
-                    {loading ? (
-                      <span className="ff-btn-content">
-                        <span className="ff-spinner" />
-                        <span>Configuring Forwarder Sandbox...</span>
-                      </span>
-                    ) : (
-                      <span className="ff-btn-content">
-                        <span>Book Forwarder Demo Session</span>
-                        <ArrowRight size={18} />
-                      </span>
-                    )}
-                  </button>
-
-                  <div className="ff-form-disclaimer">
-                    <Lock size={13} className="text-cyan-400" />
-                    <span>
-                      Your details are used only to arrange the demo. Each company's data in LogisticsHQ is kept apart from every other company's.
-                    </span>
-                  </div>
-
-                </form>
-
-              </div>
-            )}
-          </div>
-
+          <aside className="rd-direct">
+            <h3>Prefer to talk first?</h3>
+            <p>Write or call us directly.</p>
+            <a href={`mailto:${CONTACT.email}`}><Mail size={18} aria-hidden="true" /> {CONTACT.email}</a>
+            <a href={CONTACT.phoneHref}><Phone size={18} aria-hidden="true" /> {CONTACT.phone}</a>
+            <Link to="/contact"><MessageSquare size={18} aria-hidden="true" /> Contact page</Link>
+          </aside>
         </div>
       </section>
     </div>

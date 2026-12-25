@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import api from '../../../services/api';
 import './Contact.css';
+import { CONTACT } from '../../../constants/contact';
 
 const TOPICS = [
   { id: 'demo', label: 'Book a demo', icon: CalendarCheck },
@@ -64,7 +65,7 @@ export default function Contact() {
       setStatus('sent');
     } catch {
       setStatus('error');
-      setError('Your message could not be sent. Please try again, or email us at hello@logisticshq.in.');
+      setError(`Your message could not be sent. Please try again, or email us at ${CONTACT.email}.`);
     }
   };
 
@@ -95,25 +96,25 @@ export default function Contact() {
           <motion.aside className="ct-side" {...fadeUp} transition={{ duration: 0.5 }}>
             <h2>Reach us directly</h2>
             <div className="ct-cards">
-              <a className="ct-card" href="mailto:hello@logisticshq.in">
+              <a className="ct-card" href={`mailto:${CONTACT.email}`}>
                 <span className="ct-card-icon"><Mail size={20} aria-hidden="true" /></span>
                 <span>
                   <strong>Email</strong>
-                  <em>hello@logisticshq.in</em>
+                  <em>{CONTACT.email}</em>
                 </span>
               </a>
-              <a className="ct-card" href="tel:+912269938810">
+              <a className="ct-card" href={CONTACT.phoneHref}>
                 <span className="ct-card-icon"><Phone size={20} aria-hidden="true" /></span>
                 <span>
                   <strong>Phone</strong>
-                  <em>+91 22 6993 8810</em>
+                  <em>{CONTACT.phone}</em>
                 </span>
               </a>
-              <a className="ct-card" href="https://www.google.com/maps/search/?api=1&query=MIDC+Andheri+East+Mumbai+400093" target="_blank" rel="noopener noreferrer">
+              <a className="ct-card" href={CONTACT.mapHref} target="_blank" rel="noopener noreferrer">
                 <span className="ct-card-icon"><MapPin size={20} aria-hidden="true" /></span>
                 <span>
                   <strong>Office</strong>
-                  <em>MIDC Andheri East, Mumbai 400093, India</em>
+                  <em>{CONTACT.address}</em>
                 </span>
               </a>
             </div>

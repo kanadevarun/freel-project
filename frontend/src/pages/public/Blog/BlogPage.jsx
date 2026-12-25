@@ -7,6 +7,7 @@ import { joinWaitlist } from '../../../services/waitlistService';
 import { TI_SECTIONS, isLive } from '../trade-intelligence/catalog';
 import TiIcon from '../trade-intelligence/shared/TiIcon';
 import { BLOG_CATEGORIES, categoryById } from './blogContent';
+import { CONTACT } from '../../../constants/contact';
 import './Blog.css';
 
 function useFade(delay = 0) {
@@ -29,7 +30,7 @@ function Subscribe({ pageTitle, pagePath }) {
       setStatus('done');
     } catch (err) {
       setStatus('error');
-      setError(err?.message && err.code === 'INVALID_EMAIL' ? err.message : 'That did not go through. Please try again, or write to hello@logisticshq.in.');
+      setError(err?.message && err.code === 'INVALID_EMAIL' ? err.message : `That did not go through. Please try again, or write to ${CONTACT.email}.`);
     }
   };
   return (
