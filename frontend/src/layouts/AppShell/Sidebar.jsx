@@ -17,7 +17,6 @@ import {
   TrendingUp,
   Settings,
   ChevronDown,
-  Zap,
   Lock,
   FileWarning,
   Compass,
@@ -60,7 +59,6 @@ const NAV_GROUPS = [
       { path: '/dashboard/rate-management', label: 'Rate Management', Icon: BarChart3, module: 'RFQS', action: 'READ' },
       { path: '/dashboard/contracts', label: 'Contracts', Icon: ScrollText, module: 'DOCUMENTS', action: 'READ' },
       { path: '/dashboard/customers', label: 'Customers', Icon: Users, module: 'COMPANIES', action: 'READ' },
-      { path: '/dashboard/outreach', label: 'Outreach', Icon: Zap, module: 'OUTREACH', action: 'READ' },
     ],
   },
   {

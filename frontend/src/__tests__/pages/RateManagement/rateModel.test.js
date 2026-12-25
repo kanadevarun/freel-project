@@ -26,6 +26,7 @@ describe('rate filters (same as the backend list)', () => {
   it('filters by status, carrier, mode, lane, type, equipment, date and search', () => {
     expect(pick({ status: 'EXPIRED' })).toEqual([3]);
     expect(pick({ status: 'EXPIRING_SOON' })).toEqual([1]);
+    expect(pick({ status: 'VALID' })).toEqual([1, 2]); // the "Valid today" card
     expect(pick({ carrier_name: 'Maersk Line' })).toEqual([2, 3]);
     expect(pick({ transport_mode: 'Air Freight' })).toEqual([4]);
     expect(pick({ origin: 'innsa' })).toEqual([1, 2]);

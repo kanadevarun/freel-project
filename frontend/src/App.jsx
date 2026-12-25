@@ -72,7 +72,6 @@ const RolesPage = lazyWithRetry(() => import('./pages/dashboard/Settings/RolesPa
 const CarrierIntegrationsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/CarrierIntegrationsPage'));
 const AuditLogsPage = lazyWithRetry(() => import('./pages/dashboard/Settings/AuditLogsPage'));
 const LeadsPage = lazyWithRetry(() => import('./pages/dashboard/Leads/LeadsPage'));
-const OutreachPage = lazyWithRetry(() => import('./pages/dashboard/Outreach/OutreachPage'));
 const RFQPage = lazyWithRetry(() => import('./pages/dashboard/RFQ/RFQPage'));
 const RFQDetailPage = lazyWithRetry(() => import('./pages/dashboard/RFQ/RFQDetailPage'));
 const BookingsPage = lazyWithRetry(() => import('./pages/dashboard/Bookings/BookingsPage'));
@@ -381,7 +380,8 @@ export default function App() {
                 <Route path="/dashboard/reports" element={<RequirePermission module="FINANCE"><ReportsPage /></RequirePermission>} />
 
                 {/* ── 5. OUTREACH & TOOLS ── */}
-                <Route path="/dashboard/outreach" element={<RequirePermission module="OUTREACH"><OutreachPage /></RequirePermission>} />
+                {/* Outreach campaigns are not offered for now; the code stays in pages/dashboard/Outreach. */}
+                <Route path="/dashboard/outreach" element={<Navigate to="/dashboard/leads" replace />} />
                 <Route path="/dashboard/market-insights" element={<Navigate to="/dashboard/rate-management" replace />} />
                 <Route path="/dashboard/routes" element={<Navigate to="/dashboard/schedules" replace />} />
                 <Route path="/dashboard/calculators" element={<Navigate to="/dashboard/rate-management" replace />} />

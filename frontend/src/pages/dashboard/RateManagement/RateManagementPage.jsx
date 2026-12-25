@@ -4,15 +4,13 @@ import {
   Layers, ShieldCheck, Clock, AlertTriangle, Globe,
   Search, Plus, Filter, RotateCcw, ArrowUpDown, ChevronDown,
   Eye, Edit3, Trash2, Calendar, DollarSign, MapPin,
-  CheckCircle, XCircle, ArrowRight, TrendingUp, Check,
-  SlidersHorizontal, ChevronRight, ChevronLeft, X, Receipt, Tag, ListOrdered, GitBranch, History, FileText, Compass, BarChart3, RefreshCw, Send, Zap, Scale, ShieldAlert, BarChart2
+  CheckCircle, XCircle, ArrowRight, Check,
+  SlidersHorizontal, ChevronRight, ChevronLeft, X, Receipt, Tag, ListOrdered, GitBranch, History, FileText, BarChart3, RefreshCw, Send, Zap, Scale, BarChart2
 } from 'lucide-react';
 import { rateService } from '../../../services/rateService';
 import RateContractsWorkspace from './RateContractsWorkspace';
 import SpotRateWorkspace from './SpotRateWorkspace';
-import RateLifecycleWorkspace from './RateLifecycleWorkspace';
 import LiveCarrierRatesWorkspace from './LiveCarrierRatesWorkspace';
-import MscContractRatesPage from '../ContractRates/MscContractRatesPage';
 import ConfirmModal from '../Settings/ConfirmModal';
 import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
 import toast from 'react-hot-toast';
@@ -124,7 +122,17 @@ const TRANSPORT_MODES = ['ALL', 'Ocean FCL', 'Ocean LCL', 'Air Freight', 'Rail',
 const SERVICE_TYPES = ['ALL', 'FCL', 'LCL', 'Port-to-Port', 'Door-to-Door', 'Air Freight'];
 const EQUIPMENT_TYPES = ['ALL', '20GP', '40GP', '40HC', '45HC', 'REEFER'];
 const RATE_TYPES = ['ALL', 'SPOT', 'CONTRACT', 'TARIFF', 'CUSTOM'];
-const STATUS_OPTIONS = ['ALL', 'ACTIVE', 'EXPIRING_SOON', 'EXPIRED', 'DRAFT', 'ARCHIVED'];
+// Filter dropdowns show "Any …" instead of the raw ALL value.
+const anyOf = (list, label) => list.map((v) => (v === 'ALL' ? { value: 'ALL', label } : v));
+
+// The areas of this page. Expiry tracking is the status cards on "Rates"; carriers' own
+// contract rates (MSC, ONE) live on Schedules at /dashboard/contract-rates.
+const WORKSPACES = [
+  { id: 'rates', label: 'Rates', hint: 'Buy rates you have filed', Icon: Layers },
+  { id: 'contracts', label: 'Contracts', hint: 'Carrier agreements behind them', Icon: FileText },
+  { id: 'spot_requests', label: 'Spot requests', hint: 'Ask carriers for a one-off price', Icon: Send },
+  { id: 'live_carrier', label: 'Live carrier prices', hint: 'Prices from connected carriers', Icon: Zap },
+];
 
 const CHARGE_CATEGORIES = [
   'FREIGHT',
@@ -164,7 +172,6 @@ const CARRIERS_LIST = [
 
 export default function RateManagementPage() {
   // ── Search & Filter State ──
-  const [activeTab, setActiveTab] = useState('rate_search'); // 'rate_search' | 'lane_search' | 'rate_comparison'
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
   const [transportMode, setTransportMode] = useState('ALL');
@@ -189,7 +196,8 @@ export default function RateManagementPage() {
 
   const [searchParams] = useSearchParams();
   // ── Task 19.3: Workspace Switcher State ──
-  const initialWorkspace = searchParams.get('workspace') || (searchParams.get('tab') === 'contract_rates' ? 'contract_rates' : 'rates');
+  const requestedWorkspace = searchParams.get('workspace');
+  const initialWorkspace = WORKSPACES.some((w) => w.id === requestedWorkspace) ? requestedWorkspace : 'rates';
   const [activeWorkspace, setActiveWorkspace] = useState(initialWorkspace); // 'rates' | 'contracts' | 'spot_requests' | 'lifecycle' | 'live_carrier' | 'contract_rates'
 
   // ── Drawer & Tab State ──
@@ -688,11 +696,11 @@ export default function RateManagementPage() {
       case 'ACTIVE':
         return <span className="rm-badge rm-badge--active"><span className="rm-badge-dot" /> Active</span>;
       case 'EXPIRING_SOON':
-        return <span className="rm-badge rm-badge--expiring"><span className="rm-badge-dot" /> Expiring Soon</span>;
+        return <span className="rm-badge rm-badge--expiring"><span className="rm-badge-dot" /> Ending soon</span>;
       case 'EXPIRED':
         return <span className="rm-badge rm-badge--expired"><span className="rm-badge-dot" /> Expired</span>;
       case 'DRAFT':
-        return <span className="rm-badge rm-badge--draft"><span className="rm-badge-dot" /> Draft</span>;
+        return <span className="rm-badge rm-badge--draft"><span className="rm-badge-dot" /> Starts later</span>;
       default:
         return <span className="rm-badge rm-badge--archived"><span className="rm-badge-dot" /> {status || 'Archived'}</span>;
     }
@@ -700,175 +708,41 @@ export default function RateManagementPage() {
 
   return (
     <div className="rm-page">
-      {/* ── Top Header Hero ── */}
-      <div className="rm-header-hero">
-        <div className="rm-header-left">
-          <div className="rm-header-title-row">
-            <h1 className="rm-header-title">Rate Management</h1>
-          </div>
-          <p className="rm-header-sub">
-            Your buy rates from carriers: add them, find the right one for a quote, and see which ones are running out.
+      {/* ── Header: what this page is for, and its one main action ── */}
+      <div className="rm-head">
+        <div className="rm-head-text">
+          <h1 className="rm-head-title">Your carrier buy rates</h1>
+          <p className="rm-head-sub">
+            Keep the rates your carriers give you here, with their start and end dates. When you price a quote, these are your costs.
           </p>
-
-          {/* Task 19.3: Workspace Switcher Tabs */}
-          <div className="rm-workspace-tabs" style={{ display: 'inline-flex', flexWrap: 'wrap', maxWidth: '100%', background: '#F1F5F9', padding: '4px', borderRadius: '10px', marginTop: '6px', gap: '4px' }}>
-            <button
-              type="button"
-              onClick={() => setActiveWorkspace('rates')}
-              style={{
-                background: activeWorkspace === 'rates' ? '#FFFFFF' : 'transparent',
-                color: activeWorkspace === 'rates' ? '#2563EB' : '#64748B',
-                boxShadow: activeWorkspace === 'rates' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                fontWeight: activeWorkspace === 'rates' ? 750 : 600,
-                border: 'none',
-                borderRadius: '7px',
-                padding: '6px 14px',
-                fontSize: '12.5px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <Layers size={14} /> Rates
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveWorkspace('contracts')}
-              style={{
-                background: activeWorkspace === 'contracts' ? '#FFFFFF' : 'transparent',
-                color: activeWorkspace === 'contracts' ? '#2563EB' : '#64748B',
-                boxShadow: activeWorkspace === 'contracts' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                fontWeight: activeWorkspace === 'contracts' ? 750 : 600,
-                border: 'none',
-                borderRadius: '7px',
-                padding: '6px 14px',
-                fontSize: '12.5px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <FileText size={14} /> Contracts
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveWorkspace('spot_requests')}
-              style={{
-                background: activeWorkspace === 'spot_requests' ? '#FFFFFF' : 'transparent',
-                color: activeWorkspace === 'spot_requests' ? '#2563EB' : '#64748B',
-                boxShadow: activeWorkspace === 'spot_requests' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                fontWeight: activeWorkspace === 'spot_requests' ? 750 : 600,
-                border: 'none',
-                borderRadius: '7px',
-                padding: '6px 14px',
-                fontSize: '12.5px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <Send size={14} /> Spot rate requests
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveWorkspace('lifecycle')}
-              style={{
-                background: activeWorkspace === 'lifecycle' ? '#FFFFFF' : 'transparent',
-                color: activeWorkspace === 'lifecycle' ? '#2563EB' : '#64748B',
-                boxShadow: activeWorkspace === 'lifecycle' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                fontWeight: activeWorkspace === 'lifecycle' ? 750 : 600,
-                border: 'none',
-                borderRadius: '7px',
-                padding: '6px 14px',
-                fontSize: '12.5px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <ShieldAlert size={14} /> Expiry & renewals
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveWorkspace('live_carrier')}
-              style={{
-                background: activeWorkspace === 'live_carrier' ? '#FFFFFF' : 'transparent',
-                color: activeWorkspace === 'live_carrier' ? '#2563EB' : '#64748B',
-                boxShadow: activeWorkspace === 'live_carrier' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                fontWeight: activeWorkspace === 'live_carrier' ? 750 : 600,
-                border: 'none',
-                borderRadius: '7px',
-                padding: '6px 14px',
-                fontSize: '12.5px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <Zap size={14} /> Live carrier rates
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveWorkspace('contract_rates')}
-              style={{
-                background: activeWorkspace === 'contract_rates' ? '#FFFFFF' : 'transparent',
-                color: activeWorkspace === 'contract_rates' ? '#2563EB' : '#64748B',
-                boxShadow: activeWorkspace === 'contract_rates' ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
-                fontWeight: activeWorkspace === 'contract_rates' ? 750 : 600,
-                border: 'none',
-                borderRadius: '7px',
-                padding: '6px 14px',
-                fontSize: '12.5px',
-                cursor: 'pointer',
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <Receipt size={14} /> MSC / ONE contract rates
-            </button>
-          </div>
         </div>
+        <button
+          type="button"
+          className="rm-btn-create"
+          onClick={() => { resetForm(); setCreateModalOpen(true); }}
+        >
+          <Plus size={16} aria-hidden="true" />
+          <span>Add a rate</span>
+        </button>
+      </div>
 
-        <div className="rm-header-right">
-          <div className="rm-header-search-box">
-            <Search size={14} className="rm-header-search-icon" />
-            <input
-              type="text"
-              placeholder="Search rates, lanes, carriers..."
-              className="rm-header-search-input"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSearchSubmit()}
-            />
-            <span className="rm-header-search-kbd">⌘K</span>
-          </div>
-
-
+      <div className="rm-tabs" role="tablist" aria-label="Rate areas">
+        {WORKSPACES.map(({ id, label, hint, Icon }) => (
           <button
+            key={id}
             type="button"
-            className="rm-btn-create"
-            onClick={() => { resetForm(); setCreateModalOpen(true); }}
+            role="tab"
+            aria-selected={activeWorkspace === id}
+            className={`rm-tab ${activeWorkspace === id ? 'is-active' : ''}`}
+            onClick={() => setActiveWorkspace(id)}
           >
-            <Plus size={16} />
-            <span>Create New Rate</span>
+            <span className="rm-tab-icon"><Icon size={17} aria-hidden="true" /></span>
+            <span className="rm-tab-text">
+              <span className="rm-tab-label">{label}</span>
+              <span className="rm-tab-hint">{hint}</span>
+            </span>
           </button>
-        </div>
+        ))}
       </div>
 
       {/* ── Conditional Workspace Rendering (Tasks 19.3, 19.4, 19.6 & Carrier Task 5) ── */}
@@ -879,313 +753,104 @@ export default function RateManagementPage() {
         />
       ) : activeWorkspace === 'spot_requests' ? (
         <SpotRateWorkspace />
-      ) : activeWorkspace === 'lifecycle' ? (
-        <RateLifecycleWorkspace
-          onViewRate={(id) => handleOpenDetail(id)}
-          onViewContract={() => setActiveWorkspace('contracts')}
-        />
       ) : activeWorkspace === 'live_carrier' ? (
         <LiveCarrierRatesWorkspace />
-      ) : activeWorkspace === 'contract_rates' ? (
-        <div style={{ marginTop: '16px' }}>
-          <MscContractRatesPage embedded={true} />
-        </div>
       ) : (
         <>
-          {/* ── 5 Metric KPI Cards Strip ── */}
-          <div className="rm-kpi-grid">
-            
-            {/* 1. Total Rates */}
-            <div className="rm-kpi-card kpi-blue">
-              <div className="rm-kpi-watermark">
-                <Layers size={64} />
-              </div>
-              <div className="rm-kpi-header">
-                <div className="rm-kpi-icon-wrap icon-blue">
-                  <Layers size={16} />
-                </div>
-                <span className="rm-kpi-tag tag-blue">All Rates</span>
-              </div>
-              <div className="rm-kpi-body">
-                <span className="rm-kpi-label">Total Rates</span>
-                <div className="rm-kpi-number">{summary?.total_rates ?? 0}</div>
-                <span className="rm-kpi-sub">All rates you have filed</span>
-              </div>
-              <div className="rm-kpi-footer">
-                <span className="rm-kpi-dot dot-blue"></span>
-                <span className="rm-kpi-footer-text">
-                  Archived rates not counted
+          {/* ── Status cards: each one filters the list below ── */}
+          <div className="rm-status-cards" role="group" aria-label="Show rates by status">
+            {[
+              { id: 'ALL', label: 'All rates', value: summary?.total_rates ?? 0, note: 'Everything you have filed', tone: 'blue', Icon: Layers },
+              { id: 'VALID', label: 'Valid today', value: (summary?.active_rates ?? 0) + (summary?.expiring_soon_rates ?? 0), note: 'Ready to use in quotes', tone: 'green', Icon: ShieldCheck },
+              { id: 'EXPIRING_SOON', label: 'Ending in 30 days', value: summary?.expiring_soon_rates ?? 0, note: 'Ask carriers for new rates', tone: 'amber', Icon: Clock },
+              { id: 'EXPIRED', label: 'Expired', value: summary?.expired_rates ?? 0, note: 'Not used in new quotes', tone: 'red', Icon: AlertTriangle },
+            ].map(({ id, label, value, note, tone, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={statusFilter === id}
+                className={`rm-status-card rm-status-card--${tone} ${statusFilter === id ? 'is-active' : ''}`}
+                onClick={() => { setStatusFilter(id); setPage(1); }}
+              >
+                <span className="rm-status-icon"><Icon size={18} aria-hidden="true" /></span>
+                <span className="rm-status-body">
+                  <span className="rm-status-label">{label}</span>
+                  <span className="rm-status-value">{value}</span>
+                  <span className="rm-status-note">{note}</span>
                 </span>
-              </div>
-            </div>
-
-            {/* 2. Active Rates */}
-            <div className="rm-kpi-card kpi-emerald">
-              <div className="rm-kpi-watermark">
-                <ShieldCheck size={64} />
-              </div>
-              <div className="rm-kpi-header">
-                <div className="rm-kpi-icon-wrap icon-emerald">
-                  <ShieldCheck size={16} />
-                </div>
-                <span className="rm-kpi-tag tag-emerald">Usable</span>
-              </div>
-              <div className="rm-kpi-body">
-                <span className="rm-kpi-label">Valid today</span>
-                <div className="rm-kpi-number text-emerald">{(summary?.active_rates ?? 0) + (summary?.expiring_soon_rates ?? 0)}</div>
-                <span className="rm-kpi-sub">Can be used in quotes now</span>
-              </div>
-              <div className="rm-kpi-footer">
-                <span className="rm-kpi-dot dot-emerald"></span>
-                <span className="rm-kpi-footer-text">
-                  {summary?.total_rates
-                    ? `${Math.round((((summary.active_rates ?? 0) + (summary.expiring_soon_rates ?? 0)) / summary.total_rates) * 100)}% of your rates`
-                    : 'No rates yet'}
-                </span>
-              </div>
-            </div>
-
-            {/* 3. Expiring Soon */}
-            <div className="rm-kpi-card kpi-amber">
-              <div className="rm-kpi-watermark">
-                <Clock size={64} />
-              </div>
-              <div className="rm-kpi-header">
-                <div className="rm-kpi-icon-wrap icon-amber">
-                  <Clock size={16} />
-                </div>
-                <span className="rm-kpi-tag tag-amber">Renew soon</span>
-              </div>
-              <div className="rm-kpi-body">
-                <span className="rm-kpi-label">Expiring Soon</span>
-                <div className="rm-kpi-number text-amber">{summary?.expiring_soon_rates ?? 0}</div>
-                <span className="rm-kpi-sub">Still valid, ends within 30 days</span>
-              </div>
-              <div className="rm-kpi-footer">
-                <span className="rm-kpi-dot dot-amber"></span>
-                <span className="rm-kpi-footer-text">
-                  {summary?.expiring_soon_rates ? 'Ask carriers for new rates' : 'Nothing ending soon'}
-                </span>
-              </div>
-            </div>
-
-            {/* 4. Expired Rates */}
-            <div className="rm-kpi-card kpi-rose">
-              <div className="rm-kpi-watermark">
-                <AlertTriangle size={64} />
-              </div>
-              <div className="rm-kpi-header">
-                <div className="rm-kpi-icon-wrap icon-rose">
-                  <AlertTriangle size={16} />
-                </div>
-                <span className="rm-kpi-tag tag-rose">Out of date</span>
-              </div>
-              <div className="rm-kpi-body">
-                <span className="rm-kpi-label">Expired Rates</span>
-                <div className="rm-kpi-number text-rose">{summary?.expired_rates ?? 0}</div>
-                <span className="rm-kpi-sub">Past their expiry date</span>
-              </div>
-              <div className="rm-kpi-footer">
-                <span className="rm-kpi-dot dot-rose"></span>
-                <span className="rm-kpi-footer-text">
-                  {summary?.expired_rates && summary.expired_rates > 0
-                    ? 'Not used in new quotes'
-                    : 'No expired rates'}
-                </span>
-              </div>
-            </div>
-
-            {/* 5. Lanes Covered */}
-            <div className="rm-kpi-card kpi-purple">
-              <div className="rm-kpi-watermark">
-                <Globe size={64} />
-              </div>
-              <div className="rm-kpi-header">
-                <div className="rm-kpi-icon-wrap icon-purple">
-                  <Globe size={16} />
-                </div>
-                <span className="rm-kpi-tag tag-purple">Routes</span>
-              </div>
-              <div className="rm-kpi-body">
-                <span className="rm-kpi-label">Lanes Covered</span>
-                <div className="rm-kpi-number text-purple">{summary?.lanes_covered ?? 0}</div>
-                <span className="rm-kpi-sub">Origin → destination pairs</span>
-              </div>
-              <div className="rm-kpi-footer">
-                <span className="rm-kpi-dot dot-purple"></span>
-                <span className="rm-kpi-footer-text">
-                  {summary?.top_carriers?.length
-                    ? `From ${summary.top_carriers.length} carrier${summary.top_carriers.length === 1 ? '' : 's'}`
-                    : 'No routes yet'}
-                </span>
-              </div>
-            </div>
-
+              </button>
+            ))}
           </div>
 
           {/* ── Main Content Area: Search / Filters + Rates Table + Right Sidebar ── */}
-          <div className="rm-content-grid">
+          <div className="rm-content-grid rm-content-grid--full">
             <div className="rm-main-column">
-              {/* Filter / Search Card */}
-              <div className="rm-search-card">
-                <div className="rm-search-tabs">
-                  <button
-                    type="button"
-                    className={`rm-search-tab ${activeTab === 'rate_search' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('rate_search')}
-                  >
-                    <Search size={14} /> Rate Search
-                  </button>
-                  <button
-                    type="button"
-                    className={`rm-search-tab ${activeTab === 'lane_search' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('lane_search')}
-                  >
-                    <Compass size={14} /> Lane Search
-                  </button>
-                  <button
-                    type="button"
-                    className={`rm-search-tab ${activeTab === 'rate_comparison' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('rate_comparison')}
-                  >
-                    <TrendingUp size={14} /> Rate Comparison
-                  </button>
+              {/* Filter bar: results update as you type */}
+              <form className="rm-filter-bar" onSubmit={handleSearchSubmit} role="search">
+                <label className="rm-filter-search">
+                  <Search size={16} aria-hidden="true" />
+                  <span className="rm-sr-only">Search rates</span>
+                  <input
+                    type="search"
+                    placeholder="Search reference, carrier or port"
+                    value={searchQuery}
+                    onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
+                  />
+                </label>
+                <label className="rm-filter-field">
+                  <span>From</span>
+                  <input type="text" placeholder="e.g. INNSA" value={origin} onChange={(e) => { setOrigin(e.target.value); setPage(1); }} />
+                </label>
+                <label className="rm-filter-field">
+                  <span>To</span>
+                  <input type="text" placeholder="e.g. NLRTM" value={destination} onChange={(e) => { setDestination(e.target.value); setPage(1); }} />
+                </label>
+                <div className="rm-filter-field rm-filter-field--select">
+                  <span>Mode</span>
+                  <CustomSelect value={transportMode} onChange={(v) => { setTransportMode(v); setPage(1); }} options={anyOf(TRANSPORT_MODES, 'Any mode')} placeholder="Any mode" />
                 </div>
-
-                <form className="rm-search-body" onSubmit={handleSearchSubmit}>
-                  <div className="rm-filters-grid">
-                    <div className="rm-field-group">
-                      <label>Origin</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. USNYC, New York"
-                        className="rm-input"
-                        value={origin}
-                        onChange={(e) => setOrigin(e.target.value)}
-                      />
+                <button
+                  type="button"
+                  className={`rm-filter-more ${showMoreFilters ? 'is-open' : ''}`}
+                  aria-expanded={showMoreFilters}
+                  onClick={() => setShowMoreFilters(!showMoreFilters)}
+                >
+                  <SlidersHorizontal size={15} aria-hidden="true" />
+                  <span>More filters</span>
+                </button>
+                {hasRateFilters && (
+                  <button type="button" className="rm-filter-clear" onClick={handleResetFilters}>
+                    <X size={14} aria-hidden="true" /> Clear
+                  </button>
+                )}
+                {showMoreFilters && (
+                  <div className="rm-filter-extra">
+                    <div className="rm-filter-field rm-filter-field--select">
+                      <span>Carrier</span>
+                      <CustomSelect value={carrierName} onChange={(v) => { setCarrierName(v); setPage(1); }} options={anyOf(CARRIERS_LIST, 'Any carrier')} placeholder="Any carrier" />
                     </div>
-
-                    <div className="rm-field-group">
-                      <label>Destination</label>
-                      <input
-                        type="text"
-                        placeholder="e.g. INNSA, Nhava Sheva"
-                        className="rm-input"
-                        value={destination}
-                        onChange={(e) => setDestination(e.target.value)}
-                      />
+                    <div className="rm-filter-field rm-filter-field--select">
+                      <span>Equipment</span>
+                      <CustomSelect value={equipmentType} onChange={(v) => { setEquipmentType(v); setPage(1); }} options={anyOf(EQUIPMENT_TYPES, 'Any equipment')} placeholder="Any equipment" />
                     </div>
-
-                    <div className="rm-field-group">
-                      <label>Transport Mode</label>
-                      <CustomSelect
-                        value={transportMode}
-                        onChange={setTransportMode}
-                        options={TRANSPORT_MODES}
-                        placeholder="Select Mode"
-                      />
+                    <div className="rm-filter-field rm-filter-field--select">
+                      <span>Rate type</span>
+                      <CustomSelect value={rateTypeFilter} onChange={(v) => { setRateTypeFilter(v); setPage(1); }} options={anyOf(RATE_TYPES, 'Any type')} placeholder="Any type" />
                     </div>
-
-                    <div className="rm-field-group">
-                      <label>Service Type</label>
-                      <CustomSelect
-                        value={serviceType}
-                        onChange={setServiceType}
-                        options={SERVICE_TYPES}
-                        placeholder="Select Service"
-                      />
-                    </div>
-
-                    <div className="rm-field-group">
-                      <label>Equipment Type</label>
-                      <CustomSelect
-                        value={equipmentType}
-                        onChange={setEquipmentType}
-                        options={EQUIPMENT_TYPES}
-                        placeholder="Select Equipment"
-                      />
-                    </div>
-
-                    <div className="rm-field-group">
-                      <label>Carrier / Supplier</label>
-                      <CustomSelect
-                        value={carrierName}
-                        onChange={setCarrierName}
-                        options={CARRIERS_LIST}
-                        placeholder="Select Carrier"
-                      />
-                    </div>
-
-                    <div className="rm-field-group">
-                      <label>Valid Date</label>
-                      <input
-                        type="date"
-                        className="rm-input"
-                        value={validDate}
-                        onChange={(e) => setValidDate(e.target.value)}
-                      />
-                    </div>
-
-                    <div className="rm-field-group">
-                      <label>Status</label>
-                      <CustomSelect
-                        value={statusFilter}
-                        onChange={setStatusFilter}
-                        options={STATUS_OPTIONS}
-                        placeholder="Select Status"
-                      />
-                    </div>
+                    <label className="rm-filter-field">
+                      <span>Valid on</span>
+                      <input type="date" value={validDate} onChange={(e) => { setValidDate(e.target.value); setPage(1); }} />
+                    </label>
                   </div>
-
-                  {showMoreFilters && (
-                    <div className="rm-filters-grid" style={{ paddingTop: '10px', borderTop: '1px dashed #E2E8F0' }}>
-                      <div className="rm-field-group">
-                        <label>Rate Type</label>
-                        <CustomSelect
-                          value={rateTypeFilter}
-                          onChange={setRateTypeFilter}
-                          options={RATE_TYPES}
-                          placeholder="Select Rate Type"
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="rm-search-actions-bar">
-                    <button
-                      type="button"
-                      className="rm-more-filters-btn"
-                      onClick={() => setShowMoreFilters(!showMoreFilters)}
-                    >
-                      <SlidersHorizontal size={13} />
-                      <span>{showMoreFilters ? 'Fewer Filters' : 'More Filters'}</span>
-                    </button>
-
-                    <div className="rm-search-btn-group">
-                      <button
-                        type="button"
-                        className="rm-btn-reset"
-                        onClick={handleResetFilters}
-                      >
-                        Reset
-                      </button>
-                      <button
-                        type="submit"
-                        className="rm-btn-submit-search"
-                      >
-                        <Search size={14} /> Search Rates
-                      </button>
-                    </div>
-                  </div>
-                </form>
-              </div>
+                )}
+              </form>
 
               {/* Rates Table Card */}
               <div className="rm-table-card">
                 <div className="rm-table-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <h2 className="rm-table-title">Recent Rates</h2>
-                    <span className="rm-table-count-badge">Showing {rates.length} of {totalCount} rate records</span>
+                    <h2 className="rm-table-title">{{ ALL: 'All rates', VALID: 'Valid today', EXPIRING_SOON: 'Ending in 30 days', EXPIRED: 'Expired rates' }[statusFilter] || 'Rates'}</h2>
+                    <span className="rm-table-count-badge">{totalCount} {totalCount === 1 ? 'rate' : 'rates'}</span>
                   </div>
                 </div>
 
@@ -1193,22 +858,19 @@ export default function RateManagementPage() {
                   <table className="rm-table">
                     <thead>
                       <tr>
-                        <th>Reference</th>
+                        <th>Rate</th>
                         <th>Carrier</th>
-                        <th>Origin Port</th>
-                        <th>Destination</th>
-                        <th>Mode / Eq</th>
-                        <th>Base Rate</th>
-                        <th>Version</th>
-                        <th>Validity</th>
-                        <th>Status</th>
-                        <th>Actions</th>
+                        <th>Lane</th>
+                        <th>Mode</th>
+                        <th className="rm-th-num">Buy rate</th>
+                        <th>Valid until</th>
+                        <th><span className="rm-sr-only">Actions</span></th>
                       </tr>
                     </thead>
                     <tbody>
                       {loading ? (
                         <tr>
-                          <td colSpan="10" style={{ textAlign: 'center', padding: '40px', color: '#64748B' }}>
+                          <td colSpan="7" style={{ textAlign: 'center', padding: '40px', color: '#64748B' }}>
                             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                               <RefreshCw size={16} className="rm-spin" /> Loading rates repository...
                             </div>
@@ -1216,7 +878,7 @@ export default function RateManagementPage() {
                         </tr>
                       ) : error ? (
                         <tr>
-                          <td colSpan="10" className="rm-no-match">
+                          <td colSpan="7" className="rm-no-match">
                             <strong>We could not load your rates.</strong>
                             <span>{error}</span>
                             <button type="button" className="rm-btn-create" onClick={() => fetchRates()}>
@@ -1226,7 +888,7 @@ export default function RateManagementPage() {
                         </tr>
                       ) : rates.length === 0 && hasRateFilters ? (
                         <tr>
-                          <td colSpan="10" className="rm-no-match">
+                          <td colSpan="7" className="rm-no-match">
                             <strong>No rates match your search or filters.</strong>
                             <span>{summary?.total_rates ? `You have ${summary.total_rates} rate${summary.total_rates === 1 ? '' : 's'} in total.` : ''}</span>
                             <button type="button" className="rm-btn-create" onClick={handleResetFilters}>
@@ -1236,7 +898,7 @@ export default function RateManagementPage() {
                         </tr>
                       ) : rates.length === 0 ? (
                         <tr>
-                          <td colSpan="10" style={{ padding: '0', border: 'none' }}>
+                          <td colSpan="7" style={{ padding: '0', border: 'none' }}>
                             <ModuleHeroEmptyState
                               icon={<Layers size={28} />}
                               badgeTheme="indigo"
@@ -1280,13 +942,14 @@ export default function RateManagementPage() {
                         </tr>
                       ) : (
                         rates.map((r) => (
-                          <tr key={r.id} onClick={() => handleOpenDetail(r)} style={{ cursor: 'pointer' }}>
+                          <tr key={r.id} onClick={() => handleOpenDetail(r)} className="rm-row">
                             <td>
                               <div className="rm-ref-cell">
                                 <span className="rm-ref-code">{r.rate_reference}</span>
-                                {r.rate_type && (
-                                  <span className="rm-type-badge">{r.rate_type}</span>
-                                )}
+                                <span className="rm-ref-sub">
+                                  {r.rate_type && <span className="rm-type-badge">{r.rate_type}</span>}
+                                  <span>v{r.version_number || 1}</span>
+                                </span>
                               </div>
                             </td>
                             <td>
@@ -1296,75 +959,44 @@ export default function RateManagementPage() {
                               </div>
                             </td>
                             <td>
-                              <span className="rm-port-code">{r.origin_port}</span>
-                            </td>
-                            <td>
-                              <span className="rm-port-code">{r.destination_port}</span>
+                              <span className="rm-lane">
+                                <span className="rm-port-code">{r.origin_port}</span>
+                                <ArrowRight size={13} aria-hidden="true" />
+                                <span className="rm-port-code">{r.destination_port}</span>
+                              </span>
                             </td>
                             <td>
                               <div className="rm-mode-stack">
                                 <span>{r.transport_mode}</span>
-                                <span className="rm-eq-pill">{r.equipment_type || 'Std'}</span>
+                                {r.equipment_type && <span className="rm-eq-pill">{r.equipment_type}</span>}
                               </div>
                             </td>
-                            <td>
-                              <div className="rm-price-cell">
-                                <span className="rm-price-cur">{r.currency}</span>
-                                <span className="rm-price-val">{Number(r.base_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                              </div>
-                            </td>
-                            <td>
-                              <span className="rc-badge-pill rc-badge-draft" style={{ fontSize: '11px' }}>
-                                v{r.version_number || 1}
-                              </span>
+                            <td className="rm-td-num">
+                              <span className="rm-price-cur">{r.currency}</span>{' '}
+                              <span className="rm-price-val">{Number(r.base_amount).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                             </td>
                             <td>
                               <div className="rm-validity-cell">
-                                <span>{r.effective_date} – {r.expiry_date}</span>
-                                {r.days_until_expiry !== undefined && (
-                                  <span className="rm-days-tag">
-                                    {r.days_until_expiry <= 0 ? 'Expired' : `${r.days_until_expiry}d left`}
-                                  </span>
-                                )}
+                                <span className="rm-valid-date">{r.expiry_date}</span>
+                                <span className="rm-valid-line">
+                                  {renderStatusBadge(r.status)}
+                                  {r.days_until_expiry != null && r.days_until_expiry > 0 && (
+                                    <span className="rm-days-tag">{r.days_until_expiry} days left</span>
+                                  )}
+                                </span>
                               </div>
                             </td>
-                            <td>{renderStatusBadge(r.status)}</td>
                             <td onClick={(e) => e.stopPropagation()}>
-                              <div className="rm-table-actions-group">
-                                <button
-                                  type="button"
-                                  className="rm-btn-view-details"
-                                  onClick={() => handleOpenDetail(r)}
-                                >
-                                  <Eye size={13} />
-                                  <span>View Details</span>
+                              <div className="rm-table-actions-icons">
+                                <button type="button" className="rm-action-icon-btn" aria-label={`Edit ${r.rate_reference}`} title="Edit" onClick={(e) => handleOpenEdit(r, e)}>
+                                  <Edit3 size={15} />
                                 </button>
-                                <div className="rm-table-actions-icons">
-                                  <button
-                                    type="button"
-                                    className="rm-action-icon-btn"
-                                    title="Create New Version"
-                                    onClick={(e) => handleOpenCreateVersion(r, e)}
-                                  >
-                                    <GitBranch size={13} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="rm-action-icon-btn"
-                                    title="Edit Rate"
-                                    onClick={(e) => handleOpenEdit(r, e)}
-                                  >
-                                    <Edit3 size={13} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="rm-action-icon-btn rm-action-icon-btn--delete"
-                                    title="Archive Rate"
-                                    onClick={(e) => handleArchiveRate(r.id, e)}
-                                  >
-                                    <Trash2 size={13} />
-                                  </button>
-                                </div>
+                                <button type="button" className="rm-action-icon-btn" aria-label={`New version of ${r.rate_reference}`} title="New version (for a price change)" onClick={(e) => handleOpenCreateVersion(r, e)}>
+                                  <GitBranch size={15} />
+                                </button>
+                                <button type="button" className="rm-action-icon-btn rm-action-icon-btn--delete" aria-label={`Archive ${r.rate_reference}`} title="Archive" onClick={(e) => handleArchiveRate(r.id, e)}>
+                                  <Trash2 size={15} />
+                                </button>
                               </div>
                             </td>
                           </tr>
@@ -1403,104 +1035,6 @@ export default function RateManagementPage() {
               </div>
             </div>
 
-            {/* ── Right Sidebar Column ── */}
-            <div className="rm-sidebar-column">
-              {/* Widget 1: Rate Summary Breakdown */}
-              <div className="rm-widget-card">
-                <h3 className="rm-widget-title">
-                  <span>Rate Portfolio Status</span>
-                  <span className="rm-widget-title-right">{summary?.total_rates ?? 0} Total</span>
-                </h3>
-
-                <div className="rm-summary-bars">
-                  <div className="rm-bar-item">
-                    <div className="rm-bar-labels">
-                      <span>Active Rates</span>
-                      <span style={{ color: '#16A34A', fontWeight: 700 }}>
-                        {summary?.active_pct ? `${summary.active_pct.toFixed(0)}%` : '0%'} ({summary?.active_rates ?? 0})
-                      </span>
-                    </div>
-                    <div className="rm-progress-track">
-                      <div className="rm-progress-fill active" style={{ width: `${summary?.active_pct ?? 0}%` }} />
-                    </div>
-                  </div>
-
-                  <div className="rm-bar-item">
-                    <div className="rm-bar-labels">
-                      <span>Expiring Soon</span>
-                      <span style={{ color: '#D97706', fontWeight: 700 }}>
-                        {summary?.expiring_soon_pct ? `${summary.expiring_soon_pct.toFixed(0)}%` : '0%'} ({summary?.expiring_soon_rates ?? 0})
-                      </span>
-                    </div>
-                    <div className="rm-progress-track">
-                      <div className="rm-progress-fill expiring" style={{ width: `${summary?.expiring_soon_pct ?? 0}%` }} />
-                    </div>
-                  </div>
-
-                  <div className="rm-bar-item">
-                    <div className="rm-bar-labels">
-                      <span>Expired</span>
-                      <span style={{ color: '#DC2626', fontWeight: 700 }}>
-                        {summary?.expired_pct ? `${summary.expired_pct.toFixed(0)}%` : '0%'} ({summary?.expired_rates ?? 0})
-                      </span>
-                    </div>
-                    <div className="rm-progress-track">
-                      <div className="rm-progress-fill expired" style={{ width: `${summary?.expired_pct ?? 0}%` }} />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Widget 2: Top Carriers by Lane Coverage */}
-              <div className="rm-widget-card">
-                <h3 className="rm-widget-title">
-                  <span>Top Carriers</span>
-                  <span className="rm-widget-title-right">Lane Coverage</span>
-                </h3>
-
-                {(!summary?.top_carriers || summary.top_carriers.length === 0) ? (
-                  <p style={{ fontSize: '12.5px', color: '#94A3B8', margin: 0, fontStyle: 'italic' }}>No carrier statistics filed yet.</p>
-                ) : (
-                  <div className="rm-carrier-coverage-list">
-                    {summary.top_carriers.map((tc, idx) => (
-                      <div key={idx} className="rm-carrier-item">
-                        <div className="rm-carrier-name-group">
-                          <span className="rm-carrier-logo-badge" style={{ width: '24px', height: '24px', fontSize: '10.5px' }}>
-                            {tc.carrier_code || tc.carrier_name?.[0]}
-                          </span>
-                          <span>{tc.carrier_name}</span>
-                        </div>
-                        <span className="rm-carrier-lane-count">{tc.lane_count} lanes ({tc.rate_count} rates)</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {/* Widget 3: Recent Rate Updates */}
-              <div className="rm-widget-card">
-                <h3 className="rm-widget-title">
-                  <span>Recent Rate Updates</span>
-                  <span className="rm-widget-title-right">Live Feed</span>
-                </h3>
-
-                {(!summary?.recent_updates || summary.recent_updates.length === 0) ? (
-                  <p style={{ fontSize: '12.5px', color: '#94A3B8', margin: 0, fontStyle: 'italic' }}>No recent rate updates.</p>
-                ) : (
-                  <div className="rm-recent-updates-list">
-                    {summary.recent_updates.map((u) => (
-                      <div key={u.id} className="rm-update-item">
-                        <div className="rm-update-main">
-                          <span className="rm-update-carrier">{u.carrier_name}</span>
-                          <span className="rm-update-lane">{u.origin_port} → {u.dest_port}</span>
-                        </div>
-                        <span className="rm-update-price">{u.currency} {Number(u.base_amount).toLocaleString()}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
         </>
       )}

@@ -53,6 +53,8 @@ export function matchesRate(rate, params = {}, now = Date.now()) {
   const wanted = params.status;
   if (!has(wanted)) {
     if (status === 'ARCHIVED') return false;
+  } else if (wanted === 'VALID') {
+    if (status !== 'ACTIVE' && status !== 'EXPIRING_SOON') return false;
   } else if (status !== wanted) {
     return false;
   }

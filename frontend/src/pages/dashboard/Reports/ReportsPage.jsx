@@ -11,7 +11,6 @@ import {
   ShieldCheck,
   RefreshCw,
   FileSpreadsheet,
-  FileCode,
   Sparkles,
   Info,
   Calendar,
@@ -39,10 +38,10 @@ import { reportingService } from '../../../services/reportingService';
 import './ReportsPage.css';
 
 const REPORT_TABS = [
-  { id: 'OPERATIONAL_VOLUME', label: 'Operational Volume & Ops', icon: TrendingUp },
-  { id: 'REVENUE_FINANCE', label: 'Revenue & Invoicing', icon: FileSpreadsheet },
-  { id: 'COMMERCIAL_FUNNEL', label: 'Commercial Funnel', icon: Layers },
-  { id: 'CONTRACT_COMPLIANCE', label: 'Contracts & Compliance', icon: ShieldCheck },
+  { id: 'OPERATIONAL_VOLUME', label: 'Shipments', hint: 'Moved, delivered, delayed', icon: TrendingUp },
+  { id: 'REVENUE_FINANCE', label: 'Revenue', hint: 'Invoiced and collected', icon: FileSpreadsheet },
+  { id: 'COMMERCIAL_FUNNEL', label: 'Sales pipeline', hint: 'Enquiries to bookings', icon: Layers },
+  { id: 'CONTRACT_COMPLIANCE', label: 'Contracts', hint: 'Active and ending', icon: ShieldCheck },
 ];
 
 const DATE_RANGES = [
@@ -220,17 +219,17 @@ export default function ReportsPage() {
           <div className="metric-card">
             <span className="metric-label">New shipments in period</span>
             <span className="metric-value">{m.total_shipments ?? 0}</span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
           <div className="metric-card">
             <span className="metric-label">Delivered</span>
             <span className="metric-value text-emerald">{m.delivered ?? 0}</span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
           <div className="metric-card">
             <span className="metric-label">In transit now</span>
             <span className="metric-value text-blue">{m.in_transit ?? 0}</span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
           <div className="metric-card">
             <span className="metric-label">Shipments with problems</span>
@@ -249,26 +248,26 @@ export default function ReportsPage() {
             <span className="metric-value text-blue">
               {money(m.total_invoiced_usd, m.currency)}
             </span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
           <div className="metric-card">
             <span className="metric-label">Collected in period</span>
             <span className="metric-value text-emerald">
               {money(m.total_collected_usd, m.currency)}
             </span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
           <div className="metric-card">
             <span className="metric-label">Owed to you now</span>
             <span className="metric-value text-amber">
               {money(m.outstanding_receivables_usd, m.currency)}
             </span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
           <div className="metric-card">
             <span className="metric-label">Invoices Issued</span>
             <span className="metric-value">{m.total_invoices_issued ?? 0}</span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
         </div>
       );
@@ -280,17 +279,17 @@ export default function ReportsPage() {
           <div className="metric-card">
             <span className="metric-label">New leads</span>
             <span className="metric-value">{m.total_leads ?? 0}</span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
           <div className="metric-card">
             <span className="metric-label">New RFQs</span>
             <span className="metric-value">{m.total_rfqs ?? 0}</span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
           <div className="metric-card">
             <span className="metric-label">Quotes accepted</span>
             <span className="metric-value text-emerald">{m.total_won_quotes ?? 0}</span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
           <div className="metric-card">
             <span className="metric-label">Win rate</span>
@@ -307,7 +306,7 @@ export default function ReportsPage() {
           <div className="metric-card">
             <span className="metric-label">Active contracts</span>
             <span className="metric-value text-emerald">{m.active_contracts ?? 0}</span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
           <div className="metric-card">
             <span className="metric-label">Ending in 30 days</span>
@@ -322,7 +321,7 @@ export default function ReportsPage() {
           <div className="metric-card">
             <span className="metric-label">Expired</span>
             <span className="metric-value">{m.expired_contracts ?? 0}</span>
-            <span className="fact-badge">From your records</span>
+            
           </div>
         </div>
       );
@@ -336,36 +335,29 @@ export default function ReportsPage() {
       {/* Header & Main Controls */}
       <div className="reports-top-header">
         <div className="reports-title-area">
-          <div className="title-row">
-            <h1>Advanced Reporting & Forecasting</h1>
-            <span className="system-pill">Your business at a glance</span>
-          </div>
+          <h1>How your business is doing</h1>
           <p>
-            Numbers worked out from your own shipments, quotes, invoices and contracts. Forecasts, when shown, are estimates.
+            Pick an area and a period. Every number comes from your own shipments, quotes, invoices and contracts.
           </p>
         </div>
 
         <div className="reports-header-actions">
           <button className="btn-secondary" onClick={() => handleExport('CSV')} title="Download as a spreadsheet (CSV)">
             <FileSpreadsheet size={16} />
-            <span>Export CSV</span>
-          </button>
-          <button className="btn-secondary" onClick={() => handleExport('JSON')} title="Download as JSON">
-            <FileCode size={16} />
-            <span>Export JSON</span>
+            <span>Download</span>
           </button>
           <button
             className="btn-primary"
             onClick={() => setShowDistributeModal(true)}
-            title="External distribution requires Human Approval"
+            title="Email this report; a manager approves it before it goes out"
           >
             <Send size={16} />
-            <span>Send report (needs approval)</span>
+            <span>Email report</span>
           </button>
-          <button className="btn-icon" onClick={openHistoryModal} title="View Snapshot & Distribution History">
+          <button className="btn-icon" onClick={openHistoryModal} title="Reports sent before" aria-label="Reports sent before">
             <History size={18} />
           </button>
-          <button className="btn-icon" onClick={fetchReport} title="Refresh Live Data">
+          <button className="btn-icon" onClick={fetchReport} title="Refresh" aria-label="Refresh">
             <RefreshCw size={18} className={loading ? 'spinning' : ''} />
           </button>
         </div>
@@ -381,10 +373,14 @@ export default function ReportsPage() {
               <button
                 key={tab.id}
                 className={`tab-button ${isActive ? 'active' : ''}`}
+                aria-pressed={isActive}
                 onClick={() => setActiveTab(tab.id)}
               >
-                <Icon size={16} />
-                <span>{tab.label}</span>
+                <span className="tab-icon"><Icon size={17} aria-hidden="true" /></span>
+                <span className="tab-text">
+                  <span className="tab-label">{tab.label}</span>
+                  <span className="tab-hint">{tab.hint}</span>
+                </span>
               </button>
             );
           })}
@@ -393,6 +389,7 @@ export default function ReportsPage() {
         <div className="date-range-selector">
           <Calendar size={16} className="calendar-icon" />
           <select
+            aria-label="Period"
             value={dateRange}
             onChange={(e) => setDateRange(e.target.value)}
             className="date-select"
@@ -534,13 +531,13 @@ export default function ReportsPage() {
           </div>
 
           {/* AI Executive Narrative & Trend Insights Card */}
+          {(reportData?.executive_narrative || reportData?.trend_insights?.length > 0 || reportData?.anomalies?.length > 0) && (
           <div className="report-card narrative-card">
             <div className="narrative-header">
               <div className="narrative-badge-group">
                 <span className="ai-source-badge">
-                  <Sparkles size={14} /> AI Narrative & Trend Insights
+                  <Sparkles size={14} /> What changed this period
                 </span>
-                <span className="ai-runtime-pill">AI summary</span>
                 <span className="fact-check-badge">
                   <ShieldCheck size={14} /> Based on your records
                 </span>
@@ -624,7 +621,7 @@ export default function ReportsPage() {
             {/* Controlled Action System Recommendations */}
             {reportData?.recommended_actions && reportData.recommended_actions.length > 0 && (
               <div className="recommended-actions-section">
-                <h4>Action System Recommendations</h4>
+                <h4>Suggested next steps</h4>
                 <div className="recommended-actions-grid">
                   {reportData.recommended_actions.map((act, idx) => (
                     <div key={idx} className="action-recommendation-card">
@@ -647,6 +644,7 @@ export default function ReportsPage() {
               </div>
             )}
           </div>
+          )}
         </div>
       )}
 
@@ -657,7 +655,7 @@ export default function ReportsPage() {
             <div className="modal-header">
               <div className="modal-title-wrap">
                 <Send size={20} className="modal-icon" />
-                <h3>Distribute Report Externally</h3>
+                <h3>Email this report</h3>
               </div>
               <button className="btn-close" onClick={() => setShowDistributeModal(false)}>
                 <X size={18} />
@@ -667,25 +665,25 @@ export default function ReportsPage() {
             <div className="approval-gate-banner">
               <ShieldCheck size={18} className="shield-icon" />
               <div>
-                <strong>Human-in-the-Loop Governance Enforced</strong>
+                <strong>A manager approves it first</strong>
                 <p>
-                  To prevent unauthorized data leakage, all external report transmissions require review and approval
-                  in the LogisticsHQ Human Approval Center prior to delivery.
+                  So your numbers never leave by mistake, the report waits in Approvals until a manager
+                  says yes. Then it is sent.
                 </p>
               </div>
             </div>
 
             <form onSubmit={handleDistributionSubmit} className="modal-form">
               <div className="form-group">
-                <label>Report Type</label>
-                <input type="text" value={activeTab} disabled className="form-input disabled" />
+                <label>Report</label>
+                <input type="text" value={REPORT_TABS.find((t) => t.id === activeTab)?.label || activeTab} disabled className="form-input disabled" />
               </div>
 
               <div className="form-group">
-                <label>Recipient Emails (comma-separated)</label>
+                <label>Send to (separate emails with commas)</label>
                 <input
                   type="text"
-                  placeholder="e.g. board@acme.com, vp.finance@acme.com"
+                  placeholder="e.g. director@yourcompany.com"
                   value={distributionForm.recipientEmails}
                   onChange={(e) =>
                     setDistributionForm({ ...distributionForm, recipientEmails: e.target.value })
@@ -696,7 +694,7 @@ export default function ReportsPage() {
               </div>
 
               <div className="form-group">
-                <label>Distribution Channel</label>
+                <label>How to send</label>
                 <select
                   value={distributionForm.channel}
                   onChange={(e) =>
@@ -704,16 +702,16 @@ export default function ReportsPage() {
                   }
                   className="form-input"
                 >
-                  <option value="EMAIL">Email (Encrypted PDF/CSV Attachment)</option>
-                  <option value="SECURE_LINK">Time-limited Secure Portal Link</option>
+                  <option value="EMAIL">Email with the report attached</option>
+                  <option value="SECURE_LINK">Email with a link that expires</option>
                 </select>
               </div>
 
               <div className="form-group">
-                <label>Justification & Distribution Notes</label>
+                <label>Note for the approver</label>
                 <textarea
                   rows={3}
-                  placeholder="State the business rationale for transmitting this report to external recipients..."
+                  placeholder="e.g. Monthly numbers for the director"
                   value={distributionForm.notes}
                   onChange={(e) => setDistributionForm({ ...distributionForm, notes: e.target.value })}
                   className="form-input"
@@ -729,7 +727,7 @@ export default function ReportsPage() {
                   Cancel
                 </button>
                 <button type="submit" className="btn-primary" disabled={isDistributing}>
-                  {isDistributing ? 'Submitting to Approval Center...' : 'Submit for Human Approval'}
+                  {isDistributing ? 'Sending for approval…' : 'Send for approval'}
                 </button>
               </div>
             </form>

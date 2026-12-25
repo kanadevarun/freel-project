@@ -5,7 +5,7 @@ import { modeOf, requireBackend, signIn, watchCrashes, settle } from './helpers'
 const PAGES = [
   '/dashboard', '/dashboard/leads', '/dashboard/rfqs', '/dashboard/shipments', '/dashboard/bookings',
   '/dashboard/tracking', '/dashboard/schedules', '/dashboard/quotations', '/dashboard/rate-management',
-  '/dashboard/contracts', '/dashboard/customers', '/dashboard/outreach', '/dashboard/communications/email',
+  '/dashboard/contracts', '/dashboard/customers', '/dashboard/communications/email',
   '/dashboard/communications/accounts', '/dashboard/communications/analytics', '/dashboard/documents',
   '/dashboard/approvals', '/dashboard/notifications', '/dashboard/invoices', '/dashboard/debit-notes',
   '/dashboard/credit-notes', '/dashboard/reports', '/dashboard/settings',

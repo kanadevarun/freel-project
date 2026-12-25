@@ -71,7 +71,7 @@ export default function JitEventsPage({ embedded = false }) {
               <Clock size={15} />
               <span>JIT Port Calls</span>
             </div>
-            <Link to="/dashboard/rate-management?workspace=contract_rates" className="switcher-btn" data-testid="link-to-contract-rates">
+            <Link to="/dashboard/contract-rates" className="switcher-btn" data-testid="link-to-contract-rates">
               <Receipt size={15} />
               <span>Contract Rates</span>
             </Link>

@@ -11,7 +11,6 @@ import {
   Mail, 
 
   CreditCard, 
-  BookOpen
 } from 'lucide-react';
 import { useRBAC } from '../../context/RBACContext';
 import './SettingsLayout.css';
@@ -28,48 +27,69 @@ export default function SettingsLayout() {
       <aside className="settings-sidebar">
         <h1 className="settings-sidebar-header">Settings</h1>
 
-        {/* SETTINGS */}
         {canSettings && (
           <div className="settings-nav-section">
+            <div className="settings-nav-title">YOUR COMPANY</div>
             <ul className="settings-nav-list">
               <li className="settings-nav-item">
                 <NavLink to="/dashboard/settings/company-profile" className="settings-nav-link">
                   <Building2 className="settings-nav-icon" />
-                  Company Profile
+                  Company profile
                 </NavLink>
               </li>
               <li className="settings-nav-item">
                 <NavLink to="/dashboard/settings/workspace" className="settings-nav-link">
                   <Settings className="settings-nav-icon" />
-                  Workspace Settings
+                  Preferences
+                </NavLink>
+              </li>
+              <li className="settings-nav-item">
+                <NavLink to="/dashboard/settings/subscription" className="settings-nav-link">
+                  <CreditCard className="settings-nav-icon" />
+                  Plan & billing
                 </NavLink>
               </li>
             </ul>
           </div>
         )}
-
-        {/* TEAM & ACCESS */}
         {canUsers && (
           <div className="settings-nav-section">
-            <div className="settings-nav-title">TEAM & ACCESS</div>
+            <div className="settings-nav-title">TEAM</div>
             <ul className="settings-nav-list">
               <li className="settings-nav-item">
                 <NavLink to="/dashboard/settings/users" className="settings-nav-link">
                   <Users className="settings-nav-icon" />
-                  Users & Team
+                  Team members
                 </NavLink>
               </li>
               <li className="settings-nav-item">
                 <NavLink to="/dashboard/settings/roles" className="settings-nav-link">
                   <ShieldCheck className="settings-nav-icon" />
-                  Roles & Permissions
+                  Roles & permissions
                 </NavLink>
               </li>
             </ul>
           </div>
         )}
-
-        {/* SECURITY */}
+        {canSettings && (
+          <div className="settings-nav-section">
+            <div className="settings-nav-title">CONNECTIONS</div>
+            <ul className="settings-nav-list">
+              <li className="settings-nav-item">
+                <NavLink to="/dashboard/settings/carrier-integrations" className="settings-nav-link">
+                  <Truck className="settings-nav-icon" />
+                  Carriers
+                </NavLink>
+              </li>
+              <li className="settings-nav-item">
+                <NavLink to="/dashboard/settings/email-settings" className="settings-nav-link">
+                  <Mail className="settings-nav-icon" />
+                  Email
+                </NavLink>
+              </li>
+            </ul>
+          </div>
+        )}
         {canSettings && (
           <div className="settings-nav-section">
             <div className="settings-nav-title">SECURITY</div>
@@ -77,49 +97,7 @@ export default function SettingsLayout() {
               <li className="settings-nav-item">
                 <NavLink to="/dashboard/settings/audit-logs" className="settings-nav-link">
                   <FileText className="settings-nav-icon" />
-                  Audit Logs
-                </NavLink>
-              </li>
-            </ul>
-          </div>
-        )}
-
-        {/* INTEGRATIONS */}
-        {canSettings && (
-          <div className="settings-nav-section">
-            <div className="settings-nav-title">INTEGRATIONS</div>
-            <ul className="settings-nav-list">
-              <li className="settings-nav-item">
-                <NavLink to="/dashboard/settings/carrier-integrations" className="settings-nav-link">
-                  <Truck className="settings-nav-icon" />
-                  Carrier Integrations
-                </NavLink>
-              </li>
-              <li className="settings-nav-item">
-                <NavLink to="/dashboard/referential" className="settings-nav-link">
-                  <BookOpen className="settings-nav-icon" />
-                  Carrier Master Data & Referential
-                </NavLink>
-              </li>
-              <li className="settings-nav-item">
-                <NavLink to="/dashboard/settings/email-settings" className="settings-nav-link">
-                  <Mail className="settings-nav-icon" />
-                  Email Settings
-                </NavLink>
-              </li>
-            </ul>
-          </div>
-        )}
-
-        {/* BILLING */}
-        {canSettings && (
-          <div className="settings-nav-section">
-            <div className="settings-nav-title">BILLING</div>
-            <ul className="settings-nav-list">
-              <li className="settings-nav-item">
-                <NavLink to="/dashboard/settings/subscription" className="settings-nav-link">
-                  <CreditCard className="settings-nav-icon" />
-                  Subscription
+                  Activity log
                 </NavLink>
               </li>
             </ul>

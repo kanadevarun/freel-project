@@ -448,7 +448,7 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
       };
     }
     if (path.includes('/dashboard/quotations')) return { title: 'Commercial Quotations', subtitle: 'Customer rate proposals & margin calculations' };
-    if (path.includes('/dashboard/rate-management')) return { title: 'Rate Management', subtitle: 'Carrier buy rates & tariff schedules' };
+    if (path.includes('/dashboard/rate-management')) return { title: 'Rate Management', subtitle: 'Your carriers\' buy rates' };
     if (path.includes('/dashboard/contracts')) return { title: 'Customer & Carrier Contracts', subtitle: 'Volume commitments & service agreements' };
     if (path.includes('/dashboard/customers')) return { title: 'Customer Accounts', subtitle: 'Shippers, consignees & trade partners' };
     if (path.includes('/dashboard/outreach')) return { title: 'Commercial Outreach', subtitle: 'Automated sales touchpoints & follow-ups' };
@@ -459,8 +459,8 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
     if (path.includes('/dashboard/notifications')) return { title: 'Notification Center', subtitle: 'Operational alerts & mission events' };
     if (path.includes('/dashboard/invoices')) return { title: 'Billing & Invoices', subtitle: 'Accounts receivable & freight billing' };
     if (path.includes('/dashboard/debit-notes')) return { title: 'Debit Notes', subtitle: 'Carrier detention, demurrage & ancillary adjustments' };
-    if (path.includes('/dashboard/reports')) return { title: 'Operational Reports', subtitle: 'Freight volume, revenue & profitability analytics' };
-    if (path.includes('/dashboard/settings')) return { title: 'Settings & Administration', subtitle: 'Workspace preferences, security & user access' };
+    if (path.includes('/dashboard/reports')) return { title: 'Reports', subtitle: 'Shipments, revenue, sales and contracts' };
+    if (path.includes('/dashboard/settings')) return { title: 'Settings', subtitle: 'Your company, team and connections' };
     if (path.includes('/dashboard/ai-monitoring')) return { title: 'AI Telemetry & Monitoring', subtitle: 'Multi-agent orchestration & LangGraph execution' };
 
     return {

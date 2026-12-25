@@ -7,8 +7,6 @@ import {
   MoreVertical, 
   Shield, 
   Users, 
-  Lock, 
-  ShieldCheck,
   Search,
   Plus,
   Tag,
@@ -415,10 +413,6 @@ export default function RolesPage() {
     return safePerms.some(p => p.resource === resource && p.action === action);
   };
 
-  const totalRoles = stats?.total_roles ?? roles.length;
-  const totalPermissions = stats?.total_permissions ?? 40;
-  const activeMembers = stats?.active_members ?? '—';
-  const systemCoverage = stats?.system_coverage != null ? `${stats.system_coverage}%` : '—';
   const roleCounts = stats?.role_counts ?? [];
 
   return (
@@ -433,42 +427,6 @@ export default function RolesPage() {
           <button className="btn-primary" onClick={() => setIsModalOpen(true)}>
             <Plus size={16} /> Create Custom Role
           </button>
-        </div>
-      </div>
-
-      {/* 2. Stats Cards */}
-      <div className="stats-row">
-        <div className="stat-card accent-blue">
-          <div className="stat-icon blue"><Shield size={20} /></div>
-          <div className="stat-info">
-            <h3>{totalRoles}</h3>
-            <p className="stat-title">Total Roles</p>
-            <p className="stat-desc">Across your workspace</p>
-          </div>
-        </div>
-        <div className="stat-card accent-purple">
-          <div className="stat-icon purple"><ShieldCheck size={20} /></div>
-          <div className="stat-info">
-            <h3>{totalPermissions}</h3>
-            <p className="stat-title">Total Permissions</p>
-            <p className="stat-desc">Across all modules</p>
-          </div>
-        </div>
-        <div className="stat-card accent-teal">
-          <div className="stat-icon teal"><Users size={20} /></div>
-          <div className="stat-info">
-            <h3>{activeMembers}</h3>
-            <p className="stat-title">Role Assignments</p>
-            <p className="stat-desc">Active users</p>
-          </div>
-        </div>
-        <div className="stat-card accent-amber">
-          <div className="stat-icon amber"><Lock size={20} /></div>
-          <div className="stat-info">
-            <h3>{systemCoverage}</h3>
-            <p className="stat-title">System Coverage</p>
-            <p className="stat-desc">Permissions configured</p>
-          </div>
         </div>
       </div>
 

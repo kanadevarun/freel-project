@@ -3,11 +3,6 @@ import {
   Settings, 
   Bell, 
   Copy, 
-  RotateCcw, 
-  Download, 
-  RefreshCw, 
-  Trash2,
-  Lightbulb,
   ChevronRight
 } from 'lucide-react';
 import { useRBAC } from '../../../context/RBACContext';
@@ -276,8 +271,8 @@ export default function WorkspaceSettingsPage() {
   return (
     <div className="ws-page">
       <div className="ws-header">
-        <h1 className="ws-title">Workspace Settings</h1>
-        <p className="ws-subtitle">Customize how your workspace operates across LogisticsHQ.</p>
+        <h1 className="ws-title">Preferences</h1>
+        <p className="ws-subtitle">Currency, time zone, units and which alerts your team gets.</p>
       </div>
 
       <div className="ws-tabs">
@@ -300,14 +295,14 @@ export default function WorkspaceSettingsPage() {
                   <BuildingIcon />
                 </div>
                 <div className="ws-card-title-wrap">
-                  <h3 className="ws-card-title">Workspace Identity</h3>
-                  <p className="ws-card-desc">Basic details that identify your workspace.</p>
+                  <h3 className="ws-card-title">Account</h3>
+                  <p className="ws-card-desc">How your company appears in LogisticsHQ.</p>
                 </div>
               </div>
               
               <div className="ws-card-body">
                 <div className="ws-field">
-                  <label className="ws-label">Workspace Name</label>
+                  <label className="ws-label">Name shown in LogisticsHQ</label>
                   <div className="ws-field-content">
                     <input 
                       className="ws-input"
@@ -319,7 +314,7 @@ export default function WorkspaceSettingsPage() {
                   </div>
                 </div>
                 <div className="ws-field">
-                  <label className="ws-label">Workspace ID</label>
+                  <label className="ws-label">Account ID</label>
                   <div className="ws-field-content" style={{display: 'flex', gap: 8}}>
                     <input 
                       className="ws-input"
@@ -558,62 +553,6 @@ export default function WorkspaceSettingsPage() {
           
         </div>
         
-        <div className="ws-side-col">
-          
-          {/* Quick Actions */}
-          <div className="ws-card">
-            <div className="ws-card-header" style={{ padding: '16px 20px' }}>
-              <div className="ws-card-title-wrap">
-                <h3 className="ws-card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <ZapIcon />
-                  Quick Actions
-                </h3>
-              </div>
-            </div>
-            
-            <div className="ws-action-list">
-              <div className="ws-action-item">
-                <div className="ws-action-left">
-                  <div className="ws-action-icon"><RotateCcw size={16} color="#64748b" /></div>
-                  <div className="ws-action-text">
-                    <span className="ws-action-title">Reset Preferences</span>
-                    <span className="ws-action-desc">Revert to default settings</span>
-                  </div>
-                </div>
-                <ChevronRight className="ws-action-arrow" size={16} />
-              </div>
-              <div className="ws-action-item">
-                <div className="ws-action-left">
-                  <div className="ws-action-icon"><Download size={16} color="#64748b" /></div>
-                  <div className="ws-action-text">
-                    <span className="ws-action-title">Export Settings</span>
-                    <span className="ws-action-desc">Download as JSON</span>
-                  </div>
-                </div>
-                <ChevronRight className="ws-action-arrow" size={16} />
-              </div>
-              <div className="ws-action-item">
-                <div className="ws-action-left">
-                  <div className="ws-action-icon"><RefreshCw size={16} color="#64748b" /></div>
-                  <div className="ws-action-text">
-                    <span className="ws-action-title">Sync Data</span>
-                    <span className="ws-action-desc">Update reference data</span>
-                  </div>
-                </div>
-                <ChevronRight className="ws-action-arrow" size={16} />
-              </div>
-            </div>
-          </div>
-
-          <div className="ws-tip-card">
-            <Lightbulb size={20} />
-            <p className="ws-tip-text">
-              <strong>Workspace Tip</strong><br/>
-              Changes in operations or workflow settings will apply to all users in this workspace.
-            </p>
-          </div>
-
-        </div>
       </div>
 
       {(isDirty || isNotificationDirty) && canEdit && (
@@ -683,22 +622,6 @@ function SlidersIcon() {
       <line x1="1" y1="14" x2="7" y2="14"></line>
       <line x1="9" y1="8" x2="15" y2="8"></line>
       <line x1="17" y1="16" x2="23" y2="16"></line>
-    </svg>
-  );
-}
-
-function ActivityIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
-    </svg>
-  );
-}
-
-function ZapIcon() {
-  return (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
     </svg>
   );
 }

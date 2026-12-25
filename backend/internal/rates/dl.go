@@ -598,6 +598,8 @@ func rateStatusCondition(status string, now time.Time) (string, []interface{}) {
 		return "status != 'ARCHIVED' AND effective_date <= ? AND expiry_date >= ? AND expiry_date <= ?", []interface{}{today, today, soon}
 	case RateStatusActive:
 		return "status != 'ARCHIVED' AND effective_date <= ? AND expiry_date > ?", []interface{}{today, soon}
+	case "VALID": // usable today: active or ending within 30 days
+		return "status != 'ARCHIVED' AND effective_date <= ? AND expiry_date >= ?", []interface{}{today, today}
 	default:
 		return "status = ?", []interface{}{status}
 	}

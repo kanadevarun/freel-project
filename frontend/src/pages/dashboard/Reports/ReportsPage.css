@@ -996,3 +996,53 @@
     align-items: stretch;
   }
 }
+
+/* ═══ Simplified look (Dec 2026), matching Rate Management ═══ */
+.reports-top-header {
+  display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap;
+  padding: 22px 26px; border-radius: 18px; border: 0;
+  background: linear-gradient(120deg, #0f2a4a 0%, #134e6f 60%, #0e7490 100%);
+  box-shadow: 0 10px 28px -14px rgba(15, 42, 74, 0.55);
+}
+.reports-top-header h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.02em; color: #fff; }
+.reports-top-header p { margin: 6px 0 0; max-width: 620px; font-size: 15px; line-height: 1.55; color: rgba(255,255,255,0.82); }
+.reports-header-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.reports-header-actions .btn-secondary,
+.reports-header-actions .btn-icon { min-height: 44px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.28); color: #fff; }
+.reports-header-actions .btn-icon { width: 44px; justify-content: center; }
+.reports-header-actions .btn-secondary:hover, .reports-header-actions .btn-icon:hover { background: rgba(255,255,255,0.22); }
+.reports-header-actions .btn-primary { min-height: 44px; background: #fff; color: #0f2a4a; border: 0; box-shadow: 0 6px 18px -6px rgba(0,0,0,.35); }
+.reports-header-actions .btn-primary:hover { background: #ecfeff; }
+
+.reports-controls-bar { display: flex; align-items: stretch; gap: 12px; flex-wrap: wrap; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.report-tabs { flex: 1 1 640px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; background: transparent; padding: 0; }
+.tab-button {
+  display: flex; align-items: center; gap: 12px; text-align: left; min-height: 64px;
+  padding: 12px 14px; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff; color: #0f172a;
+}
+.tab-button:hover { border-color: #93c5fd; background: #fff; }
+.tab-button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }
+.tab-button.active { border-color: #2563eb; background: #eff6ff; box-shadow: inset 0 0 0 1px #2563eb; color: #0f172a; }
+.tab-icon { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #f1f5f9; color: #475569; }
+.tab-button.active .tab-icon { background: #2563eb; color: #fff; }
+.tab-text { display: flex; flex-direction: column; min-width: 0; }
+.tab-label { font-size: 15px; font-weight: 750; }
+.tab-hint { font-size: 12.5px; color: #64748b; font-weight: 500; }
+.date-range-selector { align-self: stretch; display: flex; align-items: center; gap: 8px; padding: 0 14px; min-height: 64px; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff; }
+.date-select { min-height: 44px; font-size: 15px; font-weight: 650; border: 0; background: transparent; }
+
+.metrics-strip { gap: 14px; }
+.metric-card { border-radius: 16px; border: 1px solid #e2e8f0; border-top: 4px solid #2563eb; padding: 18px 20px; gap: 6px; }
+.metric-card:nth-child(2) { border-top-color: #059669; }
+.metric-card:nth-child(3) { border-top-color: #0891b2; }
+.metric-card:nth-child(4) { border-top-color: #d97706; }
+.metric-label { font-size: 13.5px; font-weight: 700; color: #334155; text-transform: none; letter-spacing: 0; }
+.metric-value { font-size: 32px; font-weight: 800; }
+
+@media (max-width: 1100px) { .report-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .reports-top-header { padding: 18px; }
+  .reports-top-header h1 { font-size: 22px; }
+  .tab-hint { display: none; }
+  .tab-button { min-height: 52px; padding: 8px 10px; }
+}

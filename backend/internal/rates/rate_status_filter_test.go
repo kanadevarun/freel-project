@@ -57,3 +57,15 @@ func TestRateStatusCondition_MatchesCalculatedStatus(t *testing.T) {
 		t.Errorf("ALL should hide archived rates, got %q", cond)
 	}
 }
+
+// "VALID" (the "Valid today" card) is active plus ending within 30 days, and nothing else.
+func TestRateStatusCondition_ValidTodayIsActivePlusExpiringSoon(t *testing.T) {
+	now := time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
+	cond, args := rateStatusCondition("VALID", now)
+	if cond != "status != 'ARCHIVED' AND effective_date <= ? AND expiry_date >= ?" {
+		t.Fatalf("unexpected condition %q", cond)
+	}
+	if len(args) != 2 || args[0] != "2026-12-23" || args[1] != "2026-12-23" {
+		t.Fatalf("unexpected args %v", args)
+	}
+}
