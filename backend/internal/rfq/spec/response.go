@@ -227,6 +227,7 @@ type RFQ struct {
 	AgentStatus         string     `json:"agent_status" db:"agent_status"`
 	Status              string     `json:"status" db:"status"`
 	LeadID              *int64     `json:"lead_id" db:"lead_id"`
+	TransportMode       string     `json:"transport_mode" db:"transport_mode"`
 	CreatedAt           time.Time  `json:"created_at" db:"created_at"`
 	UpdatedAt           time.Time  `json:"updated_at" db:"updated_at"`
 	Items               []RFQItem  `json:"items,omitempty"`
@@ -462,6 +463,11 @@ type RFQBooking struct {
 	ETA                            *time.Time `json:"eta,omitempty" db:"eta"`
 	CargoSummary                   *string    `json:"cargo_summary,omitempty" db:"cargo_summary"`
 	SpecialInstructions            *string    `json:"special_instructions,omitempty" db:"special_instructions"`
+	TransportMode                  string     `json:"transport_mode" db:"transport_mode"`
+	FlightNumber                   *string    `json:"flight_number,omitempty" db:"flight_number"`
+	AWBNumber                      *string    `json:"awb_number,omitempty" db:"awb_number"`
+	ChargeableWeightKg             *float64   `json:"chargeable_weight_kg,omitempty" db:"chargeable_weight_kg"`
+	SpecialHandling                *string    `json:"special_handling,omitempty" db:"special_handling"`
 	CreatedBy                      *string    `json:"created_by,omitempty" db:"created_by"`
 	CreatedAt                      time.Time  `json:"created_at" db:"created_at"`
 	UpdatedAt                      time.Time  `json:"updated_at" db:"updated_at"`
@@ -560,6 +566,11 @@ type BookingWorkspaceItem struct {
 	ETA                            *time.Time `json:"eta,omitempty" db:"eta"`
 	CargoSummary                   *string    `json:"cargo_summary,omitempty" db:"cargo_summary"`
 	SpecialInstructions            *string    `json:"special_instructions,omitempty" db:"special_instructions"`
+	TransportMode                  string     `json:"transport_mode" db:"transport_mode"`
+	FlightNumber                   *string    `json:"flight_number,omitempty" db:"flight_number"`
+	AWBNumber                      *string    `json:"awb_number,omitempty" db:"awb_number"`
+	ChargeableWeightKg             *float64   `json:"chargeable_weight_kg,omitempty" db:"chargeable_weight_kg"`
+	SpecialHandling                *string    `json:"special_handling,omitempty" db:"special_handling"`
 	CreatedBy                      *string    `json:"created_by,omitempty" db:"created_by"`
 	ShipmentID                     *int64     `json:"shipment_id,omitempty" db:"shipment_id"`
 	ShipmentStatus                 *string    `json:"shipment_status,omitempty" db:"shipment_status"`

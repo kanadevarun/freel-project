@@ -347,6 +347,7 @@ func (r *repository) GetShipmentByID(ctx context.Context, orgID int64, id int64)
 		SELECT 
 			s.id, s.org_id, s.rfq_id, s.quote_id, s.booking_id, s.booking_number,
 			s.mbl_number, s.hbl_number, s.carrier_scac, s.vessel_name, s.voyage_number,
+			s.transport_mode, s.flight_number, s.chargeable_weight_kg, s.special_handling,
 			s.origin_port, s.destination_port, s.container_numbers, s.status, s.etd, s.eta,
 			s.created_at, s.updated_at, s.closure_status,
 			COALESCE(r.rfq_number, '') AS rfq_number,
@@ -449,6 +450,7 @@ func (r *repository) ListShipments(ctx context.Context, orgID int64) ([]*spec.Sh
 		SELECT 
 			s.id, s.org_id, s.rfq_id, s.quote_id, s.booking_id, s.booking_number,
 			s.mbl_number, s.hbl_number, s.carrier_scac, s.vessel_name, s.voyage_number,
+			s.transport_mode, s.flight_number, s.chargeable_weight_kg, s.special_handling,
 			s.origin_port, s.destination_port, s.container_numbers, s.status, s.etd, s.eta,
 			s.created_at, s.updated_at, s.closure_status,
 			COALESCE(r.rfq_number, '') AS rfq_number,
@@ -786,6 +788,7 @@ func (r *repository) GetShipmentsWorkspace(ctx context.Context, orgID int64, fil
 		SELECT 
 			s.id, s.org_id, s.rfq_id, s.quote_id, s.booking_id, s.booking_number,
 			s.mbl_number, s.hbl_number, s.carrier_scac, s.vessel_name, s.voyage_number,
+			s.transport_mode, s.flight_number, s.chargeable_weight_kg, s.special_handling,
 			s.origin_port, s.destination_port, s.container_numbers, s.status, s.etd, s.eta,
 			s.created_at, s.updated_at, s.closure_status,
 			COALESCE(r.rfq_number, '') AS rfq_number,

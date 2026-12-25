@@ -6,6 +6,7 @@ package rfq
 // as the controlled execution layer.
 
 import (
+	"errors"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	carrierService "github.com/freel/backend/internal/carrier/service"
 	"github.com/freel/backend/internal/common/events"
 	"github.com/freel/backend/internal/rates"
+	"github.com/freel/backend/internal/air"
 	"github.com/freel/backend/internal/rfq/spec"
 	"github.com/freel/backend/internal/subscription"
 	"github.com/freel/backend/internal/svcerror"
@@ -161,6 +163,7 @@ func (b *businessLogic) CreateRFQ(ctx context.Context, req spec.CreateRFQRequest
 		Incoterms:   req.Incoterms,
 		TargetDate:  req.TargetDate,
 		LeadID:      req.LeadID,
+		TransportMode: air.NormalizeMode(req.TransportMode),
 	}
 
 	rfq.HealthScore = b.calculateHealthScore(rfq)
@@ -1262,6 +1265,13 @@ func (b *businessLogic) CreateBookingFromRFQ(ctx context.Context, orgID, rfqID i
 		bookingNumber = fmt.Sprintf("BK-%s-%d", time.Now().Format("20060102"), time.Now().UnixNano()%10000)
 	}
 
+	// Mode comes from the request, else the RFQ.
+	mode := rfq.TransportMode
+	if req.TransportMode != "" {
+		mode = req.TransportMode
+	}
+	mode = air.NormalizeMode(mode)
+
 	// 2. Resolve carrier info
 	carrierName := req.CarrierName
 	var quoteID *int64 = req.QuoteID
@@ -1275,8 +1285,8 @@ func (b *businessLogic) CreateBookingFromRFQ(ctx context.Context, orgID, rfqID i
 		quoteID = eligibility.ApprovedQuoteID
 	}
 
-	// SCAC fallback if possible
-	if carrierSCAC == nil {
+	// SCAC fallback if possible (ocean lines; airlines get their code from the carriers table)
+	if carrierSCAC == nil && mode != air.ModeAir {
 		scacMap := map[string]string{
 			"Maersk": "MAEU", "Maersk Line": "MAEU",
 			"Hapag-Lloyd": "HLCU",
@@ -1305,6 +1315,32 @@ func (b *businessLogic) CreateBookingFromRFQ(ctx context.Context, orgID, rfqID i
 		creatorName = "Operations Team"
 	}
 
+	// 4. Air: check the air waybill and work out chargeable weight from the cargo lines.
+	var awb *string
+	var chargeable *float64
+	if mode == air.ModeAir {
+		if req.AWBNumber != nil && strings.TrimSpace(*req.AWBNumber) != "" {
+			n, err := air.NormalizeAWB(*req.AWBNumber)
+			if err != nil {
+				return nil, svcerror.WrapServiceError(svcerror.ErrInvalidArgument, err)
+			}
+			awb = &n
+		}
+		var kg, cbm float64
+		for _, it := range rfq.Items {
+			if it.WeightKG != nil {
+				kg += *it.WeightKG
+			}
+			if it.VolumeCBM != nil {
+				cbm += *it.VolumeCBM
+			}
+		}
+		if kg > 0 || cbm > 0 {
+			w := air.ChargeableWeightKg(kg, cbm)
+			chargeable = &w
+		}
+	}
+
 	booking := spec.RFQBooking{
 		OrgID:               int64(orgID),
 		RFQID:               int64(rfqID),
@@ -1323,9 +1359,20 @@ func (b *businessLogic) CreateBookingFromRFQ(ctx context.Context, orgID, rfqID i
 		CargoSummary:        req.CargoSummary,
 		SpecialInstructions: req.SpecialInstructions,
 		CreatedBy:           &creatorName,
+		TransportMode:       mode,
+		AWBNumber:           awb,
+		ChargeableWeightKg:  chargeable,
+	}
+	if mode == air.ModeAir {
+		booking.FlightNumber = req.FlightNumber
+		booking.SpecialHandling = req.SpecialHandling
+		booking.VesselName, booking.VoyageNumber = nil, nil
 	}
 
 	if err := b.dl.CreateRFQBooking(ctx, orgID, &booking); err != nil {
+		if errors.Is(err, air.ErrUnknownAirline) {
+			return nil, svcerror.WrapServiceError(svcerror.ErrInvalidArgument, err)
+		}
 		return nil, svcerror.WrapServiceError(svcerror.ErrInternal, err)
 	}
 
@@ -1651,11 +1698,3 @@ func (b *businessLogic) ProcessCarrierBookingNotification(ctx context.Context, o
 	}
 	return b.carrierBookingEngine.ProcessCarrierBookingNotification(ctx, orgID, notif)
 }
-
-
-
-
-
-
-
-

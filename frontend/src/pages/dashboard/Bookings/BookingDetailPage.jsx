@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useContext } from 'react';
+import { isAir } from '../../../utils/air';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   Ship, Zap, ShieldCheck, RefreshCw, ArrowRight, Anchor, MapPin, 
@@ -854,16 +855,16 @@ export default function BookingDetailPage() {
               <div className="voyage-tile">
                 <div className="voyage-tile-icon"><Navigation size={16} /></div>
                 <div className="voyage-tile-body">
-                  <span className="voyage-tile-label">Vessel Name</span>
-                  <strong className="voyage-tile-value">{booking.vessel_name || 'Not assigned yet'}</strong>
+                  <span className="voyage-tile-label">{isAir(booking.transport_mode) ? 'Flight' : 'Vessel Name'}</span>
+                  <strong className="voyage-tile-value">{(isAir(booking.transport_mode) ? booking.flight_number : booking.vessel_name) || 'Not assigned yet'}</strong>
                 </div>
               </div>
 
               <div className="voyage-tile">
                 <div className="voyage-tile-icon"><Sliders size={16} /></div>
                 <div className="voyage-tile-body">
-                  <span className="voyage-tile-label">Voyage Number</span>
-                  <strong className="voyage-tile-value monospace">{booking.voyage_number || '2601W'}</strong>
+                  <span className="voyage-tile-label">{isAir(booking.transport_mode) ? 'Air waybill' : 'Voyage Number'}</span>
+                  <strong className="voyage-tile-value monospace">{(isAir(booking.transport_mode) ? booking.awb_number : booking.voyage_number) || 'Not assigned yet'}</strong>
                 </div>
               </div>
 

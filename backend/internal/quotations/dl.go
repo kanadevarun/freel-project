@@ -1,6 +1,7 @@
 package quotations
 
 import (
+	"github.com/freel/backend/internal/air"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -1577,7 +1578,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 			vessel_name, voyage_number,
 			etd, eta,
 			cargo_summary, special_instructions,
-			created_by, created_at, updated_at
+			created_by, transport_mode, created_at, updated_at
 		) VALUES (
 			?, ?, ?, ?,
 			?, ?, ?,
@@ -1586,7 +1587,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 			?, ?,
 			?, ?,
 			?, ?,
-			?, NOW(), NOW()
+			?, ?, NOW(), NOW()
 		)
 	`
 	cargoSummary := req.CargoSummary
@@ -1611,7 +1612,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 		req.VesselName, req.VoyageNumber,
 		req.ETD, req.ETA,
 		cargoSummary, specialInstructions,
-		creator,
+		creator, air.NormalizeMode(q.TransportMode),
 	)
 	if err != nil {
 		return 0, "", nil, nil, fmt.Errorf("insert booking: %w", err)
@@ -1640,7 +1641,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 				status,
 				origin_port, destination_port,
 				vessel_name, voyage_number,
-				etd, eta,
+				etd, eta, transport_mode,
 				created_at, updated_at
 			) VALUES (
 				?, ?, ?, ?,
@@ -1648,7 +1649,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 				'BOOKED',
 				?, ?,
 				?, ?,
-				?, ?,
+				?, ?, ?,
 				NOW(), NOW()
 			)
 		`
@@ -1662,7 +1663,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 			carrierSCAC, bookingNumber,
 			originPort, destPort,
 			vessel, voyage,
-			req.ETD, req.ETA,
+			req.ETD, req.ETA, air.NormalizeMode(q.TransportMode),
 		)
 		if err == nil {
 			sID, _ := sRes.LastInsertId()

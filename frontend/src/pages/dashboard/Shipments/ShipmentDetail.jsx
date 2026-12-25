@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
+import { isAir } from '../../../utils/air';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { journeyStageLabel } from './journeyStage';
@@ -694,7 +695,9 @@ export default function ShipmentDetail() {
               {/* Clean Structured Metadata Chips */}
               <div className="sd-hero-meta-chips">
                 <span className="sd-meta-chip">
-                  <Package size={12} /> {containerCount > 0 ? `${containerCount} container${containerCount !== 1 ? 's' : ''}` : 'No containers added yet'}
+                  <Package size={12} /> {isAir(shipment.transport_mode)
+                    ? (shipment.chargeable_weight_kg ? `${Number(shipment.chargeable_weight_kg).toLocaleString()} kg chargeable` : 'Air shipment')
+                    : containerCount > 0 ? `${containerCount} container${containerCount !== 1 ? 's' : ''}` : 'No containers added yet'}
                 </span>
                 {shipment.customer_name && (
                   <span className="sd-meta-chip sd-chip-customer" title={shipment.customer_name}>
@@ -882,10 +885,11 @@ export default function ShipmentDetail() {
             <Ship size={16} />
           </div>
           <div className="sd-lineage-body">
-            <div className="sd-lineage-label">VESSEL & VOYAGE</div>
+            <div className="sd-lineage-label">{isAir(shipment.transport_mode) ? 'FLIGHT' : 'VESSEL & VOYAGE'}</div>
             <div className="sd-lineage-val">
-              <strong>{shipment.vessel_name || 'Not assigned yet'}</strong>
-              {shipment.voyage_number && <span className="sd-lineage-sub">Voy: {shipment.voyage_number}</span>}
+              <strong>{(isAir(shipment.transport_mode) ? shipment.flight_number : shipment.vessel_name) || 'Not assigned yet'}</strong>
+              {!isAir(shipment.transport_mode) && shipment.voyage_number && <span className="sd-lineage-sub">Voy: {shipment.voyage_number}</span>}
+              {isAir(shipment.transport_mode) && shipment.chargeable_weight_kg && <span className="sd-lineage-sub">{Number(shipment.chargeable_weight_kg).toLocaleString()} kg chargeable</span>}
             </div>
           </div>
         </div>
@@ -895,10 +899,10 @@ export default function ShipmentDetail() {
             <FileText size={16} />
           </div>
           <div className="sd-lineage-body">
-            <div className="sd-lineage-label">B/L NUMBERS</div>
+            <div className="sd-lineage-label">{isAir(shipment.transport_mode) ? 'AIR WAYBILLS' : 'B/L NUMBERS'}</div>
             <div className="sd-lineage-val">
-              {shipment.mbl_number ? <strong>MBL: {shipment.mbl_number}</strong> : <span className="sd-lineage-empty">MBL: —</span>}
-              {shipment.hbl_number ? <span className="sd-lineage-sub">HBL: {shipment.hbl_number}</span> : <span className="sd-lineage-empty">HBL: —</span>}
+              {shipment.mbl_number ? <strong>{isAir(shipment.transport_mode) ? 'MAWB' : 'MBL'}: {shipment.mbl_number}</strong> : <span className="sd-lineage-empty">{isAir(shipment.transport_mode) ? 'MAWB' : 'MBL'}: —</span>}
+              {shipment.hbl_number ? <span className="sd-lineage-sub">{isAir(shipment.transport_mode) ? 'HAWB' : 'HBL'}: {shipment.hbl_number}</span> : <span className="sd-lineage-empty">{isAir(shipment.transport_mode) ? 'HAWB' : 'HBL'}: —</span>}
             </div>
           </div>
         </div>
@@ -1044,8 +1048,8 @@ export default function ShipmentDetail() {
               <div className="sd-jcorridor-center">
                 <div className="sd-jcorridor-vessel">
                   <Ship size={14} className="sd-vessel-icon" />
-                  <span className="sd-vessel-text">{shipment.vessel_name || 'Vessel not assigned yet'}</span>
-                  {shipment.voyage_number && <span className="sd-voy-sub">· Voy {shipment.voyage_number}</span>}
+                  <span className="sd-vessel-text">{isAir(shipment.transport_mode) ? (shipment.flight_number ? `Flight ${shipment.flight_number}` : 'Flight not assigned yet') : (shipment.vessel_name || 'Vessel not assigned yet')}</span>
+                  {!isAir(shipment.transport_mode) && shipment.voyage_number && <span className="sd-voy-sub">· Voy {shipment.voyage_number}</span>}
                 </div>
 
                 <div className="sd-jtrack-line-container">
@@ -1201,18 +1205,18 @@ export default function ShipmentDetail() {
                     <div className="sd-meta-val"><SHCBadge item={shipment} size="sm" /></div>
                   </div>
                   <div className="sd-meta-item">
-                    <div className="sd-meta-label">VESSEL</div>
-                    <div className="sd-meta-val">🚢 {shipment.vessel_name || 'Not assigned yet'}</div>
+                    <div className="sd-meta-label">{isAir(shipment.transport_mode) ? 'FLIGHT' : 'VESSEL'}</div>
+                    <div className="sd-meta-val">{(isAir(shipment.transport_mode) ? shipment.flight_number : shipment.vessel_name) || 'Not assigned yet'}</div>
                   </div>
                   <div className="sd-meta-item">
-                    <div className="sd-meta-label">VOYAGE NUMBER</div>
-                    <div className="sd-meta-val">{shipment.voyage_number || '—'}</div>
+                    <div className="sd-meta-label">{isAir(shipment.transport_mode) ? 'CHARGEABLE WEIGHT' : 'VOYAGE NUMBER'}</div>
+                    <div className="sd-meta-val">{isAir(shipment.transport_mode) ? (shipment.chargeable_weight_kg ? `${Number(shipment.chargeable_weight_kg).toLocaleString()} kg` : '—') : (shipment.voyage_number || '—')}</div>
                   </div>
                   <div className="sd-meta-item">
-                    <div className="sd-meta-label">B/L NUMBERS</div>
+                    <div className="sd-meta-label">{isAir(shipment.transport_mode) ? 'AIR WAYBILLS' : 'B/L NUMBERS'}</div>
                     <div className="sd-meta-val">
-                      {shipment.mbl_number ? `MBL: ${shipment.mbl_number}` : 'MBL: —'}
-                      {shipment.hbl_number ? ` · HBL: ${shipment.hbl_number}` : ''}
+                      {shipment.mbl_number ? `${isAir(shipment.transport_mode) ? 'MAWB' : 'MBL'}: ${shipment.mbl_number}` : `${isAir(shipment.transport_mode) ? 'MAWB' : 'MBL'}: —`}
+                      {shipment.hbl_number ? ` · ${isAir(shipment.transport_mode) ? 'HAWB' : 'HBL'}: ${shipment.hbl_number}` : ''}
                     </div>
                   </div>
                   <div className="sd-meta-item sd-meta-full">

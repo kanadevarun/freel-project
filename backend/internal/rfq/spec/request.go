@@ -53,6 +53,8 @@ type CreateRFQRequest struct {
 	TargetDate  *time.Time `json:"target_date"`
 	Items       []RFQItem  `json:"items"`
 	LeadID      *int64     `json:"lead_id"`
+	// SEA or AIR; empty means SEA.
+	TransportMode string `json:"transport_mode"`
 }
 
 type UpdateStageRequest struct {
@@ -265,6 +267,11 @@ type CreateBookingRequest struct {
 	ETA                 *time.Time `json:"eta,omitempty"`
 	CargoSummary        *string    `json:"cargo_summary,omitempty"`
 	SpecialInstructions *string    `json:"special_instructions,omitempty"`
+	// Air: empty mode takes the RFQ's. AWB is checked; handling codes like "DGR,PER".
+	TransportMode   string  `json:"transport_mode,omitempty"`
+	FlightNumber    *string `json:"flight_number,omitempty"`
+	AWBNumber       *string `json:"awb_number,omitempty"`
+	SpecialHandling *string `json:"special_handling,omitempty"`
 }
 
 type UpdateBookingStatusRequest struct {

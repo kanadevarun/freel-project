@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AIRLINES, SPECIAL_HANDLING, chargeableWeightKg, isAir, normalizeAwb } from '../../../../utils/air';
 import {
   Ship,
   CheckCircle2,
@@ -84,7 +85,16 @@ export default function RFQBookingHandoff({
     eta: '',
     cargo_summary: rfq?.items?.map(i => `${i.quantity || 1}x ${i.description || 'Cargo'}`).join(', ') || '',
     special_instructions: '',
+    flight_number: '',
+    awb_number: '',
+    special_handling: [],
   });
+  const airMode = isAir(rfq?.transport_mode);
+  const awbTyped = formData.awb_number.trim() !== '';
+  const awbValid = !awbTyped || normalizeAwb(formData.awb_number) !== null;
+  const cargoKg = (rfq?.items || []).reduce((t, i) => t + (Number(i.weight_kg) || 0), 0);
+  const cargoCbm = (rfq?.items || []).reduce((t, i) => t + (Number(i.volume_cbm) || 0), 0);
+  const chargeableKg = chargeableWeightKg(cargoKg, cargoCbm);
 
   const handleOpenCreateModal = () => {
     setFormData({
@@ -98,6 +108,9 @@ export default function RFQBookingHandoff({
       eta: '',
       cargo_summary: rfq?.items?.map(i => `${i.quantity || 1}x ${i.description || 'Cargo'}`).join(', ') || '',
       special_instructions: '',
+      flight_number: '',
+      awb_number: '',
+      special_handling: [],
     });
     setIsCreateModalOpen(true);
   };
@@ -106,6 +119,10 @@ export default function RFQBookingHandoff({
     e.preventDefault();
     if (!formData.carrier_name && !eligibility?.approved_carrier) {
       toast.error('Carrier name is required');
+      return;
+    }
+    if (airMode && !awbValid) {
+      toast.error('Check the air waybill number: 3-digit airline prefix and 8 digits, with a valid check digit.');
       return;
     }
 
@@ -123,6 +140,14 @@ export default function RFQBookingHandoff({
         eta: formData.eta ? new Date(formData.eta).toISOString() : undefined,
         cargo_summary: formData.cargo_summary || undefined,
         special_instructions: formData.special_instructions || undefined,
+        ...(airMode && {
+          transport_mode: 'AIR',
+          vessel_name: undefined,
+          voyage_number: undefined,
+          flight_number: formData.flight_number.trim() || undefined,
+          awb_number: awbTyped ? normalizeAwb(formData.awb_number) : undefined,
+          special_handling: formData.special_handling.length ? formData.special_handling.join(',') : undefined,
+        }),
       });
 
       toast.success('Carrier booking handoff created successfully!');
@@ -690,15 +715,28 @@ export default function RFQBookingHandoff({
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
                   <div className="flex items-center gap-2 text-xs font-bold text-slate-500 mb-3">
                     <Anchor className="w-4 h-4 text-blue-500" />
-                    <span>VESSEL & SCHEDULE</span>
+                    <span>{isAir(activeBooking.transport_mode) ? 'FLIGHT & AIR WAYBILL' : 'VESSEL & SCHEDULE'}</span>
                   </div>
                   <div className="space-y-2">
-                    <div>
-                      <span className="text-[10px] font-semibold text-slate-400 uppercase">Vessel & Voyage</span>
-                      <p className="text-sm font-bold text-slate-800">
-                        {activeBooking.vessel_name ? `${activeBooking.vessel_name} (${activeBooking.voyage_number || 'N/A'})` : 'Vessel Pending Assignment'}
-                      </p>
-                    </div>
+                    {isAir(activeBooking.transport_mode) ? (
+                      <div>
+                        <span className="text-[10px] font-semibold text-slate-400 uppercase">Flight · AWB</span>
+                        <p className="text-sm font-bold text-slate-800">
+                          {activeBooking.flight_number || 'Flight not set'} · <span className="font-mono">{activeBooking.awb_number || 'AWB not issued'}</span>
+                        </p>
+                        <p className="text-[11px] text-slate-500">
+                          {activeBooking.chargeable_weight_kg ? `${Number(activeBooking.chargeable_weight_kg).toLocaleString()} kg chargeable` : 'Chargeable weight not worked out'}
+                          {activeBooking.special_handling ? ` · ${activeBooking.special_handling.split(',').join(', ')}` : ''}
+                        </p>
+                      </div>
+                    ) : (
+                      <div>
+                        <span className="text-[10px] font-semibold text-slate-400 uppercase">Vessel & Voyage</span>
+                        <p className="text-sm font-bold text-slate-800">
+                          {activeBooking.vessel_name ? `${activeBooking.vessel_name} (${activeBooking.voyage_number || 'N/A'})` : 'Vessel Pending Assignment'}
+                        </p>
+                      </div>
+                    )}
                     <div className="border-t border-slate-200 pt-2 flex items-center justify-between text-xs">
                       <div>
                         <span className="text-[10px] font-semibold text-slate-400 uppercase block">ETD</span>
@@ -732,7 +770,7 @@ export default function RFQBookingHandoff({
                     <div className="border-t border-slate-200 pt-2">
                       <span className="text-[10px] font-semibold text-slate-400 uppercase">Special Instructions</span>
                       <p className="text-xs text-slate-600 truncate">
-                        {activeBooking.special_instructions || 'Direct bill of lading requested'}
+                        {activeBooking.special_instructions || 'None'}
                       </p>
                     </div>
                   </div>
@@ -878,24 +916,38 @@ export default function RFQBookingHandoff({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Carrier Name *
+                  <label htmlFor="bk-carrier" className="block text-xs font-bold text-slate-700 mb-1">
+                    {airMode ? 'Airline *' : 'Carrier Name *'}
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={formData.carrier_name}
-                    onChange={(e) => setFormData({ ...formData, carrier_name: e.target.value })}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-slate-50 font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
-                    placeholder="e.g. Maersk, Hapag-Lloyd"
-                  />
+                  {airMode ? (
+                    <select
+                      id="bk-carrier"
+                      required
+                      value={AIRLINES.includes(formData.carrier_name) ? formData.carrier_name : ''}
+                      onChange={(e) => setFormData({ ...formData, carrier_name: e.target.value })}
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-slate-50 font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                    >
+                      <option value="">Choose an airline</option>
+                      {AIRLINES.map((a) => <option key={a} value={a}>{a}</option>)}
+                    </select>
+                  ) : (
+                    <input
+                      id="bk-carrier"
+                      type="text"
+                      required
+                      value={formData.carrier_name}
+                      onChange={(e) => setFormData({ ...formData, carrier_name: e.target.value })}
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-slate-50 font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                      placeholder="e.g. Maersk, Hapag-Lloyd"
+                    />
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Origin Port *
+                    {airMode ? 'Origin Airport *' : 'Origin Port *'}
                   </label>
                   <input
                     type="text"
@@ -903,13 +955,13 @@ export default function RFQBookingHandoff({
                     value={formData.origin_port}
                     onChange={(e) => setFormData({ ...formData, origin_port: e.target.value })}
                     className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:ring-2 focus:ring-indigo-500 outline-none"
-                    placeholder="e.g. INNSA"
+                    placeholder={airMode ? 'e.g. BOM' : 'e.g. INNSA'}
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Destination Port *
+                    {airMode ? 'Destination Airport *' : 'Destination Port *'}
                   </label>
                   <input
                     type="text"
@@ -917,38 +969,97 @@ export default function RFQBookingHandoff({
                     value={formData.destination_port}
                     onChange={(e) => setFormData({ ...formData, destination_port: e.target.value })}
                     className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-slate-50 focus:ring-2 focus:ring-indigo-500 outline-none"
-                    placeholder="e.g. DEHAM"
+                    placeholder={airMode ? 'e.g. DXB' : 'e.g. DEHAM'}
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Vessel Name (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.vessel_name}
-                    onChange={(e) => setFormData({ ...formData, vessel_name: e.target.value })}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                    placeholder="e.g. Hamburg Express"
-                  />
-                </div>
+              {airMode ? (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="bk-awb" className="block text-xs font-bold text-slate-700 mb-1">Air waybill (AWB) number</label>
+                      <input
+                        id="bk-awb"
+                        type="text"
+                        inputMode="numeric"
+                        value={formData.awb_number}
+                        onChange={(e) => setFormData({ ...formData, awb_number: e.target.value })}
+                        aria-invalid={!awbValid}
+                        aria-describedby="bk-awb-help"
+                        className={`w-full px-3 py-2 text-xs rounded-lg border bg-white focus:ring-2 focus:ring-indigo-500 outline-none font-mono ${awbValid ? 'border-slate-200' : 'border-rose-400'}`}
+                        placeholder="e.g. 157-12345675"
+                      />
+                      <p id="bk-awb-help" className={`mt-1 text-[11px] ${awbValid ? 'text-slate-500' : 'text-rose-600 font-semibold'}`}>
+                        {!awbTyped ? 'Optional now; add it when the airline issues it.' : awbValid ? `Valid: ${normalizeAwb(formData.awb_number)}` : 'Not a valid AWB: 3-digit prefix and 8 digits, the last one a check digit.'}
+                      </p>
+                    </div>
+                    <div>
+                      <label htmlFor="bk-flight" className="block text-xs font-bold text-slate-700 mb-1">Flight number (Optional)</label>
+                      <input
+                        id="bk-flight"
+                        type="text"
+                        value={formData.flight_number}
+                        onChange={(e) => setFormData({ ...formData, flight_number: e.target.value.toUpperCase() })}
+                        className="w-full px-3 py-2 text-xs rounded-lg border bg-white focus:ring-2 focus:ring-indigo-500 outline-none border-slate-200 font-mono"
+                        placeholder="e.g. QR 557"
+                      />
+                    </div>
+                  </div>
+                  <fieldset>
+                    <legend className="block text-xs font-bold text-slate-700 mb-1">Special handling</legend>
+                    <div className="flex flex-wrap gap-2">
+                      {SPECIAL_HANDLING.map(({ code, label }) => {
+                        const on = formData.special_handling.includes(code);
+                        return (
+                          <button
+                            key={code}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => setFormData({ ...formData, special_handling: on ? formData.special_handling.filter((c) => c !== code) : [...formData.special_handling, code] })}
+                            className={`px-3 py-1.5 rounded-full text-[11px] font-bold border transition-colors ${on ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300'}`}
+                          >
+                            {code} · {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </fieldset>
+                  <div className="rounded-lg border border-indigo-100 bg-indigo-50 px-3 py-2 text-xs text-indigo-900">
+                    {cargoKg > 0 || cargoCbm > 0
+                      ? <>Chargeable weight: <strong>{chargeableKg.toLocaleString()} kg</strong> ({cargoKg.toLocaleString()} kg actual, {cargoCbm} CBM volume at 6,000 cm³/kg)</>
+                      : 'Add weight and volume to the RFQ cargo lines to work out the chargeable weight.'}
+                  </div>
+                </>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Vessel Name (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.vessel_name}
+                      onChange={(e) => setFormData({ ...formData, vessel_name: e.target.value })}
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                      placeholder="e.g. Hamburg Express"
+                    />
+                  </div>
 
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Voyage Number (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.voyage_number}
-                    onChange={(e) => setFormData({ ...formData, voyage_number: e.target.value })}
-                    className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                    placeholder="e.g. HE-042W"
-                  />
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Voyage Number (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.voyage_number}
+                      onChange={(e) => setFormData({ ...formData, voyage_number: e.target.value })}
+                      className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
+                      placeholder="e.g. HE-042W"
+                    />
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

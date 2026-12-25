@@ -24,6 +24,7 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
     origin: initialData?.origin || '',
     destination: initialData?.destination || '',
     incoterms: '',
+    transport_mode: initialData?.transport_mode === 'AIR' ? 'AIR' : 'SEA',
   });
 
   const [customers, setCustomers] = useState([]);
@@ -152,6 +153,7 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
         origin: formData.origin,
         destination: formData.destination,
         incoterms: formData.incoterms,
+        transport_mode: formData.transport_mode,
         items: [] // For MVP, we skip detailed line items in the builder
       };
       if (lead) {
@@ -183,11 +185,11 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
   };
 
   return (
-    <div className="modal-backdrop">
+    <div className="modal-backdrop rfq-builder-backdrop">
       <div className="modal-container rfq-builder-modal">
         <div className="modal-header">
           <h2>Create RFQ</h2>
-          <button className="close-btn" onClick={onClose}>×</button>
+          <button type="button" className="close-btn" onClick={onClose} aria-label="Close">×</button>
         </div>
         
         <div className="modal-body">
@@ -285,26 +287,46 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
               )}
             </div>
             
+            <div className="form-group">
+              <label id="rfq-mode-label">Mode</label>
+              <div role="radiogroup" aria-labelledby="rfq-mode-label" style={{ display: 'flex', gap: 8 }}>
+                {[['AIR', 'Air freight'], ['SEA', 'Sea freight']].map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={formData.transport_mode === value}
+                    className={formData.transport_mode === value ? 'btn-primary' : 'btn-secondary'}
+                    onClick={() => setFormData({ ...formData, transport_mode: value })}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="form-row">
               <div className="form-group">
-                <label htmlFor="originPort">Origin</label>
+                <label htmlFor="originPort">{formData.transport_mode === 'AIR' ? 'Origin airport' : 'Origin'}</label>
                 <input 
                   id="originPort"
                   name="originPort"
                   type="text" 
                   className="form-control"
                   value={formData.origin}
+                  placeholder={formData.transport_mode === 'AIR' ? 'e.g. BOM' : undefined}
                   onChange={e => setFormData({...formData, origin: e.target.value})}
                 />
               </div>
               <div className="form-group">
-                <label htmlFor="destinationPort">Destination</label>
+                <label htmlFor="destinationPort">{formData.transport_mode === 'AIR' ? 'Destination airport' : 'Destination'}</label>
                 <input 
                   id="destinationPort"
                   name="destinationPort"
                   type="text" 
                   className="form-control"
                   value={formData.destination}
+                  placeholder={formData.transport_mode === 'AIR' ? 'e.g. DXB' : undefined}
                   onChange={e => setFormData({...formData, destination: e.target.value})}
                 />
               </div>

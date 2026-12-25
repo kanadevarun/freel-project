@@ -113,6 +113,11 @@ export function detectSHCCode(input) {
   if (typeof input === 'string') {
     const raw = input.toUpperCase().trim();
     if (SHC_DEFINITIONS[raw]) return raw;
+    // A list of IATA handling codes, e.g. "PER,PIL" on an air booking.
+    for (const code of raw.split(/[,\s]+/)) {
+      if (SHC_DEFINITIONS[code]) return code;
+      if (code === 'PER' || code === 'PIL') return 'COL';
+    }
 
     // Direct bracket tag: e.g. [SHC: DGR] or SHC: DGR
     const bracketMatch = raw.match(/SHC[:\s-]+([A-Z]{3})/);

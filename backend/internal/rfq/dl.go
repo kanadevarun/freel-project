@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/freel/backend/internal/air"
 	"github.com/freel/backend/internal/rfq/spec"
 	"github.com/jmoiron/sqlx"
 )
@@ -89,8 +90,8 @@ func NewDataLayer(db *sqlx.DB) Datalayer {
 
 func (d *dataLayer) CreateRFQ(ctx context.Context, rfq *spec.RFQ) error {
 	query := `
-		INSERT INTO rfqs (org_id, rfq_number, customer_id, stage, origin, destination, incoterms, target_date, lead_id, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+		INSERT INTO rfqs (org_id, rfq_number, customer_id, stage, origin, destination, incoterms, target_date, lead_id, transport_mode, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
 	`
 	rfq.CreatedAt = time.Now()
 	rfq.UpdatedAt = time.Now()
@@ -98,7 +99,7 @@ func (d *dataLayer) CreateRFQ(ctx context.Context, rfq *spec.RFQ) error {
 		rfq.Stage = spec.StageRFQCreated
 	}
 
-	res, err := d.db.ExecContext(ctx, query, rfq.OrgID, rfq.RFQNumber, rfq.CustomerID, rfq.Stage, rfq.Origin, rfq.Destination, rfq.Incoterms, rfq.TargetDate, rfq.LeadID)
+	res, err := d.db.ExecContext(ctx, query, rfq.OrgID, rfq.RFQNumber, rfq.CustomerID, rfq.Stage, rfq.Origin, rfq.Destination, rfq.Incoterms, rfq.TargetDate, rfq.LeadID, air.NormalizeMode(rfq.TransportMode))
 	if err != nil {
 		return err
 	}
@@ -154,7 +155,7 @@ func (d *dataLayer) GetRFQByID(ctx context.Context, orgID, rfqID int32) (*spec.R
 			r.pricing_assignee_id,
 			r.health_score,
 			r.agent_status,
-			r.lead_id,
+			r.lead_id, r.transport_mode,
 			r.created_at,
 			r.updated_at
 		FROM rfqs r
@@ -249,7 +250,7 @@ func (d *dataLayer) ListRFQs(ctx context.Context, orgID int32, filter spec.RFQLi
 			r.pricing_assignee_id,
 			r.health_score,
 			r.agent_status,
-			r.lead_id,
+			r.lead_id, r.transport_mode,
 			r.created_at,
 			r.updated_at,
 			COALESCE(it.items_count, 0) AS items_count,
@@ -964,7 +965,7 @@ func (d *dataLayer) GetRFQBookings(ctx context.Context, orgID, rfqID int32) ([]s
 		       carrier_booking_reference, carrier_booking_request_reference, carrier_booking_status, carrier_amendment_status, carrier_confirmation_reference,
 		       carrier_booking_error, carrier_booked_at,
 		       status, origin_port, destination_port, vessel_name, voyage_number, etd, eta,
-		       cargo_summary, special_instructions, created_by, created_at, updated_at
+		       cargo_summary, special_instructions, created_by, transport_mode, flight_number, awb_number, chargeable_weight_kg, special_handling, created_at, updated_at
 		FROM bookings
 		WHERE org_id = ? AND rfq_id = ?
 		ORDER BY created_at DESC
@@ -983,7 +984,7 @@ func (d *dataLayer) GetRFQBookingByID(ctx context.Context, orgID, rfqID int32, b
 		       carrier_booking_reference, carrier_booking_request_reference, carrier_booking_status, carrier_amendment_status, carrier_confirmation_reference,
 		       carrier_booking_error, carrier_booked_at,
 		       status, origin_port, destination_port, vessel_name, voyage_number, etd, eta,
-		       cargo_summary, special_instructions, created_by, created_at, updated_at
+		       cargo_summary, special_instructions, created_by, transport_mode, flight_number, awb_number, chargeable_weight_kg, special_handling, created_at, updated_at
 		FROM bookings
 		WHERE id = ? AND org_id = ? AND rfq_id = ?
 	`
@@ -1002,21 +1003,33 @@ func (d *dataLayer) CreateRFQBooking(ctx context.Context, orgID int32, booking *
 	if booking.Status == "" {
 		booking.Status = spec.BookingStatusDraft
 	}
+	// An air booking's carrier must be an airline in carriers, so its shipment can point at it.
+	if air.NormalizeMode(booking.TransportMode) == air.ModeAir && booking.CarrierSCAC == nil {
+		var code string
+		err := d.db.GetContext(ctx, &code, `SELECT scac FROM carriers WHERE UPPER(name) = UPPER(?) AND JSON_CONTAINS(supported_modes, '"AIR"') LIMIT 1`, strings.TrimSpace(booking.CarrierName))
+		if err != nil {
+			return air.ErrUnknownAirline
+		}
+		booking.CarrierSCAC = &code
+	}
 	query := `
 		INSERT INTO bookings (
 			org_id, rfq_id, quote_id, booking_number, carrier_id, carrier_name, carrier_scac,
 			status, origin_port, destination_port, vessel_name, voyage_number, etd, eta,
-			cargo_summary, special_instructions, created_by, created_at, updated_at
+			cargo_summary, special_instructions, created_by,
+			transport_mode, flight_number, awb_number, chargeable_weight_kg, special_handling, created_at, updated_at
 		) VALUES (
 			?, ?, ?, ?, ?, ?, ?,
 			?, ?, ?, ?, ?, ?, ?,
-			?, ?, ?, NOW(), NOW()
+			?, ?, ?,
+			?, ?, ?, ?, ?, NOW(), NOW()
 		)
 	`
 	res, err := d.db.ExecContext(ctx, query,
 		booking.OrgID, booking.RFQID, booking.QuoteID, booking.BookingNumber, booking.CarrierID, booking.CarrierName, booking.CarrierSCAC,
 		booking.Status, booking.OriginPort, booking.DestinationPort, booking.VesselName, booking.VoyageNumber, booking.ETD, booking.ETA,
 		booking.CargoSummary, booking.SpecialInstructions, booking.CreatedBy,
+		air.NormalizeMode(booking.TransportMode), booking.FlightNumber, booking.AWBNumber, booking.ChargeableWeightKg, booking.SpecialHandling,
 	)
 	if err != nil {
 		return err
@@ -1305,6 +1318,7 @@ func (d *dataLayer) GetBookingsWorkspace(ctx context.Context, orgID int32, filte
 			b.carrier_booking_error, b.carrier_booked_at,
 			b.status, b.origin_port, b.destination_port, b.vessel_name, b.voyage_number,
 			b.etd, b.eta, b.cargo_summary, b.special_instructions, b.created_by,
+			b.transport_mode, b.flight_number, b.awb_number, b.chargeable_weight_kg, b.special_handling,
 			s.id AS shipment_id, s.status AS shipment_status,
 			b.created_at, b.updated_at
 	` + baseQuery + orderClause + " LIMIT ? OFFSET ?"
@@ -1348,7 +1362,7 @@ func (d *dataLayer) GetBookingByIDOnly(ctx context.Context, orgID int32, booking
 		       carrier_booking_reference, carrier_booking_request_reference, carrier_booking_status, carrier_amendment_status, carrier_confirmation_reference,
 		       carrier_booking_error, carrier_booked_at,
 		       status, origin_port, destination_port, vessel_name, voyage_number, etd, eta,
-		       cargo_summary, special_instructions, created_by, created_at, updated_at
+		       cargo_summary, special_instructions, created_by, transport_mode, flight_number, awb_number, chargeable_weight_kg, special_handling, created_at, updated_at
 		FROM bookings
 		WHERE id = ? AND org_id = ?
 	`
@@ -1994,17 +2008,21 @@ func (d *dataLayer) CreateShipmentFromBookingTx(ctx context.Context, orgID int32
 		INSERT INTO shipments (
 			org_id, rfq_id, quote_id, booking_id, booking_number, carrier_scac,
 			status, origin_port, destination_port, vessel_name, voyage_number,
-			container_numbers, etd, eta, created_at, updated_at
+			container_numbers, etd, eta,
+			transport_mode, flight_number, chargeable_weight_kg, special_handling, mbl_number, created_at, updated_at
 		) VALUES (
 			?, ?, ?, ?, ?, ?,
 			'BOOKED', ?, ?, ?, ?,
-			?, ?, ?, NOW(), NOW()
+			?, ?, ?,
+			?, ?, ?, ?, ?, NOW(), NOW()
 		)
 	`
+	// Air: the booking's air waybill becomes the shipment's master AWB (mbl_number).
 	res, err := d.db.ExecContext(ctx, insertQuery,
 		orgID, booking.RFQID, booking.QuoteID, booking.ID, booking.BookingNumber, scac,
 		booking.OriginPort, booking.DestinationPort, vessel, voyage,
 		containersStr, etd, eta,
+		air.NormalizeMode(booking.TransportMode), booking.FlightNumber, booking.ChargeableWeightKg, booking.SpecialHandling, booking.AWBNumber,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create shipment record: %w", err)

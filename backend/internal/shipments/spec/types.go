@@ -48,6 +48,11 @@ type Shipment struct {
 	DestinationPort  string          `db:"destination_port" json:"destination_port"`
 	VesselName       *string         `db:"vessel_name" json:"vessel_name,omitempty"`
 	VoyageNumber     *string         `db:"voyage_number" json:"voyage_number,omitempty"`
+	// Air: mbl_number / hbl_number hold the master and house air waybills.
+	TransportMode      string   `db:"transport_mode" json:"transport_mode"`
+	FlightNumber       *string  `db:"flight_number" json:"flight_number,omitempty"`
+	ChargeableWeightKg *float64 `db:"chargeable_weight_kg" json:"chargeable_weight_kg,omitempty"`
+	SpecialHandling    *string  `db:"special_handling" json:"special_handling,omitempty"`
 	ETD                    *time.Time      `db:"etd" json:"etd,omitempty"`
 	ETA                    *time.Time      `db:"eta" json:"eta,omitempty"`
 	CustomerCommitmentDate *time.Time      `db:"customer_commitment_date" json:"customer_commitment_date,omitempty"`

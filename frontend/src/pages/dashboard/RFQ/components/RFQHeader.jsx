@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import RFQStatusBadge from './RFQStatusBadge';
 import { rfqService } from '../../../../services/rfqService';
 import SHCBadge, { detectSHCCode } from '../../../../components/common/SHCBadge';
+import { isAir } from '../../../../utils/air';
 import {
   FileText,
   Download,
@@ -29,7 +30,9 @@ import {
   Plus,
   RefreshCw,
   Printer,
-  ChevronRight
+  ChevronRight,
+  Plane,
+  Ship
 } from 'lucide-react';
 
 export default function RFQHeader({ rfq, completeness, requirements, onTabChange, onRefresh }) {
@@ -439,6 +442,10 @@ export default function RFQHeader({ rfq, completeness, requirements, onTabChange
 
             {/* Trade Attributes & Target Date */}
             <div className="flex items-center gap-2.5 flex-wrap pt-0.5 text-xs">
+              <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 font-extrabold rounded-md border text-[11px] ${isAir(rfq?.transport_mode) ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-slate-50 text-slate-600 border-slate-200'}`}>
+                {isAir(rfq?.transport_mode) ? <Plane className="w-3 h-3" aria-hidden="true" /> : <Ship className="w-3 h-3" aria-hidden="true" />}
+                <span>{isAir(rfq?.transport_mode) ? 'Air freight' : 'Sea freight'}</span>
+              </span>
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 text-amber-700 font-extrabold rounded-md border border-amber-200 text-[11px]">
                 <Tag className="w-3 h-3 text-amber-600" />
                 <span>{rfq?.incoterms || 'Incoterm not set'}</span>
