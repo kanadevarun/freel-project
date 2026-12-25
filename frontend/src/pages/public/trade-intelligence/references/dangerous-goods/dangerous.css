@@ -1,0 +1,25 @@
+/* Dangerous goods: UN number lookup tiles with each class's hazard diamond. */
+.dg-lookup { max-width: 1300px; margin: 0 auto; }
+.dg-lookup-head { margin-bottom: 4px; }
+.dg-un-grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px;
+}
+.dg-un {
+  display: flex; align-items: center; gap: 14px; padding: 14px 16px 14px 10px;
+  border-radius: 18px; background: #fff; border: 1px solid var(--calc-border);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+.dg-un .ref-diamond { width: 40px; height: 40px; margin: 8px; border-width: 2px; border-radius: 6px; box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12); }
+.dg-un .ref-diamond span { font-size: 0.95rem; }
+.dg-un-code {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.15rem; font-weight: 800; letter-spacing: 0.03em; color: #0f766e;
+}
+.dg-un-item { margin: 2px 0 4px; color: var(--calc-navy); font-size: 1rem; font-weight: 700; line-height: 1.35; }
+.dg-un-class { color: var(--calc-muted); font-size: 0.85rem; font-weight: 600; }
+.dg-classes .ref-cards { max-width: none; }
+
+@media (max-width: 640px) {
+  .dg-un-grid { grid-template-columns: 1fr; gap: 10px; }
+}

@@ -6,9 +6,11 @@ import { matchesQuery } from '../shared/search';
 import { COMMON_ITEMS, HAZARD_CLASSES, SHIPPING_STEPS, mainClass } from './data';
 import { CalendarCheck, ClipboardList, FileSearch, FileSignature, FileText, Layers, Package, PackageOpen, Scale, Tag } from 'lucide-react';
 import { CodeAnatomy, ConceptGrid, StepFlow } from '../shared/Explainers';
+import './dangerous.css';
 
 const PATH = '/reference/dangerous-goods';
 const STEP_ICONS = [FileSearch, Scale, Package, Tag, FileSignature, CalendarCheck];
+const CLASS_BY_ID = Object.fromEntries(HAZARD_CLASSES.map((hc) => [hc.cls, hc]));
 
 const HERO = {
   lead: 'Dangerous',
@@ -119,41 +121,42 @@ export default function DangerousGoodsPage() {
         <RefSearch label="Search dangerous goods" value={query} onChange={setQuery} placeholder="Search a product or UN number, e.g. perfume, battery, UN1845" />
         <RefFilters label="Hazard class" options={filters} value={cls} onChange={setCls} />
       </div>
-      <RefCount shown={classes.length} total={HAZARD_CLASSES.length} noun="classes" />
-      {classes.length > 0 ? (
-        <div className="ref-cards">
-          {classes.map((hc) => <ClassCard key={hc.cls} hc={hc} />)}
+      <div className="dg-lookup">
+        <div className="dg-lookup-head">
+          <h3 className="ref-block-title">UN numbers for common goods</h3>
+          <p className="ref-block-sub">The usual entry for everyday products. Confirm yours from section 14 of the Safety Data Sheet.</p>
         </div>
-      ) : (
-        <RefEmpty>No class matches &ldquo;{query}&rdquo;. Try the UN number lookup below, or a broader word.</RefEmpty>
-      )}
-
-      <div className="ref-block">
-        <h3 className="ref-block-title">UN numbers for common goods</h3>
-        <p className="ref-block-sub">The usual entry for everyday products. Confirm yours from the Safety Data Sheet.</p>
         {items.length > 0 ? (
-          <div className="ref-table-wrap">
-            <table className="ref-table">
-              <thead>
-                <tr>
-                  <th scope="col">Product</th>
-                  <th scope="col">UN number</th>
-                  <th scope="col">Class</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((it) => (
-                  <tr key={it.un}>
-                    <td className="ref-name">{it.item}</td>
-                    <td><span className="ref-code">{it.un}</span></td>
-                    <td><span className="ref-tag">Class {it.cls}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="dg-un-grid">
+            {items.map((it) => {
+              const hc = CLASS_BY_ID[mainClass(it.cls)];
+              return (
+                <li key={it.un} className="dg-un">
+                  <HazardDiamond cls={hc.cls} label={hc.label} />
+                  <div>
+                    <span className="dg-un-code">{it.un}</span>
+                    <p className="dg-un-item">{it.item}</p>
+                    <span className="dg-un-class">Class {it.cls} · {hc.name}</span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
         ) : (
           <RefEmpty>No common item matches. The full list of about 3,500 UN numbers is in the regulations.</RefEmpty>
+        )}
+      </div>
+
+      <div className="ref-block dg-classes">
+        <h3 className="ref-block-title">The nine hazard classes</h3>
+        <p className="ref-block-sub">What each class covers, everyday examples, and how it ships.</p>
+        <RefCount shown={classes.length} total={HAZARD_CLASSES.length} noun="classes" />
+        {classes.length > 0 ? (
+          <div className="ref-cards">
+            {classes.map((hc) => <ClassCard key={hc.cls} hc={hc} />)}
+          </div>
+        ) : (
+          <RefEmpty>No class matches &ldquo;{query}&rdquo;. Try a broader word.</RefEmpty>
         )}
       </div>
 
