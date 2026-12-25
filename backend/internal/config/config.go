@@ -16,25 +16,25 @@ const (
 )
 
 type Config struct {
-	AppEnv              string
-	Environment         string
-	Port                string
-	FrontendURL         string
-	FrontendProdURL     string
-	SportalURL          string
-	SportalProdURL      string
-	AWSRegion           string
-	CognitoUserPoolID   string
-	CognitoClientID     string
-	CognitoClientSecret string
-	DatabaseURL         string
-	OpenAIAPIKey        string
-	GeminiAPIKey        string
-	AWSAccessKeyID      string
-	AWSSecretAccessKey  string
-	SESFromEmail        string
-	S3Bucket            string
-	AdminAPIKey         string
+	AppEnv               string
+	Environment          string
+	Port                 string
+	FrontendURL          string
+	FrontendProdURL      string
+	SportalURL           string
+	SportalProdURL       string
+	AWSRegion            string
+	CognitoUserPoolID    string
+	CognitoClientID      string
+	CognitoClientSecret  string
+	DatabaseURL          string
+	OpenAIAPIKey         string
+	GeminiAPIKey         string
+	AWSAccessKeyID       string
+	AWSSecretAccessKey   string
+	SESFromEmail         string
+	S3Bucket             string
+	AdminAPIKey          string
 	InternalServiceToken string
 
 	// Stripe
@@ -42,12 +42,15 @@ type Config struct {
 	StripeWebhookSecret string
 
 	// Notifications
-	MailProvider        string
-	MailFrom            string
-	SMTPHost            string
-	SMTPPort            string
-	SMTPUsername        string
-	SMTPPassword        string
+	MailProvider string
+	MailFrom     string
+	// OceanCarriersEnabled turns on the shipping-line (MSC, Maersk, ONE, Hapag-Lloyd) features.
+	// Off for the air-first release; FEATURE_OCEAN_CARRIERS=true brings them back.
+	OceanCarriersEnabled bool
+	SMTPHost             string
+	SMTPPort             string
+	SMTPUsername         string
+	SMTPPassword         string
 
 	// Connected Mailbox & Carrier Encryption
 	MailboxEncryptionKey string
@@ -96,39 +99,40 @@ func LoadConfig() *Config {
 	normEnv := strings.ToLower(strings.TrimSpace(rawEnv))
 
 	cfg := &Config{
-		AppEnv:              normEnv,
-		Environment:         normEnv,
-		Port:                getEnv("PORT", "8080"),
-		FrontendURL:         getEnv("FRONTEND_URL", "http://localhost:5173"),
-		FrontendProdURL:     getEnv("FRONTEND_PROD_URL", "https://app.logisticshq.in"),
-		SportalURL:          getEnv("SPORTAL_URL", "http://localhost:5174"),
-		SportalProdURL:      getEnv("SPORTAL_PROD_URL", "https://sportal.logisticshq.in"),
-		AWSRegion:           getEnv("AWS_REGION", "ap-south-1"),
-		CognitoUserPoolID:   getEnv("COGNITO_USER_POOL_ID", ""),
-		CognitoClientID:     getEnv("COGNITO_CLIENT_ID", ""),
-		CognitoClientSecret: getEnv("COGNITO_CLIENT_SECRET", ""),
-		DatabaseURL:         getEnv("DB_URL", defaultMySQLDSN),
-		OpenAIAPIKey:        getEnv("OPENAI_API_KEY", ""),
-		GeminiAPIKey:        getEnv("GEMINI_API_KEY", ""),
-		AWSAccessKeyID:      os.Getenv("AWS_ACCESS_KEY_ID"),
-		AWSSecretAccessKey:  os.Getenv("AWS_SECRET_ACCESS_KEY"),
-		SESFromEmail:        os.Getenv("SES_FROM_EMAIL"),
-		S3Bucket:            os.Getenv("S3_BUCKET"),
-		AdminAPIKey:         os.Getenv("ADMIN_API_KEY"),
+		AppEnv:               normEnv,
+		Environment:          normEnv,
+		Port:                 getEnv("PORT", "8080"),
+		FrontendURL:          getEnv("FRONTEND_URL", "http://localhost:5173"),
+		FrontendProdURL:      getEnv("FRONTEND_PROD_URL", "https://app.logisticshq.in"),
+		SportalURL:           getEnv("SPORTAL_URL", "http://localhost:5174"),
+		SportalProdURL:       getEnv("SPORTAL_PROD_URL", "https://sportal.logisticshq.in"),
+		AWSRegion:            getEnv("AWS_REGION", "ap-south-1"),
+		CognitoUserPoolID:    getEnv("COGNITO_USER_POOL_ID", ""),
+		CognitoClientID:      getEnv("COGNITO_CLIENT_ID", ""),
+		CognitoClientSecret:  getEnv("COGNITO_CLIENT_SECRET", ""),
+		DatabaseURL:          getEnv("DB_URL", defaultMySQLDSN),
+		OpenAIAPIKey:         getEnv("OPENAI_API_KEY", ""),
+		GeminiAPIKey:         getEnv("GEMINI_API_KEY", ""),
+		AWSAccessKeyID:       os.Getenv("AWS_ACCESS_KEY_ID"),
+		AWSSecretAccessKey:   os.Getenv("AWS_SECRET_ACCESS_KEY"),
+		SESFromEmail:         os.Getenv("SES_FROM_EMAIL"),
+		S3Bucket:             os.Getenv("S3_BUCKET"),
+		AdminAPIKey:          os.Getenv("ADMIN_API_KEY"),
 		InternalServiceToken: getEnv("INTERNAL_SERVICE_TOKEN", getEnv("INTERNAL_SERVICE_KEY", os.Getenv("AI_SIDECAR_SERVICE_KEY"))),
-		MailProvider:        os.Getenv("MAIL_PROVIDER"),
-		MailFrom:            getEnv("MAIL_FROM", "support@logisticshq.in"),
-		SMTPHost:            os.Getenv("SMTP_HOST"),
-		SMTPPort:            os.Getenv("SMTP_PORT"),
-		SMTPUsername:        os.Getenv("SMTP_USERNAME"),
-		SMTPPassword:        os.Getenv("SMTP_PASSWORD"),
-		StripeSecretKey:     os.Getenv("STRIPE_SECRET_KEY"),
-		StripeWebhookSecret: os.Getenv("STRIPE_WEBHOOK_SECRET"),
+		MailProvider:         os.Getenv("MAIL_PROVIDER"),
+		MailFrom:             getEnv("MAIL_FROM", "support@logisticshq.in"),
+		OceanCarriersEnabled: getEnv("FEATURE_OCEAN_CARRIERS", "false") == "true",
+		SMTPHost:             os.Getenv("SMTP_HOST"),
+		SMTPPort:             os.Getenv("SMTP_PORT"),
+		SMTPUsername:         os.Getenv("SMTP_USERNAME"),
+		SMTPPassword:         os.Getenv("SMTP_PASSWORD"),
+		StripeSecretKey:      os.Getenv("STRIPE_SECRET_KEY"),
+		StripeWebhookSecret:  os.Getenv("STRIPE_WEBHOOK_SECRET"),
 		MailboxEncryptionKey: cleanKey(os.Getenv(EnvMailboxEncryptionKey)),
 		CarrierEncryptionKey: cleanKey(resolveCarrierKey()),
-		GoogleClientID:     os.Getenv(EnvGoogleClientID),
-		GoogleClientSecret: os.Getenv(EnvGoogleClientSecret),
-		GoogleRedirectURI:  os.Getenv(EnvGoogleRedirectURI),
+		GoogleClientID:       os.Getenv(EnvGoogleClientID),
+		GoogleClientSecret:   os.Getenv(EnvGoogleClientSecret),
+		GoogleRedirectURI:    os.Getenv(EnvGoogleRedirectURI),
 	}
 
 	return cfg

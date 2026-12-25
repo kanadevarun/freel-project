@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import './TopBar.css';
 import { roleLabel } from '../../utils/userRole';
+import { OCEAN_CARRIERS_ENABLED } from '../../config/features';
 
 const DATE_PRESETS = [
   { key: 'LAST_7D', label: 'Last 7 Days', compLabel: 'vs preceding 7 days' },
@@ -1061,16 +1062,18 @@ export default function TopBar({ isSidebarCollapsed = false, onToggleSidebar }) 
                     <span>Workspace Settings</span>
                   </button>
 
-                  <button
-                    className="profile-menu-item"
-                    onClick={() => {
-                      setActiveMenu(null);
-                      navigate('/dashboard/settings/carrier-integrations');
-                    }}
-                  >
-                    <Ship size={15} className="text-slate-500" />
-                    <span>Carrier Integrations</span>
-                  </button>
+                  {OCEAN_CARRIERS_ENABLED && (
+                    <button
+                      className="profile-menu-item"
+                      onClick={() => {
+                        setActiveMenu(null);
+                        navigate('/dashboard/settings/carrier-integrations');
+                      }}
+                    >
+                      <Ship size={15} className="text-slate-500" />
+                      <span>Carrier Integrations</span>
+                    </button>
+                  )}
                 </div>
 
                 {/* Footer / Sign Out */}

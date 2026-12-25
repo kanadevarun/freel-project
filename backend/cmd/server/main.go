@@ -385,8 +385,10 @@ func main() {
 	mailboxSyncWorker.Start()
 
 	// Start Carrier Poller background scheduler
-	carrierPoller := jobs.NewCarrierPoller(db, shipmentsSvc)
-	carrierPoller.Start()
+	// The poller and sync worker only talk to shipping lines: off in the air-first release.
+	if cfg.OceanCarriersEnabled {
+		jobs.NewCarrierPoller(db, shipmentsSvc).Start()
+	}
 
 	// Initialize Customers Module (Task 21.1)
 	customersDL := customers.NewDataLayer(db)
@@ -461,8 +463,9 @@ func main() {
 	})
 
 	// Start Carrier Sync Worker (Task 6 Background Sync)
-	carrierSyncWorker := jobs.NewCarrierSyncWorker(db, carrierIntegrationSvc)
-	carrierSyncWorker.Start()
+	if cfg.OceanCarriersEnabled {
+		jobs.NewCarrierSyncWorker(db, carrierIntegrationSvc).Start()
+	}
 
 	// Initialize Global Search Module
 	searchRepo := search.NewRepository(db)

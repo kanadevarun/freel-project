@@ -37,6 +37,7 @@ import WorkloadCapacityPredictiveCard from '../../../components/predictions/Work
 import ResourceBottleneckPredictiveCard from '../../../components/predictions/ResourceBottleneckPredictiveCard';
 import './OperationalDashboard.css';
 import { roleCode } from '../../../utils/userRole';
+import { OCEAN_CARRIERS_ENABLED } from '../../../config/features';
 
 // Helper to render real database trend percentage or grounded operational status
 function renderKpiStatus(trendPct, trendDirection, compLabel, fallbackText, fallbackType = 'neutral') {
@@ -150,6 +151,7 @@ export default function OperationalDashboard({ data, user }) {
   const canViewAIWorkforce = hasAnyRole(['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER', 'DEVELOPER', 'CEO']) || (typeof can === 'function' && can('SETTINGS', 'READ'));
   const canViewAuditLogs = hasAnyRole(['SUPER_ADMIN', 'ADMIN', 'AUDITOR', 'OPERATIONS_MANAGER', 'CEO']) || (typeof can === 'function' && can('SETTINGS', 'READ'));
   const canManageIntegrations = hasAnyRole(['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'OPERATIONS_MANAGER', 'CEO']) || (typeof can === 'function' && can('SETTINGS', 'READ'));
+  const canOpenCarriers = canManageIntegrations && OCEAN_CARRIERS_ENABLED;
 
   const presetKey = searchParams.get('preset') || 'LAST_7D';
   const PRESET_COMP_LABELS = {
@@ -1817,14 +1819,14 @@ export default function OperationalDashboard({ data, user }) {
                 </div>
 
                 <div
-                  className={`health-indicator-tile ${canManageIntegrations ? 'clickable' : ''}`}
-                  onClick={() => { if (canManageIntegrations) navigate('/dashboard/settings/carrier-integrations'); }}
-                  style={{ cursor: canManageIntegrations ? 'pointer' : 'default' }}
+                  className={`health-indicator-tile ${canOpenCarriers ? 'clickable' : ''}`}
+                  onClick={() => { if (canOpenCarriers) navigate('/dashboard/settings/carrier-integrations'); }}
+                  style={{ cursor: canOpenCarriers ? 'pointer' : 'default' }}
                   title="Carrier EDI/API tracking, Event Mesh sync, and HMAC webhook ingestion"
-                  role={canManageIntegrations ? 'button' : undefined}
-                  tabIndex={canManageIntegrations ? 0 : undefined}
+                  role={canOpenCarriers ? 'button' : undefined}
+                  tabIndex={canOpenCarriers ? 0 : undefined}
                   onKeyDown={(e) => {
-                    if (canManageIntegrations && (e.key === 'Enter' || e.key === ' ')) {
+                    if (canOpenCarriers && (e.key === 'Enter' || e.key === ' ')) {
                       e.preventDefault();
                       navigate('/dashboard/settings/carrier-integrations');
                     }

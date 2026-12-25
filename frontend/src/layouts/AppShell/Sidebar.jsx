@@ -39,6 +39,7 @@ import LogisticsHQLogo from '../../components/Brand/LogisticsHQLogo';
 import { dashboardService } from '../../services/dashboardService';
 import { notificationCenterService } from '../../services/notificationCenterService';
 import './Sidebar.css';
+import { OCEAN_CARRIERS_ENABLED } from '../../config/features';
 
 const NAV_GROUPS = [
   {
@@ -49,7 +50,7 @@ const NAV_GROUPS = [
       { path: '/dashboard/shipments', label: 'Shipments', Icon: Ship, badgeKey: 'active_shipments', module: 'SHIPMENTS', action: 'READ' },
       { path: '/dashboard/bookings', label: 'Bookings', Icon: Package, badgeKey: 'booked_shipments', module: 'SHIPMENTS', action: 'READ' },
       { path: '/dashboard/tracking', label: 'Tracking', Icon: MapPin, module: 'SHIPMENTS', action: 'READ' },
-      { path: '/dashboard/schedules', label: 'Schedules', Icon: Compass, module: 'SHIPMENTS', action: 'READ' },
+      ...(OCEAN_CARRIERS_ENABLED ? [{ path: '/dashboard/schedules', label: 'Schedules', Icon: Compass, module: 'SHIPMENTS', action: 'READ' }] : []),
     ],
   },
   {

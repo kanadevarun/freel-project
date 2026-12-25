@@ -1,6 +1,7 @@
 import React, { useState, Suspense } from 'react';
 import lazyWithRetry from './utils/lazyWithRetry';
 import RouteFallback from './components/RouteFallback';
+import { OCEAN_CARRIERS_ENABLED } from './config/features';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import SplashScreen from './components/Splash/SplashScreen';
 import PublicLayout from './layouts/PublicLayout/PublicLayout';
@@ -111,6 +112,9 @@ const OperationalAnalyticsDashboard = lazyWithRetry(() => import('./pages/dashbo
 const CommunicationsQaResultsPage = lazyWithRetry(() => import('./pages/dashboard/Communications/CommunicationsQaResultsPage'));
 
 /** Branded workspace access restricted view for unauthorized attempts */
+// Air-first release: shipping-line screens send people to the dashboard unless the ocean switch is on.
+const oceanOnly = (element) => (OCEAN_CARRIERS_ENABLED ? element : <Navigate to="/dashboard" replace />);
+
 function WorkspaceUnauthorized() {
   return (
     <div style={{
@@ -332,16 +336,16 @@ export default function App() {
                 <Route path="/dashboard/bookings/:bookingId" element={<RequirePermission module="SHIPMENTS"><BookingDetailPage /></RequirePermission>} />
                 <Route path="/dashboard/tracking" element={<RequirePermission module="SHIPMENTS"><TrackingPage /></RequirePermission>} />
                 <Route path="/dashboard/tracking/:shipmentId" element={<RequirePermission module="SHIPMENTS"><TrackingDetailPage /></RequirePermission>} />
-                <Route path="/dashboard/schedules" element={<RequirePermission module="SHIPMENTS"><SchedulesPage /></RequirePermission>} />
-                <Route path="/dashboard/operational-schedules" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="operational" /></RequirePermission>} />
-                <Route path="/dashboard/operational-vessel-schedules" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="operational" /></RequirePermission>} />
-                <Route path="/dashboard/jit-events" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="jit" /></RequirePermission>} />
-                <Route path="/dashboard/jit-port-calls" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="jit" /></RequirePermission>} />
-                <Route path="/dashboard/contract-rates" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="contract_rates" /></RequirePermission>} />
-                <Route path="/dashboard/msc-contract-rates" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="contract_rates" /></RequirePermission>} />
-                <Route path="/dashboard/one-contract-rates" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="contract_rates" defaultCarrier="one" /></RequirePermission>} />
-                <Route path="/dashboard/referential" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="referential" /></RequirePermission>} />
-                <Route path="/dashboard/msc-referential" element={<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="referential" /></RequirePermission>} />
+                <Route path="/dashboard/schedules" element={oceanOnly(<RequirePermission module="SHIPMENTS"><SchedulesPage /></RequirePermission>)} />
+                <Route path="/dashboard/operational-schedules" element={oceanOnly(<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="operational" /></RequirePermission>)} />
+                <Route path="/dashboard/operational-vessel-schedules" element={oceanOnly(<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="operational" /></RequirePermission>)} />
+                <Route path="/dashboard/jit-events" element={oceanOnly(<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="jit" /></RequirePermission>)} />
+                <Route path="/dashboard/jit-port-calls" element={oceanOnly(<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="jit" /></RequirePermission>)} />
+                <Route path="/dashboard/contract-rates" element={oceanOnly(<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="contract_rates" /></RequirePermission>)} />
+                <Route path="/dashboard/msc-contract-rates" element={oceanOnly(<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="contract_rates" /></RequirePermission>)} />
+                <Route path="/dashboard/one-contract-rates" element={oceanOnly(<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="contract_rates" defaultCarrier="one" /></RequirePermission>)} />
+                <Route path="/dashboard/referential" element={oceanOnly(<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="referential" /></RequirePermission>)} />
+                <Route path="/dashboard/msc-referential" element={oceanOnly(<RequirePermission module="SHIPMENTS"><SchedulesPage defaultModule="referential" /></RequirePermission>)} />
                 <Route path="/dashboard/api-consumption" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard/carrier-consumption" element={<Navigate to="/dashboard" replace />} />
 
@@ -410,7 +414,7 @@ export default function App() {
                       internal tool, not for forwarders: out of the menu, old links go to
                       Carrier Integrations. The page itself is kept in the codebase. */}
                   <Route path="external-integrations" element={<Navigate to="../carrier-integrations" replace />} />
-                  <Route path="carrier-integrations" element={<RequirePermission module="SETTINGS"><CarrierIntegrationsPage /></RequirePermission>} />
+                  <Route path="carrier-integrations" element={oceanOnly(<RequirePermission module="SETTINGS"><CarrierIntegrationsPage /></RequirePermission>)} />
                   <Route path="carrier-consumption" element={<Navigate to="../carrier-integrations" replace />} />
                   <Route path="api-consumption" element={<Navigate to="../carrier-integrations" replace />} />
                   <Route path="email-settings" element={<RequirePermission module="SETTINGS"><EmailSettingsPage /></RequirePermission>} />

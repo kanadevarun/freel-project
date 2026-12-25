@@ -34,6 +34,8 @@ export default defineConfig({
     url: 'http://localhost:5173',
     reuseExistingServer: !process.env.CI,
     timeout: 30000,
+    // The shipping-line browser tests need the ocean screens, hidden by default in the air-first release.
+    env: { VITE_FEATURE_OCEAN_CARRIERS: 'true' },
   },
   projects: [
     {

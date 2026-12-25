@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useRBAC } from '../../context/RBACContext';
 import './SettingsLayout.css';
+import { OCEAN_CARRIERS_ENABLED } from '../../config/features';
 
 export default function SettingsLayout() {
   const { can } = useRBAC();
@@ -75,12 +76,14 @@ export default function SettingsLayout() {
           <div className="settings-nav-section">
             <div className="settings-nav-title">CONNECTIONS</div>
             <ul className="settings-nav-list">
-              <li className="settings-nav-item">
-                <NavLink to="/dashboard/settings/carrier-integrations" className="settings-nav-link">
-                  <Truck className="settings-nav-icon" />
-                  Carriers
-                </NavLink>
-              </li>
+              {OCEAN_CARRIERS_ENABLED && (
+                <li className="settings-nav-item">
+                  <NavLink to="/dashboard/settings/carrier-integrations" className="settings-nav-link">
+                    <Truck className="settings-nav-icon" />
+                    Carriers
+                  </NavLink>
+                </li>
+              )}
               <li className="settings-nav-item">
                 <NavLink to="/dashboard/settings/email-settings" className="settings-nav-link">
                   <Mail className="settings-nav-icon" />

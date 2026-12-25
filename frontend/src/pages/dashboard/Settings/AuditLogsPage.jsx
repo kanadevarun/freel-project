@@ -40,6 +40,7 @@ import { auditService } from '../../../services/auditService';
 import api from '../../../services/api';
 import toast from 'react-hot-toast';
 import './AuditLogsPage.css';
+import { OCEAN_CARRIERS_ENABLED } from '../../../config/features';
 
 // ── Module Metadata & Icon Resolver ──────────────────────────────────────────
 const MODULE_CONFIG = {
@@ -418,7 +419,7 @@ export default function AuditLogsPage() {
         return { label: 'View Invoices & Payments', path: '/dashboard/invoices' };
       case 'CARRIER':
       case 'CARRIER_INTEGRATION':
-        return { label: 'View Carrier Integrations', path: '/dashboard/settings/carrier-integrations' };
+        return OCEAN_CARRIERS_ENABLED ? { label: 'View Carrier Integrations', path: '/dashboard/settings/carrier-integrations' } : null;
       case 'USER':
         return { label: 'View Users & Team', path: '/dashboard/settings/users' };
       case 'ROLE':

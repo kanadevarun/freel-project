@@ -33,6 +33,11 @@ func (s *Server) setupMiddleware() {
 		})
 	})
 
+	// Air-first release: shipping-line endpoints answer 404 unless FEATURE_OCEAN_CARRIERS=true.
+	if !s.cfg.OceanCarriersEnabled {
+		s.router.Use(oceanCarriersOff)
+	}
+
 	// CORS: only explicitly allow-listed origins may make credentialed cross-origin calls.
 	s.router.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   corsAllowedOrigins(s.cfg),
@@ -77,4 +82,22 @@ func corsAllowedOrigins(cfg *config.Config) []string {
 		origins = append(origins, o)
 	}
 	return origins
+}
+
+// oceanCarrierPaths are the shipping-line (MSC, Maersk, ONE, Hapag-Lloyd) endpoints.
+// shortcut: every carrier-integration endpoint is ocean today; when airline adapters land, gate by the provider's mode instead.
+var oceanCarrierPaths = []string{"/api/carriers", "/api/v1/carriers/", "/api/v1/carrier-integrations", "/api/v1/carrier-providers"}
+
+func oceanCarriersOff(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		for _, p := range oceanCarrierPaths {
+			if strings.HasPrefix(r.URL.Path, p) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusNotFound)
+				_, _ = w.Write([]byte(`{"success":false,"message":"Shipping-line connections are not part of this release","code":"FEATURE_DISABLED"}`))
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
