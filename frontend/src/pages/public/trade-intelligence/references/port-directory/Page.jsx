@@ -1,6 +1,7 @@
 import ReferenceLayout from '../shared/ReferenceLayout';
 import { RefCount, RefEmpty, RefFilters, RefSearch } from '../shared/RefControls';
 import { useDirectory } from '../shared/useDirectory';
+import DirectoryGrid from '../shared/DirectoryGrid';
 import { PORTS } from './data';
 import { Search, TrainFront, Users } from 'lucide-react';
 import { CodeAnatomy, ConceptGrid } from '../shared/Explainers';
@@ -67,34 +68,16 @@ export default function PortDirectoryPage() {
         { q: 'Where can I find a port not listed here?', a: 'UNECE publishes the full UN/LOCODE list, which covers over 100,000 locations. Your shipping line or forwarder can also confirm any code.' },
       ]}
     >
-      <div className="ref-toolbar">
+      <div className="ref-toolbar dir-toolbar">
         <RefSearch label="Search ports" value={query} onChange={setQuery} placeholder="Search a code, port or country, e.g. INNSA, Jebel Ali, Rotterdam" />
         <RefFilters label="Region" options={filters} value={region} onChange={setRegion} />
       </div>
       <RefCount shown={shown.length} total={PORTS.length} noun="ports" />
       {shown.length > 0 ? (
-        <div className="ref-table-wrap">
-          <table className="ref-table">
-            <thead>
-              <tr>
-                <th scope="col">UN/LOCODE</th>
-                <th scope="col">Port</th>
-                <th scope="col" className="ref-hide-sm">Country</th>
-                <th scope="col" className="ref-hide-sm">Type</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((p) => (
-                <tr key={p.locode}>
-                  <td><span className="ref-code">{p.locode.slice(0, 2)}<span className="ref-code-place">{p.locode.slice(2)}</span></span></td>
-                  <td><span className="ref-name">{p.name}</span><span className="ref-sub ref-show-sm">{p.country}</span></td>
-                  <td className="ref-hide-sm"><span className={`ref-tag${p.region === 'india' ? ' ref-tag--india' : ''}`}>{p.country}</span></td>
-                  <td className="ref-hide-sm">{p.type}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DirectoryGrid
+          rows={shown}
+          tile={(p) => ({ key: p.locode, prefix: p.locode.slice(0, 2), code: p.locode.slice(2), title: p.name, sub: p.country, tag: p.type })}
+        />
       ) : (
         <RefEmpty>No port matches &ldquo;{query}&rdquo;. Try the port name or the five-character code.</RefEmpty>
       )}

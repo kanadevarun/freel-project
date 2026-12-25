@@ -1,6 +1,7 @@
 import ReferenceLayout from '../shared/ReferenceLayout';
 import { RefCount, RefEmpty, RefFilters, RefSearch } from '../shared/RefControls';
 import { useDirectory } from '../shared/useDirectory';
+import DirectoryGrid from '../shared/DirectoryGrid';
 import { AIRPORTS } from './data';
 import { Building2, FileText, Globe } from 'lucide-react';
 import { CompareCards, ConceptGrid } from '../shared/Explainers';
@@ -64,34 +65,16 @@ export default function AirportDirectoryPage() {
         { q: 'Where can I find a code not on this list?', a: "IATA publishes the full code list, and your airline or forwarder can confirm any airport. We focus on the main cargo gateways to keep this list quick to use." },
       ]}
     >
-      <div className="ref-toolbar">
+      <div className="ref-toolbar dir-toolbar">
         <RefSearch label="Search airports" value={query} onChange={setQuery} placeholder="Search a code, city or airport, e.g. BOM, Dubai, Frankfurt" />
         <RefFilters label="Region" options={filters} value={region} onChange={setRegion} />
       </div>
       <RefCount shown={shown.length} total={AIRPORTS.length} noun="airports" />
       {shown.length > 0 ? (
-        <div className="ref-table-wrap">
-          <table className="ref-table">
-            <thead>
-              <tr>
-                <th scope="col">IATA</th>
-                <th scope="col">ICAO</th>
-                <th scope="col">Airport</th>
-                <th scope="col" className="ref-hide-sm">Country</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((a) => (
-                <tr key={a.iata}>
-                  <td><span className="ref-code">{a.iata}</span></td>
-                  <td><span className="ref-code ref-code--alt">{a.icao}</span></td>
-                  <td><span className="ref-name">{a.city}</span><span className="ref-sub">{a.name}</span></td>
-                  <td className="ref-hide-sm"><span className={`ref-tag${a.region === 'india' ? ' ref-tag--india' : ''}`}>{a.country}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DirectoryGrid
+          rows={shown}
+          tile={(a) => ({ key: a.iata, code: a.iata, title: a.city, sub: a.name, alt: a.icao, altTitle: 'ICAO code', tag: a.country })}
+        />
       ) : (
         <RefEmpty>No airport matches &ldquo;{query}&rdquo;. Try a city name or the 3-letter code.</RefEmpty>
       )}
