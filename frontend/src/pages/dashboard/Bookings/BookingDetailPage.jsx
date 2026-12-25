@@ -1398,7 +1398,7 @@ export default function BookingDetailPage() {
                     </div>
                     <div className="carrier-spec-col">
                       <span className="spec-label">GROSS WEIGHT / VOLUME</span>
-                      <strong className="spec-val">{cargo_summary?.total_weight_kg ? `${cargo_summary.total_weight_kg.toLocaleString()} kg` : 'Standard Weight'} • {cargo_summary?.total_volume_cbm ? `${cargo_summary.total_volume_cbm} CBM` : 'FCL'}</strong>
+                      <strong className="spec-val">{cargo_summary?.total_weight_kg ? `${cargo_summary.total_weight_kg.toLocaleString()} kg` : 'Weight not set'} • {cargo_summary?.total_volume_cbm ? `${cargo_summary.total_volume_cbm} CBM` : 'Volume not set'}</strong>
                     </div>
                     <div className="carrier-spec-col">
                       <span className="spec-label">COMMERCIAL RATE LOCK</span>

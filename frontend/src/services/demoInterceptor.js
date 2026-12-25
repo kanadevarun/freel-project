@@ -965,21 +965,35 @@ export function handleMockRequest(path, opts = {}) {
   if (cleanPath.startsWith('/api/v1/bookings')) {
     // 1. Eligible RFQs for Booking Modal
     if (cleanPath === '/api/v1/bookings/eligible-rfqs') {
-      const eligible = rfqsStore.map((r) => {
-        const q = quotationsStore.find((quote) => quote.rfq_id === r.id || quote.rfq_number === r.rfq_number) || quotationsStore[0];
-        return {
-          id: r.id,
+      // Same shape and rule as the server: only RFQs whose quote the customer approved and
+      // that are not booked yet; nothing filled in that the records do not hold.
+      const booked = new Set(bookingsStore.filter((bk) => ['CONFIRMED', 'COMPLETED'].includes(bk.status)).map((bk) => bk.rfq_id));
+      const eligible = rfqsStore.flatMap((r) => {
+        const q = quotationsStore.find((quote) => (quote.rfq_id === r.id || quote.rfq_number === r.rfq_number) && ['APPROVED', 'ACCEPTED', 'WON'].includes(quote.status));
+        if (!q || booked.has(r.id)) return [];
+        const items = Array.isArray(r.items) ? r.items : [];
+        const sum = (k) => items.reduce((t, it) => t + (Number(it[k]) || 0), 0);
+        return [{
+          rfq_id: r.id,
           rfq_number: r.rfq_number,
-          customer_name: r.customer_name,
-          origin_port: r.origin || r.origin_port || 'Nhava Sheva (INNSA)',
-          destination_port: r.destination || r.destination_port || 'Rotterdam (NLRTM)',
-          approved_quote_id: q?.id || 101,
-          quote_sell_price: q?.total_amount || q?.total_sell || 2850,
-          carrier_name: q?.carrier_name || 'Maersk Line',
-          carrier_scac: q?.carrier_scac || 'MAEU',
-          target_date: r.target_date || '2026-11-20',
-          transit_time_days: 18,
-        };
+          customer_id: r.customer_id,
+          customer_name: r.customer_name || '',
+          origin_port: r.origin_port || r.origin || '',
+          destination_port: r.destination_port || r.destination || '',
+          approved_quote_id: q.id,
+          quote_reference: q.quote_number || q.reference || '',
+          carrier_name: q.carrier_name || '',
+          carrier_scac: q.carrier_scac || '',
+          currency: q.currency || 'USD',
+          sell_price: Number(q.total_amount ?? q.total_sell ?? 0),
+          buy_price: Number(q.total_buy ?? q.buy_price ?? 0),
+          cargo_description: items[0]?.description || r.cargo_description || '',
+          package_count: sum('quantity') || items.length,
+          total_weight_kg: sum('weight_kg'),
+          total_volume_cbm: sum('volume_cbm'),
+          target_date: r.target_date,
+          items_count: items.length,
+        }];
       });
       return {
         success: true,

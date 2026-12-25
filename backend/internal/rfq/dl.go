@@ -1899,7 +1899,7 @@ func (d *dataLayer) GetEligibleRFQsForBooking(ctx context.Context, orgID int32) 
 			COALESCE(r.origin, '') AS origin_port, COALESCE(r.destination, '') AS destination_port, r.target_date,
 			q.id AS approved_quote_id, q.quote_reference, q.carrier_name, q.carrier_id AS carrier_scac,
 			COALESCE(q.currency, 'USD') AS currency, q.sell_price, q.buy_price, q.transit_time_days,
-			COALESCE((SELECT description FROM rfq_items WHERE rfq_id = r.id LIMIT 1), 'General Cargo') AS cargo_description,
+			COALESCE((SELECT description FROM rfq_items WHERE rfq_id = r.id LIMIT 1), '') AS cargo_description,
 			COALESCE((SELECT SUM(quantity) FROM rfq_items WHERE rfq_id = r.id), 1) AS package_count,
 			COALESCE((SELECT SUM(weight_kg) FROM rfq_items WHERE rfq_id = r.id), 0) AS total_weight_kg,
 			COALESCE((SELECT SUM(volume_cbm) FROM rfq_items WHERE rfq_id = r.id), 0) AS total_volume_cbm

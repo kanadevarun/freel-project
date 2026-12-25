@@ -676,7 +676,7 @@ export default function BookingsPage() {
                           </Link>
                           {b.quote_sell_price > 0 && (
                             <span style={{ color: '#16a34a', marginLeft: '6px', fontWeight: 700 }}>
-                              (${b.quote_sell_price.toLocaleString()})
+                              (${Number(b.quote_sell_price).toLocaleString()})
                             </span>
                           )}
                         </div>
@@ -954,13 +954,16 @@ export default function BookingsPage() {
                             <div className="eligible-rfq-top">
                               <span className="eligible-rfq-num">{rfq.rfq_number} — {rfq.customer_name}</span>
                               <span className="eligible-rfq-price">
-                                ${rfq.sell_price.toLocaleString()} {rfq.currency}
+                                {rfq.sell_price != null ? `${rfq.currency || 'USD'} ${Number(rfq.sell_price).toLocaleString()}` : 'Price not set'}
                               </span>
                             </div>
                             <div className="eligible-rfq-meta">
-                              <span>🚢 Carrier: <strong>{rfq.carrier_name}</strong></span>
-                              <span>📍 {rfq.origin_port} ➔ {rfq.destination_port}</span>
-                              <span>📦 {rfq.cargo_description} ({rfq.total_weight_kg.toLocaleString()} kg)</span>
+                              <span>Carrier: <strong>{rfq.carrier_name || 'Not chosen'}</strong></span>
+                              <span>{rfq.origin_port || '?'} → {rfq.destination_port || '?'}</span>
+                              <span>
+                                {rfq.cargo_description || 'Cargo not described'}
+                                {rfq.total_weight_kg != null && ` (${Number(rfq.total_weight_kg).toLocaleString()} kg)`}
+                              </span>
                             </div>
                           </div>
                         ))}
