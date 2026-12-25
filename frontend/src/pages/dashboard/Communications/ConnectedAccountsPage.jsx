@@ -16,6 +16,14 @@ export default function ConnectedAccountsPage() {
   const [accounts, setAccounts] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
+  // Result of a mailbox sign-in: the server redirects back with ?connection=success|error&message=…
+  const [connectResult] = useState(() => {
+    const q = new URLSearchParams(window.location.search);
+    const status = q.get('connection');
+    if (status === 'error') return { ok: false, text: q.get('message') || 'The mailbox could not be connected.' };
+    if (status === 'success') return { ok: true, text: `Connected ${q.get('email') || 'the mailbox'}.` };
+    return null;
+  });
   const [disconnectingId, setDisconnectingId] = useState(null);
   const [syncingId, setSyncingId] = useState(null);
   const [confirmDisconnectAccount, setConfirmDisconnectAccount] = useState(null);
@@ -242,6 +250,13 @@ export default function ConnectedAccountsPage() {
           <div>
             <strong>Gmail isn't available yet.</strong> Connecting Gmail mailboxes hasn't been switched on for your workspace. Please contact LogisticsHQ support.
           </div>
+        </div>
+      )}
+
+      {connectResult && (
+        <div className={connectResult.ok ? 'comm-success-banner' : 'comm-error-banner'} role={connectResult.ok ? 'status' : 'alert'}>
+          <AlertCircle size={18} />
+          <span>{connectResult.text}</span>
         </div>
       )}
 

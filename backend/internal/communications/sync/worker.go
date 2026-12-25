@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/freel/backend/internal/communications/domain"
 	"github.com/freel/backend/internal/communications/provider"
 	"github.com/freel/backend/internal/communications/repository"
 	"github.com/freel/backend/internal/communications/service"
@@ -138,9 +139,17 @@ func (w *SyncWorker) processJob(job SyncJob) {
 		return
 	}
 
-	// Stop reading a mailbox once its owner is no longer an active team member.
-	if isMember, err := w.repo.IsActiveMemberEmail(ctx, acc.OrgID, acc.EmailAddress); err != nil || !isMember {
-		log.Printf("[COMM_SYNC] Skipping account %d: mailbox is not an active team member's email (err=%v)", job.AccountID, err)
+	// Stop reading a mailbox once it is no longer allowed (owner left the team),
+	// and say so on the account so Connected Accounts shows why.
+	allowed, err := w.repo.MailboxAllowed(ctx, acc.OrgID, acc.UserID, acc.EmailAddress, acc.AccessLevel)
+	if err != nil {
+		log.Printf("[COMM_SYNC] Could not check access for account %d: %v", job.AccountID, err)
+		return
+	}
+	if !allowed {
+		msg := "Not synced: this mailbox is not a team member's email. Add the person under Team members, or have an admin connect it as a shared mailbox."
+		_ = w.repo.UpdateAccountStatus(ctx, acc.OrgID, acc.ID, domain.AccountStatusError, &msg)
+		log.Printf("[COMM_SYNC] Skipping account %d: mailbox not allowed", job.AccountID)
 		return
 	}
 

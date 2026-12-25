@@ -19,7 +19,7 @@ type Repository interface {
 	CreateAccount(ctx context.Context, account *domain.EmailAccount) error
 	GetAccountByID(ctx context.Context, orgID int64, id int64) (*domain.EmailAccount, error)
 	GetAccountByEmail(ctx context.Context, orgID int64, email string) (*domain.EmailAccount, error)
-	IsActiveMemberEmail(ctx context.Context, orgID int64, email string) (bool, error)
+	MailboxAllowed(ctx context.Context, orgID, ownerUserID int64, email, accessLevel string) (bool, error)
 	ClearMessageContent(ctx context.Context, orgID int64, messageID int64) error
 	GetAccountByEmailGlobal(ctx context.Context, email string) (*domain.EmailAccount, error)
 	ListAccountsForOrg(ctx context.Context, orgID int64) ([]domain.EmailAccount, error)
@@ -232,19 +232,32 @@ func (r *mysqlRepository) GetAccountByID(ctx context.Context, orgID int64, id in
 // freight-related, so LogisticsHQ keeps no content of personal mail.
 // shortcut: a later full re-sync of the same message stores its body again until it is re-triaged; add a check in UpsertMessage if that matters.
 func (r *mysqlRepository) ClearMessageContent(ctx context.Context, orgID int64, messageID int64) error {
-	_, err := r.db.ExecContext(ctx, `UPDATE comm_messages SET body_text = NULL, body_html = NULL, body_snippet = '' WHERE org_id = ? AND id = ?`, orgID, messageID)
+	if _, err := r.db.ExecContext(ctx, `UPDATE comm_messages SET body_text = NULL, body_html = NULL, body_snippet = '' WHERE org_id = ? AND id = ?`, orgID, messageID); err != nil {
+		return err
+	}
+	// The thread keeps a preview copied from the body: blank it too unless the thread has freight mail.
+	_, err := r.db.ExecContext(ctx, `
+		UPDATE comm_threads SET snippet = ''
+		WHERE org_id = ? AND id = (SELECT m.thread_id FROM comm_messages m WHERE m.org_id = ? AND m.id = ?)
+		  AND NOT EXISTS (SELECT 1 FROM comm_ai_insights fi WHERE fi.org_id = comm_threads.org_id AND fi.thread_id = comm_threads.id AND fi.is_logistics_related = TRUE)`,
+		orgID, orgID, messageID)
 	return err
 }
 
-// IsActiveMemberEmail reports whether email belongs to an active member of the company
-// (someone the admin added under Team members who accepted the invitation).
-func (r *mysqlRepository) IsActiveMemberEmail(ctx context.Context, orgID int64, email string) (bool, error) {
-	var n int
-	err := r.db.GetContext(ctx, &n, `
-		SELECT COUNT(*) FROM org_members om
-		JOIN users u ON u.id = om.user_id
-		WHERE om.org_id = ? AND om.status = 'ACTIVE' AND LOWER(u.email) = LOWER(?)`, orgID, strings.TrimSpace(email))
-	return n > 0, err
+// MailboxAllowed reports whether LogisticsHQ may read this mailbox: it is the
+// login email of an active team member, or it is a shared (non-private) mailbox
+// connected by an active admin, such as rfq@company.
+func (r *mysqlRepository) MailboxAllowed(ctx context.Context, orgID, ownerUserID int64, email, accessLevel string) (bool, error) {
+	var ok bool
+	err := r.db.GetContext(ctx, &ok, `
+		SELECT EXISTS (
+			SELECT 1 FROM org_members om JOIN users u ON u.id = om.user_id
+			WHERE om.org_id = ? AND om.status = 'ACTIVE' AND LOWER(u.email) = LOWER(?)
+		) OR (? <> ? AND EXISTS (
+			SELECT 1 FROM org_members om JOIN roles ro ON ro.id = om.role_id
+			WHERE om.org_id = ? AND om.user_id = ? AND om.status = 'ACTIVE' AND ro.name IN ('SUPER_ADMIN', 'ADMIN')
+		))`, orgID, strings.TrimSpace(email), accessLevel, domain.AccessLevelPrivate, orgID, ownerUserID)
+	return ok, err
 }
 
 func (r *mysqlRepository) GetAccountByEmail(ctx context.Context, orgID int64, email string) (*domain.EmailAccount, error) {
@@ -656,7 +669,7 @@ func (r *mysqlRepository) ListThreadsByAccount(ctx context.Context, orgID int64,
 			      SELECT 1 FROM comm_messages m 
 			      WHERE m.folder_id = ? AND m.thread_id = t.id
 			  )
-			  AND EXISTS (SELECT 1 FROM comm_ai_insights fi WHERE fi.org_id = t.org_id AND fi.thread_id = t.id AND fi.is_logistics_related = TRUE)
+			  AND (NOT EXISTS (SELECT 1 FROM comm_ai_insights nf WHERE nf.org_id = t.org_id AND nf.thread_id = t.id AND nf.processing_status = 'EXCLUDED') OR EXISTS (SELECT 1 FROM comm_ai_insights fi WHERE fi.org_id = t.org_id AND fi.thread_id = t.id AND fi.is_logistics_related = TRUE))
 			ORDER BY t.last_message_at DESC
 			LIMIT ? OFFSET ?
 		`
@@ -671,7 +684,7 @@ func (r *mysqlRepository) ListThreadsByAccount(ctx context.Context, orgID int64,
 			       COALESCE((SELECT sm.sender_email FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_email
 			FROM comm_threads t
 			WHERE t.org_id = ? AND t.account_id = ?
-			  AND EXISTS (SELECT 1 FROM comm_ai_insights fi WHERE fi.org_id = t.org_id AND fi.thread_id = t.id AND fi.is_logistics_related = TRUE)
+			  AND (NOT EXISTS (SELECT 1 FROM comm_ai_insights nf WHERE nf.org_id = t.org_id AND nf.thread_id = t.id AND nf.processing_status = 'EXCLUDED') OR EXISTS (SELECT 1 FROM comm_ai_insights fi WHERE fi.org_id = t.org_id AND fi.thread_id = t.id AND fi.is_logistics_related = TRUE))
 			ORDER BY t.last_message_at DESC
 			LIMIT ? OFFSET ?
 		`
@@ -699,9 +712,9 @@ func (r *mysqlRepository) FilterThreadsByAccount(ctx context.Context, orgID int6
 		offset = 0
 	}
 
-	// The workspace lists only freight conversations; mail the triage marked as
-	// not logistics-related (personal, newsletters) is skipped.
-	whereClauses := []string{"t.org_id = ?", "t.account_id = ?", "EXISTS (SELECT 1 FROM comm_ai_insights fi WHERE fi.org_id = t.org_id AND fi.thread_id = t.id AND fi.is_logistics_related = TRUE)"}
+	// Threads the triage marked as not freight (personal, newsletters) are hidden;
+	// mail not sorted yet still shows, so a stalled or switched-off triage hides nothing.
+	whereClauses := []string{"t.org_id = ?", "t.account_id = ?", "(NOT EXISTS (SELECT 1 FROM comm_ai_insights nf WHERE nf.org_id = t.org_id AND nf.thread_id = t.id AND nf.processing_status = 'EXCLUDED') OR EXISTS (SELECT 1 FROM comm_ai_insights fi WHERE fi.org_id = t.org_id AND fi.thread_id = t.id AND fi.is_logistics_related = TRUE))"}
 	args := []interface{}{orgID, accountID}
 
 	useJoinMessage := false

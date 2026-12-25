@@ -287,6 +287,10 @@ func main() {
 		}
 		emailNotifSvc = notifications.NewSESService(sesClient, sesFrom, notifications.DefaultTemplateDir)
 	} else {
+		// The mock sends nothing and prints invite links to the log: local development only.
+		if cfg.AppEnv != "development" && cfg.AppEnv != "test" {
+			log.Fatalf("MAIL_PROVIDER must be smtp or ses outside development (APP_ENV=%q); invitations would not be sent", cfg.AppEnv)
+		}
 		log.Println("📧 Notifications: Using Mock Provider")
 		emailNotifSvc = notifications.NewMockInAppService(eventBus)
 	}

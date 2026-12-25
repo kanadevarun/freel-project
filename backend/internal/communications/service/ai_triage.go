@@ -134,13 +134,15 @@ func (s *aiTriageService) ProcessMessage(ctx context.Context, orgID int64, messa
 			ProcessingStatus:   processingStatus,
 			ReviewStatus:       reviewStatus,
 		}
-		if err := s.repo.UpsertAIInsight(ctx, insight); err != nil {
-			return nil, err
-		}
+		// Drop the content before saving the verdict: a saved verdict is never re-run,
+		// so a failed clear after it would keep the mail forever.
 		if processingStatus == domain.ProcessingStatusExcluded {
 			if err := s.repo.ClearMessageContent(ctx, orgID, msg.ID); err != nil {
 				return nil, fmt.Errorf("failed to drop skipped email content: %w", err)
 			}
+		}
+		if err := s.repo.UpsertAIInsight(ctx, insight); err != nil {
+			return nil, err
 		}
 		return insight, nil
 	}

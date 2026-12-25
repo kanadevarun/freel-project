@@ -49,7 +49,7 @@ func newMockRepository() *mockRepository {
 	}
 }
 
-func (m *mockRepository) IsActiveMemberEmail(ctx context.Context, orgID int64, email string) (bool, error) {
+func (m *mockRepository) MailboxAllowed(ctx context.Context, orgID, ownerUserID int64, email, accessLevel string) (bool, error) {
 	return true, nil
 }
 

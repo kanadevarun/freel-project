@@ -1247,13 +1247,13 @@ func (s *communicationsService) CompleteOAuth(ctx context.Context, providerName 
 
 	scopesJoined := strings.Join(tokenResult.Scopes, " ")
 
-	// Only mailboxes of people the admin added under Team members (and who accepted)
-	// may be connected, so no outside inbox is ever read.
-	isMember, err := s.repo.IsActiveMemberEmail(ctx, state.OrgID, tokenResult.AccountEmail)
+	// Only a team member's own mailbox, or a shared mailbox an admin connects,
+	// may be read, so no outside inbox is ever synced.
+	allowed, err := s.repo.MailboxAllowed(ctx, state.OrgID, state.UserID, tokenResult.AccountEmail, state.AccessLevel)
 	if err != nil {
 		return nil, fmt.Errorf("failed to check team membership: %w", err)
 	}
-	if !isMember {
+	if !allowed {
 		return nil, domain.ErrMailboxNotTeamMember
 	}
 

@@ -57,7 +57,7 @@ func (m *mockRepo) CreateAccount(ctx context.Context, account *domain.EmailAccou
 	return nil
 }
 
-func (m *mockRepo) IsActiveMemberEmail(ctx context.Context, orgID int64, email string) (bool, error) {
+func (m *mockRepo) MailboxAllowed(ctx context.Context, orgID, ownerUserID int64, email, accessLevel string) (bool, error) {
 	for _, e := range m.nonMemberEmails {
 		if e == email {
 			return false, nil

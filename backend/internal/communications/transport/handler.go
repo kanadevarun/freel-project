@@ -1397,7 +1397,11 @@ func (h *CommunicationsHandler) HandleCompleteOAuthRedirect(w http.ResponseWrite
 	account, err := h.svc.CompleteOAuth(r.Context(), providerParam, code, state)
 	if err != nil {
 		log.Printf("[communications] completing %s sign-in failed: %v", providerParam, err)
-		redirectURL := fmt.Sprintf("%s/dashboard/communications/accounts?connection=error&message=%s", frontendURL, url.QueryEscape("The mailbox could not be connected. Please try again."))
+		userMsg := "The mailbox could not be connected. Please try again."
+		if errors.Is(err, domain.ErrMailboxNotTeamMember) {
+			userMsg = mailboxNotMemberMsg
+		}
+		redirectURL := fmt.Sprintf("%s/dashboard/communications/accounts?connection=error&message=%s", frontendURL, url.QueryEscape(userMsg))
 		http.Redirect(w, r, redirectURL, http.StatusTemporaryRedirect)
 		return
 	}
@@ -1781,6 +1785,8 @@ func (h *CommunicationsHandler) HandleBulkApproveShipmentChanges(w http.Response
 }
 
 // handleError maps domain and provider errors to appropriate HTTP responses.
+const mailboxNotMemberMsg = "This mailbox is not a team member's email. Add the person under Team members first, or connect it as a shared mailbox while signed in as an admin."
+
 func (h *CommunicationsHandler) handleError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, domain.ErrUnauthorized):
@@ -1791,6 +1797,8 @@ func (h *CommunicationsHandler) handleError(w http.ResponseWriter, err error) {
 		utils.Error(w, http.StatusForbidden, "Access to private employee mailbox is forbidden", "FORBIDDEN_PRIVATE_MAILBOX")
 	case errors.Is(err, domain.ErrForbiddenTeamMailbox):
 		utils.Error(w, http.StatusForbidden, "Your role is not authorized for this team mailbox", "FORBIDDEN_TEAM_MAILBOX")
+	case errors.Is(err, domain.ErrMailboxNotTeamMember):
+		utils.Error(w, http.StatusForbidden, mailboxNotMemberMsg, "MAILBOX_NOT_TEAM_MEMBER")
 	case errors.Is(err, domain.ErrAccountNotFound):
 		utils.Error(w, http.StatusNotFound, "Email account not found", "ACCOUNT_NOT_FOUND")
 	case errors.Is(err, domain.ErrThreadNotFound):
