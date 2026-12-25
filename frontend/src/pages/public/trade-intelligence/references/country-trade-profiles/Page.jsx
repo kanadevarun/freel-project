@@ -193,7 +193,14 @@ export default function CountryTradeProfilesPage() {
                     <td><span className="ref-name">{c.flag} {c.name}</span></td>
                     <td><span className={`ctp-status is-${c.agreement.status}`}>{AGREEMENT_LABEL[c.agreement.status]}</span></td>
                     <td className="ref-hide-sm"><span className="ref-code">{c.seaports[0]}</span></td>
-                    <td className="ref-hide-sm">{lane ? `${lane.min}–${lane.max} days` : '—'}</td>
+                    <td className="ref-hide-sm">
+                      {lane ? (
+                        <div className="ctp-cmp-lane">
+                          <div className="ctp-lane-bar"><span style={{ left: `${(lane.min / MAX_DAYS) * 100}%`, width: `${((lane.max - lane.min) / MAX_DAYS) * 100}%` }} /></div>
+                          <span>{lane.min}–{lane.max} days</span>
+                        </div>
+                      ) : <span className="ctp-cmp-none">Not listed</span>}
+                    </td>
                   </tr>
                 );
               })}

@@ -1,8 +1,8 @@
 /* ── Country picker ── */
-.ctp-picker { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; max-width: 1200px; margin: 0 auto 28px; scroll-margin-top: 100px; }
+.ctp-picker { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; max-width: 1200px; margin: 0 auto 28px; scroll-margin-top: 100px; }
 .ctp-pick {
   position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 18px;
-  border: 1.5px solid #e2e8f0; background: #fff; color: #0f172a; font: inherit; font-size: 1rem; font-weight: 700; text-align: left; cursor: pointer;
+  border: 1.5px solid #e2e8f0; background: #fff; color: #0f172a; font: inherit; font-size: 1rem; font-weight: 700; text-align: left; white-space: nowrap; cursor: pointer;
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04); transition: all 0.2s ease;
 }
 .ctp-pick:hover { border-color: #5eead4; transform: translateY(-2px); }
@@ -74,7 +74,7 @@
   .ctp-checks { grid-template-columns: 1fr; }
 }
 @media (max-width: 640px) {
-  .ctp-picker { display: flex; overflow-x: auto; margin: 0 -24px 24px; padding: 10px 24px 6px; scrollbar-width: none; }
+  .ctp-picker { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; margin: 0 0 24px; padding: 10px 2px 6px; scrollbar-width: none; }
   .ctp-picker::-webkit-scrollbar { display: none; }
   .ctp-pick { flex: none; }
   .ctp-banner { padding: 24px; border-radius: 22px 22px 0 0; }
@@ -82,3 +82,9 @@
   .ctp-grid { grid-template-columns: 1fr; padding: 14px; border-radius: 0 0 22px 22px; }
   .ctp-tile, .ctp-tile--half, .ctp-tile--wide { grid-column: 1 / -1; }
 }
+
+/* Comparison table: sea transit drawn on one shared day scale */
+.ctp-cmp-lane { display: flex; align-items: center; gap: 12px; }
+.ctp-cmp-lane .ctp-lane-bar { flex: 1; min-width: 90px; height: 8px; }
+.ctp-cmp-lane > span { min-width: 86px; color: #0f172a; font-weight: 700; white-space: nowrap; }
+.ctp-cmp-none { color: #94a3b8; font-size: 0.92rem; }
