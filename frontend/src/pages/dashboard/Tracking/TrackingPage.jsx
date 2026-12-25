@@ -12,29 +12,22 @@ import {
   Star,
   Filter,
   Eye,
-  FileText,
   Activity,
   ShieldCheck,
-  Navigation,
-  Anchor,
   X,
   MoreVertical,
-  Radio,
   Compass,
   ArrowUpRight,
-  TrendingUp,
-  Sparkles,
 } from 'lucide-react';
 import { shipmentService } from '../../../services/shipmentService';
 import CustomDropdown from '../Shipments/CustomDropdown';
-import TrackingAnalyticsWorkspace from './TrackingAnalyticsWorkspace';
-import SchedulesPage from '../Schedules/SchedulesPage';
-import JitEventsPage from '../Schedules/JitEventsPage';
 import {
   HEALTH_CARDS, STATUS_OPTIONS, arrivalDate, arrivalNote, carrierOptions, departureDate, departureNote,
   healthOf, matchesTracking, sourceLabel, statusSentence, trackingCounts, transitDays,
 } from './trackingModel';
 import { progressFor, statusLabel } from '../Shipments/shipmentListModel';
+import { isAir } from '../../../utils/air';
+import { AIRPORTS } from '../../public/trade-intelligence/references/airport-directory/data';
 import './TrackingPage.css';
 
 // ─── Port Directory ─────────────────────────────────────────────────────────
@@ -70,11 +63,15 @@ const PORT_INFO_MAP = {
   CYYZ: { name: 'Toronto', country: 'Canada' },
 };
 
+const AIRPORT_BY_CODE = Object.fromEntries(AIRPORTS.map((a) => [a.iata, a]));
+
 const parsePort = (code) => {
   if (!code) return { code: '—', name: '', country: '' };
   const clean = String(code).toUpperCase().trim();
   const info = PORT_INFO_MAP[clean];
   if (info) return { code: clean, name: info.name, country: info.country };
+  const airport = AIRPORT_BY_CODE[clean];
+  if (airport) return { code: clean, name: airport.city, country: airport.country };
   return { code: clean, name: '', country: '' };
 };
 
@@ -169,6 +166,7 @@ export default function TrackingPage() {
   const [shipments, setShipments] = useState([]);
   const [selectedShipmentId, setSelectedShipmentId] = useState(null);
   const [selectedDetail, setSelectedDetail] = useState(null);
+  const [selectedEvents, setSelectedEvents] = useState([]);
   const [loadingList, setLoadingList] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -181,11 +179,6 @@ export default function TrackingPage() {
   const [healthFilter, setHealthFilter] = useState('ALL');
   const [carrierFilter, setCarrierFilter] = useState('ALL');
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'milestones' | 'events' | 'exceptions' | 'documents'
-  const [workspaceView, setWorkspaceView] = useState(() => {
-    const tab = searchParams.get('view') || searchParams.get('tab');
-    if (tab === 'analytics' || tab === 'schedules' || tab === 'jit') return tab;
-    return 'fleet';
-  });
   const [starredIds, setStarredIds] = useState(() => {
     try {
       const saved = localStorage.getItem('logistics_starred_shipments');
@@ -254,7 +247,7 @@ export default function TrackingPage() {
       }
     } catch (err) {
       console.error('Tracking fetch error:', err);
-      setError('Unable to load active shipment telemetry. Please try again.');
+      setError('Could not load shipments. Please try again.');
     } finally {
       setLoadingList(false);
       setRefreshing(false);
@@ -264,6 +257,13 @@ export default function TrackingPage() {
   const loadSelectedShipmentDetail = async (id) => {
     try {
       setLoadingDetail(true);
+      setSelectedEvents([]);
+      shipmentService.getTrackingEvents(id)
+        .then((r) => {
+          const data = r?.data ?? r;
+          setSelectedEvents(Array.isArray(data) ? data : data?.events || []);
+        })
+        .catch(() => setSelectedEvents([]));
       const res = await shipmentService.getShipmentDetail(id);
       const detail = res?.data || res;
       setSelectedDetail(detail);
@@ -369,44 +369,6 @@ export default function TrackingPage() {
           </p>
         </div>
         <div className="trk-header-actions">
-          {/* Top View Switcher */}
-          <div className="trk-view-switcher">
-            <button
-              className={`trk-view-btn ${workspaceView === 'fleet' ? 'active' : ''}`}
-              onClick={() => setWorkspaceView('fleet')}
-            >
-              <Radio size={13} /> Shipments
-            </button>
-            <button
-              className={`trk-view-btn ${workspaceView === 'analytics' ? 'active' : ''}`}
-              onClick={() => setWorkspaceView('analytics')}
-            >
-              <TrendingUp size={13} /> Carrier performance
-            </button>
-            <button
-              className={`trk-view-btn ${workspaceView === 'schedules' ? 'active' : ''}`}
-              onClick={() => setWorkspaceView('schedules')}
-            >
-              <Compass size={13} /> Sailing schedules
-            </button>
-            <button
-              className={`trk-view-btn ${workspaceView === 'jit' ? 'active' : ''}`}
-              onClick={() => setWorkspaceView('jit')}
-            >
-              <Clock size={13} /> Port arrivals
-            </button>
-          </div>
-
-          {workspaceView === 'fleet' && (
-            <>
-              <button
-                className="trk-btn-secondary"
-                onClick={() => navigate('/dashboard/recommendations?category=OPERATIONS')}
-                title="Open Operations Copilot"
-              >
-                <Sparkles size={13} style={{ color: '#2563eb' }} />
-                <span>Operations Copilot</span>
-              </button>
               <button
                 className={`trk-btn-secondary ${justRefreshed ? 'trk-btn-refreshed' : ''}`}
                 onClick={() => loadShipments(true)}
@@ -419,23 +381,10 @@ export default function TrackingPage() {
               <button className="trk-btn-primary" onClick={() => setShowAddTrackModal(true)}>
                 <Plus size={14} /> Find a shipment
               </button>
-            </>
-          )}
         </div>
       </div>
 
-      {workspaceView === 'analytics' ? (
-        <TrackingAnalyticsWorkspace onNavigateShipment={(id) => navigate(`/dashboard/tracking/${id}`)} />
-      ) : workspaceView === 'schedules' ? (
-        <div style={{ marginTop: '16px' }}>
-          <SchedulesPage />
-        </div>
-      ) : workspaceView === 'jit' ? (
-        <div style={{ marginTop: '16px' }}>
-          <JitEventsPage />
-        </div>
-      ) : (
-        <>
+      <>
           {/* ── Cards: one state per shipment, click to filter ── */}
           <div className="trk-kpi-grid trk-kpi-grid-5">
             {HEALTH_CARDS.map((card) => {
@@ -477,7 +426,7 @@ export default function TrackingPage() {
           <input
             type="text"
             className="trk-search-input"
-            placeholder="Search shipment, booking, customer, container, vessel or port…"
+            placeholder="Search shipment, booking, customer, air waybill or airport…"
             value={searchQuery}
             onChange={(e) => {
               setSearchQuery(e.target.value);
@@ -553,9 +502,9 @@ export default function TrackingPage() {
               </div>
             </div>
 
-            <h3 className="trk-ew-title">No Active Fleet Shipments Tracked</h3>
+            <h3 className="trk-ew-title">No shipments to track yet</h3>
             <p className="trk-ew-desc">
-              Real-time vessel AIS positions, carrier milestone telemetry, predictive ETAs, and automated exception detection will appear here once your first shipment is booked.
+              Shipments appear here once a booking is confirmed. Each one shows where it is, whether it is on time, and any problem that needs you.
             </p>
 
             <div className="trk-ew-btn-row">
@@ -568,37 +517,6 @@ export default function TrackingPage() {
             </div>
           </div>
 
-          <div className="trk-ew-features-grid">
-            <div className="trk-ew-feat-card">
-              <div className="trk-ew-feat-icon icon-blue">
-                <Compass size={18} />
-              </div>
-              <div className="trk-ew-feat-content">
-                <h4>Live AIS Vessel Positions</h4>
-                <p>Track global GPS positions, origin-to-destination ocean routes, and live port coordinates.</p>
-              </div>
-            </div>
-
-            <div className="trk-ew-feat-card">
-              <div className="trk-ew-feat-icon icon-green">
-                <Clock size={18} />
-              </div>
-              <div className="trk-ew-feat-content">
-                <h4>Predictive ETA & Milestones</h4>
-                <p>Automated carrier milestone synchronizations with weather routing and delay forecasts.</p>
-              </div>
-            </div>
-
-            <div className="trk-ew-feat-card">
-              <div className="trk-ew-feat-icon icon-purple">
-                <AlertTriangle size={18} />
-              </div>
-              <div className="trk-ew-feat-content">
-                <h4>Automated Exception Guard</h4>
-                <p>Instant proactive alerts on demurrage risks, transshipment rollovers, and customs holds.</p>
-              </div>
-            </div>
-          </div>
         </div>
       ) : (
         /* ── Populated 2-Column Fleet Command Workspace ── */
@@ -622,7 +540,7 @@ export default function TrackingPage() {
                   <tr>
                     <th className="trk-th-ship">Shipment</th>
                     <th className="trk-th-route">Route</th>
-                    <th className="trk-th-carrier">Carrier / vessel</th>
+                    <th className="trk-th-carrier">Carrier</th>
                     <th className="trk-th-dates">Departure / arrival</th>
                     <th className="trk-th-status">Status &amp; progress</th>
                     <th className="th-actions"><span className="sr-only">Actions</span></th>
@@ -707,12 +625,16 @@ export default function TrackingPage() {
                             </div>
                           </td>
 
-                          {/* Carrier / vessel */}
+                          {/* Carrier, with flight (air) or vessel (sea) */}
                           <td>
                             <div className="trk-cell-carrier">
                               {s.carrier_scac && <span className="trk-scac-badge">{s.carrier_scac}</span>}
-                              <span className="trk-vessel-name" title={s.vessel_name || ''}>{s.vessel_name || 'Vessel not set'}</span>
-                              {s.voyage_number && <span className="trk-voyage-no">Voy. {s.voyage_number}</span>}
+                              {isAir(s.transport_mode) ? (
+                                <span className="trk-vessel-name">{s.flight_number || 'Flight not set'}</span>
+                              ) : (
+                                <span className="trk-vessel-name" title={s.vessel_name || ''}>{s.vessel_name || 'Vessel not set'}</span>
+                              )}
+                              {!isAir(s.transport_mode) && s.voyage_number && <span className="trk-voyage-no">Voy. {s.voyage_number}</span>}
                             </div>
                           </td>
 
@@ -855,10 +777,14 @@ export default function TrackingPage() {
                       Booking: <strong>{selectedShipment.booking_number || 'Not set'}</strong>
                     </div>
                     <div className="trk-dh-meta-line">
-                      <span>{selectedShipment.carrier_scac || 'MAEU'}</span>
-                      <span>•</span>
-                      <span>{selectedShipment.vessel_name || 'Maersk Mc-Kinney Moller'}</span>
-                      {selectedShipment.voyage_number && (
+                      <span>{selectedShipment.carrier_scac || 'Carrier not set'}</span>
+                      {(isAir(selectedShipment.transport_mode) ? selectedShipment.flight_number : selectedShipment.vessel_name) && (
+                        <>
+                          <span>•</span>
+                          <span>{isAir(selectedShipment.transport_mode) ? `Flight ${selectedShipment.flight_number}` : selectedShipment.vessel_name}</span>
+                        </>
+                      )}
+                      {!isAir(selectedShipment.transport_mode) && selectedShipment.voyage_number && (
                         <>
                           <span>•</span>
                           <span>{selectedShipment.voyage_number}</span>
@@ -880,7 +806,7 @@ export default function TrackingPage() {
                     className={`trk-tab-btn ${activeTab === 'milestones' ? 'active' : ''}`}
                     onClick={() => setActiveTab('milestones')}
                   >
-                    Milestones ({milestones.length || 5})
+                    Steps ({milestones.length})
                   </button>
                   <button
                     className={`trk-tab-btn ${activeTab === 'events' ? 'active' : ''}`}
@@ -892,13 +818,7 @@ export default function TrackingPage() {
                     className={`trk-tab-btn ${activeTab === 'exceptions' ? 'active' : ''}`}
                     onClick={() => setActiveTab('exceptions')}
                   >
-                    Exceptions {exceptions.length > 0 && <span className="trk-tab-badge">{exceptions.length}</span>}
-                  </button>
-                  <button
-                    className={`trk-tab-btn ${activeTab === 'documents' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('documents')}
-                  >
-                    Documents
+                    Problems {exceptions.length > 0 && <span className="trk-tab-badge">{exceptions.length}</span>}
                   </button>
                 </div>
               </div>
@@ -1039,64 +959,60 @@ export default function TrackingPage() {
                 <div className="trk-tab-content">
                   <div className="trk-card trk-milestones-card">
                     <div className="trk-card-header-row">
-                      <span className="trk-card-title">Milestone Progress</span>
-                      <span className="trk-badge-completed">5 of 5 Completed</span>
+                      <span className="trk-card-title">Steps</span>
+                      <span className="trk-badge-completed">{milestones.filter((m) => m.status === 'COMPLETED').length} of {milestones.length} done</span>
                     </div>
 
                     <div className="trk-ms-timeline">
-                      {[
-                        { code: 'BOOKED', label: 'Booking Confirmed', desc: 'Carrier booking confirmed by shipping line', date: 'Aug 20, 2026' },
-                        { code: 'GATE_IN', label: 'Origin Gate In', desc: 'Container arrived at Nhava Sheva Terminal', date: 'Aug 21, 2026' },
-                        { code: 'DEPARTED', label: 'Vessel Departed', desc: 'Vessel departed Nhava Sheva Port (INNSA)', date: 'Aug 22, 2026' },
-                        { code: 'ARRIVED', label: 'Arrived at POD', desc: 'Vessel berthed at Rotterdam Port (NLRTM)', date: 'Aug 28, 2026' },
-                        { code: 'DELIVERED', label: 'Cargo Delivered', desc: 'Final container delivery completed', date: 'Aug 28, 2026' },
-                      ].map((m, idx) => (
-                        <div key={m.code} className="trk-ms-item completed">
-                          <div className="trk-ms-node">
-                            <CheckCircle2 size={15} />
-                            {idx < 4 && <div className="trk-ms-line" />}
-                          </div>
-                          <div className="trk-ms-info">
-                            <div className="trk-ms-name-row">
-                              <span className="trk-ms-name">{m.label}</span>
-                              <span className="trk-ms-date">{m.date}</span>
+                      {milestones.length === 0 && <p className="trk-event-desc">No steps yet.</p>}
+                      {milestones.map((m, idx) => {
+                        const done = m.status === 'COMPLETED';
+                        return (
+                          <div key={m.id || m.milestone_code} className={`trk-ms-item ${done ? 'completed' : ''}`}>
+                            <div className="trk-ms-node">
+                              {done ? <CheckCircle2 size={15} /> : <Clock size={15} />}
+                              {idx < milestones.length - 1 && <div className="trk-ms-line" />}
                             </div>
-                            <span className="trk-ms-desc">{m.desc}</span>
+                            <div className="trk-ms-info">
+                              <div className="trk-ms-name-row">
+                                <span className="trk-ms-name">{m.description || m.milestone_code}</span>
+                                <span className="trk-ms-date">{formatDateTime(done ? m.actual_date : m.planned_date)}{done ? '' : ' (planned)'}</span>
+                              </div>
+                              {m.location && <span className="trk-ms-desc">{m.location}</span>}
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* Tab 3: Events (Telemetry Log) */}
+              {/* Tab 3: Events */}
               {activeTab === 'events' && (
                 <div className="trk-tab-content">
                   <div className="trk-card">
-                    <span className="trk-card-title">Telemetry & AIS Event History</span>
+                    <span className="trk-card-title">Tracking events</span>
+                    {selectedEvents.length === 0 ? (
+                      <p className="trk-event-desc">No tracking events yet. Open the shipment and use Refresh tracking to check with the carrier.</p>
+                    ) : (
                     <div className="trk-events-list">
-                      {[
-                        { time: 'Aug 28, 2026 · 05:30 PM', title: 'Container Discharged at Terminal', desc: 'Discharge completed at ECT Delta Terminal Rotterdam', icon: Anchor },
-                        { time: 'Aug 28, 2026 · 11:28 AM', title: 'Vessel Berthed at POD', desc: 'Maersk Mc-Kinney Moller berthed at Berth 4', icon: Ship },
-                        { time: 'Aug 26, 2026 · 02:15 PM', title: 'AIS Waypoint Passage: English Channel', desc: 'Vessel speed 18.2 kts, heading 042°', icon: Compass },
-                        { time: 'Aug 22, 2026 · 05:00 PM', title: 'Vessel Departed Origin Port', desc: 'Departed Jawaharlal Nehru Port Trust (Nhava Sheva)', icon: Navigation },
-                        { time: 'Aug 20, 2026 · 01:00 PM', title: 'Carrier Booking Confirmed', desc: 'EDI 301 confirmation received from MAEU', icon: CheckCircle2 },
-                      ].map((ev, i) => (
-                        <div key={i} className="trk-event-item">
+                      {selectedEvents.map((ev) => (
+                        <div key={ev.id || ev.event_id} className="trk-event-item">
                           <div className="trk-event-icon">
-                            <ev.icon size={13} />
+                            <CheckCircle2 size={13} />
                           </div>
                           <div className="trk-event-content">
                             <div className="trk-event-title-row">
-                              <span className="trk-event-title">{ev.title}</span>
-                              <span className="trk-event-time">{ev.time}</span>
+                              <span className="trk-event-title">{ev.title || ev.milestone_code}</span>
+                              <span className="trk-event-time">{formatDateTime(ev.event_time)}</span>
                             </div>
-                            <span className="trk-event-desc">{ev.desc}</span>
+                            {ev.location && <span className="trk-event-desc">{ev.location}</span>}
                           </div>
                         </div>
                       ))}
                     </div>
+                    )}
                   </div>
                 </div>
               )}
@@ -1105,7 +1021,7 @@ export default function TrackingPage() {
               {activeTab === 'exceptions' && (
                 <div className="trk-tab-content">
                   <div className="trk-card">
-                    <span className="trk-card-title">Operational Exceptions & Risk Audit</span>
+                    <span className="trk-card-title">Problems</span>
                     {exceptions.length > 0 ? (
                       <div className="trk-exc-list">
                         {exceptions.map((exc) => (
@@ -1135,50 +1051,18 @@ export default function TrackingPage() {
                 </div>
               )}
 
-              {/* Tab 5: Documents */}
-              {activeTab === 'documents' && (
-                <div className="trk-tab-content">
-                  <div className="trk-card">
-                    <span className="trk-card-title">Linked Shipment Documents</span>
-                    <div className="trk-docs-list">
-                      {[
-                        { title: 'Master Bill of Lading (MBL)', code: 'MBL-MAEU-9801', status: 'VERIFIED' },
-                        { title: 'Commercial Invoice & Packing List', code: 'INV-2026-0881', status: 'VERIFIED' },
-                        { title: 'Certificate of Origin', code: 'COO-IN-2026', status: 'VERIFIED' },
-                        { title: 'Delivery Order (DO)', code: 'DO-RTM-4410', status: 'APPROVED' },
-                      ].map((doc, i) => (
-                        <div key={i} className="trk-doc-row">
-                          <FileText size={14} className="trk-doc-icon" />
-                          <div className="trk-doc-info">
-                            <span className="trk-doc-title">{doc.title}</span>
-                            <span className="trk-doc-code">{doc.code}</span>
-                          </div>
-                          <span className="trk-doc-badge">{doc.status}</span>
-                        </div>
-                      ))}
-                    </div>
-                    <button
-                      className="trk-btn-view-docs"
-                      onClick={() => navigate(`/dashboard/shipments/${selectedShipment.id}`)}
-                    >
-                      Open Full Document Workspace →
-                    </button>
-                  </div>
-                </div>
-              )}
             </>
           ) : (
             <div className="trk-empty-detail">
               <Compass size={32} />
               <h4>No Shipment Selected</h4>
-              <p>Select a shipment from the list on the left to inspect its live fleet tracking telemetry.</p>
+              <p>Select a shipment from the list to see where it is.</p>
             </div>
           )}
         </div>
       </div>
       )}
     </>
-  )}
 
   {/* ── Modal: Add / Track Shipment ──────────────────────────────────────── */}
       {showAddTrackModal && (
@@ -1187,7 +1071,7 @@ export default function TrackingPage() {
             <div className="trk-modal-header">
               <div className="trk-modal-title-wrap">
                 <Ship size={18} className="trk-modal-ship-icon" />
-                <h3>Add / Track Shipment Telemetry</h3>
+                <h3>Find a shipment</h3>
               </div>
               <button className="trk-modal-close" onClick={() => setShowAddTrackModal(false)}>
                 <X size={16} />
