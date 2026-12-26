@@ -101,6 +101,14 @@ func AddRFQHandlers(
 		options...,
 	).ServeHTTP)
 
+	// Airline offers for an air RFQ, from the connected marketplace (simulator in development).
+	router.With(authMiddleware).Get("/{id:[0-9]+}/air-offers", kitHttp.NewServer(
+		endpoints.GetAirOffersEP,
+		decodeGetCarrierRatesRequest,
+		encodeAPIResponse,
+		options...,
+	).ServeHTTP)
+
 	// Approve Quote — Pricing team action: approve a quote and advance RFQ to QUOTE_SENT.
 	router.With(authMiddleware).Post("/{id:[0-9]+}/approve-quote", kitHttp.NewServer(
 		endpoints.ApproveQuoteEP,

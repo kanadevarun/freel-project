@@ -26,6 +26,8 @@ import {
   Check
 } from 'lucide-react';
 import { rfqService } from '../../../../services/rfqService';
+import AirOffersPanel from '../AirOffersPanel';
+import { isAir } from '../../../../utils/air';
 
 const STATUS_CONFIG = {
   APPROVED: {
@@ -605,6 +607,8 @@ export default function RFQQuotes({
         </div>
       )}
 
+      {isAir(rfq?.transport_mode) && <AirOffersPanel rfq={rfq} onAdded={onMutationSuccess} />}
+
       {/* ── 4. Primary Workspace Table ── */}
       {quotes.length === 0 ? (
         <div className="bg-white border border-slate-200/80 rounded-xl p-12 text-center shadow-xs">
@@ -613,7 +617,7 @@ export default function RFQQuotes({
           </div>
           <h3 className="text-sm font-bold text-slate-900 mb-1">No Carrier Quotes Recorded</h3>
           <p className="text-xs text-slate-500 max-w-md mx-auto mb-5 leading-relaxed">
-            There are currently no persistent carrier quotations for this RFQ. Request SPOT rates from ocean liners or add carrier quotation details manually.
+            There are currently no persistent carrier quotations for this RFQ. {isAir(rfq?.transport_mode) ? 'Add an airline offer above, or enter an airline rate manually.' : 'Request SPOT rates from ocean liners or add carrier quotation details manually.'}
           </p>
           <button
             onClick={() => {

@@ -42,6 +42,7 @@ type BusinessLogic interface {
 	// GetCarrierRates fetches ranked carrier rate options for a given RFQ.
 	// It reads the RFQ's origin/destination/target_date and delegates to the carrier service.
 	GetCarrierRates(ctx context.Context, orgID, rfqID int32) (*carrier.FetchRatesResponse, error)
+	GetAirOffers(ctx context.Context, orgID, rfqID int32) (*AirOffersResponse, error)
 	// ApproveQuote marks the selected quote as APPROVED and advances the RFQ to QUOTE_SENT.
 	// This is the "Approve & Send" action in the Pricing Workspace.
 	ApproveQuote(ctx context.Context, orgID, rfqID, quoteID int32) (*spec.RFQ, error)
@@ -1326,17 +1327,7 @@ func (b *businessLogic) CreateBookingFromRFQ(ctx context.Context, orgID, rfqID i
 			}
 			awb = &n
 		}
-		var kg, cbm float64
-		for _, it := range rfq.Items {
-			if it.WeightKG != nil {
-				kg += *it.WeightKG
-			}
-			if it.VolumeCBM != nil {
-				cbm += *it.VolumeCBM
-			}
-		}
-		if kg > 0 || cbm > 0 {
-			w := air.ChargeableWeightKg(kg, cbm)
+		if w := chargeableKg(rfq); w > 0 {
 			chargeable = &w
 		}
 	}

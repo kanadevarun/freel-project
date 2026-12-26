@@ -22,6 +22,7 @@ type Endpoints struct {
 	AddQuoteEP             endpoint.Endpoint
 	// GetCarrierRatesEP returns ranked carrier rates for an RFQ's trade lane.
 	GetCarrierRatesEP      endpoint.Endpoint
+	GetAirOffersEP         endpoint.Endpoint
 	// ApproveQuoteEP approves a specific quote and advances the RFQ to QUOTE_SENT.
 	ApproveQuoteEP         endpoint.Endpoint
 	// GetRequirementsEP evaluates RFQ operational readiness against deterministic rules.
@@ -77,6 +78,7 @@ func NewAllRFQEndpoints(bl BusinessLogic) Endpoints {
 		ParseShipmentRequestEP:      makeParseShipmentRequestEndpoint(bl),
 		AddQuoteEP:                  makeAddQuoteEndpoint(bl),
 		GetCarrierRatesEP:           makeGetCarrierRatesEndpoint(bl),
+		GetAirOffersEP:              makeGetAirOffersEndpoint(bl),
 		ApproveQuoteEP:              makeApproveQuoteEndpoint(bl),
 		GetRequirementsEP:           makeGetRequirementsEndpoint(bl),
 		GetActivityEP:               makeGetActivityEndpoint(bl),
