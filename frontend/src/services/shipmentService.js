@@ -121,6 +121,10 @@ export const shipmentService = {
     return api.get(`/api/v1/shipments/${shipmentId}/tracking/events`);
   },
 
+  /** Master and house air waybills and the flights, in order (air shipments only). */
+  getAirDetails: async (shipmentId) => api.get(`/api/v1/shipments/${shipmentId}/air-details`),
+  updateAirDetails: async (shipmentId, details) => api.put(`/api/v1/shipments/${shipmentId}/air-details`, details),
+
   /**
    * Fetch unified tracking intelligence, journey progression, schedule variance, and alerts (Task 17.4).
    */

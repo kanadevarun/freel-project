@@ -75,6 +75,20 @@ func AddShipmentHandlers(
 		options...,
 	).ServeHTTP)
 
+	// GET and PUT /api/v1/shipments/{id}/air-details: master and house air waybills and the flights.
+	router.With(authMiddleware).Get("/{id:[0-9]+}/air-details", kitHttp.NewServer(
+		endpoints.GetAirDetailsEP,
+		decodeAirDetailsRequest,
+		encodeAPIResponse,
+		options...,
+	).ServeHTTP)
+	router.With(authMiddleware).Put("/{id:[0-9]+}/air-details", kitHttp.NewServer(
+		endpoints.UpdateAirDetailsEP,
+		decodeAirDetailsRequest,
+		encodeAPIResponse,
+		options...,
+	).ServeHTTP)
+
 	// GET /api/v1/shipments/{id:[0-9]+}/exceptions
 	router.With(authMiddleware).Get("/{id:[0-9]+}/exceptions", kitHttp.NewServer(
 		endpoints.GetShipmentExceptionsEP,

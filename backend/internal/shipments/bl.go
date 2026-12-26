@@ -37,6 +37,8 @@ type Service interface {
 	ResolveException(ctx context.Context, orgID int64, exceptionID int64) error
 	DismissShipmentException(ctx context.Context, orgID int64, shipmentID int64, exceptionID int64) error
 	EvaluateShipmentExceptions(ctx context.Context, orgID int64, shipmentID int64) error
+	GetAirDetails(ctx context.Context, orgID, shipmentID int64) (*AirDetails, error)
+	UpdateAirDetails(ctx context.Context, orgID, shipmentID int64, in *AirDetails, actor string) (*AirDetails, error)
 	HandleInboundCarrierEvent(ctx context.Context, orgID int64, event *spec.NormalizedTrackingEvent) error
 	CompleteCarrierEvent(ctx context.Context, eventID string, orgID int64, shipmentID int64, hasCritical bool, aiSummary string) error
 	GetShipmentsWorkspace(ctx context.Context, orgID int64, filter spec.ShipmentListFilter) ([]*spec.Shipment, spec.ShipmentKPIs, int, error)

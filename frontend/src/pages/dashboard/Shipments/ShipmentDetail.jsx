@@ -7,6 +7,7 @@ import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom'
 import toast from 'react-hot-toast';
 import { journeyStageLabel } from './journeyStage';
 import ManualUpdatePanel from './ManualUpdatePanel';
+import AirDetailsPanel from './AirDetailsPanel';
 import DocumentWorkspace from './DocumentWorkspace';
 import FinanceWorkspace from './FinanceWorkspace';
 import BillingWorkspace from './BillingWorkspace';
@@ -999,6 +1000,14 @@ export default function ShipmentDetail() {
       {/* ── TAB 1: OVERVIEW ── */}
       {activeTab === 'overview' && (
         <div className="sd-tab-content sd-tab-overview">
+          {isAir(shipment.transport_mode) && (
+            <AirDetailsPanel
+              shipmentId={id}
+              origin={shipment.origin_port}
+              destination={shipment.destination_port}
+              onSaved={() => fetchShipmentDetails()}
+            />
+          )}
           {/* Transit Journey Ocean Corridor Flow */}
           <div className="sd-journey-card">
             <div className="sd-journey-header">

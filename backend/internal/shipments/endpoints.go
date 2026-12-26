@@ -21,6 +21,8 @@ type Endpoints struct {
 	CarrierUpdateEP           endpoint.Endpoint
 	ResolveExceptionEP        endpoint.Endpoint
 	UpdateMilestoneEP         endpoint.Endpoint
+	GetAirDetailsEP           endpoint.Endpoint
+	UpdateAirDetailsEP        endpoint.Endpoint
 	InboundCarrierEmailEP     endpoint.Endpoint
 	InboundWebhookEP          endpoint.Endpoint
 	GetShipmentInternalEP     endpoint.Endpoint
@@ -89,6 +91,8 @@ func NewAllShipmentsEndpoints(svc Service) Endpoints {
 		CarrierUpdateEP:             makeCarrierUpdateEP(svc),
 		ResolveExceptionEP:        makeResolveExceptionEP(svc),
 		UpdateMilestoneEP:         makeUpdateMilestoneEP(svc),
+		GetAirDetailsEP:           makeGetAirDetailsEP(svc),
+		UpdateAirDetailsEP:        makeUpdateAirDetailsEP(svc),
 		InboundCarrierEmailEP:     makeInboundCarrierEmailEP(svc),
 		InboundWebhookEP:          makeInboundWebhookEP(svc),
 		GetShipmentInternalEP:     makeGetShipmentInternalEP(svc),
