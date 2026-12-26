@@ -1910,7 +1910,7 @@ func (d *dataLayer) GetEligibleRFQsForBooking(ctx context.Context, orgID int32) 
 		SELECT 
 			r.id AS rfq_id, COALESCE(r.rfq_number, CONCAT('RFQ-', r.id)) AS rfq_number,
 			r.customer_id, COALESCE(c.name, '') AS customer_name,
-			COALESCE(r.origin, '') AS origin_port, COALESCE(r.destination, '') AS destination_port, r.target_date,
+			COALESCE(r.origin, '') AS origin_port, COALESCE(r.destination, '') AS destination_port, r.target_date, r.transport_mode,
 			q.id AS approved_quote_id, q.quote_reference, q.carrier_name, q.carrier_id AS carrier_scac,
 			COALESCE(q.currency, 'USD') AS currency, q.sell_price, q.buy_price, q.transit_time_days,
 			COALESCE((SELECT description FROM rfq_items WHERE rfq_id = r.id LIMIT 1), '') AS cargo_description,

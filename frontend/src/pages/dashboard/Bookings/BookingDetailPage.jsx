@@ -5,7 +5,7 @@ import {
   Ship, Zap, ShieldCheck, RefreshCw, ArrowRight, Anchor, MapPin, 
   Package, FileText, CheckCircle2, Clock, AlertCircle, Info, Lock, 
   Globe, ExternalLink, Sliders, ChevronRight, Check, Copy, Calendar,
-  Scale, Box, ArrowUpRight, CheckCheck, Truck, Navigation, FileEdit, Ban
+  Scale, Box, ArrowUpRight, CheckCheck, Truck, Navigation, FileEdit, Ban, Plane
 } from 'lucide-react';
 import bookingService from '../../../services/bookingService';
 import { RBACContext } from '../../../context/RBACContext';
@@ -17,6 +17,13 @@ import CancelBookingModal from './CancelBookingModal';
 import ShippingInstructionsModal from '../Documents/components/ShippingInstructionsModal';
 import './BookingDetailPage.css';
 import './BookingsPage.css';
+
+// "9 hours transit" for a flight, "21 days transit" for a voyage.
+function transitLabel(etd, eta) {
+  const hours = (new Date(eta) - new Date(etd)) / 3600000;
+  if (hours > 0 && hours < 48) return `${Math.round(hours)} hours transit`;
+  return `${Math.max(1, Math.round(hours / 24))} days transit`;
+}
 
 export default function BookingDetailPage() {
   const { bookingId } = useParams();
@@ -111,6 +118,10 @@ export default function BookingDetailPage() {
 
   const handleOpenCarrierBookModal = () => {
     setCarrierInstructions(detail?.booking?.special_instructions || '');
+    // Air and sea use different movement and release terms.
+    const air = isAir(detail?.booking?.transport_mode);
+    setMovementType(air ? 'AIRPORT_AIRPORT' : 'CY_CY');
+    setReleaseType(air ? 'EAWB' : 'WAYBILL');
     setCarrierBookModalOpen(true);
   };
 
@@ -191,7 +202,7 @@ export default function BookingDetailPage() {
   };
 
   const handleOpenShipmentModal = () => {
-    setContainerInput(`MSKU${Date.now().toString().slice(-7)}`);
+    setContainerInput('');
     setShipmentNotes('');
     setShipmentModalOpen(true);
   };
@@ -200,7 +211,7 @@ export default function BookingDetailPage() {
     e.preventDefault();
     try {
       setSubmittingShipment(true);
-      const containers = containerInput
+      const containers = containerInput && !isAir(detail?.booking?.transport_mode)
         ? containerInput.split(',').map((s) => s.trim()).filter(Boolean)
         : [];
       const res = await bookingService.createShipment(bookingId, {
@@ -324,8 +335,8 @@ export default function BookingDetailPage() {
 
           <div className="hero-badge-cluster">
             <span className="hero-mode-pill">
-              <Ship size={13} className="hero-mode-icon" />
-              <span>Ocean freight</span>
+              {isAir(booking.transport_mode) ? <Plane size={13} className="hero-mode-icon" /> : <Ship size={13} className="hero-mode-icon" />}
+              <span>{isAir(booking.transport_mode) ? 'Air freight' : 'Ocean freight'}</span>
             </span>
             <span className={`status-pill ${formatMainStatus(booking.status).theme}`}>
               <span className="status-dot"></span>
@@ -392,7 +403,7 @@ export default function BookingDetailPage() {
                 <MapPin size={15} />
               </div>
               <div className="route-node-text">
-                <span className="route-node-label">ORIGIN (POL)</span>
+                <span className="route-node-label">{isAir(booking.transport_mode) ? 'ORIGIN AIRPORT' : 'ORIGIN (POL)'}</span>
                 <strong className="route-node-name">{booking.origin_port || 'Not set'}</strong>
                 <span className="route-node-sub">{booking.etd ? `ETD: ${new Date(booking.etd).toLocaleDateString()}` : 'Scheduled Departure'}</span>
               </div>
@@ -402,22 +413,22 @@ export default function BookingDetailPage() {
               <div className="route-track-line">
                 <span className="track-pulse-dot"></span>
               </div>
-              <div className="route-vessel-badge" title="Sea route">
-                <Ship size={13} />
+              <div className="route-vessel-badge" title={isAir(booking.transport_mode) ? 'Air route' : 'Sea route'}>
+                {isAir(booking.transport_mode) ? <Plane size={13} /> : <Ship size={13} />}
                 <span>
                   {booking.etd && booking.eta
-                    ? `${Math.max(1, Math.round((new Date(booking.eta) - new Date(booking.etd)) / (1000 * 60 * 60 * 24)))} Days Transit`
-                    : 'Ocean Corridor'}
+                    ? transitLabel(booking.etd, booking.eta)
+                    : (isAir(booking.transport_mode) ? 'Flight times not set' : 'Ocean Corridor')}
                 </span>
               </div>
             </div>
 
             <div className="route-node destination">
               <div className="route-node-icon dest-icon">
-                <Anchor size={15} />
+                {isAir(booking.transport_mode) ? <MapPin size={15} /> : <Anchor size={15} />}
               </div>
               <div className="route-node-text">
-                <span className="route-node-label">DESTINATION (POD)</span>
+                <span className="route-node-label">{isAir(booking.transport_mode) ? 'DESTINATION AIRPORT' : 'DESTINATION (POD)'}</span>
                 <strong className="route-node-name">{booking.destination_port || 'Not set'}</strong>
                 <span className="route-node-sub">{booking.eta ? `ETA: ${new Date(booking.eta).toLocaleDateString()}` : 'Scheduled Arrival'}</span>
               </div>
@@ -663,12 +674,12 @@ export default function BookingDetailPage() {
           <div className="detail-card">
             <div className="detail-card-header">
               <h3 className="detail-card-title">
-                <Ship size={18} className="card-title-icon" />
-                <span>Carrier Space & Voyage Particulars</span>
+                {isAir(booking.transport_mode) ? <Plane size={18} className="card-title-icon" /> : <Ship size={18} className="card-title-icon" />}
+                <span>{isAir(booking.transport_mode) ? 'Airline & flight details' : 'Carrier Space & Voyage Particulars'}</span>
               </h3>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <span className="card-badge scac">
-                  SCAC: <strong>{booking.carrier_scac || 'Not set'}</strong>
+                  {isAir(booking.transport_mode) ? 'Airline code' : 'SCAC'}: <strong>{booking.carrier_scac || 'Not set'}</strong>
                 </span>
 
               </div>
@@ -871,7 +882,7 @@ export default function BookingDetailPage() {
               <div className="voyage-tile">
                 <div className="voyage-tile-icon"><MapPin size={16} /></div>
                 <div className="voyage-tile-body">
-                  <span className="voyage-tile-label">Port of Loading (POL)</span>
+                  <span className="voyage-tile-label">{isAir(booking.transport_mode) ? 'Origin airport' : 'Port of Loading (POL)'}</span>
                   <strong className="voyage-tile-value">{booking.origin_port}</strong>
                 </div>
               </div>
@@ -879,7 +890,7 @@ export default function BookingDetailPage() {
               <div className="voyage-tile">
                 <div className="voyage-tile-icon"><Anchor size={16} /></div>
                 <div className="voyage-tile-body">
-                  <span className="voyage-tile-label">Port of Discharge (POD)</span>
+                  <span className="voyage-tile-label">{isAir(booking.transport_mode) ? 'Destination airport' : 'Port of Discharge (POD)'}</span>
                   <strong className="voyage-tile-value">{booking.destination_port}</strong>
                 </div>
               </div>
@@ -1242,17 +1253,24 @@ export default function BookingDetailPage() {
                   Route: <strong>{booking.origin_port}</strong> ➔ <strong>{booking.destination_port}</strong>
                 </div>
 
-                <div className="form-group" style={{ marginBottom: '14px' }}>
-                  <label className="form-label">Container Numbers (comma-separated) *</label>
-                  <input
-                    type="text"
-                    className="form-input"
-                    required
-                    placeholder="e.g. MSKU9012345, MSKU9012346"
-                    value={containerInput}
-                    onChange={(e) => setContainerInput(e.target.value)}
-                  />
-                </div>
+                {isAir(booking.transport_mode) ? (
+                  <div style={{ background: '#f0f9ff', border: '1px solid #bae6fd', padding: '12px', borderRadius: '8px', marginBottom: '14px', fontSize: '0.85rem', color: '#0c4a6e' }}>
+                    Flight: <strong>{booking.flight_number || 'not set yet'}</strong> · MAWB: <strong>{booking.awb_number || 'not set yet'}</strong><br />
+                    No containers on an air shipment. You can add or change the air waybill and connecting flights on the shipment page.
+                  </div>
+                ) : (
+                  <div className="form-group" style={{ marginBottom: '14px' }}>
+                    <label className="form-label">Container Numbers (comma-separated) *</label>
+                    <input
+                      type="text"
+                      className="form-input"
+                      required
+                      placeholder="e.g. MSKU9012345, MSKU9012346"
+                      value={containerInput}
+                      onChange={(e) => setContainerInput(e.target.value)}
+                    />
+                  </div>
+                )}
 
                 <div className="form-group">
                   <label className="form-label">Notes for the operations team</label>
@@ -1361,7 +1379,7 @@ export default function BookingDetailPage() {
                       </div>
                       <div>
                         <div className="carrier-line-name">{booking.carrier_name}</div>
-                        <div className="carrier-scac-text">SCAC: {booking.carrier_scac || 'N/A'} • Environment: PRODUCTION (API)</div>
+                        <div className="carrier-scac-text">{isAir(booking.transport_mode) ? 'Airline code' : 'SCAC'}: {booking.carrier_scac || 'Not set'}</div>
                       </div>
                     </div>
                     <div className="carrier-security-pill">
@@ -1373,19 +1391,19 @@ export default function BookingDetailPage() {
                   {/* Route Visual Diagram */}
                   <div className="carrier-route-diagram">
                     <div className="route-port origin">
-                      <span className="route-port-label">PORT OF LOADING (POL)</span>
+                      <span className="route-port-label">{isAir(booking.transport_mode) ? 'ORIGIN AIRPORT' : 'PORT OF LOADING (POL)'}</span>
                       <strong className="route-port-code">{booking.origin_port}</strong>
                       <span className="route-port-date">ETD: {booking.etd ? new Date(booking.etd).toLocaleDateString() : 'Immediate Schedule'}</span>
                     </div>
                     <div className="route-connector">
                       <div className="route-line-dashed"></div>
                       <div className="route-vessel-badge">
-                        <Ship size={14} />
-                        <span>Direct Ocean Transit</span>
+                        {isAir(booking.transport_mode) ? <Plane size={14} /> : <Ship size={14} />}
+                        <span>{isAir(booking.transport_mode) ? (booking.flight_number ? `Flight ${booking.flight_number}` : 'Air transit') : 'Direct Ocean Transit'}</span>
                       </div>
                     </div>
                     <div className="route-port dest">
-                      <span className="route-port-label">PORT OF DISCHARGE (POD)</span>
+                      <span className="route-port-label">{isAir(booking.transport_mode) ? 'DESTINATION AIRPORT' : 'PORT OF DISCHARGE (POD)'}</span>
                       <strong className="route-port-code">{booking.destination_port}</strong>
                       <span className="route-port-date">ETA: {booking.eta ? new Date(booking.eta).toLocaleDateString() : 'Calculated on Dispatch'}</span>
                     </div>
@@ -1394,12 +1412,12 @@ export default function BookingDetailPage() {
                   {/* Metrics Specs Grid */}
                   <div className="carrier-specs-row">
                     <div className="carrier-spec-col">
-                      <span className="spec-label">EQUIPMENT & PACKAGING</span>
+                      <span className="spec-label">{isAir(booking.transport_mode) ? 'PACKAGING' : 'EQUIPMENT & PACKAGING'}</span>
                       <strong className="spec-val">{cargo_summary?.packaging_type || 'Not set'}</strong>
                     </div>
                     <div className="carrier-spec-col">
                       <span className="spec-label">GROSS WEIGHT / VOLUME</span>
-                      <strong className="spec-val">{cargo_summary?.total_weight_kg ? `${cargo_summary.total_weight_kg.toLocaleString()} kg` : 'Weight not set'} • {cargo_summary?.total_volume_cbm ? `${cargo_summary.total_volume_cbm} CBM` : 'Volume not set'}</strong>
+                      <strong className="spec-val">{cargo_summary?.total_weight_kg ? `${cargo_summary.total_weight_kg.toLocaleString()} kg` : 'Weight not set'} • {cargo_summary?.total_volume_cbm ? `${cargo_summary.total_volume_cbm} CBM` : 'Volume not set'}{isAir(booking.transport_mode) && booking.chargeable_weight_kg ? ` • ${Number(booking.chargeable_weight_kg).toLocaleString()} kg chargeable` : ''}</strong>
                     </div>
                     <div className="carrier-spec-col">
                       <span className="spec-label">COMMERCIAL RATE LOCK</span>
@@ -1424,23 +1442,43 @@ export default function BookingDetailPage() {
                         value={movementType}
                         onChange={(e) => setMovementType(e.target.value)}
                       >
-                        <option value="CY_CY">CY / CY (Container Yard to Container Yard)</option>
-                        <option value="DOOR_CY">Door / CY (Factory Pickup to Container Yard)</option>
-                        <option value="CY_DOOR">CY / Door (Container Yard to Consignee Door)</option>
-                        <option value="CFS_CFS">CFS / CFS (Container Freight Station)</option>
+                        {isAir(booking.transport_mode) ? (
+                          <>
+                            <option value="AIRPORT_AIRPORT">Airport to airport</option>
+                            <option value="DOOR_AIRPORT">Door to airport (pickup at the shipper)</option>
+                            <option value="AIRPORT_DOOR">Airport to door (delivery to the consignee)</option>
+                            <option value="DOOR_DOOR">Door to door</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="CY_CY">CY / CY (Container Yard to Container Yard)</option>
+                            <option value="DOOR_CY">Door / CY (Factory Pickup to Container Yard)</option>
+                            <option value="CY_DOOR">CY / Door (Container Yard to Consignee Door)</option>
+                            <option value="CFS_CFS">CFS / CFS (Container Freight Station)</option>
+                          </>
+                        )}
                       </select>
                     </div>
 
                     <div className="form-group flex-1">
-                      <label className="form-label">Bill of Lading Documentation Release</label>
+                      <label className="form-label">{isAir(booking.transport_mode) ? 'Air waybill' : 'Bill of Lading Documentation Release'}</label>
                       <select 
                         className="form-select"
                         value={releaseType}
                         onChange={(e) => setReleaseType(e.target.value)}
                       >
-                        <option value="WAYBILL">Express Sea Waybill (Instant Electronic Release)</option>
-                        <option value="ORIGINAL_BL">Original Ocean Bill of Lading (3/3 Paper OBL)</option>
-                        <option value="TELEX">Telex / Electronic Cargo Release (EDR)</option>
+                        {isAir(booking.transport_mode) ? (
+                          <>
+                            <option value="EAWB">Electronic air waybill (e-AWB)</option>
+                            <option value="PAPER_AWB">Paper air waybill</option>
+                          </>
+                        ) : (
+                          <>
+                            <option value="WAYBILL">Express Sea Waybill (Instant Electronic Release)</option>
+                            <option value="ORIGINAL_BL">Original Ocean Bill of Lading (3/3 Paper OBL)</option>
+                            <option value="TELEX">Telex / Electronic Cargo Release (EDR)</option>
+                          </>
+                        )}
                       </select>
                     </div>
                   </div>

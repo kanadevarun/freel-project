@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import bookingService from '../../../services/bookingService';
-import { isAir } from '../../../utils/air';
+import { AIRLINES, isAir, normalizeAwb } from '../../../utils/air';
 import { OCEAN_CARRIERS_ENABLED } from '../../../config/features';
 import {
   RotateCw, Plus, Search, Database, Clock, CheckCircle2,
@@ -186,7 +186,10 @@ export default function BookingsPage() {
     setSelectedRFQ(rfq);
     const today = new Date();
     const defaultETD = rfq.target_date ? rfq.target_date.split('T')[0] : today.toISOString().split('T')[0];
-    const defaultETA = new Date(today.getTime() + (rfq.transit_time_days || 14) * 86400000).toISOString().split('T')[0];
+    // Only suggest an arrival date when the quote has a transit time; never guess one.
+    const defaultETA = rfq.transit_time_days
+      ? new Date(new Date(defaultETD).getTime() + rfq.transit_time_days * 86400000).toISOString().split('T')[0]
+      : '';
 
     setBookingFormData({
       booking_number: `BKG-${rfq.carrier_scac || 'CAR'}-${Date.now().toString().slice(-6)}`,
@@ -194,6 +197,8 @@ export default function BookingsPage() {
       carrier_scac: rfq.carrier_scac || '',
       vessel_name: '',
       voyage_number: '',
+      flight_number: '',
+      awb_number: '',
       origin_port: rfq.origin_port || '',
       destination_port: rfq.destination_port || '',
       etd: defaultETD,
@@ -203,9 +208,12 @@ export default function BookingsPage() {
     setModalStep(2);
   };
 
+  const airForm = isAir(selectedRFQ?.transport_mode);
+  const awbOk = !airForm || !bookingFormData.awb_number?.trim() || Boolean(normalizeAwb(bookingFormData.awb_number));
+
   const handleCreateBookingSubmit = async (e) => {
     e.preventDefault();
-    if (!selectedRFQ) return;
+    if (!selectedRFQ || !awbOk) return;
     try {
       setSubmittingBooking(true);
       setModalError(null);
@@ -217,8 +225,13 @@ export default function BookingsPage() {
         carrier_scac: bookingFormData.carrier_scac,
         origin_port: bookingFormData.origin_port,
         destination_port: bookingFormData.destination_port,
-        vessel_name: bookingFormData.vessel_name || null,
-        voyage_number: bookingFormData.voyage_number || null,
+        ...(isAir(selectedRFQ.transport_mode) ? {
+          flight_number: bookingFormData.flight_number?.trim() || null,
+          awb_number: bookingFormData.awb_number?.trim() ? normalizeAwb(bookingFormData.awb_number) : null,
+        } : {
+          vessel_name: bookingFormData.vessel_name || null,
+          voyage_number: bookingFormData.voyage_number || null,
+        }),
         etd: bookingFormData.etd ? new Date(bookingFormData.etd).toISOString() : null,
         eta: bookingFormData.eta ? new Date(bookingFormData.eta).toISOString() : null,
         special_instructions: bookingFormData.special_instructions || null,
@@ -241,7 +254,7 @@ export default function BookingsPage() {
     setActionType(type);
     setActionStatusTarget(targetStatus);
     setActionNotes('');
-    setContainerNumberInput(`MSKU${Date.now().toString().slice(-7)}`);
+    setContainerNumberInput('');
   };
 
   const handleSubmitQuickAction = async (e) => {
@@ -252,7 +265,7 @@ export default function BookingsPage() {
       if (actionType === 'STATUS') {
         await bookingService.updateBookingStatus(actionModalBooking.id, actionStatusTarget, actionNotes);
       } else if (actionType === 'SHIPMENT') {
-        const containers = containerNumberInput
+        const containers = containerNumberInput && !isAir(actionModalBooking.transport_mode)
           ? containerNumberInput.split(',').map((s) => s.trim()).filter(Boolean)
           : [];
         await bookingService.createShipment(actionModalBooking.id, {
@@ -1005,38 +1018,87 @@ export default function BookingsPage() {
                       />
                     </div>
 
-                    <div className="form-group">
-                      <label className="form-label">Carrier Name *</label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        required
-                        value={bookingFormData.carrier_name}
-                        onChange={(e) => setBookingFormData({ ...bookingFormData, carrier_name: e.target.value })}
-                      />
-                    </div>
+                    {airForm ? (
+                      <>
+                        <div className="form-group">
+                          <label className="form-label" htmlFor="bk-airline">Airline *</label>
+                          <select
+                            id="bk-airline"
+                            className="form-input"
+                            required
+                            value={AIRLINES.includes(bookingFormData.carrier_name) ? bookingFormData.carrier_name : ''}
+                            onChange={(e) => setBookingFormData({ ...bookingFormData, carrier_name: e.target.value, carrier_scac: '' })}
+                          >
+                            <option value="">Choose the airline</option>
+                            {AIRLINES.map((a) => <option key={a} value={a}>{a}</option>)}
+                          </select>
+                        </div>
 
-                    <div className="form-group">
-                      <label className="form-label">Vessel Name</label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        placeholder="e.g. Maersk Mc-Kinney"
-                        value={bookingFormData.vessel_name}
-                        onChange={(e) => setBookingFormData({ ...bookingFormData, vessel_name: e.target.value })}
-                      />
-                    </div>
+                        <div className="form-group">
+                          <label className="form-label" htmlFor="bk-flight">Flight number</label>
+                          <input
+                            id="bk-flight"
+                            type="text"
+                            className="form-input"
+                            placeholder="e.g. QR 557"
+                            value={bookingFormData.flight_number}
+                            onChange={(e) => setBookingFormData({ ...bookingFormData, flight_number: e.target.value })}
+                          />
+                        </div>
 
-                    <div className="form-group">
-                      <label className="form-label">Voyage Number</label>
-                      <input
-                        type="text"
-                        className="form-input"
-                        placeholder="e.g. 2608E"
-                        value={bookingFormData.voyage_number}
-                        onChange={(e) => setBookingFormData({ ...bookingFormData, voyage_number: e.target.value })}
-                      />
-                    </div>
+                        <div className="form-group">
+                          <label className="form-label" htmlFor="bk-awb">Master air waybill (MAWB)</label>
+                          <input
+                            id="bk-awb"
+                            type="text"
+                            className="form-input"
+                            placeholder="e.g. 157-12345675"
+                            value={bookingFormData.awb_number}
+                            aria-invalid={!awbOk}
+                            aria-describedby="bk-awb-help"
+                            onChange={(e) => setBookingFormData({ ...bookingFormData, awb_number: e.target.value })}
+                          />
+                          <span id="bk-awb-help" style={{ fontSize: '0.75rem', color: awbOk ? '#64748b' : '#b91c1c' }}>
+                            {awbOk ? 'Optional: add it later on the shipment if the airline has not issued it yet.' : 'Not a valid air waybill: 11 digits, and the last digit must match the check.'}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="form-group">
+                          <label className="form-label">Carrier Name *</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            required
+                            value={bookingFormData.carrier_name}
+                            onChange={(e) => setBookingFormData({ ...bookingFormData, carrier_name: e.target.value })}
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Vessel Name</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            placeholder="e.g. Maersk Mc-Kinney"
+                            value={bookingFormData.vessel_name}
+                            onChange={(e) => setBookingFormData({ ...bookingFormData, vessel_name: e.target.value })}
+                          />
+                        </div>
+
+                        <div className="form-group">
+                          <label className="form-label">Voyage Number</label>
+                          <input
+                            type="text"
+                            className="form-input"
+                            placeholder="e.g. 2608E"
+                            value={bookingFormData.voyage_number}
+                            onChange={(e) => setBookingFormData({ ...bookingFormData, voyage_number: e.target.value })}
+                          />
+                        </div>
+                      </>
+                    )}
 
                     <div className="form-group">
                       <label className="form-label">Estimated Departure (ETD)</label>
@@ -1083,7 +1145,7 @@ export default function BookingsPage() {
                     type="submit"
                     form="create-booking-form"
                     className="btn-modal-primary"
-                    disabled={submittingBooking}
+                    disabled={submittingBooking || !awbOk}
                   >
                     {submittingBooking ? 'Saving Booking...' : 'Confirm & Create Booking'}
                   </button>
@@ -1133,7 +1195,12 @@ export default function BookingsPage() {
                   Booking: <strong>{actionModalBooking.booking_number}</strong> | Carrier: <strong>{actionModalBooking.carrier_name}</strong>
                 </p>
 
-                {actionType === 'SHIPMENT' && (
+                {actionType === 'SHIPMENT' && isAir(actionModalBooking.transport_mode) && (
+                  <p style={{ fontSize: '0.85rem', color: '#0c4a6e', background: '#f0f9ff', border: '1px solid #bae6fd', borderRadius: '8px', padding: '10px 12px', margin: '0 0 16px' }}>
+                    Flight: <strong>{actionModalBooking.flight_number || 'not set yet'}</strong> · MAWB: <strong>{actionModalBooking.awb_number || 'not set yet'}</strong>. No containers on an air shipment.
+                  </p>
+                )}
+                {actionType === 'SHIPMENT' && !isAir(actionModalBooking.transport_mode) && (
                   <div className="form-group" style={{ marginBottom: '16px' }}>
                     <label className="form-label">Container Numbers (comma-separated) *</label>
                     <input

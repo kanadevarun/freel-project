@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Copy, Check, ShieldCheck, Clock, FileCode, CheckCircle2, Ship } from 'lucide-react';
+import { Copy, Check, ShieldCheck, Clock, FileCode, CheckCircle2, Ship, Plane } from 'lucide-react';
+import { isAir } from '../../../utils/air';
 
 export default function CarrierReferencesCard({ booking }) {
   const [copiedField, setCopiedField] = useState(null);
@@ -59,7 +60,7 @@ export default function CarrierReferencesCard({ booking }) {
               </span>
             )}
           </div>
-          <span className="ref-help-text">Use this number for container pickup and terminal delivery.</span>
+          <span className="ref-help-text">{isAir(booking?.transport_mode) ? 'Quote this number to the airline when the cargo is delivered for acceptance.' : 'Use this number for container pickup and terminal delivery.'}</span>
         </div>
 
         {/* Carrier Request Reference */}
@@ -117,13 +118,13 @@ export default function CarrierReferencesCard({ booking }) {
         {/* Ocean Carrier SCAC */}
         <div className="reference-item">
           <div className="ref-label-row">
-            <span className="ref-label">CARRIER IDENTIFICATION (SCAC)</span>
-            <span className="carrier-chip"><Ship size={12} /> {booking.carrier_scac || 'MSCU'}</span>
+            <span className="ref-label">{isAir(booking?.transport_mode) ? 'AIRLINE CODE' : 'CARRIER IDENTIFICATION (SCAC)'}</span>
+            <span className="carrier-chip">{isAir(booking?.transport_mode) ? <Plane size={12} /> : <Ship size={12} />} {booking.carrier_scac || 'Not set'}</span>
           </div>
           <div className="ref-value-row">
-            <strong className="ref-carrier-name">{booking.carrier_name || 'MSC Mediterranean Shipping'}</strong>
+            <strong className="ref-carrier-name">{booking.carrier_name || 'Carrier not set'}</strong>
           </div>
-          <span className="ref-help-text">The carrier's standard 4-letter code.</span>
+          <span className="ref-help-text">{isAir(booking?.transport_mode) ? "The airline's 2-character IATA code." : "The carrier's standard 4-letter code."}</span>
         </div>
       </div>
     </div>

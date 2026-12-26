@@ -631,6 +631,7 @@ type EligibleBookingRFQ struct {
 	TotalWeightKg    float64    `json:"total_weight_kg" db:"total_weight_kg"`
 	TotalVolumeCbm   float64    `json:"total_volume_cbm" db:"total_volume_cbm"`
 	TargetDate       *time.Time `json:"target_date,omitempty" db:"target_date"`
+	TransportMode    string     `json:"transport_mode" db:"transport_mode"`
 }
 
 type BookingDetailCargoSummary struct {

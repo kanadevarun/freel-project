@@ -1278,6 +1278,9 @@ func (b *businessLogic) CreateBookingFromRFQ(ctx context.Context, orgID, rfqID i
 	var quoteID *int64 = req.QuoteID
 	var carrierID *string = req.CarrierID
 	var carrierSCAC *string = req.CarrierSCAC
+	if carrierSCAC != nil && strings.TrimSpace(*carrierSCAC) == "" {
+		carrierSCAC = nil // a blank code means "look it up", not "no code"
+	}
 
 	if carrierName == "" && eligibility.ApprovedCarrier != nil {
 		carrierName = *eligibility.ApprovedCarrier
@@ -1323,9 +1326,18 @@ func (b *businessLogic) CreateBookingFromRFQ(ctx context.Context, orgID, rfqID i
 		if req.AWBNumber != nil && strings.TrimSpace(*req.AWBNumber) != "" {
 			n, err := air.NormalizeAWB(*req.AWBNumber)
 			if err != nil {
-				return nil, svcerror.WrapServiceError(svcerror.ErrInvalidArgument, err)
+				return nil, &svcerror.ServiceError{Code: svcerror.ErrInvalidArgument, Message: err.Error(), Err: err}
 			}
 			awb = &n
+		}
+		if req.FlightNumber != nil && strings.TrimSpace(*req.FlightNumber) != "" {
+			f, err := air.NormalizeFlight(*req.FlightNumber)
+			if err != nil {
+				return nil, &svcerror.ServiceError{Code: svcerror.ErrInvalidArgument, Message: err.Error(), Err: err}
+			}
+			req.FlightNumber = &f
+		} else {
+			req.FlightNumber = nil
 		}
 		if w := chargeableKg(rfq); w > 0 {
 			chargeable = &w
