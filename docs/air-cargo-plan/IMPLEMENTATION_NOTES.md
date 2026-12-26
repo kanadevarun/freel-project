@@ -448,6 +448,50 @@ Not air-only, but needed for the RFQ email flow:
 
 ---
 
+### 7. Air words on bookings (`7682464`)
+
+- **Booking list labels:** the list labelled every carrier reference "MSC:". Air rows now show "Airline ref:", the flight and AWB, and "Airline code" instead of SCAC.
+- **Update box example:** the dev "Simulate carrier update" box gives a flight example on air shipments.
+
+### 8. Delay emails to customers (`e58f5ca`)
+
+After each air refresh, `backend/internal/shipments/air_delay.go` compares the airline's events with the planned departure and arrival. A slip of more than 2 hours is saved as a shipment problem, and the customer gets one email. Four cases count:
+
+- departed late
+- not departed yet
+- arrived late
+- not arrived yet
+
+**How the repeat check works:** the problem's unique key (shipment, type, source) is the "already told" record. A second refresh can't insert it again, so no second email goes out.
+
+```go
+if err := e.repo.CreateException(ctx, ex); err != nil {
+    continue // already recorded (and emailed) on an earlier refresh: never email without a record
+}
+e.emailCustomer(ctx, orgID, sh, simulated, actor, "Delay", ...)
+```
+
+**Same rules as status emails:** the company switch must be on, the customer must not have opted out, and simulated events are never emailed. Status and delay emails share one sender, `emailCustomer`.
+
+### 9. Air waybills and connecting flights (`2a701fc`)
+
+- **Panel:** a new "Air waybills & flights" panel on the shipment Overview. It holds:
+  - the MAWB, with a live check-digit check
+  - the HAWB
+  - the flights in order, with "Add connecting flight"
+- **API:** `GET/PUT /api/v1/shipments/{id}/air-details` saves everything in one transaction.
+- **Database:** migration 155 adds `shipment_flight_legs`. `shipments.flight_number` keeps the first flight, so lists and tracking work unchanged.
+- **Rules:** in `air.ValidateLegs`. Flights must join up, start at the origin, end at the destination, and keep their times in order. At most 6 flights.
+- **Flight numbers:** `air.NormalizeFlight` tidies them to "QR 557". The airline code needs a letter, so "557" is refused.
+
+### 10. Airline offers on the RFQ Quotes tab (`014526e`)
+
+- **Plug-in point:** `air.OfferProvider` (`backend/internal/air/offers.go`), the same idea as `air.Tracker`. The chosen marketplace's adapter goes here.
+  - **Production:** answers "not connected yet".
+  - **Development:** a simulator. Its offers are the same each time for a route and are marked as made up.
+- **API:** `GET /api/v1/rfqs/{id}/air-offers` prices the RFQ on its chargeable weight.
+- **Screen:** on an air RFQ's Quotes tab, offers are listed cheapest first. Pick one, set your price (20% on top by default; it must beat the airline price), then "Add as carrier quote". The usual approve and choose-for-customer flow continues from the quotes table.
+
 ### Tests added for air
 
 | Test | Checks |
@@ -528,7 +572,5 @@ In short, in the order it was done:
 **Next development, once access arrives:**
 
 - **Live adapters:** Lufthansa and Qatar tracking adapters behind `air.ResolveTracker`.
-- **Phase 2:** quote and book through the chosen marketplace.
-- **Air shipment details:** multi-leg flights and entering house AWBs.
-- **Customer delay emails:** delays currently raise alerts only inside the dashboard.
+- **Phase 2:** write the chosen marketplace's adapter behind `air.ResolveOfferProvider`, then booking through it.
 - **Phase 3:** direct airline booking. **Phase 4:** e-AWB and ONE Record.
