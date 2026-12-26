@@ -1,6 +1,6 @@
 import React from 'react';
 
-export default function ManualUpdatePanel({ onSubmit, submittingUpdate, rawUpdate, setRawUpdate, updateMsg }) {
+export default function ManualUpdatePanel({ onSubmit, submittingUpdate, rawUpdate, setRawUpdate, updateMsg, air = false }) {
 	return (
 		<div className="glass-card panel-card manual-update-card">
 			<h3>Simulate Carrier Update</h3>
@@ -10,7 +10,9 @@ export default function ManualUpdatePanel({ onSubmit, submittingUpdate, rawUpdat
 				<textarea
 					className="raw-update-textarea"
 					rows={3}
-					placeholder="e.g., Vessel MAERSK TITAN delayed 3 days due to typhoon in the Pacific. Revised ETA Hamburg is now 29 August."
+					placeholder={air
+						? 'e.g., Flight QR 557 delayed 6 hours at DOH due to a technical issue. Revised arrival at LHR is 27 Dec, 22:40.'
+						: 'e.g., Vessel delayed 3 days due to weather. Revised ETA at the destination port is 29 August.'}
 					value={rawUpdate}
 					onChange={(e) => setRawUpdate(e.target.value)}
 				/>

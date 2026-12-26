@@ -1676,6 +1676,7 @@ export default function ShipmentDetail() {
                     rawUpdate={rawUpdate}
                     setRawUpdate={setRawUpdate}
                     updateMsg={updateMsg}
+                    air={isAir(shipment.transport_mode)}
                   />
                 )}
               </div>

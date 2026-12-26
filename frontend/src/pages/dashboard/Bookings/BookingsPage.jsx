@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import bookingService from '../../../services/bookingService';
+import { isAir } from '../../../utils/air';
+import { OCEAN_CARRIERS_ENABLED } from '../../../config/features';
 import {
   RotateCw, Plus, Search, Database, Clock, CheckCircle2,
-  Ship, Layers, FileText, AlertCircle, Filter, X,
+  Ship, Plane, Layers, FileText, AlertCircle, Filter, X,
   ArrowRight, ShieldCheck, Download, Sparkles, Anchor, Compass
 } from 'lucide-react';
 import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
@@ -410,7 +412,7 @@ export default function BookingsPage() {
           <div className="kpi-card-body">
             <span className="kpi-card-label">Departing soon</span>
             <div className="kpi-card-number text-blue">{loading ? '...' : kpis.departing_soon}</div>
-            <span className="kpi-card-subtitle">Confirmed, sailing within 7 days</span>
+            <span className="kpi-card-subtitle">Confirmed, departing within 7 days</span>
           </div>
           <div className="kpi-card-footer">
             <span className="kpi-indicator-dot dot-blue"></span>
@@ -611,7 +613,7 @@ export default function BookingsPage() {
                     <th className="bookings-th-rfq">RFQ / Customer</th>
                     <th className="bookings-th-carrier">Carrier</th>
                     <th className="bookings-th-route">Route</th>
-                    <th className="bookings-th-vessel">Vessel</th>
+                    <th className="bookings-th-vessel">{OCEAN_CARRIERS_ENABLED ? 'Vessel / flight' : 'Flight'}</th>
                     <th className="bookings-th-schedule">Schedule</th>
                     <th className="bookings-th-shipment">Shipment</th>
                     <th className="bookings-th-actions">Actions</th>
@@ -627,7 +629,7 @@ export default function BookingsPage() {
                         </Link>
                         {b.carrier_booking_reference && (
                           <div style={{ fontSize: '0.74rem', color: '#166534', fontWeight: 700, marginTop: '2px', display: 'flex', alignItems: 'center', gap: '3px' }} title="Confirmed Carrier Reference">
-                            <Ship size={11} /> MSC: {b.carrier_booking_reference}
+                            {isAir(b.transport_mode) ? <Plane size={11} /> : <Ship size={11} />} {isAir(b.transport_mode) ? 'Airline' : 'Carrier'} ref: {b.carrier_booking_reference}
                           </div>
                         )}
                         {!b.carrier_booking_reference && b.carrier_booking_request_reference && (
@@ -687,7 +689,7 @@ export default function BookingsPage() {
                         <div className="carrier-info">
                           <span className="carrier-name-bold" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', display: 'block' }} title={b.carrier_name}>{b.carrier_name}</span>
                           {b.carrier_scac && (
-                            <span className="carrier-vessel-sub">SCAC: {b.carrier_scac}</span>
+                            <span className="carrier-vessel-sub">{isAir(b.transport_mode) ? 'Airline code' : 'SCAC'}: {b.carrier_scac}</span>
                           )}
                         </div>
                       </td>
@@ -703,7 +705,16 @@ export default function BookingsPage() {
 
                       {/* Vessel / Voyage */}
                       <td>
-                        {b.vessel_name ? (
+                        {isAir(b.transport_mode) ? (
+                          b.flight_number ? (
+                            <div className="carrier-info">
+                              <span style={{ fontWeight: 600, color: '#1e293b' }}>{b.flight_number}</span>
+                              {b.awb_number && <span className="carrier-vessel-sub">AWB {b.awb_number}</span>}
+                            </div>
+                          ) : (
+                            <span style={{ color: '#94a3b8', fontStyle: 'italic' }}>Flight not set</span>
+                          )
+                        ) : b.vessel_name ? (
                           <div className="carrier-info">
                             <span style={{ fontWeight: 600, color: '#1e293b' }}>{b.vessel_name}</span>
                             {b.voyage_number && (
@@ -737,7 +748,7 @@ export default function BookingsPage() {
                             className="shipment-handoff-badge active"
                             style={{ textDecoration: 'none' }}
                           >
-                            <span>🚢 Shipment #{b.shipment_id}</span>
+                            <span>{isAir(b.transport_mode) ? '✈️' : '🚢'} Shipment #{b.shipment_id}</span>
                           </Link>
                         ) : b.status === 'CONFIRMED' ? (
                           <span className="shipment-handoff-badge" style={{ background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a' }}>
