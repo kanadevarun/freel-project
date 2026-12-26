@@ -190,7 +190,7 @@ describe('OperationalDashboard Component', () => {
     org_name: 'LogisticsHQ',
   };
 
-  it('renders all 7 information architecture sections systematically', async () => {
+  it('renders every dashboard section', async () => {
     await act(async () => {
       render(
         <MemoryRouter initialEntries={['/dashboard?preset=LAST_7D']}>
@@ -223,14 +223,8 @@ describe('OperationalDashboard Component', () => {
     expect(screen.getByRole('region', { name: /Finance and Approvals/i })).toBeInTheDocument();
     expect(screen.getByText('Invoice Overview')).toBeInTheDocument();
 
-    // 6 & 7. Compact AI Summary + System Health
-    expect(screen.getByRole('region', { name: /AI Summary and System Health/i })).toBeInTheDocument();
-    expect(screen.getByText('AI Workforce')).toBeInTheDocument();
-    expect(screen.getByText(/System Health/)).toBeInTheDocument();
-    expect(screen.getByText('Go API Backend')).toBeInTheDocument();
-    expect(screen.getByText('Python AI Sidecar')).toBeInTheDocument();
-    expect(screen.getByText('MariaDB Storage')).toBeInTheDocument();
-    expect(screen.getByText('Queue Workers')).toBeInTheDocument();
+    // 6. Reminders & quick create now sit in the finance column
+    expect(screen.getByText(/Reminders & Quick Actions/)).toBeInTheDocument();
   });
 
   it('renders all 5 KPI cards with full non-truncated titles and prominent values', async () => {
@@ -700,162 +694,17 @@ describe('OperationalDashboard Component', () => {
     expect(screen.getByText(/No upcoming reminders scheduled for today/i)).toBeInTheDocument();
   });
 
-  describe('Dashboard Task 7: AI Workforce & System Health Compact Cards', () => {
-    it('renders AI Workforce summary with 4 business metrics and operational status badge', async () => {
-      aiTaskService.getWorkforceSummary.mockResolvedValueOnce({
-        data: {
-          total_active_tasks: 2,
-          waiting_for_approval_tasks: 1,
-          failed_tasks: 0,
-          stale_tasks: 0,
-          completed_recent_24h: 7,
-          health: { overall_status: 'operational' },
-          last_updated: '2026-09-08T20:00:00Z',
-        },
-      });
-
-      await act(async () => {
-        render(
-          <MemoryRouter initialEntries={['/dashboard']}>
-            <OperationalDashboard data={mockData} user={mockUser} />
-          </MemoryRouter>
-        );
-      });
-
-      // Card Header
-      expect(screen.getByText('AI Workforce')).toBeInTheDocument();
-      expect(screen.getByText(/● Operational/)).toBeInTheDocument();
-
-      // 4 Business Metrics
-      expect(screen.getByText('Active Tasks')).toBeInTheDocument();
-      expect(screen.getByText('Awaiting Review')).toBeInTheDocument();
-      expect(screen.getByText('Blocked / Issues')).toBeInTheDocument();
-      expect(screen.getByText('Completed (24h)')).toBeInTheDocument();
-
-      // Link to workforce
-      expect(screen.getByRole('button', { name: /View AI Workforce/i })).toBeInTheDocument();
+  it('no longer shows the AI Workforce or System Health cards', async () => {
+    await act(async () => {
+      render(
+        <MemoryRouter initialEntries={['/dashboard']}>
+          <OperationalDashboard data={mockData} user={mockUser} />
+        </MemoryRouter>
+      );
     });
-
-    it('renders System Health summary with 4 subsystems and overall health status', async () => {
-      monitoringService.getHealthSummary.mockResolvedValueOnce({
-        data: {
-          overall_status: 'HEALTHY',
-          evaluated_at: '2026-09-08T20:15:00Z',
-          subsystems: {
-            go_backend: { status: 'healthy', latency_ms: 12 },
-            ai_sidecar: { status: 'healthy', latency_ms: 45 },
-            database: { status: 'healthy', latency_ms: 4 },
-            queue_worker: { status: 'healthy', active_workers: 4 },
-          },
-        },
-      });
-
-      await act(async () => {
-        render(
-          <MemoryRouter initialEntries={['/dashboard']}>
-            <OperationalDashboard data={mockData} user={mockUser} />
-          </MemoryRouter>
-        );
-      });
-
-      // Card Header
-      expect(screen.getByText(/System Health/)).toBeInTheDocument();
-      expect(screen.getByText(/● Healthy/)).toBeInTheDocument();
-
-      // 4 Subsystems
-      expect(screen.getByText('Go API Backend')).toBeInTheDocument();
-      expect(screen.getByText('Python AI Sidecar')).toBeInTheDocument();
-      expect(screen.getByText('MariaDB Storage')).toBeInTheDocument();
-      expect(screen.getByText('Queue Workers')).toBeInTheDocument();
-    });
-
-    it('gracefully handles partial service failure when health check rejects without breaking dashboard', async () => {
-      monitoringService.getHealthSummary.mockRejectedValueOnce(new Error('Network error on health'));
-      aiTaskService.getWorkforceSummary.mockResolvedValueOnce({
-        data: {
-          total_active_tasks: 0,
-          waiting_for_approval_tasks: 0,
-          failed_tasks: 0,
-          completed_recent_24h: 12,
-          health: { overall_status: 'operational' },
-        },
-      });
-
-      await act(async () => {
-        render(
-          <MemoryRouter initialEntries={['/dashboard']}>
-            <OperationalDashboard data={mockData} user={mockUser} />
-          </MemoryRouter>
-        );
-      });
-
-      // AI Workforce still operational
-      expect(screen.getByText('AI Workforce')).toBeInTheDocument();
-      expect(screen.getByText(/● Operational/)).toBeInTheDocument();
-
-      // System Health gracefully indicates unavailable without throwing or breaking
-      expect(screen.getByText(/System Health/)).toBeInTheDocument();
-      expect(screen.getByText(/● Status unavailable/)).toBeInTheDocument();
-    });
-
-    it('gracefully handles workforce summary rejection without breaking dashboard', async () => {
-      aiTaskService.getWorkforceSummary.mockRejectedValueOnce(new Error('Sidecar down'));
-      monitoringService.getHealthSummary.mockResolvedValueOnce({
-        data: {
-          overall_status: 'HEALTHY',
-          subsystems: {
-            go_backend: { status: 'healthy' },
-            ai_sidecar: { status: 'unavailable' },
-            database: { status: 'healthy' },
-            queue_worker: { status: 'healthy' },
-          },
-        },
-      });
-
-      await act(async () => {
-        render(
-          <MemoryRouter initialEntries={['/dashboard']}>
-            <OperationalDashboard data={mockData} user={mockUser} />
-          </MemoryRouter>
-        );
-      });
-
-      // AI Workforce fallback
-      expect(screen.getByText('AI Workforce')).toBeInTheDocument();
-      expect(screen.getByText(/● Unavailable/)).toBeInTheDocument();
-
-      // System Health still renders backend, database, and sidecar status
-      expect(screen.getByText(/System Health/)).toBeInTheDocument();
-      expect(screen.getByText('Go API Backend')).toBeInTheDocument();
-      expect(screen.getByText('Python AI Sidecar')).toBeInTheDocument();
-    });
-
-    it('hides "View AI Workforce" and "Audit Logs" links when user lacks required RBAC permissions', async () => {
-      const restrictedRBAC = {
-        can: () => false,
-        hasRole: () => false,
-        hasAnyRole: () => false,
-        roleName: 'Viewer',
-        permissionsSet: new Set(),
-      };
-
-      await act(async () => {
-        render(
-          <RBACContext.Provider value={restrictedRBAC}>
-            <MemoryRouter initialEntries={['/dashboard']}>
-              <OperationalDashboard data={mockData} user={mockUser} />
-            </MemoryRouter>
-          </RBACContext.Provider>
-        );
-      });
-
-      // Navigation actions should NOT be rendered
-      expect(screen.queryByRole('button', { name: /View AI Workforce/i })).not.toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: /Audit Logs/i })).not.toBeInTheDocument();
-      // High-level cards still render
-      expect(screen.getByText('AI Workforce')).toBeInTheDocument();
-      expect(screen.getByText(/System Health/)).toBeInTheDocument();
-    });
+    expect(screen.queryByRole('region', { name: /AI Summary and System Health/i })).toBeNull();
+    expect(screen.queryByText('AI Workforce')).toBeNull();
+    expect(screen.queryByText(/System Health & Integrations/)).toBeNull();
   });
 
   describe('Dashboard Task 8: Content Deduplication and Information Density', () => {
@@ -1016,7 +865,6 @@ describe('OperationalDashboard Component', () => {
       expect(screen.getByRole('region', { name: /Operations Overview/i })).toBeInTheDocument();
       expect(screen.getByRole('region', { name: /Finance and Approvals/i })).toBeInTheDocument();
       expect(screen.getByRole('region', { name: /Recent Business Activity/i })).toBeInTheDocument();
-      expect(screen.getByRole('region', { name: /AI Summary and System Health/i })).toBeInTheDocument();
     });
 
     it('ensures all view-all and card-footer links are keyboard accessible with Enter/Space', async () => {
@@ -1063,14 +911,8 @@ describe('OperationalDashboard Component', () => {
         container = res.container;
       });
 
-      // AI Summary and System Health cards must use light op-card treatment
-      const aiCard = container.querySelector('.ai-summary-card');
-      expect(aiCard).toBeInTheDocument();
-      expect(aiCard.classList.contains('op-card')).toBe(true);
-
-      const healthCard = container.querySelector('.system-health-card');
-      expect(healthCard).toBeInTheDocument();
-      expect(healthCard.classList.contains('op-card')).toBe(true);
+      // Every dashboard card uses the light op-card treatment
+      expect(container.querySelectorAll('.op-card').length).toBeGreaterThan(0);
 
       // Verify no dark mode or dark-bg classes exist on dashboard elements
       expect(container.querySelector('.dark')).toBeNull();

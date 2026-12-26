@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Users,
@@ -14,30 +14,18 @@ import {
   Clock,
   ExternalLink,
   ChevronRight,
-  Sparkles,
   Search,
-  Activity,
   CheckCircle2,
   AlertCircle,
-  Cpu,
-  Database,
   ShieldAlert,
-  Server,
   Filter,
   Lock,
-  Globe,
-  Radio,
 } from 'lucide-react';
 import { useSafeRBAC } from '../../../context/RBACContext';
-import { monitoringService } from '../../../services/monitoringService';
-import { aiTaskService } from '../../../services/aiTaskService';
-import { recommendationService } from '../../../services/recommendationService';
-import { integrationService } from '../../../services/integrationService';
 import WorkloadCapacityPredictiveCard from '../../../components/predictions/WorkloadCapacityPredictiveCard';
 import ResourceBottleneckPredictiveCard from '../../../components/predictions/ResourceBottleneckPredictiveCard';
 import './OperationalDashboard.css';
 import { roleCode } from '../../../utils/userRole';
-import { OCEAN_CARRIERS_ENABLED } from '../../../config/features';
 
 // Helper to render real database trend percentage or grounded operational status
 function renderKpiStatus(trendPct, trendDirection, compLabel, fallbackText, fallbackType = 'neutral') {
@@ -79,79 +67,8 @@ export default function OperationalDashboard({ data, user }) {
   const [priorityFilter, setPriorityFilter] = useState('ALL'); // 'ALL' | 'CRITICAL' | 'IMPORTANT' | 'INFORMATIONAL'
   const { hasRole, hasAnyRole, roleName, can, permissionsSet } = useSafeRBAC();
 
-  // Dedicated states for Compact AI Summary, System Health & Integrations
-  const [aiWorkforceSummary, setAiWorkforceSummary] = useState(null);
-  const [recStats, setRecStats] = useState(null);
-  const [healthSummary, setHealthSummary] = useState(null);
-  const [integrationsList, setIntegrationsList] = useState([]);
-  const [aiLoading, setAiLoading] = useState(true);
-  const [healthLoading, setHealthLoading] = useState(true);
-  const [integrationsLoading, setIntegrationsLoading] = useState(true);
-
-  useEffect(() => {
-    let isMounted = true;
-    Promise.allSettled([
-      aiTaskService.getWorkforceSummary(),
-      recommendationService.getStats(),
-      monitoringService.getHealthSummary(),
-      integrationService.getStatuses(),
-    ]).then(([wfRes, recRes, healthRes, intRes]) => {
-      if (!isMounted) return;
-      setAiLoading(false);
-      setHealthLoading(false);
-      setIntegrationsLoading(false);
-
-      if (wfRes.status === 'fulfilled' && wfRes.value) {
-        const val = wfRes.value;
-        setAiWorkforceSummary(val?.data || (val.health ? val : null));
-      }
-      if (recRes.status === 'fulfilled' && recRes.value) {
-        const val = recRes.value;
-        setRecStats(val?.stats || val?.data || null);
-      }
-      if (healthRes.status === 'fulfilled' && healthRes.value) {
-        const val = healthRes.value;
-        setHealthSummary(val?.data || (val.subsystems ? val : null));
-      }
-      if (intRes.status === 'fulfilled' && intRes.value) {
-        const val = intRes.value;
-        const list = val?.data || val || [];
-        setIntegrationsList(Array.isArray(list) ? list : []);
-      }
-    }).catch(() => {
-      if (isMounted) {
-        setAiLoading(false);
-        setHealthLoading(false);
-        setIntegrationsLoading(false);
-      }
-    });
-
-    return () => {
-      isMounted = false;
-    };
-  }, []);
-
-  // Format freshness / relative time for business cards
-  const formatLastActivity = (timestamp) => {
-    if (!timestamp) return 'Real-time';
-    try {
-      const d = new Date(timestamp);
-      if (isNaN(d.getTime())) return 'Recently';
-      const diffSec = Math.floor((Date.now() - d.getTime()) / 1000);
-      if (diffSec < 60) return 'Just now';
-      if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-      if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-      return `${Math.floor(diffSec / 86400)}d ago`;
-    } catch {
-      return 'Recently';
-    }
-  };
-
-  // Permission checks for AI Workforce, System Health, and External Integrations navigation
-  const canViewAIWorkforce = hasAnyRole(['SUPER_ADMIN', 'ADMIN', 'OPERATIONS_MANAGER', 'DEVELOPER', 'CEO']) || (typeof can === 'function' && can('SETTINGS', 'READ'));
+  // Permission checks for navigation
   const canViewAuditLogs = hasAnyRole(['SUPER_ADMIN', 'ADMIN', 'AUDITOR', 'OPERATIONS_MANAGER', 'CEO']) || (typeof can === 'function' && can('SETTINGS', 'READ'));
-  const canManageIntegrations = hasAnyRole(['SUPER_ADMIN', 'ADMIN', 'DEVELOPER', 'OPERATIONS_MANAGER', 'CEO']) || (typeof can === 'function' && can('SETTINGS', 'READ'));
-  const canOpenCarriers = canManageIntegrations && OCEAN_CARRIERS_ENABLED;
 
   const presetKey = searchParams.get('preset') || 'LAST_7D';
   const PRESET_COMP_LABELS = {
@@ -794,7 +711,7 @@ export default function OperationalDashboard({ data, user }) {
                       {stage.conv && (
                         <div className="conv-text">
                           <span className="conv-num">{stage.conv}</span>
-                          <span className="conv-sub">Moved to next step</span>
+                          <span className="conv-sub">moved on</span>
                         </div>
                       )}
                     </div>
@@ -1012,6 +929,77 @@ export default function OperationalDashboard({ data, user }) {
               }}
             >
               Review full approval queue →
+            </div>
+          </div>
+          {/* 3. Reminders & quick create */}
+          <div className="op-card quick-reminders-card">
+            <div className="card-header-flex">
+              <h3 className="op-card-title">
+                <Calendar size={15} className="text-slate-600" /> Reminders & Quick Actions
+              </h3>
+              <span
+                className="view-all-link"
+                onClick={() => navigate('/dashboard/contracts')}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    navigate('/dashboard/contracts');
+                  }
+                }}
+              >
+                Contracts →
+              </span>
+            </div>
+
+            <div className="upcoming-reminders-list">
+              {dedupedUpcomingReminders.length > 0 ? (
+                dedupedUpcomingReminders.map((rem, idx) => (
+                  <div
+                    key={rem.id ? `rem-${rem.id}` : `rem-idx-${idx}`}
+                    className="reminder-item-row"
+                    onClick={() => navigate(rem.action_url || '/dashboard')}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        navigate(rem.action_url || '/dashboard');
+                      }
+                    }}
+                  >
+                    <div className="reminder-icon-box">
+                      <Calendar size={11} className="text-slate-500" />
+                    </div>
+                    <div className="reminder-text-col">
+                      <div className="reminder-title">{rem.title}</div>
+                      <div className="reminder-sub">{rem.subtitle}</div>
+                    </div>
+                    <div className="reminder-due-col">
+                      <span className="reminder-due-text">{rem.due_text}</span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <div className="empty-state-notice">
+                  No upcoming reminders scheduled for today.
+                </div>
+              )}
+            </div>
+
+            <div className="subhead-label" style={{ marginTop: '10px' }}>Quick Create Launchers</div>
+            <div className="quick-create-launcher-grid">
+              {quickCreateShortcuts.map((sc) => (
+                <button
+                  key={sc.label}
+                  type="button"
+                  className="btn-quick-create-chip"
+                  onClick={() => navigate(sc.url)}
+                >
+                  {sc.label}
+                </button>
+              ))}
             </div>
           </div>
         </section>
@@ -1394,466 +1382,9 @@ export default function OperationalDashboard({ data, user }) {
             </div>
           </div>
 
-          {/* 2. Reminders & Verified Quick Actions */}
-          <div className="op-card quick-reminders-card">
-            <div className="card-header-flex">
-              <h3 className="op-card-title">
-                <Calendar size={15} className="text-slate-600" /> Reminders & Quick Actions
-              </h3>
-              <span
-                className="view-all-link"
-                onClick={() => navigate('/dashboard/contracts')}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    navigate('/dashboard/contracts');
-                  }
-                }}
-              >
-                Contracts →
-              </span>
-            </div>
-
-            <div className="upcoming-reminders-list">
-              {dedupedUpcomingReminders.length > 0 ? (
-                dedupedUpcomingReminders.map((rem, idx) => (
-                  <div
-                    key={rem.id ? `rem-${rem.id}` : `rem-idx-${idx}`}
-                    className="reminder-item-row"
-                    onClick={() => navigate(rem.action_url || '/dashboard')}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        navigate(rem.action_url || '/dashboard');
-                      }
-                    }}
-                  >
-                    <div className="reminder-icon-box">
-                      <Calendar size={11} className="text-slate-500" />
-                    </div>
-                    <div className="reminder-text-col">
-                      <div className="reminder-title">{rem.title}</div>
-                      <div className="reminder-sub">{rem.subtitle}</div>
-                    </div>
-                    <div className="reminder-due-col">
-                      <span className="reminder-due-text">{rem.due_text}</span>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="empty-state-notice" style={{ padding: '8px', fontSize: '0.66rem' }}>
-                  No upcoming reminders scheduled for today.
-                </div>
-              )}
-            </div>
-
-            <div className="subhead-label" style={{ marginTop: '10px' }}>Quick Create Launchers</div>
-            <div className="quick-create-launcher-grid">
-              {quickCreateShortcuts.map((sc) => (
-                <button
-                  key={sc.label}
-                  type="button"
-                  className="btn-quick-create-chip"
-                  onClick={() => navigate(sc.url)}
-                >
-                  {sc.label}
-                </button>
-              ))}
-            </div>
-          </div>
         </div>
       </section>
 
-      {/* ════════════════════════════════════════════════════════════════════
-          SECTIONS 6 & 7 — COMPACT AI WORKFORCE & SYSTEM HEALTH SUMMARY
-          ════════════════════════════════════════════════════════════════════ */}
-      {(() => {
-        // AI Workforce Status determination
-        let wfStatus = { label: 'Operational', className: 'healthy' };
-        if (aiLoading) {
-          wfStatus = { label: 'Checking...', className: 'neutral' };
-        } else if (!aiWorkforceSummary) {
-          wfStatus = { label: 'Unavailable', className: 'danger' };
-        } else {
-          const overall = (aiWorkforceSummary?.health?.overall_status || '').toLowerCase();
-          const failedCount = (aiWorkforceSummary?.failed_tasks || 0) + (aiWorkforceSummary?.stale_tasks || 0);
-          if (overall === 'unavailable') {
-            wfStatus = { label: 'Unavailable', className: 'danger' };
-          } else if (overall === 'degraded' || failedCount > 0) {
-            wfStatus = { label: 'Attention needed', className: 'warning' };
-          } else {
-            wfStatus = { label: 'Operational', className: 'healthy' };
-          }
-        }
-
-        // System Health Overall determination
-        let sysHealth = { label: 'Healthy', className: 'healthy' };
-        if (healthLoading) {
-          sysHealth = { label: 'Checking...', className: 'neutral' };
-        } else if (!healthSummary) {
-          sysHealth = { label: 'Status unavailable', className: 'danger' };
-        } else {
-          const overall = (healthSummary?.overall_status || '').toUpperCase();
-          if (overall === 'UNAVAILABLE' || overall === 'OFFLINE') {
-            sysHealth = { label: 'Unavailable', className: 'danger' };
-          } else if (overall === 'DEGRADED' || overall === 'ATTENTION_NEEDED' || overall === 'MISCONFIGURED') {
-            sysHealth = { label: 'Attention needed', className: 'warning' };
-          } else if (overall === 'HEALTHY' || overall === 'OPERATIONAL') {
-            sysHealth = { label: 'Healthy', className: 'healthy' };
-          } else {
-            sysHealth = { label: 'Not checked', className: 'neutral' };
-          }
-        }
-
-        // Key metrics
-        const totalActiveTasks = aiWorkforceSummary?.total_active_tasks ?? ((aiWorkforceSummary?.queued_tasks || 0) + (aiWorkforceSummary?.processing_tasks || 0));
-        const waitingForApproval = aiWorkforceSummary?.waiting_for_approval_tasks ?? recStats?.requires_approval ?? 0;
-        const failedTasksCount = (aiWorkforceSummary?.failed_tasks || 0) + (aiWorkforceSummary?.stale_tasks || 0);
-        const completedRecent24h = aiWorkforceSummary?.completed_recent_24h ?? 0;
-
-        // Subsystems health states
-        const backendRaw = healthSummary?.subsystems?.go_backend?.status || (healthSummary?.overall_status ? 'HEALTHY' : null);
-        let backendInfo = { label: 'Healthy', className: 'online' };
-        if (backendRaw) {
-          const norm = String(backendRaw).toUpperCase();
-          if (norm === 'HEALTHY' || norm === 'OPERATIONAL' || norm === 'ONLINE') {
-            backendInfo = { label: 'Healthy', className: 'online' };
-          } else if (norm === 'DEGRADED') {
-            backendInfo = { label: 'Attention needed', className: 'warning' };
-          } else {
-            backendInfo = { label: 'Unavailable', className: 'danger' };
-          }
-        } else if (!healthSummary && !healthLoading) {
-          backendInfo = { label: 'Unavailable', className: 'danger' };
-        }
-
-        const sidecarRaw = healthSummary?.subsystems?.ai_sidecar?.status || aiWorkforceSummary?.health?.sidecar_status;
-        let sidecarInfo = { label: 'Healthy', className: 'online' };
-        if (sidecarRaw) {
-          const norm = String(sidecarRaw).toUpperCase();
-          if (norm === 'HEALTHY' || norm === 'OPERATIONAL' || norm === 'ONLINE') {
-            sidecarInfo = { label: 'Healthy', className: 'online' };
-          } else if (norm === 'DEGRADED') {
-            sidecarInfo = { label: 'Attention needed', className: 'warning' };
-          } else {
-            sidecarInfo = { label: 'Unavailable', className: 'danger' };
-          }
-        } else if (!aiLoading && !healthLoading && !healthSummary) {
-          sidecarInfo = { label: 'Unavailable', className: 'danger' };
-        } else if (!aiLoading && !healthLoading) {
-          sidecarInfo = { label: 'Port 8090 OK', className: 'online' };
-        }
-
-        const dbRaw = healthSummary?.subsystems?.database?.status || healthSummary?.subsystems?.mariadb?.status;
-        let dbInfo = { label: 'Connected', className: 'online' };
-        if (dbRaw) {
-          const norm = String(dbRaw).toUpperCase();
-          if (norm === 'HEALTHY') {
-            dbInfo = { label: 'Connected', className: 'online' };
-          } else if (norm === 'DEGRADED') {
-            dbInfo = { label: 'Attention needed', className: 'warning' };
-          } else {
-            dbInfo = { label: 'Unavailable', className: 'danger' };
-          }
-        } else if (!healthSummary && !healthLoading) {
-          dbInfo = { label: 'Unavailable', className: 'danger' };
-        }
-
-        const queueRaw = healthSummary?.subsystems?.queue_worker?.status || healthSummary?.subsystems?.ai_worker?.status || aiWorkforceSummary?.health?.worker_status || aiWorkforceSummary?.health?.queue_status;
-        let queueInfo = { label: '0 Backlog', className: 'online' };
-        if (queueRaw) {
-          const norm = String(queueRaw).toUpperCase();
-          if (norm === 'HEALTHY' || norm === 'IDLE') {
-            queueInfo = { label: '0 Backlog', className: 'online' };
-          } else if (norm === 'DEGRADED' || norm === 'LAGGING') {
-            queueInfo = { label: 'Attention needed', className: 'warning' };
-          } else {
-            queueInfo = { label: 'Unavailable', className: 'danger' };
-          }
-        } else if (!healthSummary && !aiWorkforceSummary && !healthLoading) {
-          queueInfo = { label: 'Unavailable', className: 'danger' };
-        }
-
-        // External Integrations health state (Honest determination)
-        let integrationsInfo = { label: 'Checking...', className: 'neutral' };
-        if (integrationsLoading) {
-          integrationsInfo = { label: 'Checking...', className: 'neutral' };
-        } else if (!integrationsList || integrationsList.length === 0) {
-          integrationsInfo = { label: 'Unavailable', className: 'danger' };
-        } else {
-          const activeCount = integrationsList.filter(
-            (i) => i.is_enabled || (i.status && i.status !== 'DISABLED' && i.status !== 'NOT_CONFIGURED')
-          ).length;
-          if (activeCount > 0) {
-            integrationsInfo = { label: `${activeCount}/${integrationsList.length} Active`, className: 'online' };
-          } else {
-            integrationsInfo = { label: 'Config Needed', className: 'warning' };
-          }
-        }
-
-        return (
-          <section className="dashboard-ai-health-row" aria-label="AI Summary and System Health">
-            {/* SECTION A — AI Workforce Summary */}
-            <div className="op-card ai-summary-card">
-              <div className="card-header-flex">
-                <div className="title-with-badge">
-                  <h3 className="op-card-title">
-                    <Sparkles size={15} className="text-indigo-600" /> AI Workforce
-                  </h3>
-                  <span className={`compact-health-badge ${wfStatus.className}`}>
-                    ● {wfStatus.label}
-                  </span>
-                </div>
-                {canViewAIWorkforce && (
-                  <span
-                    className="view-all-link"
-                    onClick={() => navigate('/dashboard/ai-monitoring')}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        navigate('/dashboard/ai-monitoring');
-                      }
-                    }}
-                  >
-                    View AI Workforce →
-                  </span>
-                )}
-              </div>
-
-              <div className="ai-summary-metrics-grid">
-                <div
-                  className={`ai-summary-pill-card ${canViewAIWorkforce ? 'clickable' : ''}`}
-                  onClick={() => {
-                    if (canViewAIWorkforce) navigate('/dashboard/ai-monitoring?status=processing');
-                  }}
-                  role={canViewAIWorkforce ? 'button' : 'group'}
-                  tabIndex={canViewAIWorkforce ? 0 : -1}
-                  title="Active Background AI Tasks"
-                  aria-label={`Active Tasks: ${totalActiveTasks}`}
-                >
-                  <span className="ai-sum-label">Active Tasks</span>
-                  <span className="ai-sum-val">{totalActiveTasks}</span>
-                  <span className="ai-sum-sub">In progress</span>
-                </div>
-
-                <div
-                  className="ai-summary-pill-card clickable"
-                  onClick={() => navigate('/dashboard/approvals')}
-                  role="button"
-                  tabIndex={0}
-                  title="AI Tasks Awaiting Operator Review"
-                  aria-label={`Awaiting Review: ${waitingForApproval}`}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      navigate('/dashboard/approvals');
-                    }
-                  }}
-                >
-                  <span className="ai-sum-label">Awaiting Review</span>
-                  <span className="ai-sum-val purple">{waitingForApproval}</span>
-                  <span className="ai-sum-sub">Requires sign-off</span>
-                </div>
-
-                <div
-                  className={`ai-summary-pill-card ${canViewAIWorkforce ? 'clickable' : ''}`}
-                  onClick={() => {
-                    if (canViewAIWorkforce) navigate('/dashboard/ai-monitoring?status=failed');
-                  }}
-                  role={canViewAIWorkforce ? 'button' : 'group'}
-                  tabIndex={canViewAIWorkforce ? 0 : -1}
-                  title="Failed or Blocked Autonomous Tasks"
-                  aria-label={`Blocked or Failed Tasks: ${failedTasksCount}`}
-                >
-                  <span className="ai-sum-label">Blocked / Issues</span>
-                  <span className={`ai-sum-val ${failedTasksCount > 0 ? 'amber' : 'green'}`}>
-                    {failedTasksCount}
-                  </span>
-                  <span className="ai-sum-sub">
-                    {failedTasksCount === 0 ? 'None blocked' : 'Requires attention'}
-                  </span>
-                </div>
-
-                <div
-                  className={`ai-summary-pill-card ${canViewAIWorkforce ? 'clickable' : ''}`}
-                  onClick={() => {
-                    if (canViewAIWorkforce) navigate('/dashboard/ai-monitoring?status=completed');
-                  }}
-                  role={canViewAIWorkforce ? 'button' : 'group'}
-                  tabIndex={canViewAIWorkforce ? 0 : -1}
-                  title="Recently Completed Tasks in past 24 hours"
-                  aria-label={`Completed Tasks: ${completedRecent24h}`}
-                >
-                  <span className="ai-sum-label">Completed (24h)</span>
-                  <span className="ai-sum-val green">{completedRecent24h}</span>
-                  <span className="ai-sum-sub">Done by AI</span>
-                </div>
-              </div>
-
-              <div className="card-footer-flex-row">
-                <span className="ai-footer-note">
-                  🛡️ AI suggestions change nothing until someone approves them.
-                </span>
-                <span className="ai-last-activity-pill">
-                  Last activity: {formatLastActivity(aiWorkforceSummary?.last_updated)}
-                </span>
-              </div>
-            </div>
-
-            {/* SECTION B — System & Integration Health */}
-            <div className="op-card system-health-card">
-              <div className="card-header-flex">
-                <div className="title-with-badge">
-                  <h3 className="op-card-title">
-                    <Activity size={15} className="text-emerald-600" /> System Health & Integrations
-                  </h3>
-                  <span className={`compact-health-badge ${sysHealth.className}`}>
-                    ● {sysHealth.label}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  {canManageIntegrations && (
-                    <span
-                      className="view-all-link"
-                      onClick={() => navigate('/dashboard/settings/external-integrations')}
-                      role="button"
-                      tabIndex={0}
-                      title="Manage External Gateways & Webhooks"
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          navigate('/dashboard/settings/external-integrations');
-                        }
-                      }}
-                    >
-                      Integrations →
-                    </span>
-                  )}
-                  {canViewAuditLogs && (
-                    <span
-                      className="view-all-link"
-                      onClick={() => navigate('/dashboard/settings/audit-logs')}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          navigate('/dashboard/settings/audit-logs');
-                        }
-                      }}
-                    >
-                      Audit Logs →
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="system-health-indicators-grid">
-                <div className="health-indicator-tile" title="Core Go API server running on port 8080">
-                  <div className="health-tile-left">
-                    <Server size={14} className="text-emerald-600" />
-                    <span className="health-tile-name">Go API Backend</span>
-                  </div>
-                  <span className={`health-status-chip ${backendInfo.className}`}>
-                    {backendInfo.label}
-                  </span>
-                </div>
-
-                <div className="health-indicator-tile" title="Python LangGraph Sidecar running on port 8090">
-                  <div className="health-tile-left">
-                    <Cpu size={14} className="text-blue-600" />
-                    <span className="health-tile-name">Python AI Sidecar</span>
-                  </div>
-                  <span className={`health-status-chip ${sidecarInfo.className}`}>
-                    {sidecarInfo.label}
-                  </span>
-                </div>
-
-                <div className="health-indicator-tile" title="Persistent MariaDB database engine">
-                  <div className="health-tile-left">
-                    <Database size={14} className="text-purple-600" />
-                    <span className="health-tile-name">MariaDB Storage</span>
-                  </div>
-                  <span className={`health-status-chip ${dbInfo.className}`}>
-                    {dbInfo.label}
-                  </span>
-                </div>
-
-                <div className="health-indicator-tile" title="Event-driven background queue workers">
-                  <div className="health-tile-left">
-                    <Activity size={14} className="text-indigo-600" />
-                    <span className="health-tile-name">Queue Workers</span>
-                  </div>
-                  <span className={`health-status-chip ${queueInfo.className}`}>
-                    {queueInfo.label}
-                  </span>
-                </div>
-
-                <div
-                  className={`health-indicator-tile ${canManageIntegrations ? 'clickable' : ''}`}
-                  onClick={() => { if (canManageIntegrations) navigate('/dashboard/settings/external-integrations'); }}
-                  style={{ cursor: canManageIntegrations ? 'pointer' : 'default' }}
-                  title="Twilio, AWS SES, AWS S3, Textract external gateways. Live provider credentials required for real dispatch."
-                  role={canManageIntegrations ? 'button' : undefined}
-                  tabIndex={canManageIntegrations ? 0 : undefined}
-                  onKeyDown={(e) => {
-                    if (canManageIntegrations && (e.key === 'Enter' || e.key === ' ')) {
-                      e.preventDefault();
-                      navigate('/dashboard/settings/external-integrations');
-                    }
-                  }}
-                >
-                  <div className="health-tile-left">
-                    <Globe size={14} className="text-amber-600" />
-                    <span className="health-tile-name">External Gateways</span>
-                  </div>
-                  <span className={`health-status-chip ${integrationsInfo.className}`}>
-                    {integrationsInfo.label}
-                  </span>
-                </div>
-
-                <div
-                  className={`health-indicator-tile ${canOpenCarriers ? 'clickable' : ''}`}
-                  onClick={() => { if (canOpenCarriers) navigate('/dashboard/settings/carrier-integrations'); }}
-                  style={{ cursor: canOpenCarriers ? 'pointer' : 'default' }}
-                  title="Carrier EDI/API tracking, Event Mesh sync, and HMAC webhook ingestion"
-                  role={canOpenCarriers ? 'button' : undefined}
-                  tabIndex={canOpenCarriers ? 0 : undefined}
-                  onKeyDown={(e) => {
-                    if (canOpenCarriers && (e.key === 'Enter' || e.key === ' ')) {
-                      e.preventDefault();
-                      navigate('/dashboard/settings/carrier-integrations');
-                    }
-                  }}
-                >
-                  <div className="health-tile-left">
-                    <Radio size={14} className="text-teal-600" />
-                    <span className="health-tile-name">Carrier & Ingress</span>
-                  </div>
-                  <span className="health-status-chip online">
-                    Event Mesh Live
-                  </span>
-                </div>
-              </div>
-
-              <div className="card-footer-flex-row">
-                <span className="system-footer-note">
-                  Auth, tenant isolation, and audit logging active on port 8080.
-                </span>
-                <span className="system-freshness-pill">
-                  Checked: {formatLastActivity(healthSummary?.evaluated_at)}
-                </span>
-              </div>
-            </div>
-          </section>
-        );
-      })()}
     </div>
   );
 }

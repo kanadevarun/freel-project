@@ -2512,3 +2512,50 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+
+/* ── Layout after removing the AI / system-health row ─────────────────
+   Recent activity takes the full width; reminders & quick create sit in the
+   right column under approvals and stretch so both columns end level. */
+.dashboard-activity-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.dashboard-finance-column > .quick-reminders-card {
+  flex: 1;
+}
+
+/* Cards: a light lift on hover so clickable areas feel responsive */
+.op-card {
+  border-radius: 12px;
+  transition: box-shadow 200ms ease, border-color 200ms ease;
+}
+.op-card:hover {
+  border-color: #CBD5E1;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+@media (prefers-reduced-motion: reduce) {
+  .op-card { transition: none; }
+}
+
+/* Empty states readable at a glance (were ~10px) */
+.empty-state-notice {
+  font-size: 0.78rem;
+  padding: 14px 12px;
+}
+
+/* Readability: the smallest labels were 8.6–9.3px (UI/UX Pro Max: avoid text < 12px) */
+.activity-time, .conv-sub, .activity-sub, .shipment-carrier, .shipment-eta,
+.inv-metric-label, .inv-metric-sub, .activity-filter-chip, .ship-status-pill,
+.header-meta-pill, .subhead-label {
+  font-size: 0.72rem;
+}
+.activity-title, .shipment-code, .shipment-route, .pipeline-bar-label,
+.btn-quick-create-chip, .tab-pill-btn, .conv-num {
+  font-size: 0.8rem;
+}
+.btn-quick-create-chip {
+  min-height: 36px;
+  cursor: pointer;
+}
+/* Pipeline: wider label column for the larger text; conversion note on one line */
+.pipeline-bar-row { grid-template-columns: 90px 1fr 120px; }
+.conv-sub { white-space: nowrap; text-transform: none; }
