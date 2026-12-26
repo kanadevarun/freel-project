@@ -152,6 +152,7 @@ func (e *CarrierTrackingEngine) syncAirTracking(ctx context.Context, orgID int64
 			fmt.Sprintf("Status moved to %s from air waybill events", newStatus), actor)
 		e.emailAirStatus(ctx, orgID, sh, newStatus, statusEvent, awb, tracker.Name() == "AIR_SIMULATED", actor)
 	}
+	e.reportAirDelays(ctx, orgID, sh, events, awb, tracker.Name() == "AIR_SIMULATED", actor)
 
 	freshness := spec.TrackingFreshnessLive
 	msg := fmt.Sprintf("Checked AWB %s: %d events, %d new.", awb, len(events), newEvents)

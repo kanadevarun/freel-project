@@ -32,12 +32,23 @@ type airStatusRecipient struct {
 }
 
 // emailAirStatus tells the shipment's customer about a new air status, once per status
-// (statuses only move forward). It sends only when the company switched customer status
-// emails on and the customer has not opted out. Failures are logged, never returned:
-// a missed email must not undo tracking that was already saved.
+// (statuses only move forward).
 func (e *CarrierTrackingEngine) emailAirStatus(ctx context.Context, orgID int64, sh *spec.Shipment, status string, ev air.TrackEvent, awb string, simulated bool, actor string) {
 	phrase, ok := airStatusPhrase[status]
-	if !ok || e.mailer == nil {
+	if !ok {
+		return
+	}
+	e.emailCustomer(ctx, orgID, sh, simulated, actor, "Status", func(to airStatusRecipient) (string, string) {
+		return airStatusEmail(sh, status, phrase, ev, awb, to)
+	})
+}
+
+// emailCustomer sends one email to the shipment's customer, only when the company switched
+// customer status emails on and the customer has not opted out. Simulated events never
+// reach a real customer. Failures are logged and noted on the shipment, never returned:
+// a missed email must not undo tracking that was already saved.
+func (e *CarrierTrackingEngine) emailCustomer(ctx context.Context, orgID int64, sh *spec.Shipment, simulated bool, actor, kind string, build func(airStatusRecipient) (string, string)) {
+	if e.mailer == nil {
 		return
 	}
 	var to airStatusRecipient
@@ -59,21 +70,20 @@ func (e *CarrierTrackingEngine) emailAirStatus(ctx context.Context, orgID int64,
 		return
 	}
 
-	subject, body := airStatusEmail(sh, status, phrase, ev, awb, to)
+	subject, body := build(to)
 	if simulated {
-		// Simulated events are made up: never email a real customer about them.
 		_ = e.repo.CreateActivity(ctx, orgID, "SHIPMENT", sh.ID, spec.SHIPMENT_STATUS_UPDATED,
-			fmt.Sprintf("Status email to %s not sent: tracking events are simulated (development only)", to.Email), actor)
+			fmt.Sprintf("%s email to %s not sent: tracking events are simulated (development only)", kind, to.Email), actor)
 		return
 	}
 	if err := e.mailer.SendEmail(ctx, to.Email, subject, body); err != nil {
 		log.Printf("[AirStatusEmail] send failed for shipment %d: %v", sh.ID, err)
 		_ = e.repo.CreateActivity(ctx, orgID, "SHIPMENT", sh.ID, spec.SHIPMENT_STATUS_UPDATED,
-			fmt.Sprintf("Status email to %s failed to send", to.Email), actor)
+			fmt.Sprintf("%s email to %s failed to send", kind, to.Email), actor)
 		return
 	}
 	_ = e.repo.CreateActivity(ctx, orgID, "SHIPMENT", sh.ID, spec.SHIPMENT_STATUS_UPDATED,
-		fmt.Sprintf("Status email sent to %s: %s", to.Email, subject), actor)
+		fmt.Sprintf("%s email sent to %s: %s", kind, to.Email, subject), actor)
 }
 
 func airStatusEmail(sh *spec.Shipment, status, phrase string, ev air.TrackEvent, awb string, to airStatusRecipient) (string, string) {
