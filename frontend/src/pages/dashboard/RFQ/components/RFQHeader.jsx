@@ -132,6 +132,7 @@ export default function RFQHeader({ rfq, completeness, requirements, onTabChange
     ? `${updatedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} at ${updatedDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
     : 'Aug 27, 2026';
 
+  const shcCode = rfq?.special_handling_code || detectSHCCode(rfq);
   const targetDateStr = rfq?.target_date
     ? new Date(rfq.target_date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
     : 'Not set';
@@ -451,11 +452,8 @@ export default function RFQHeader({ rfq, completeness, requirements, onTabChange
                 <span>{rfq?.incoterms || 'Incoterm not set'}</span>
               </span>
 
-              {/* Special Handling Code (SHC) Badge */}
-              <SHCBadge
-                code={rfq?.special_handling_code || detectSHCCode(rfq)}
-                size="sm"
-              />
+              {/* Special handling: shown only when a code is known; "GEN" is just the fallback when nothing is. */}
+              {shcCode !== 'GEN' && <SHCBadge code={shcCode} size="sm" />}
 
               <span className="inline-flex items-center gap-1.5 text-slate-500 font-semibold text-[11.5px]">
                 <Calendar className="w-3.5 h-3.5 text-slate-400" />

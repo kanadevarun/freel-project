@@ -19,8 +19,10 @@ import {
   ShieldCheck,
   Package,
   Activity,
-  Check
+  Check,
+  Plane
 } from 'lucide-react';
+import { isAir } from '../../../../utils/air';
 import { useNavigate } from 'react-router-dom';
 
 export default function RFQShipmentHandoff({
@@ -33,6 +35,7 @@ export default function RFQShipmentHandoff({
   onSwitchTab,
 }) {
   const navigate = useNavigate();
+  const airJob = isAir(rfq?.transport_mode);
 
   // Resolve Real Data
   const sourceBooking = shipmentHandoffData?.source_booking || bookingHandoffData?.summary?.active_booking || (bookingHandoffData?.bookings?.length > 0 ? bookingHandoffData.bookings[0] : null);
@@ -459,14 +462,20 @@ export default function RFQShipmentHandoff({
             {/* Schedule & Vessel */}
             <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70">
               <div className="flex items-center gap-2 text-xs font-bold text-slate-500 mb-3">
-                <Anchor className="w-4 h-4 text-blue-500" />
-                <span>VESSEL & TIMING</span>
+                {airJob ? <Plane className="w-4 h-4 text-sky-500" /> : <Anchor className="w-4 h-4 text-blue-500" />}
+                <span>{airJob ? 'FLIGHT & TIMING' : 'VESSEL & TIMING'}</span>
               </div>
               <div className="space-y-2">
                 <div>
-                  <span className="text-[10px] font-semibold text-slate-400 uppercase">Vessel / Voyage</span>
+                  <span className="text-[10px] font-semibold text-slate-400 uppercase">{airJob ? 'Flight / MAWB' : 'Vessel / Voyage'}</span>
                   <p className="text-sm font-bold text-slate-800">
-                    {activeShipment.vessel_name ? `${activeShipment.vessel_name} (${activeShipment.voyage_number || 'N/A'})` : 'Vessel In Transit'}
+                    {airJob
+                      ? (activeShipment.flight_number
+                        ? `${activeShipment.flight_number}${activeShipment.mbl_number ? ` · MAWB ${activeShipment.mbl_number}` : ''}`
+                        : 'Flight not assigned yet')
+                      : (activeShipment.vessel_name
+                        ? `${activeShipment.vessel_name}${activeShipment.voyage_number ? ` (${activeShipment.voyage_number})` : ''}`
+                        : 'Vessel not assigned yet')}
                   </p>
                 </div>
                 <div className="border-t border-slate-200 pt-2 flex items-center justify-between text-xs">

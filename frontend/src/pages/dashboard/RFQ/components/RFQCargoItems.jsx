@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { chargeableWeightKg, isAir as isAirMode } from '../../../../utils/air';
 import {
   Package,
   Ship,
@@ -89,10 +90,9 @@ export default function RFQCargoItems({ rfq, completeness, requirements, onSwitc
     buyer: 'Commercial carriage responsibility per agreed logistics contract.',
   };
 
-  // Derive mode hint
-  const originStr = (rfq?.origin || '').toUpperCase();
-  const destStr = (rfq?.destination || '').toUpperCase();
-  const isAir = originStr.includes('AIRPORT') || destStr.includes('AIRPORT') || originStr.startsWith('AIR');
+  // The RFQ's own mode, not a guess from the route text.
+  const isAir = isAirMode(rfq?.transport_mode);
+  const chargeable = isAir ? chargeableWeightKg(completeness?.totalWeight, completeness?.totalVolume) : 0;
   const ModeIcon = isAir ? Plane : Ship;
   const modeLabel = isAir ? 'Air Freight' : 'Ocean Freight';
 
@@ -144,7 +144,7 @@ export default function RFQCargoItems({ rfq, completeness, requirements, onSwitc
                 Shipment Profile & Routing
               </h3>
               <p className="text-xs text-slate-500">
-                Port of Loading (POL) to Port of Discharge (POD) routing and commercial terms.
+                {isAir ? 'Origin airport to destination airport routing and commercial terms.' : 'Port of Loading (POL) to Port of Discharge (POD) routing and commercial terms.'}
               </p>
             </div>
           </div>
@@ -169,7 +169,7 @@ export default function RFQCargoItems({ rfq, completeness, requirements, onSwitc
             </div>
             <div className="min-w-0">
               <div className="text-[11px] font-bold text-blue-700 uppercase tracking-wider">
-                Origin (POL)
+                {isAir ? 'Origin airport' : 'Origin (POL)'}
               </div>
               <div className="text-sm font-bold text-slate-900 truncate mt-0.5">
                 {originPort.name}
@@ -213,7 +213,7 @@ export default function RFQCargoItems({ rfq, completeness, requirements, onSwitc
             </div>
             <div className="min-w-0">
               <div className="text-[11px] font-bold text-emerald-700 uppercase tracking-wider">
-                Destination (POD)
+                {isAir ? 'Destination airport' : 'Destination (POD)'}
               </div>
               <div className="text-sm font-bold text-slate-900 truncate mt-0.5">
                 {destPort.name}
@@ -285,6 +285,15 @@ export default function RFQCargoItems({ rfq, completeness, requirements, onSwitc
             <div className="px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">
               Total Volume: <span className="font-bold text-slate-900">{(completeness?.totalVolume || 0).toLocaleString()} CBM</span>
             </div>
+            {isAir && chargeable > 0 && (
+              <div
+                className="px-3 py-1.5 bg-sky-50 border border-sky-200 rounded-lg text-xs font-semibold text-sky-800"
+                title="Airlines bill the higher of actual weight and volume weight (CBM × 1,000,000 ÷ 6,000), rounded up to the next half kilo."
+              >
+                Chargeable: <span className="font-bold text-sky-950">{chargeable.toLocaleString()} KG</span>
+                <span className="font-normal text-sky-700"> · volume weight {(Math.ceil((completeness?.totalVolume || 0) * 1_000_000 / 6000 * 2) / 2).toLocaleString()} KG</span>
+              </div>
+            )}
           </div>
         </div>
 

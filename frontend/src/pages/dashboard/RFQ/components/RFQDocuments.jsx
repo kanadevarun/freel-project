@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import { rfqService } from '../../../../services/rfqService';
 import { openStoredFile, storedFilePath } from '../../../../services/fileAccess';
+import { isAir } from '../../../../utils/air';
 
 const STATUS_CONFIG = {
   APPROVED: {
@@ -77,6 +78,9 @@ const STATUS_CONFIG = {
     icon: Layers,
   }
 };
+
+// Bills of lading are sea documents; an air job uses the air waybill instead.
+const SEA_ONLY_DOCS = ['BILL_OF_LADING', 'HBL', 'MBL'];
 
 const DOC_TYPE_OPTIONS = [
   { value: 'COMMERCIAL_INVOICE', label: 'Commercial Invoice' },
@@ -612,7 +616,7 @@ export default function RFQDocuments({ rfq, documentsData, onMutationSuccess }) 
                   }}
                   className="w-full bg-white border border-slate-300 rounded-lg px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 font-medium"
                 >
-                  {DOC_TYPE_OPTIONS.map((opt) => (
+                  {(isAir(rfq?.transport_mode) ? DOC_TYPE_OPTIONS.filter(o => !SEA_ONLY_DOCS.includes(o.value)) : DOC_TYPE_OPTIONS).map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
                     </option>

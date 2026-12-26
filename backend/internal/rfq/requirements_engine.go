@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/freel/backend/internal/air"
 	"github.com/freel/backend/internal/rfq/spec"
 )
 
@@ -35,6 +36,9 @@ func EvaluateRequirements(rfq *spec.RFQ) *spec.GetRequirementsResponse {
 	}
 
 	docReqs := evalDocumentRequirements(rfq)
+	if isAirRFQ(rfq) {
+		docReqs = airDocuments(docReqs)
+	}
 	docGroup := buildDocumentGroup(docReqs)
 	groups = append(groups, docGroup)
 
@@ -65,12 +69,16 @@ func evalShipmentInfo(rfq *spec.RFQ) spec.RequirementGroup {
 	reqs := []spec.Requirement{}
 
 	// rfqs.origin
-	reqs = append(reqs, evalField("origin", "Origin Port", spec.SeverityBlocking,
-		strPtrVal(rfq.Origin), "Port of loading (POL) is required for route determination and carrier rate lookup."))
+	place, from, to, schedule := "Port", "Port of loading (POL)", "Port of discharge (POD)", "vessel schedule"
+	if isAirRFQ(rfq) {
+		place, from, to, schedule = "Airport", "Origin airport", "Destination airport", "flight schedule"
+	}
+	reqs = append(reqs, evalField("origin", "Origin "+place, spec.SeverityBlocking,
+		strPtrVal(rfq.Origin), from+" is required for route determination and carrier rate lookup."))
 
 	// rfqs.destination
-	reqs = append(reqs, evalField("destination", "Destination Port", spec.SeverityBlocking,
-		strPtrVal(rfq.Destination), "Port of discharge (POD) is required for route determination and carrier rate lookup."))
+	reqs = append(reqs, evalField("destination", "Destination "+place, spec.SeverityBlocking,
+		strPtrVal(rfq.Destination), to+" is required for route determination and carrier rate lookup."))
 
 	// rfqs.incoterms
 	reqs = append(reqs, evalField("incoterms", "Incoterms", spec.SeverityBlocking,
@@ -82,7 +90,7 @@ func evalShipmentInfo(rfq *spec.RFQ) spec.RequirementGroup {
 		targetDateVal = rfq.TargetDate.Format("02 Jan 2006")
 	}
 	reqs = append(reqs, evalField("target_date", "Cargo Ready Date", spec.SeverityBlocking,
-		targetDateVal, "Cargo ready date is required for vessel schedule and space allocation."))
+		targetDateVal, "Cargo ready date is required for "+schedule+" and space allocation."))
 
 	// rfq_items.description (any item)
 	cargoDesc := cargoDescription(rfq.Items)
@@ -301,7 +309,12 @@ func evalConditionalCompliance(rfq *spec.RFQ) spec.RequirementGroup {
 		Description:   "FCL container type (20GP, 40GP, 40HC) must be confirmed for ocean freight booking.",
 		IsConditional: true,
 	}
-	if isFCLLikely {
+	if isAirRFQ(rfq) {
+		containerReq.Status = spec.ReqStatusNotApplicable
+		containerReq.Severity = spec.SeverityConditional
+		containerReq.ConditionReason = "Air shipment: no containers to confirm."
+		containerReq.Value = "Not applicable (air)"
+	} else if isFCLLikely {
 		// We don't have a container_type column in the schema; it would come from rfq_items context.
 		// Mark as UNDER_REVIEW — informational prompt, not a blocker.
 		containerReq.Status = spec.ReqStatusUnderReview
@@ -897,6 +910,10 @@ func totalVolumeCBM(items []spec.RFQItem) float64 {
 // deriveTransportModeHint infers transport mode from rfqs.incoterms.
 // The rfqs table has no transport_mode column — mode is contextual.
 func deriveTransportModeHint(rfq *spec.RFQ) string {
+	// The RFQ's own mode wins; the Incoterm guess below is only for RFQs saved before it existed.
+	if isAirRFQ(rfq) {
+		return "Air freight"
+	}
 	incoterms := strings.ToUpper(strPtrVal(rfq.Incoterms))
 	switch incoterms {
 	case "FOB", "CIF", "CFR", "FAS":
@@ -911,4 +928,21 @@ func deriveTransportModeHint(rfq *spec.RFQ) string {
 		}
 		return "Ocean Freight"
 	}
+}
+
+func isAirRFQ(rfq *spec.RFQ) bool { return air.NormalizeMode(rfq.TransportMode) == air.ModeAir }
+
+// airDocuments drops the bills of lading (sea documents) and explains the air waybill instead.
+func airDocuments(docs []spec.DocumentRequirement) []spec.DocumentRequirement {
+	out := docs[:0]
+	for _, d := range docs {
+		switch d.DocType {
+		case spec.ReqDocBillOfLading, spec.ReqDocHBL, spec.ReqDocMBL:
+			continue
+		case spec.ReqDocAirWaybill:
+			d.Reason = "Issued when the airline accepts the cargo: the airline's MAWB, plus your HAWB if you consolidate."
+		}
+		out = append(out, d)
+	}
+	return out
 }

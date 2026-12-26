@@ -27,7 +27,7 @@ import {
 } from 'lucide-react';
 import { rfqService } from '../../../../services/rfqService';
 import AirOffersPanel from '../AirOffersPanel';
-import { isAir } from '../../../../utils/air';
+import { AIRLINES, isAir } from '../../../../utils/air';
 
 const STATUS_CONFIG = {
   APPROVED: {
@@ -105,6 +105,19 @@ const CHARGE_TYPES = [
   { value: 'OTHER', label: 'Other Surcharge' },
 ];
 
+// Same charge codes, in an air forwarder's words.
+const AIR_CHARGE_LABELS = {
+  FREIGHT: 'Air freight',
+  ORIGIN_CHARGE: 'Origin airport handling',
+  DESTINATION_CHARGE: 'Destination airport handling',
+  FUEL_SURCHARGE: 'Fuel surcharge (FSC)',
+  SECURITY_SURCHARGE: 'Security surcharge (SSC)',
+  DOCUMENTATION: 'Air waybill fee',
+  INSURANCE: 'Cargo insurance',
+  HANDLING: 'X-ray screening & handling',
+};
+const AIR_CHARGE_TYPES = CHARGE_TYPES.map(t => ({ ...t, label: AIR_CHARGE_LABELS[t.value] || t.label }));
+
 const getCarrierAvatar = (carrierName = '') => {
   const name = (carrierName || '').toLowerCase();
   if (name.includes('maersk')) {
@@ -136,6 +149,8 @@ export default function RFQQuotes({
   onSwitchTab,
   onRefresh,
 }) {
+  const airRfq = isAir(rfq?.transport_mode);
+  const chargeTypes = airRfq ? AIR_CHARGE_TYPES : CHARGE_TYPES;
   const [activeMenuId, setActiveMenuId] = useState(null);
   const [drawerQuote, setDrawerQuote] = useState(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -309,7 +324,7 @@ export default function RFQQuotes({
         origin_charges: formData.origin_charges ? parseFloat(formData.origin_charges) : undefined,
         destination_charges: formData.destination_charges ? parseFloat(formData.destination_charges) : undefined,
         transit_time_days: formData.transit_time_days ? parseInt(formData.transit_time_days, 10) : undefined,
-        free_days: formData.free_days ? parseInt(formData.free_days, 10) : undefined,
+        free_days: !airRfq && formData.free_days ? parseInt(formData.free_days, 10) : undefined,
         valid_from: formData.valid_from ? new Date(formData.valid_from).toISOString() : undefined,
         valid_until: formData.valid_until ? new Date(formData.valid_until).toISOString() : undefined,
         etd: formData.etd ? new Date(formData.etd).toISOString() : undefined,
@@ -759,7 +774,7 @@ export default function RFQQuotes({
                           <div className="text-[10.5px] text-slate-500 font-medium whitespace-nowrap mt-0.5">
                             ETD: {new Date(quote.etd).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                           </div>
-                        ) : quote.free_days ? (
+                        ) : quote.free_days && !airRfq ? (
                           <div className="text-[10px] text-slate-400 font-medium whitespace-nowrap mt-0.5">
                             {quote.free_days} Free Days
                           </div>
@@ -1040,7 +1055,7 @@ export default function RFQQuotes({
                 </div>
               ) : (
                 <div className="border border-slate-200 rounded-lg p-3 text-center text-xs text-slate-500 bg-slate-50/50">
-                  No individual itemized surcharges listed. Total buy price includes all ocean freight components.
+                  No individual itemized surcharges listed. Total buy price includes all {airRfq ? 'air' : 'ocean'} freight components.
                 </div>
               )}
             </div>
@@ -1054,18 +1069,20 @@ export default function RFQQuotes({
 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
-                  <span className="text-[11px] text-slate-500 block">Port-to-Port Transit</span>
+                  <span className="text-[11px] text-slate-500 block">{airRfq ? 'Airport-to-airport transit' : 'Port-to-Port Transit'}</span>
                   <span className="font-bold text-slate-900">
                     {drawerQuote.transit_time_days ? `${drawerQuote.transit_time_days} Days` : 'Standard Transit'}
                   </span>
                 </div>
 
+                {!airRfq && (
                 <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-[11px] text-slate-500 block">Free Days (Demurrage)</span>
                   <span className="font-bold text-slate-900">
-                    {drawerQuote.free_days ? `${drawerQuote.free_days} Free Days` : '7 Free Days'}
+                    {drawerQuote.free_days ? `${drawerQuote.free_days} Free Days` : 'Not set'}
                   </span>
                 </div>
+                )}
 
                 <div className="p-2.5 bg-slate-50 rounded-lg border border-slate-200">
                   <span className="text-[11px] text-slate-500 block">Target ETD</span>
@@ -1209,22 +1226,28 @@ export default function RFQQuotes({
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Maersk Line, Hapag-Lloyd, MSC, CMA CGM"
+                      placeholder={airRfq ? 'e.g. Qatar Airways Cargo, Emirates SkyCargo' : 'e.g. Maersk Line, Hapag-Lloyd, MSC, CMA CGM'}
+                      list={airRfq ? 'rfq-airlines' : undefined}
                       value={formData.carrier_name}
                       onChange={(e) => setFormData(prev => ({ ...prev, carrier_name: e.target.value }))}
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-500"
                       data-testid="input-carrier-name"
                     />
+                    {airRfq && (
+                      <datalist id="rfq-airlines">
+                        {AIRLINES.map(a => <option key={a} value={a} />)}
+                      </datalist>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
-                        Carrier Code / ID (SCAC)
+                        {airRfq ? 'Airline code' : 'Carrier Code / ID (SCAC)'}
                       </label>
                       <input
                         type="text"
-                        placeholder="e.g. MAEU, HLCU, MSCU"
+                        placeholder={airRfq ? 'e.g. QR, EK' : 'e.g. MAEU, HLCU, MSCU'}
                         value={formData.carrier_id}
                         onChange={(e) => setFormData(prev => ({ ...prev, carrier_id: e.target.value }))}
                         className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs font-mono focus:outline-none focus:border-indigo-500"
@@ -1334,7 +1357,7 @@ export default function RFQQuotes({
                           onChange={(e) => handleUpdateChargeItem(idx, 'type', e.target.value)}
                           className="px-2 py-1.5 border border-slate-300 rounded text-xs w-1/3 bg-white"
                         >
-                          {CHARGE_TYPES.map(t => (
+                          {chargeTypes.map(t => (
                             <option key={t.value} value={t.value}>{t.label}</option>
                           ))}
                         </select>
@@ -1376,7 +1399,7 @@ export default function RFQQuotes({
                       </label>
                       <input
                         type="number"
-                        placeholder="e.g. 21"
+                        placeholder={airRfq ? 'e.g. 2' : 'e.g. 21'}
                         value={formData.transit_time_days}
                         onChange={(e) => setFormData(prev => ({ ...prev, transit_time_days: e.target.value }))}
                         className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-500"
@@ -1384,6 +1407,7 @@ export default function RFQQuotes({
                       />
                     </div>
 
+                    {!airRfq && (
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">
                         Free Days (Demurrage)
@@ -1396,6 +1420,7 @@ export default function RFQQuotes({
                         className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-500"
                       />
                     </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-3">
@@ -1462,7 +1487,7 @@ export default function RFQQuotes({
                     </label>
                     <textarea
                       rows={3}
-                      placeholder="Special routing conditions, transshipment hubs, equipment availability, or vessel notes..."
+                      placeholder={airRfq ? 'Routing, connection airport, space on the flight, special handling...' : 'Special routing conditions, transshipment hubs, equipment availability, or vessel notes...'}
                       value={formData.notes}
                       onChange={(e) => setFormData(prev => ({ ...prev, notes: e.target.value }))}
                       className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-500"
@@ -1478,7 +1503,8 @@ export default function RFQQuotes({
                       Pricing: <span className="font-bold text-slate-900">{formatMoney(parseFloat(formData.buy_price) || 0, formData.currency)}</span> Buy · <span className="font-bold text-slate-900">{formatMoney(parseFloat(formData.sell_price) || 0, formData.currency)}</span> Sell
                     </div>
                     <div className="text-slate-600">
-                      Transit: <span className="font-bold text-slate-900">{formData.transit_time_days || 'Standard'} Days</span> · Free Days: <span className="font-bold text-slate-900">{formData.free_days}</span>
+                      Transit: <span className="font-bold text-slate-900">{formData.transit_time_days || 'Standard'} Days</span>
+                      {!airRfq && <> · Free Days: <span className="font-bold text-slate-900">{formData.free_days}</span></>}
                     </div>
                   </div>
                 </div>

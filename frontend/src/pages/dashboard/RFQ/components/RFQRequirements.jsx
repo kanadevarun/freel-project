@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
+import { isAir } from '../../../../utils/air';
 
 export default function RFQRequirements({ rfq, completeness, requirements = null, onSwitchTab }) {
   const navigate = useNavigate();
@@ -614,7 +615,7 @@ export default function RFQRequirements({ rfq, completeness, requirements = null
                 ) : (
                   <>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#FFFFFF', padding: '8px 12px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12px' }}>
-                      <span style={{ fontWeight: 600, color: '#475569' }}>📑 Bill of Lading (OBL / HBL / MBL)</span>
+                      <span style={{ fontWeight: 600, color: '#475569' }}>📑 {isAir(rfq?.transport_mode) ? 'Air waybill (MAWB / HAWB)' : 'Bill of Lading (OBL / HBL / MBL)'}</span>
                       <span style={{ color: '#64748B', fontWeight: 700, fontSize: '11px', background: '#F1F5F9', padding: '2px 6px', borderRadius: '4px' }}>Shipment Execution</span>
                     </div>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: '#FFFFFF', padding: '8px 12px', borderRadius: '6px', border: '1px solid #E2E8F0', fontSize: '12px' }}>

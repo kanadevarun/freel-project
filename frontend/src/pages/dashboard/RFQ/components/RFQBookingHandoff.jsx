@@ -1096,7 +1096,7 @@ export default function RFQBookingHandoff({
                   value={formData.cargo_summary}
                   onChange={(e) => setFormData({ ...formData, cargo_summary: e.target.value })}
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:ring-2 focus:ring-indigo-500 outline-none"
-                  placeholder="e.g. 2x 40HC Industrial Machinery (18,500 kg)"
+                  placeholder={isAir(rfq?.transport_mode) ? 'e.g. 12 cartons auto parts, 310 kg, 2.4 CBM' : 'e.g. 2x 40HC Industrial Machinery (18,500 kg)'}
                 />
               </div>
 
