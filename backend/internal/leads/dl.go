@@ -135,6 +135,9 @@ func (d *dataLayer) Create(ctx context.Context, lead *spec.Lead) error {
 		return err
 	}
 	lead.ID = int32(id)
+	// The row uses NOW(); mirror it so the create response doesn't show year 0001.
+	lead.CreatedAt = time.Now().UTC()
+	lead.UpdatedAt = lead.CreatedAt
 	return nil
 }
 

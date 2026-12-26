@@ -16,6 +16,7 @@ import (
 	"github.com/freel/backend/internal/database"
 	"github.com/freel/backend/internal/leads"
 	"github.com/freel/backend/internal/organization"
+	"github.com/freel/backend/internal/rfq"
 	rfqspec "github.com/freel/backend/internal/rfq/spec"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -432,3 +433,7 @@ func (m *mockRFQBL) SetCarrierIntegrationService(carrierSvc carrierService.Carri
 
 
 
+
+func (m *mockRFQBL) GetAirOffers(ctx context.Context, orgID, rfqID int32) (*rfq.AirOffersResponse, error) {
+	return nil, nil
+}

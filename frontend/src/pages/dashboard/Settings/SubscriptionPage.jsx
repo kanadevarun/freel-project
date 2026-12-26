@@ -13,6 +13,7 @@ import {
   AlertCircle,
   Crown,
   Star,
+  Building2,
   Rocket
 } from 'lucide-react';
 import { subscriptionAPI } from '../../../services/api/subscription';
@@ -271,6 +272,7 @@ export default function SubscriptionPage() {
           </div>
         )}
 
+        {subscription?.current_period_start && (
         <div className="subscription-header-actions">
            <div className="subscription-period-badge">
              <CalendarDays size={16} />
@@ -280,6 +282,7 @@ export default function SubscriptionPage() {
              }
            </div>
         </div>
+        )}
       </div>
 
       <div className="subscription-top-grid">
@@ -473,7 +476,7 @@ export default function SubscriptionPage() {
             {/* Custom Enterprise Card (Static UI) */}
             <div className="plan-card enterprise-plan">
                <div className="plan-card-header">
-                  <div className="plan-icon">🏢</div>
+                  <div className="plan-icon"><Building2 size={20} aria-hidden="true" /></div>
                   <h3>Enterprise</h3>
                 </div>
                 <div className="plan-card-price" style={{alignItems: 'center', minHeight: '44px'}}>
@@ -487,13 +490,13 @@ export default function SubscriptionPage() {
                     <li className="plan-feature-item"><CheckCircle2 size={16} className="plan-feature-icon" /><span>SLA & uptime guarantee</span></li>
                     <li className="plan-feature-item"><CheckCircle2 size={16} className="plan-feature-icon" /><span>Onboarding & training</span></li>
                 </ul>
-                <button className="plan-card-btn btn-outline">Contact Sales</button>
+                <a className="plan-card-btn btn-outline" href="mailto:support@logisticshq.in?subject=LogisticsHQ%20Enterprise%20plan">Contact Sales</a>
             </div>
           </div>
         </div>
 
-        {/* RIGHT COLUMN: ADDONS & INVOICES */}
-        <div className="subscription-right-column">
+        {/* ADD-ONS & INVOICES, side by side under the plans */}
+        <div className="subscription-right-column subscription-extras-row">
           {/* ADD-ONS */}
           <div className="subscription-card addons-card">
             <div className="subscription-card-header">
@@ -590,15 +593,6 @@ export default function SubscriptionPage() {
             </p>
           </div>
         </div>
-      </div>
-
-      <div className="enterprise-contact-banner">
-        <div className="banner-icon">i</div>
-        <div className="banner-content">
-          <h4>Need a custom plan for your enterprise?</h4>
-          <p>Contact our sales team to discuss your requirements.</p>
-        </div>
-        <button className="btn-outline" style={{background: '#fff'}}>Contact Sales</button>
       </div>
 
       <ConfirmModal

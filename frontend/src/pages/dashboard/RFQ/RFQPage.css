@@ -812,7 +812,7 @@
 .rfq-builder-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: 10100; /* above the lead drawer (10000) */
   display: flex;
   align-items: flex-start;
   justify-content: center;

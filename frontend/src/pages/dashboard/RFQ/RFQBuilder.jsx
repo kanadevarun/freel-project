@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
 import { rfqService } from '../../../services/rfqService';
 import api from '../../../services/api';
+import { OCEAN_CARRIERS_ENABLED } from '../../../config/features';
 import './RFQPage.css';
 
 /**
@@ -24,7 +26,8 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
     origin: initialData?.origin || '',
     destination: initialData?.destination || '',
     incoterms: '',
-    transport_mode: initialData?.transport_mode === 'AIR' ? 'AIR' : 'SEA',
+    // Air-first release: default to air unless ocean screens are switched on.
+    transport_mode: initialData?.transport_mode ? (initialData.transport_mode === 'AIR' ? 'AIR' : 'SEA') : (OCEAN_CARRIERS_ENABLED ? 'SEA' : 'AIR'),
   });
 
   const [customers, setCustomers] = useState([]);
@@ -49,24 +52,10 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
           }));
           setSelectedCustomerName(match.name);
         } else {
-          toast.loading('Creating customer profile for ' + lead.company_name + '...', { id: 'create-cust' });
-          const newCust = await api.post('/api/v1/companies', {
-            name: lead.company_name,
-            contact_name: lead.contact_name || '',
-            contact_email: lead.email || '',
-            contact_phone: lead.phone || '',
-          });
-          toast.dismiss('create-cust');
-          const created = newCust?.data || newCust;
-          if (created && created.id) {
-            setFormData(prev => ({
-              ...prev,
-              customer_id: created.id.toString(),
-              origin: lead.location || '',
-            }));
-            setSelectedCustomerName(created.name);
-            toast.success('Created customer profile successfully');
-          }
+          // No customer yet: it is created on submit, so opening the form (or
+          // the effect running twice) never adds duplicate or unused customers.
+          setFormData(prev => ({ ...prev, origin: lead.location || '' }));
+          setSelectedCustomerName(lead.company_name + ' (new customer)');
         }
       } catch (err) {
         console.error('Failed to resolve customer:', err);
@@ -141,15 +130,29 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.customer_id) {
+    const needsNewCustomer = !formData.customer_id && lead;
+    if (!formData.customer_id && !needsNewCustomer) {
       toast.error('Customer ID is required');
       return;
     }
 
     setIsSubmitting(true);
     try {
+      let customerId = formData.customer_id;
+      if (needsNewCustomer) {
+        const newCust = await api.post('/api/v1/companies', {
+          name: lead.company_name,
+          contact_name: lead.contact_name || '',
+          contact_email: lead.email || '',
+          contact_phone: lead.phone || '',
+        });
+        const createdCust = newCust?.data || newCust;
+        if (!createdCust?.id) throw new Error('Customer could not be created');
+        customerId = String(createdCust.id);
+        setFormData(prev => ({ ...prev, customer_id: customerId }));
+      }
       const payload = {
-        customer_id: parseInt(formData.customer_id, 10),
+        customer_id: parseInt(customerId, 10),
         origin: formData.origin,
         destination: formData.destination,
         incoterms: formData.incoterms,
@@ -184,7 +187,8 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
     return 'low';
   };
 
-  return (
+  // Portal to <body> so it sits above the lead drawer (also portaled there).
+  return createPortal(
     <div className="modal-backdrop rfq-builder-backdrop">
       <div className="modal-container rfq-builder-modal">
         <div className="modal-header">
@@ -352,6 +356,7 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
           </form>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
