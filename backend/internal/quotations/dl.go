@@ -1528,6 +1528,15 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 		sentSCAC = *req.CarrierSCAC
 	}
 	carrierSCAC := rfq.ResolveCarrierSCAC(sentSCAC, req.CarrierName)
+	isAir := air.NormalizeMode(q.TransportMode) == air.ModeAir
+	if isAir {
+		// An air shipment's carrier must be an airline in carriers, so it can point at it.
+		if err := tx.GetContext(ctx, &carrierSCAC, `SELECT scac FROM carriers WHERE UPPER(name) = UPPER(?) AND JSON_CONTAINS(supported_modes, '"AIR"') LIMIT 1`, strings.TrimSpace(req.CarrierName)); err != nil {
+			return 0, "", nil, nil, air.ErrUnknownAirline
+		}
+	} else {
+		req.FlightNumber, req.AWBNumber = nil, nil
+	}
 
 	// 3. Resolve Ports
 	originPort := q.Origin
@@ -1578,7 +1587,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 			vessel_name, voyage_number,
 			etd, eta,
 			cargo_summary, special_instructions,
-			created_by, transport_mode, created_at, updated_at
+			created_by, transport_mode, flight_number, awb_number, created_at, updated_at
 		) VALUES (
 			?, ?, ?, ?,
 			?, ?, ?,
@@ -1587,7 +1596,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 			?, ?,
 			?, ?,
 			?, ?,
-			?, ?, NOW(), NOW()
+			?, ?, ?, ?, NOW(), NOW()
 		)
 	`
 	cargoSummary := req.CargoSummary
@@ -1612,7 +1621,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 		req.VesselName, req.VoyageNumber,
 		req.ETD, req.ETA,
 		cargoSummary, specialInstructions,
-		creator, air.NormalizeMode(q.TransportMode),
+		creator, air.NormalizeMode(q.TransportMode), req.FlightNumber, req.AWBNumber,
 	)
 	if err != nil {
 		return 0, "", nil, nil, fmt.Errorf("insert booking: %w", err)
@@ -1641,7 +1650,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 				status,
 				origin_port, destination_port,
 				vessel_name, voyage_number,
-				etd, eta, transport_mode,
+				etd, eta, transport_mode, flight_number, mbl_number,
 				created_at, updated_at
 			) VALUES (
 				?, ?, ?, ?,
@@ -1649,7 +1658,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 				'BOOKED',
 				?, ?,
 				?, ?,
-				?, ?, ?,
+				?, ?, ?, ?, ?,
 				NOW(), NOW()
 			)
 		`
@@ -1663,7 +1672,7 @@ func (r *repository) CreateBookingFromQuotationTx(ctx context.Context, orgID int
 			carrierSCAC, bookingNumber,
 			originPort, destPort,
 			vessel, voyage,
-			req.ETD, req.ETA, air.NormalizeMode(q.TransportMode),
+			req.ETD, req.ETA, air.NormalizeMode(q.TransportMode), req.FlightNumber, req.AWBNumber,
 		)
 		if err == nil {
 			sID, _ := sRes.LastInsertId()

@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/freel/backend/internal/air"
 	"github.com/freel/backend/internal/middleware"
 	"github.com/freel/backend/internal/rates"
 	"github.com/freel/backend/internal/svcerror"
@@ -2504,6 +2505,29 @@ func (s *service) GetQuotationConversionPreview(ctx context.Context, orgID, quot
 	return preview, nil
 }
 
+// normalizeAirBooking tidies an air booking's flight ("qr557" → "QR 557") and air waybill, refusing bad ones.
+func normalizeAirBooking(req *ConvertQuotationToBookingRequest) error {
+	if req.FlightNumber != nil && strings.TrimSpace(*req.FlightNumber) != "" {
+		f, err := air.NormalizeFlight(*req.FlightNumber)
+		if err != nil {
+			return err
+		}
+		req.FlightNumber = &f
+	} else {
+		req.FlightNumber = nil
+	}
+	if req.AWBNumber != nil && strings.TrimSpace(*req.AWBNumber) != "" {
+		a, err := air.NormalizeAWB(*req.AWBNumber)
+		if err != nil {
+			return err
+		}
+		req.AWBNumber = &a
+	} else {
+		req.AWBNumber = nil
+	}
+	return nil
+}
+
 func (s *service) ConvertQuotationToBooking(ctx context.Context, orgID, quotationID, userID int64, req *ConvertQuotationToBookingRequest) (*QuotationConversionResult, error) {
 	if orgID <= 0 || quotationID <= 0 {
 		return nil, svcerror.NewServiceError(svcerror.ErrInvalidArgument)
@@ -2563,6 +2587,13 @@ func (s *service) ConvertQuotationToBooking(ctx context.Context, orgID, quotatio
 			fmt.Errorf("conversion blocked: %s", strings.Join(blockingReasons, "; ")))
 	}
 
+	// Air: tidy and check the flight and air waybill before anything is written.
+	if air.NormalizeMode(q.TransportMode) == air.ModeAir {
+		if err := normalizeAirBooking(req); err != nil {
+			return nil, &svcerror.ServiceError{Code: svcerror.ErrInvalidArgument, Message: err.Error(), Err: err}
+		}
+	}
+
 	creator := "Operations Team"
 	if userID > 0 {
 		creator = fmt.Sprintf("User #%d", userID)
@@ -2579,6 +2610,10 @@ func (s *service) ConvertQuotationToBooking(ctx context.Context, orgID, quotatio
 
 	// 4. Execute Transactional Booking Creation & Shipment Linking
 	bookingID, bookingNumber, shipmentID, shipmentNumber, err := s.repo.CreateBookingFromQuotationTx(ctx, orgID, q, req, creator)
+	if errors.Is(err, air.ErrUnknownAirline) {
+		// The user picked a carrier that is not an airline: nothing was written, so this is not a failed conversion.
+		return nil, &svcerror.ServiceError{Code: svcerror.ErrInvalidArgument, Message: err.Error(), Err: err}
+	}
 	if err != nil {
 		// Record failure
 		_ = s.repo.MarkQuotationConversionFailed(ctx, orgID, quotationID, creator, err.Error())

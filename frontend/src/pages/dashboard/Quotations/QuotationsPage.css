@@ -3798,3 +3798,11 @@ button.qt-kpi-card {
 @media (max-width: 1100px) {
   .qt-kpi-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Air charge presets in the charge form */
+.qt-air-presets { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: #f0f9ff; border: 1px solid #bae6fd; }
+.qt-air-presets > span { font-size: 0.75rem; font-weight: 700; color: #075985; margin-right: 4px; }
+.qt-air-preset { min-height: 32px; padding: 5px 11px; border-radius: 999px; border: 1px solid #7dd3fc; background: #fff; color: #0c4a6e; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.qt-air-preset:hover { background: #e0f2fe; }
+.qt-air-preset:focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
+.qt-air-preset.is-active { background: #0284c7; border-color: #0284c7; color: #fff; }

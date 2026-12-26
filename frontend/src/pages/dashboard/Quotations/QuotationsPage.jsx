@@ -26,6 +26,8 @@ import {
 import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
 import SHCBadge, { detectSHCCode } from '../../../components/common/SHCBadge';
 import './QuotationsPage.css';
+import { AIRLINES, isAir, normalizeAwb } from '../../../utils/air';
+import { OCEAN_CARRIERS_ENABLED } from '../../../config/features';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -112,6 +114,33 @@ const CALC_BASES = [
   { value: 'PER_VOLUME',    label: 'Per Volume (CBM)', sublabel: 'Charge based on total cubic meters' },
   { value: 'PER_UNIT',      label: 'Per Package / Unit', sublabel: 'Charge per individual carton or pallet' },
   { value: 'PERCENTAGE',    label: 'Percentage (%)', sublabel: 'Calculated as percentage of line/base value' },
+];
+
+// Air quotes price most charges per chargeable kg; containers do not apply.
+const AIR_CALC_BASES = CALC_BASES
+  .filter(b => b.value !== 'PER_CONTAINER')
+  .map(b => (b.value === 'PER_WEIGHT' ? { ...b, label: 'Per kg (chargeable weight)', sublabel: 'Rate × chargeable kilos' } : b));
+
+const AIR_CATEGORY_TEXT = {
+  FREIGHT: { sublabel: 'Airline freight rate per kg' },
+  ORIGIN: { sublabel: 'Origin airport handling, pickup, X-ray screening' },
+  DESTINATION: { sublabel: 'Destination airport handling, delivery' },
+  SURCHARGE: { sublabel: 'Fuel (FSC), security (SSC), peak season' },
+  DOCUMENTATION: { sublabel: 'Air waybill issuance, export/import clearance' },
+  INSURANCE: { label: 'Cargo Insurance' },
+  TAX: { sublabel: 'Government fees, airport taxes, GST/VAT' },
+};
+const AIR_CHARGE_CATEGORIES = CHARGE_CATEGORIES.map(c => ({ ...c, ...AIR_CATEGORY_TEXT[c.value] }));
+
+// The charges almost every air quote has. Picking one fills the line; the price is always yours to enter.
+const AIR_CHARGE_PRESETS = [
+  { code: 'AFR', name: 'Air freight', category: 'FREIGHT', basis: 'PER_WEIGHT' },
+  { code: 'FSC', name: 'Fuel surcharge', category: 'SURCHARGE', basis: 'PER_WEIGHT' },
+  { code: 'SSC', name: 'Security surcharge', category: 'SURCHARGE', basis: 'PER_WEIGHT' },
+  { code: 'AWB', name: 'Air waybill fee', category: 'DOCUMENTATION', basis: 'PER_SHIPMENT' },
+  { code: 'XRY', name: 'X-ray screening', category: 'ORIGIN', basis: 'PER_WEIGHT' },
+  { code: 'OHC', name: 'Origin handling', category: 'ORIGIN', basis: 'PER_WEIGHT' },
+  { code: 'DHC', name: 'Destination handling', category: 'DESTINATION', basis: 'PER_WEIGHT' },
 ];
 
 const DISCOUNT_TYPE_OPTIONS = [
@@ -441,12 +470,14 @@ function CustomSelect({
 
 function AddEditChargeModal({ quotation, initialData, onClose, onSaved }) {
   const isEdit = Boolean(initialData?.id);
+  const airQuote = isAir(quotation?.transport_mode);
+  const perKg = (basis) => airQuote && basis === 'PER_WEIGHT';
   const [form, setForm] = useState({
     charge_code: initialData?.charge_code || '',
     charge_name: initialData?.charge_name || '',
     charge_category: initialData?.charge_category || 'FREIGHT',
     charge_type: initialData?.charge_type || 'SELL',
-    calculation_basis: initialData?.calculation_basis || 'PER_CONTAINER',
+    calculation_basis: initialData?.calculation_basis || (airQuote ? 'PER_WEIGHT' : 'PER_CONTAINER'),
     quantity: initialData?.quantity ?? 1,
     unit_price: initialData?.unit_price ?? 0,
     cost_amount: initialData?.cost_amount ?? 0,
@@ -548,11 +579,28 @@ function AddEditChargeModal({ quotation, initialData, onClose, onSaved }) {
         <form className="qt-modal-body" onSubmit={handleSubmit}>
           {error && <div className="qt-modal-error">{error}</div>}
 
+          {airQuote && !isEdit && (
+            <div className="qt-air-presets" role="group" aria-label="Common air charges">
+              <span>Common air charges:</span>
+              {AIR_CHARGE_PRESETS.map(p => (
+                <button
+                  key={p.code}
+                  type="button"
+                  className={`qt-air-preset${form.charge_code === p.code ? ' is-active' : ''}`}
+                  aria-pressed={form.charge_code === p.code}
+                  onClick={() => setForm(f => ({ ...f, charge_code: p.code, charge_name: p.name, charge_category: p.category, calculation_basis: p.basis, quantity: p.basis === 'PER_SHIPMENT' ? 1 : f.quantity }))}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          )}
+
           <div className="qt-form-row">
             <div className="qt-form-group" style={{ flex: 2 }}>
               <label>Charge Name *</label>
               <input
-                placeholder="e.g. Ocean Freight 40GP, Origin THC, BAF"
+                placeholder={airQuote ? 'e.g. Air freight, Fuel surcharge, Air waybill fee' : 'e.g. Ocean Freight 40GP, Origin THC, BAF'}
                 value={form.charge_name}
                 onChange={e => set('charge_name', e.target.value)}
                 required
@@ -561,7 +609,7 @@ function AddEditChargeModal({ quotation, initialData, onClose, onSaved }) {
             <div className="qt-form-group">
               <label>Code</label>
               <input
-                placeholder="BAS, THC, BAF"
+                placeholder={airQuote ? 'AFR, FSC, SSC' : 'BAS, THC, BAF'}
                 value={form.charge_code}
                 onChange={e => set('charge_code', e.target.value.toUpperCase())}
               />
@@ -571,7 +619,7 @@ function AddEditChargeModal({ quotation, initialData, onClose, onSaved }) {
               <CustomSelect
                 value={form.charge_category}
                 onChange={v => set('charge_category', v)}
-                options={CHARGE_CATEGORIES}
+                options={airQuote ? AIR_CHARGE_CATEGORIES : CHARGE_CATEGORIES}
               />
             </div>
           </div>
@@ -582,11 +630,11 @@ function AddEditChargeModal({ quotation, initialData, onClose, onSaved }) {
               <CustomSelect
                 value={form.calculation_basis}
                 onChange={v => set('calculation_basis', v)}
-                options={CALC_BASES}
+                options={airQuote ? AIR_CALC_BASES : CALC_BASES}
               />
             </div>
             <div className="qt-form-group qt-form-group--sm">
-              <label>Quantity</label>
+              <label>{perKg(form.calculation_basis) ? 'Chargeable kg' : 'Quantity'}</label>
               <input
                 type="number"
                 step="any"
@@ -596,7 +644,7 @@ function AddEditChargeModal({ quotation, initialData, onClose, onSaved }) {
               />
             </div>
             <div className="qt-form-group">
-              <label>Unit Sell Price ({form.currency}) *</label>
+              <label>{perKg(form.calculation_basis) ? 'Sell rate per kg' : 'Unit Sell Price'} ({form.currency}) *</label>
               <input
                 type="number"
                 step="any"
@@ -607,7 +655,7 @@ function AddEditChargeModal({ quotation, initialData, onClose, onSaved }) {
               />
             </div>
             <div className="qt-form-group">
-              <label>Unit Buy Cost ({form.currency})</label>
+              <label>{perKg(form.calculation_basis) ? 'Buy rate per kg' : 'Unit Buy Cost'} ({form.currency})</label>
               <input
                 type="number"
                 step="any"
@@ -677,7 +725,7 @@ function AddEditChargeModal({ quotation, initialData, onClose, onSaved }) {
           <div className="qt-form-group">
             <label>Notes / Operational Conditions</label>
             <input
-              placeholder="e.g. Free time 14 days, subject to carrier GRI"
+              placeholder={airQuote ? 'e.g. Subject to airline space and rate on the day of booking' : 'e.g. Free time 14 days, subject to carrier GRI'}
               value={form.notes}
               onChange={e => set('notes', e.target.value)}
             />
@@ -807,7 +855,7 @@ function RateCandidatesDrawer({ quotation, onClose, onImported }) {
                     </div>
                     <div className="qt-candidate-price-box">
                       <div className="qt-candidate-price">{fmtAmount(c.total_buy_price, c.currency)}</div>
-                      <div className="qt-candidate-price-sub">Total Buy Cost / container</div>
+                      <div className="qt-candidate-price-sub">{isAir(quotation?.transport_mode) ? 'Total buy cost' : 'Total Buy Cost / container'}</div>
                     </div>
                   </div>
 
@@ -1759,7 +1807,7 @@ function PricingChargesTab({ quotation, onPricingUpdated, onOpenApplyTemplate, o
                           <div className="qt-charge-code">{item.charge_code} {item.notes ? `• ${item.notes}` : ''}</div>
                         </td>
                         <td>
-                          <span className="qt-basis-badge">{CALC_BASES.find(b => b.value === item.calculation_basis)?.label || item.calculation_basis}</span>
+                          <span className="qt-basis-badge">{(isAir(quotation?.transport_mode) ? AIR_CALC_BASES : CALC_BASES).find(b => b.value === item.calculation_basis)?.label || item.calculation_basis}</span>
                         </td>
                         <td style={{ textAlign: 'right', fontWeight: 500 }}>
                           {item.quantity}
@@ -1942,11 +1990,14 @@ function PricingChargesTab({ quotation, onPricingUpdated, onOpenApplyTemplate, o
 function NewQuotationModal({ onClose, onCreated }) {
   const [form, setForm] = useState({
     origin: '', origin_code: '', destination: '', destination_code: '',
-    service_type: 'FCL', transport_mode: 'Ocean Freight',
+    // Air-first release: new quotes start as air while shipping lines are hidden.
+    service_type: OCEAN_CARRIERS_ENABLED ? 'FCL' : 'Air Freight',
+    transport_mode: OCEAN_CARRIERS_ENABLED ? 'Ocean Freight' : 'Air Freight',
     currency: 'USD', payment_terms: 'PREPAID',
     valid_from: '', valid_until: '', notes: '',
     template_id: '',
   });
+  const airForm = isAir(form.transport_mode);
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -2052,22 +2103,22 @@ function NewQuotationModal({ onClose, onCreated }) {
             </div>
             <div className="qt-form-row">
               <div className="qt-form-group" style={{ flex: '2 1 0' }}>
-                <label>Origin Port / City *</label>
-                <input placeholder="e.g. Nhava Sheva (INNSA)" value={form.origin} onChange={e => set('origin', e.target.value)} required />
+                <label>{airForm ? 'Origin airport / city' : 'Origin Port / City'} *</label>
+                <input placeholder={airForm ? 'e.g. Mumbai (BOM)' : 'e.g. Nhava Sheva (INNSA)'} value={form.origin} onChange={e => set('origin', e.target.value)} required />
               </div>
               <div className="qt-form-group" style={{ flex: '1 1 0' }}>
                 <label>Origin Code</label>
-                <input placeholder="INNSA" value={form.origin_code} onChange={e => set('origin_code', e.target.value)} />
+                <input placeholder={airForm ? 'BOM' : 'INNSA'} value={form.origin_code} onChange={e => set('origin_code', e.target.value)} />
               </div>
             </div>
             <div className="qt-form-row">
               <div className="qt-form-group" style={{ flex: '2 1 0' }}>
-                <label>Destination Port / City *</label>
-                <input placeholder="e.g. Rotterdam (NLRTM)" value={form.destination} onChange={e => set('destination', e.target.value)} required />
+                <label>{airForm ? 'Destination airport / city' : 'Destination Port / City'} *</label>
+                <input placeholder={airForm ? 'e.g. Dubai (DXB)' : 'e.g. Rotterdam (NLRTM)'} value={form.destination} onChange={e => set('destination', e.target.value)} required />
               </div>
               <div className="qt-form-group" style={{ flex: '1 1 0' }}>
                 <label>Destination Code</label>
-                <input placeholder="NLRTM" value={form.destination_code} onChange={e => set('destination_code', e.target.value)} />
+                <input placeholder={airForm ? 'DXB' : 'NLRTM'} value={form.destination_code} onChange={e => set('destination_code', e.target.value)} />
               </div>
             </div>
             <div className="qt-form-row">
@@ -3032,12 +3083,15 @@ function CommercialHandoverTab({ quotation, onConverted, onOpenConvertModal }) {
 // ─── Convert to Booking Modal (Task 18.6) ─────────────────────────────────────
 
 function ConvertToBookingModal({ quotation, onClose, onConverted }) {
+  const airQuote = isAir(quotation?.transport_mode);
   const [form, setForm] = useState({
     booking_number: '',
-    carrier_name: 'Maersk Line',
-    carrier_scac: 'MAEU',
-    vessel_name: 'MAERSK MC-KINNEY MOLLER',
-    voyage_number: '2609E',
+    carrier_name: '',
+    carrier_scac: '',
+    vessel_name: '',
+    voyage_number: '',
+    flight_number: '',
+    awb_number: '',
     etd: '',
     eta: '',
     cargo_summary: `Commercial Quote ${quotation?.quotation_number} — ${quotation?.customer_name} (${quotation?.origin} → ${quotation?.destination})`,
@@ -3059,18 +3113,26 @@ function ConvertToBookingModal({ quotation, onClose, onConverted }) {
     { value: 'OTHER', label: 'Other Freight Carrier', name: 'Other' },
   ];
 
+  // A blank AWB is fine (it can be added on the shipment later); a typed one must pass the check digit.
+  const awbOk = !form.awb_number.trim() || Boolean(normalizeAwb(form.awb_number));
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!quotation?.id) return;
+    if (!quotation?.id || !form.carrier_name.trim() || (airQuote && !awbOk)) return;
     try {
       setLoading(true);
       setError(null);
       const res = await quotationService.convertToBooking(quotation.id, {
         booking_number: form.booking_number ? form.booking_number.trim() : null,
         carrier_name: form.carrier_name,
-        carrier_scac: form.carrier_scac,
-        vessel_name: form.vessel_name ? form.vessel_name.trim() : null,
-        voyage_number: form.voyage_number ? form.voyage_number.trim() : null,
+        ...(airQuote ? {
+          flight_number: form.flight_number.trim() || null,
+          awb_number: awbOk ? normalizeAwb(form.awb_number) : null,
+        } : {
+          carrier_scac: form.carrier_scac,
+          vessel_name: form.vessel_name ? form.vessel_name.trim() : null,
+          voyage_number: form.voyage_number ? form.voyage_number.trim() : null,
+        }),
         etd: form.etd ? new Date(form.etd).toISOString() : null,
         eta: form.eta ? new Date(form.eta).toISOString() : null,
         cargo_summary: form.cargo_summary ? form.cargo_summary.trim() : null,
@@ -3124,26 +3186,52 @@ function ConvertToBookingModal({ quotation, onClose, onConverted }) {
           </div>
 
           <div className="qt-form-row">
-            <div className="qt-form-group">
-              <label>Carrier *</label>
-              <CustomSelect
-                value={form.carrier_scac}
-                onChange={v => {
-                  const opt = CARRIER_OPTIONS.find(c => c.value === v);
-                  setForm(f => ({ ...f, carrier_scac: v, carrier_name: opt ? opt.name : f.carrier_name }));
-                }}
-                options={CARRIER_OPTIONS}
-              />
-            </div>
-            <div className="qt-form-group">
-              <label>Carrier Name Override</label>
-              <input
-                value={form.carrier_name}
-                onChange={e => setForm(f => ({ ...f, carrier_name: e.target.value }))}
-                placeholder="e.g. Maersk Line"
-                required
-              />
-            </div>
+            {airQuote ? (
+              <>
+                <div className="qt-form-group">
+                  <label>Airline *</label>
+                  <CustomSelect
+                    value={form.carrier_name}
+                    onChange={v => setForm(f => ({ ...f, carrier_name: v }))}
+                    options={AIRLINES.map(a => ({ value: a, label: a }))}
+                    placeholder="Choose the airline"
+                    ariaLabel="Airline"
+                  />
+                </div>
+                <div className="qt-form-group">
+                  <label>Flight number</label>
+                  <input
+                    value={form.flight_number}
+                    onChange={e => setForm(f => ({ ...f, flight_number: e.target.value }))}
+                    placeholder="e.g. QR 557"
+                  />
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="qt-form-group">
+                  <label>Carrier *</label>
+                  <CustomSelect
+                    value={form.carrier_scac}
+                    onChange={v => {
+                      const opt = CARRIER_OPTIONS.find(c => c.value === v);
+                      setForm(f => ({ ...f, carrier_scac: v, carrier_name: opt ? opt.name : f.carrier_name }));
+                    }}
+                    options={CARRIER_OPTIONS}
+                    placeholder="Choose the carrier"
+                  />
+                </div>
+                <div className="qt-form-group">
+                  <label>Carrier Name Override</label>
+                  <input
+                    value={form.carrier_name}
+                    onChange={e => setForm(f => ({ ...f, carrier_name: e.target.value }))}
+                    placeholder="e.g. Maersk Line"
+                    required
+                  />
+                </div>
+              </>
+            )}
             <div className="qt-form-group">
               <label>Booking Number Override (Optional)</label>
               <input
@@ -3154,24 +3242,43 @@ function ConvertToBookingModal({ quotation, onClose, onConverted }) {
             </div>
           </div>
 
-          <div className="qt-form-row">
-            <div className="qt-form-group">
-              <label>Vessel / Flight Name</label>
-              <input
-                value={form.vessel_name}
-                onChange={e => setForm(f => ({ ...f, vessel_name: e.target.value }))}
-                placeholder="e.g. MAERSK MC-KINNEY MOLLER"
-              />
+          {airQuote ? (
+            <div className="qt-form-row">
+              <div className="qt-form-group">
+                <label htmlFor="qt-awb">Master air waybill (MAWB)</label>
+                <input
+                  id="qt-awb"
+                  value={form.awb_number}
+                  onChange={e => setForm(f => ({ ...f, awb_number: e.target.value }))}
+                  placeholder="e.g. 157-12345675"
+                  aria-invalid={!awbOk}
+                  aria-describedby="qt-awb-help"
+                />
+                <small id="qt-awb-help" style={{ color: awbOk ? '#64748b' : '#b91c1c' }}>
+                  {awbOk ? 'Optional now: you can add it on the shipment once the airline issues it.' : 'Not a valid air waybill: 11 digits, and the last digit must match the check.'}
+                </small>
+              </div>
             </div>
-            <div className="qt-form-group">
-              <label>Voyage / Flight Number</label>
-              <input
-                value={form.voyage_number}
-                onChange={e => setForm(f => ({ ...f, voyage_number: e.target.value }))}
-                placeholder="e.g. 2609E"
-              />
+          ) : (
+            <div className="qt-form-row">
+              <div className="qt-form-group">
+                <label>Vessel Name</label>
+                <input
+                  value={form.vessel_name}
+                  onChange={e => setForm(f => ({ ...f, vessel_name: e.target.value }))}
+                  placeholder="e.g. MAERSK MC-KINNEY MOLLER"
+                />
+              </div>
+              <div className="qt-form-group">
+                <label>Voyage Number</label>
+                <input
+                  value={form.voyage_number}
+                  onChange={e => setForm(f => ({ ...f, voyage_number: e.target.value }))}
+                  placeholder="e.g. 2609E"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="qt-form-row">
             <div className="qt-form-group">
@@ -3231,7 +3338,7 @@ function ConvertToBookingModal({ quotation, onClose, onConverted }) {
 
           <div className="qt-modal-footer">
             <button type="button" className="qt-btn qt-btn--ghost" onClick={onClose}>Cancel</button>
-            <button type="submit" className="qt-btn qt-btn--primary" disabled={loading}>
+            <button type="submit" className="qt-btn qt-btn--primary" disabled={loading || !form.carrier_name.trim() || (airQuote && !awbOk)}>
               {loading ? <><RefreshCw size={14} className="qt-spin" /> Converting…</> : <><Briefcase size={14} /> Create Booking</>}
             </button>
           </div>

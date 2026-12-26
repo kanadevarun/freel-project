@@ -781,6 +781,8 @@ type ConvertQuotationToBookingRequest struct {
 	DestinationPort     *string    `json:"destination_port,omitempty"`
 	VesselName          *string    `json:"vessel_name,omitempty"`
 	VoyageNumber        *string    `json:"voyage_number,omitempty"`
+	FlightNumber        *string    `json:"flight_number,omitempty"` // air only
+	AWBNumber           *string    `json:"awb_number,omitempty"`    // air only: the master air waybill
 	ETD                 *time.Time `json:"etd,omitempty"`
 	ETA                 *time.Time `json:"eta,omitempty"`
 	CargoSummary        *string    `json:"cargo_summary,omitempty"`
