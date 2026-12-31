@@ -164,10 +164,10 @@ export function getForwarderProfile(doc = {}) {
   const profile = {
     name: 'COMPANY NAME NOT SET',
     tagline: '',
-    address: 'Company address not set (Settings > Company Profile)',
+    address: '',
     email: '',
     phone: '',
-    tax_id: 'Not set',
+    tax_id: '',
   };
   // A document someone else issued (a shipper's packing list) carries their letterhead, not ours.
   if (doc.letterhead) return { ...profile, ...doc.letterhead };
@@ -247,39 +247,24 @@ function packagePdfDocument(contentStream) {
 // ─────────────────────────────────────────────────────────────────────────────
 export function buildPackingListPdf(doc = {}) {
   const fwd = getForwarderProfile(doc);
-  const docNumber = doc.document_number || doc.doc_number || `PL-2026-001`;
-  const shipperName = doc.shipper_name || doc.customer_name || 'ABC Exports Pvt. Ltd.';
-  const shipperAddr = doc.shipper_address || 'Pune, Maharashtra, India';
-  const consigneeName = doc.consignee_name || doc.consignee || 'Global Imports GmbH';
-  const consigneeAddr = doc.consignee_address || 'Hamburg, Germany';
-  const shipmentRef = doc.shipment_number || doc.shipment_ref || 'SH-2026-001';
-  const bookingRef = doc.booking_reference || doc.booking_ref || 'BKG-2026-001';
-  const invoiceRef = doc.invoice_reference || doc.invoice_ref || 'INV-2026-001';
+  const docNumber = doc.document_number || doc.doc_number || '—';
+  const shipperName = doc.shipper_name || doc.customer_name || '—';
+  const shipperAddr = doc.shipper_address || '—';
+  const consigneeName = doc.consignee_name || doc.consignee || '—';
+  const consigneeAddr = doc.consignee_address || '—';
+  const shipmentRef = doc.shipment_number || doc.shipment_ref || '—';
+  const bookingRef = doc.booking_reference || doc.booking_ref || '—';
+  const invoiceRef = doc.invoice_reference || doc.invoice_ref || '—';
 
   const items = (Array.isArray(doc.items) && doc.items.length > 0)
     ? doc.items
     : (Array.isArray(doc.packages) && doc.packages.length > 0)
     ? doc.packages
-    : [
-        {
-          description: 'Electronic components',
-          packages: '10 cartons',
-          net_weight: '850 kg',
-          gross_weight: '900 kg',
-          dimensions: '120 x 100 x 110 cm',
-        },
-        {
-          description: 'Protective packaging',
-          packages: '2 cartons',
-          net_weight: '35 kg',
-          gross_weight: '42 kg',
-          dimensions: '60 x 40 x 40 cm',
-        },
-      ];
+    : []; // nothing invented: an empty table rather than sample rows
 
-  const totalPackages = doc.total_packages || '12 cartons';
-  const totalNetWeight = doc.total_net_weight || '885 kg';
-  const totalGrossWeight = doc.total_gross_weight || '942 kg';
+  const totalPackages = doc.total_packages || '—';
+  const totalNetWeight = doc.total_net_weight || '—';
+  const totalGrossWeight = doc.total_gross_weight || '—';
 
   let s = `q\n`;
 
@@ -288,7 +273,7 @@ export function buildPackingListPdf(doc = {}) {
     companyName: fwd.name,
     tagline: fwd.tagline,
     address: fwd.address,
-    contact: `${fwd.email}  |  ${fwd.phone}`,
+    contact: [fwd.email, fwd.phone].filter(Boolean).join('  |  '),
     docTitle: 'PACKING LIST',
     docNumber: docNumber,
     subtitle: 'SAMPLE - DESIGN REFERENCE',
@@ -374,24 +359,36 @@ export function buildPackingListPdf(doc = {}) {
 // ─────────────────────────────────────────────────────────────────────────────
 // 2. BOOKING CONFIRMATION GENERATOR
 // ─────────────────────────────────────────────────────────────────────────────
+const fmtDocDate = (v) => {
+  if (!v) return '—';
+  const d = new Date(v);
+  return Number.isNaN(d.getTime()) ? String(v) : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+};
+
 export function buildBookingConfirmationPdf(doc = {}) {
   const fwd = getForwarderProfile(doc);
-  const docNumber = doc.booking_reference || doc.booking_number || doc.document_number || 'BKG-2026-001';
-  const customerName = doc.customer_name || doc.booking_party || 'ABC Exports Pvt. Ltd.';
-  const carrierName = doc.carrier_name || doc.carrier || 'Hapag-Lloyd';
-  const serviceType = doc.service_type || 'Ocean freight - FCL';
+  const docNumber = doc.booking_reference || doc.booking_number || doc.document_number || '—';
+  const customerName = doc.customer_name || doc.booking_party || '—';
+  const carrierName = doc.carrier_name || doc.carrier || '—';
+  const serviceType = doc.service_type || '—';
   const status = (doc.status || 'CONFIRMED').toUpperCase();
-  const confirmationDate = doc.confirmation_date || doc.created_at ? new Date(doc.confirmation_date || doc.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '24 Oct 2026';
-  const origin = doc.origin_port || doc.origin || 'Mumbai, India (INNSA)';
-  const destination = doc.destination_port || doc.destination || 'Hamburg, Germany (DEHAM)';
-  const vesselVoyage = doc.vessel_name ? `${doc.vessel_name} / ${doc.voyage_number || 'V.104W'}` : (doc.vessel_voyage || 'CMA CGM CHENNAI / V.042');
-  const etd = doc.etd || '02 Nov 2026';
-  const eta = doc.eta || '20 Nov 2026';
-  const carrierBookingRef = doc.carrier_booking_reference || doc.carrier_booking_ref || 'HL-98210452-EXP';
-  const containerType = doc.container_type || "40' High Cube";
-  const quantity = String(doc.container_quantity || doc.quantity || '2');
-  const siCutoff = doc.si_cutoff || '29 Oct 2026, 18:00';
-  const gateCutoff = doc.gate_cutoff || '31 Oct 2026, 12:00';
+  const confirmationDate = fmtDocDate(doc.confirmation_date || doc.created_at);
+  // Air bookings name airports, the flight and the air waybill instead of vessels and containers.
+  const air = String(doc.transport_mode || '').toUpperCase().includes('AIR') || Boolean(doc.flight_number);
+  const origin = doc.origin_port || doc.origin || '—';
+  const destination = doc.destination_port || doc.destination || '—';
+  const vesselVoyage = air
+    ? (doc.flight_number || '—')
+    : (doc.vessel_name ? `${doc.vessel_name} / ${doc.voyage_number || '—'}` : (doc.vessel_voyage || '—'));
+  const etd = doc.etd ? fmtDocDate(doc.etd) : '—';
+  const eta = doc.eta ? fmtDocDate(doc.eta) : '—';
+  const carrierBookingRef = doc.carrier_booking_reference || doc.carrier_booking_ref || '—';
+  const containerType = air ? (doc.mawb || doc.mbl_number || '—') : (doc.container_type || '—');
+  const quantity = air
+    ? (doc.chargeable_weight_kg ? `${Number(doc.chargeable_weight_kg).toLocaleString('en-US')} kg` : '—')
+    : String(doc.container_quantity || doc.quantity || '—');
+  const siCutoff = doc.si_cutoff || '—';
+  const gateCutoff = doc.gate_cutoff || '—';
 
   let s = `q\n`;
 
@@ -400,10 +397,10 @@ export function buildBookingConfirmationPdf(doc = {}) {
     companyName: fwd.name,
     tagline: fwd.tagline,
     address: fwd.address,
-    contact: `${fwd.email}  |  ${fwd.phone}`,
+    contact: [fwd.email, fwd.phone].filter(Boolean).join('  |  '),
     docTitle: 'BOOKING CONFIRMATION',
     docNumber: docNumber,
-    subtitle: 'CARRIER-VERIFIED BOOKING CONFIRMATION',
+    subtitle: air ? 'AIR FREIGHT BOOKING' : 'OCEAN FREIGHT BOOKING',
   });
 
   // 3-Column Header Block
@@ -414,7 +411,7 @@ export function buildBookingConfirmationPdf(doc = {}) {
 
   s += `BT /F2 7.5 Tf 0.40 0.48 0.58 rg 50 732 Td (BOOKING PARTY) Tj ET\n`;
   s += `BT /F2 9.5 Tf 0.10 0.15 0.22 rg 50 718 Td (${escapePdfText(fitTextToWidth(customerName, 150, 9.5, true))}) Tj ET\n`;
-  s += `BT /F1 8 Tf 0.30 0.35 0.42 rg 50 704 Td (Freight forwarder: LogisticsHQ customer) Tj ET\n`;
+  if (doc.shipment_number) s += `BT /F1 8 Tf 0.30 0.35 0.42 rg 50 704 Td (Shipment: ${escapePdfText(fitTextToWidth(doc.shipment_number, 150, 8))}) Tj ET\n`;
 
   s += `BT /F2 7.5 Tf 0.40 0.48 0.58 rg 220 732 Td (CARRIER / SERVICE) Tj ET\n`;
   s += `BT /F2 9.5 Tf 0.10 0.15 0.22 rg 220 718 Td (Carrier: ${escapePdfText(fitTextToWidth(carrierName, 100, 9.5, true))}) Tj ET\n`;
@@ -427,9 +424,9 @@ export function buildBookingConfirmationPdf(doc = {}) {
   // Route & Schedule Table
   s += `BT /F2 9 Tf 0.08 0.18 0.36 rg 40 660 Td (ROUTE & SCHEDULE) Tj ET\n`;
   s += `0.08 0.18 0.36 rg 40 634 515 20 re f\n`;
-  s += `BT /F2 7.5 Tf 1 1 1 rg 48 640 Td (PLACE OF RECEIPT / POL) Tj ET\n`;
-  s += `BT /F2 7.5 Tf 1 1 1 rg 230 640 Td (VESSEL / VOYAGE) Tj ET\n`;
-  s += `BT /F2 7.5 Tf 1 1 1 rg 390 640 Td (POD / PLACE OF DELIVERY) Tj ET\n`;
+  s += `BT /F2 7.5 Tf 1 1 1 rg 48 640 Td (${air ? 'ORIGIN AIRPORT' : 'PLACE OF RECEIPT / POL'}) Tj ET\n`;
+  s += `BT /F2 7.5 Tf 1 1 1 rg 230 640 Td (${air ? 'FLIGHT' : 'VESSEL / VOYAGE'}) Tj ET\n`;
+  s += `BT /F2 7.5 Tf 1 1 1 rg 390 640 Td (${air ? 'DESTINATION AIRPORT' : 'POD / PLACE OF DELIVERY'}) Tj ET\n`;
 
   s += `0.97 0.98 0.99 rg 40 612 515 22 re f\n`;
   s += `0.85 0.88 0.92 RG 0.5 w 40 612 515 22 re S\n`;
@@ -450,12 +447,12 @@ export function buildBookingConfirmationPdf(doc = {}) {
   s += `BT /F2 8.5 Tf 0.08 0.25 0.65 rg 390 575 Td (${escapePdfText(carrierBookingRef)}) Tj ET\n`;
 
   // Equipment & Cut-offs Table
-  s += `BT /F2 9 Tf 0.08 0.18 0.36 rg 40 544 Td (EQUIPMENT & CUT-OFFS) Tj ET\n`;
+  s += `BT /F2 9 Tf 0.08 0.18 0.36 rg 40 544 Td (${air ? 'AIR WAYBILL & CUT-OFFS' : 'EQUIPMENT & CUT-OFFS'}) Tj ET\n`;
   s += `0.08 0.18 0.36 rg 40 518 515 20 re f\n`;
-  s += `BT /F2 7.5 Tf 1 1 1 rg 48 524 Td (CONTAINER TYPE) Tj ET\n`;
-  s += `BT /F2 7.5 Tf 1 1 1 rg 200 524 Td (QUANTITY) Tj ET\n`;
-  s += `BT /F2 7.5 Tf 1 1 1 rg 300 524 Td (SI CUT-OFF) Tj ET\n`;
-  s += `BT /F2 7.5 Tf 1 1 1 rg 430 524 Td (GATE-IN CUT-OFF) Tj ET\n`;
+  s += `BT /F2 7.5 Tf 1 1 1 rg 48 524 Td (${air ? 'MASTER AIR WAYBILL' : 'CONTAINER TYPE'}) Tj ET\n`;
+  s += `BT /F2 7.5 Tf 1 1 1 rg 200 524 Td (${air ? 'CHARGEABLE WEIGHT' : 'QUANTITY'}) Tj ET\n`;
+  s += `BT /F2 7.5 Tf 1 1 1 rg 300 524 Td (${air ? 'DOCS CUT-OFF' : 'SI CUT-OFF'}) Tj ET\n`;
+  s += `BT /F2 7.5 Tf 1 1 1 rg 430 524 Td (${air ? 'CARGO CUT-OFF' : 'GATE-IN CUT-OFF'}) Tj ET\n`;
 
   s += `0.97 0.98 0.99 rg 40 496 515 22 re f\n`;
   s += `0.85 0.88 0.92 RG 0.5 w 40 496 515 22 re S\n`;
@@ -465,12 +462,12 @@ export function buildBookingConfirmationPdf(doc = {}) {
   s += `BT /F1 8.5 Tf 0.15 0.18 0.22 rg 430 503 Td (${escapePdfText(gateCutoff)}) Tj ET\n`;
 
   // Notice & Signatures
-  s += `BT /F1 8 Tf 0.40 0.45 0.50 rg 40 450 Td (Important: vessel schedules and estimated arrival dates may change. Use the latest carrier-confirmed details.) Tj ET\n`;
+  s += `BT /F1 8 Tf 0.40 0.45 0.50 rg 40 450 Td (Important: ${air ? 'flight' : 'vessel'} schedules and estimated arrival dates may change. Use the latest carrier-confirmed details.) Tj ET\n`;
   s += `BT /F1 8 Tf 0.30 0.35 0.42 rg 40 400 Td (Issued by Carrier Agent: ________________________________  Date: ______________  Confirmed Status: ${escapePdfText(status)}) Tj ET\n`;
 
   // Disclaimer Footer
   s += `0.88 0.90 0.94 RG 0.5 w 40 60 m 555 60 l S\n`;
-  s += `BT /F1 7.5 Tf 0.50 0.55 0.62 rg 40 48 Td (Illustrative template only. A booking confirmation should reflect an actual carrier response or authorized booking record.) Tj ET\n`;
+  s += `BT /F1 7.5 Tf 0.50 0.55 0.62 rg 40 48 Td (Prepared from the booking details recorded in LogisticsHQ. The carrier's own confirmation takes precedence.) Tj ET\n`;
 
   s += `Q\n`;
   return packagePdfDocument(s);
@@ -481,30 +478,22 @@ export function buildBookingConfirmationPdf(doc = {}) {
 // ─────────────────────────────────────────────────────────────────────────────
 export function buildCreditNotePdf(doc = {}) {
   const fwd = getForwarderProfile(doc);
-  const docNumber = doc.credit_note_number || doc.document_number || 'CN-2026-001';
-  const customerName = doc.customer_name || 'ABC Exports Pvt. Ltd.';
-  const customerAddr = doc.customer_address || 'Pune, Maharashtra, India';
+  const docNumber = doc.credit_note_number || doc.document_number || '—';
+  const customerName = doc.customer_name || '—';
+  const customerAddr = doc.customer_address || '—';
   const currency = doc.currency || 'USD';
   const status = (doc.status || 'DRAFT').toUpperCase();
-  const dateStr = doc.date || (doc.created_at ? new Date(doc.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '24 Oct 2026');
-  const invoiceRef = doc.reference_invoice || doc.invoice_reference || 'INV-2026-001';
-  const shipmentRef = doc.shipment_reference || doc.shipment_ref || 'SH-2026-001';
-  const reason = doc.reason_for_credit || doc.reason || 'Correction / agreed reduction in charges';
-  const explanation = doc.adjustment_explanation || doc.explanation || 'Freight charge adjustment applied as agreed per client commercial revision.';
+  const dateStr = doc.date || fmtDocDate(doc.created_at);
+  const invoiceRef = doc.reference_invoice || doc.invoice_reference || '—';
+  const shipmentRef = doc.shipment_reference || doc.shipment_ref || '—';
+  const reason = doc.reason_for_credit || doc.reason || '—';
+  const explanation = doc.adjustment_explanation || doc.explanation || '—';
 
   const lines = (Array.isArray(doc.lines) && doc.lines.length > 0)
     ? doc.lines
     : (Array.isArray(doc.items) && doc.items.length > 0)
     ? doc.items
-    : [
-        {
-          description: 'Freight charge adjustment',
-          quantity: 1,
-          unit_rate: 100.0,
-          tax: 0.0,
-          amount: 100.0,
-        },
-      ];
+    : []; // nothing invented: an empty table rather than sample rows
 
   let subtotal = 0;
   lines.forEach((l) => {
@@ -523,7 +512,7 @@ export function buildCreditNotePdf(doc = {}) {
     companyName: fwd.name,
     tagline: fwd.tagline,
     address: fwd.address,
-    contact: `${fwd.email}  |  ${fwd.phone}`,
+    contact: [fwd.email, fwd.phone].filter(Boolean).join('  |  '),
     docTitle: 'COMMERCIAL CREDIT NOTE',
     docNumber: docNumber,
     subtitle: 'SAMPLE - DESIGN REFERENCE',
@@ -622,25 +611,25 @@ export function buildCreditNotePdf(doc = {}) {
 // ─────────────────────────────────────────────────────────────────────────────
 export function buildHblPdf(doc = {}) {
   const fwd = getForwarderProfile(doc);
-  const docNumber = doc.hbl_number || doc.document_number || 'HBL-2026-001';
-  const shipperName = doc.shipper_name || doc.customer_name || 'ABC Exports Pvt. Ltd.';
-  const shipperAddr = doc.shipper_address || 'Pune, Maharashtra, India';
-  const consigneeName = doc.consignee_name || doc.consignee || 'Global Imports GmbH';
-  const consigneeAddr = doc.consignee_address || 'Hamburg, Germany';
-  const notifyParty = doc.notify_party || 'Same as Consignee';
-  const relatedMbl = doc.related_mbl || doc.mbl_number || doc.carrier_mbl_ref || 'MEDU77441290';
-  const bookingShipment = `${doc.booking_reference || 'BKG-2026-001'} / ${doc.shipment_number || 'SH-2026-001'}`;
-  const placeOfReceipt = doc.place_of_receipt || 'Pune ICD';
-  const portOfLoading = doc.port_of_loading || 'Nhava Sheva, Mumbai, India';
-  const portOfDischarge = doc.port_of_discharge || 'Hamburg, Germany';
-  const containerSeal = doc.container_seal || 'MSKU9821045 / SL-48201';
-  const packages = doc.packages_count || doc.total_packages || '12 cartons';
-  const goodsDesc = doc.goods_description || 'Electronic components & accessories';
-  const grossWeight = doc.gross_weight || '942 kg';
-  const measurement = doc.measurement || '3.85 CBM';
-  const freightTerms = doc.freight_terms || 'Prepaid';
-  const originals = doc.number_of_originals || '3 (Three)';
-  const issueDate = doc.issue_date || '24 Oct 2026';
+  const docNumber = doc.hbl_number || doc.document_number || '—';
+  const shipperName = doc.shipper_name || doc.customer_name || '—';
+  const shipperAddr = doc.shipper_address || '—';
+  const consigneeName = doc.consignee_name || doc.consignee || '—';
+  const consigneeAddr = doc.consignee_address || '—';
+  const notifyParty = doc.notify_party || '—';
+  const relatedMbl = doc.related_mbl || doc.mbl_number || doc.carrier_mbl_ref || '—';
+  const bookingShipment = `${doc.booking_reference || '—'} / ${doc.shipment_number || '—'}`;
+  const placeOfReceipt = doc.place_of_receipt || '—';
+  const portOfLoading = doc.port_of_loading || '—';
+  const portOfDischarge = doc.port_of_discharge || '—';
+  const containerSeal = doc.container_seal || '—';
+  const packages = doc.packages_count || doc.total_packages || '—';
+  const goodsDesc = doc.goods_description || '—';
+  const grossWeight = doc.gross_weight || '—';
+  const measurement = doc.measurement || '—';
+  const freightTerms = doc.freight_terms || '—';
+  const originals = doc.number_of_originals || '—';
+  const issueDate = doc.issue_date || '—';
 
   let s = `q\n`;
 
@@ -649,7 +638,7 @@ export function buildHblPdf(doc = {}) {
     companyName: fwd.name,
     tagline: fwd.tagline,
     address: fwd.address,
-    contact: `${fwd.email}  |  ${fwd.phone}`,
+    contact: [fwd.email, fwd.phone].filter(Boolean).join('  |  '),
     docTitle: 'HOUSE BILL OF LADING',
     docNumber: docNumber,
     subtitle: 'FORWARDER TRANSPORT DOCUMENT',
@@ -744,23 +733,23 @@ export function buildHblPdf(doc = {}) {
 // ─────────────────────────────────────────────────────────────────────────────
 export function buildShippingInstructionsPdf(doc = {}) {
   const fwd = getForwarderProfile(doc);
-  const docNumber = doc.si_number || doc.document_number || 'SI-2026-001';
-  const shipperName = doc.shipper_name || doc.customer_name || 'ABC Exports Pvt. Ltd.';
-  const shipperAddr = doc.shipper_address || 'Pune, Maharashtra, India';
-  const consigneeName = doc.consignee_name || doc.consignee || 'Global Imports GmbH';
-  const consigneeAddr = doc.consignee_address || 'Hamburg, Germany';
-  const notifyParty = doc.notify_party || 'Same as Consignee';
-  const bookingRef = doc.booking_reference || doc.booking_ref || 'BKG-2026-001';
-  const carrier = doc.carrier_name || doc.carrier || 'Hapag-Lloyd';
-  const vesselVoyage = doc.vessel_voyage || 'CMA CGM CHENNAI / V.042';
-  const packages = doc.packages_count || '12 cartons';
-  const goodsDesc = doc.goods_description || 'Electronic components';
-  const hsCode = doc.hs_code || '8542.31.00';
-  const grossWeight = doc.gross_weight || '942 kg';
-  const measurement = doc.measurement || '3.85 CBM';
-  const specialInstructions = doc.special_instructions || 'Protect from moisture. Handle with care. Retain verified container seal sequence SL-48201.';
-  const submittedBy = doc.submitted_by || 'Operations Team';
-  const submissionDate = doc.submission_date || '24 Oct 2026';
+  const docNumber = doc.si_number || doc.document_number || '—';
+  const shipperName = doc.shipper_name || doc.customer_name || '—';
+  const shipperAddr = doc.shipper_address || '—';
+  const consigneeName = doc.consignee_name || doc.consignee || '—';
+  const consigneeAddr = doc.consignee_address || '—';
+  const notifyParty = doc.notify_party || '—';
+  const bookingRef = doc.booking_reference || doc.booking_ref || '—';
+  const carrier = doc.carrier_name || doc.carrier || '—';
+  const vesselVoyage = doc.vessel_voyage || '—';
+  const packages = doc.packages_count || '—';
+  const goodsDesc = doc.goods_description || '—';
+  const hsCode = doc.hs_code || '—';
+  const grossWeight = doc.gross_weight || '—';
+  const measurement = doc.measurement || '—';
+  const specialInstructions = doc.special_instructions || '—';
+  const submittedBy = doc.submitted_by || '—';
+  const submissionDate = doc.submission_date || '—';
   const status = doc.status || 'Submitted';
 
   let s = `q\n`;
@@ -770,7 +759,7 @@ export function buildShippingInstructionsPdf(doc = {}) {
     companyName: fwd.name,
     tagline: fwd.tagline,
     address: fwd.address,
-    contact: `${fwd.email}  |  ${fwd.phone}`,
+    contact: [fwd.email, fwd.phone].filter(Boolean).join('  |  '),
     docTitle: 'SHIPPING INSTRUCTIONS',
     docNumber: docNumber,
     subtitle: 'SAMPLE - DESIGN REFERENCE',
@@ -853,22 +842,19 @@ export function buildShippingInstructionsPdf(doc = {}) {
 // ─────────────────────────────────────────────────────────────────────────────
 export function buildArrivalNoticePdf(doc = {}) {
   const fwd = getForwarderProfile(doc);
-  const docNumber = doc.an_number || doc.document_number || 'AN-2026-001';
-  const consigneeName = doc.consignee_name || doc.consignee || 'Global Imports GmbH';
-  const consigneeAddr = doc.consignee_address || 'Hamburg, Germany';
+  const docNumber = doc.an_number || doc.document_number || '—';
+  const consigneeName = doc.consignee_name || doc.consignee || '—';
+  const consigneeAddr = doc.consignee_address || '—';
   const issuedBy = doc.issued_by || fwd.name;
-  const shipmentRef = doc.shipment_number || doc.shipment_ref || 'SH-2026-001';
-  const blRef = doc.bl_reference || doc.mbl_number || doc.hbl_number || 'MEDU77441290';
-  const vesselVoyage = doc.vessel_voyage || 'CMA CGM CHENNAI / V.042';
-  const pod = doc.port_of_discharge || 'Hamburg, Germany';
-  const eta = doc.eta || '20 Nov 2026';
+  const shipmentRef = doc.shipment_number || doc.shipment_ref || '—';
+  const blRef = doc.bl_reference || doc.mbl_number || doc.hbl_number || '—';
+  const vesselVoyage = doc.vessel_voyage || '—';
+  const pod = doc.port_of_discharge || '—';
+  const eta = doc.eta || '—';
 
   const charges = (Array.isArray(doc.charges) && doc.charges.length > 0)
     ? doc.charges
-    : [
-        { description: 'Destination handling', currency: 'USD', amount: '150.00', payable_to: 'Authorized Port Terminal' },
-        { description: 'Documentation / other charges', currency: 'USD', amount: '75.00', payable_to: 'Destination Agent' },
-      ];
+    : []; // nothing invented: an empty table rather than sample rows
 
   let s = `q\n`;
 
@@ -877,7 +863,7 @@ export function buildArrivalNoticePdf(doc = {}) {
     companyName: fwd.name,
     tagline: fwd.tagline,
     address: fwd.address,
-    contact: `${fwd.email}  |  ${fwd.phone}`,
+    contact: [fwd.email, fwd.phone].filter(Boolean).join('  |  '),
     docTitle: 'ARRIVAL NOTICE',
     docNumber: docNumber,
     subtitle: 'SAMPLE - DESIGN REFERENCE',
@@ -952,18 +938,18 @@ export function buildArrivalNoticePdf(doc = {}) {
 // ─────────────────────────────────────────────────────────────────────────────
 export function buildDeliveryOrderPdf(doc = {}) {
   const fwd = getForwarderProfile(doc);
-  const docNumber = doc.do_number || doc.document_number || 'DO-2026-001';
-  const consigneeName = doc.consignee_name || doc.consignee || 'Global Imports GmbH';
-  const consigneeAddr = doc.consignee_address || 'Hamburg, Germany';
+  const docNumber = doc.do_number || doc.document_number || '—';
+  const consigneeName = doc.consignee_name || doc.consignee || '—';
+  const consigneeAddr = doc.consignee_address || '—';
   const issuedBy = doc.issued_by || `${fwd.name} (Port Operations)`;
-  const shipmentRef = doc.shipment_number || doc.shipment_ref || 'SH-2026-001';
-  const blRef = doc.bl_reference || 'MEDU77441290';
-  const portTerminal = doc.port_terminal || 'Eurogate Container Terminal Hamburg';
-  const containerNumber = doc.container_number || 'MSKU9821045';
-  const sealNumber = doc.seal_number || 'SL-48201';
-  const releaseValidUntil = doc.release_valid_until || '26 Nov 2026, 17:00';
-  const packagesCargo = doc.packages_cargo || '12 cartons / Electronic components';
-  const specialNotes = doc.special_notes || 'Customs release verified. Full release authorized upon terminal fee settlement.';
+  const shipmentRef = doc.shipment_number || doc.shipment_ref || '—';
+  const blRef = doc.bl_reference || '—';
+  const portTerminal = doc.port_terminal || '—';
+  const containerNumber = doc.container_number || '—';
+  const sealNumber = doc.seal_number || '—';
+  const releaseValidUntil = doc.release_valid_until || '—';
+  const packagesCargo = doc.packages_cargo || '—';
+  const specialNotes = doc.special_notes || '—';
 
   let s = `q\n`;
 
@@ -972,7 +958,7 @@ export function buildDeliveryOrderPdf(doc = {}) {
     companyName: fwd.name,
     tagline: fwd.tagline,
     address: fwd.address,
-    contact: `${fwd.email}  |  ${fwd.phone}`,
+    contact: [fwd.email, fwd.phone].filter(Boolean).join('  |  '),
     docTitle: 'DELIVERY ORDER',
     docNumber: docNumber,
     subtitle: 'SAMPLE - DESIGN REFERENCE',
@@ -1040,9 +1026,9 @@ export function buildDeliveryOrderPdf(doc = {}) {
 // 8. MASTER BILL OF LADING (MBL) / CARRIER DOCUMENT REFERENCE COPY GENERATOR
 // ─────────────────────────────────────────────────────────────────────────────
 export function buildMblReferencePdf(doc = {}) {
-  const docNumber = doc.mbl_number || doc.document_number || 'MBL-MSKU-98210452';
-  const carrier = doc.carrier_name || doc.carrier || 'Maersk Line / MSC';
-  const shipmentRef = doc.shipment_number || doc.shipment_ref || 'SH-2026-DEV-001';
+  const docNumber = doc.mbl_number || doc.document_number || '—';
+  const carrier = doc.carrier_name || doc.carrier || '—';
+  const shipmentRef = doc.shipment_number || doc.shipment_ref || '—';
   const status = (doc.status || 'VERIFIED').toUpperCase();
 
   let s = `q\n`;
@@ -1119,8 +1105,67 @@ export function buildLogisticsDocumentPdf(doc = {}) {
     return buildMblReferencePdf(doc);
   }
 
-  // Fallback to Packing list or generic verified transport doc
-  return buildPackingListPdf(doc);
+  // Every other type (air waybill, certificate of origin, customs entry…) gets a record
+  // under its own name, never another document's template.
+  return buildDocumentRecordPdf(doc);
+}
+
+
+/**
+ * A one-page record of a document added in LogisticsHQ without a file: its type,
+ * number, shipment, customer, date and notes. Nothing is filled in that was not given.
+ */
+export function buildDocumentRecordPdf(doc = {}) {
+  const fwd = getForwarderProfile(doc);
+  const typeName = String(doc.doc_type || doc.type || 'Document').replace(/_/g, ' ').toUpperCase();
+  const title = fitTextToWidth(typeName, 215, 16, true);
+  const number = doc.reference_number || doc.document_number || doc.doc_number || '—';
+  const rows = [
+    ['Document', doc.document_name || doc.name || doc.title || typeName],
+    ['Reference / number', number],
+    ['Shipment', doc.shipment_number || doc.shipment_ref || '—'],
+    ['Customer', doc.customer_name || '—'],
+    ['Document date', fmtDocDate(doc.document_date || doc.created_at)],
+    ['Valid until', fmtDocDate(doc.expires_at)],
+    ['Status', String(doc.status || '—').replace(/_/g, ' ')],
+  ];
+
+  let s = `q\n`;
+  s += renderDocumentHeader({
+    companyName: fwd.name,
+    tagline: fwd.tagline,
+    address: fwd.address,
+    contact: [fwd.email, fwd.phone].filter(Boolean).join('  |  '),
+    docTitle: title,
+    docNumber: number,
+    subtitle: 'DOCUMENT RECORD',
+  });
+
+  let y = 718;
+  s += `0.08 0.18 0.36 rg 40 ${y} 515 20 re f\n`;
+  s += `BT /F2 8 Tf 1 1 1 rg 48 ${y + 6} Td (DOCUMENT DETAILS) Tj ET\n`;
+  rows.forEach(([label, value], i) => {
+    y -= 22;
+    if (i % 2 === 0) s += `0.97 0.98 0.99 rg 40 ${y} 515 22 re f\n`;
+    s += `BT /F2 8.5 Tf 0.35 0.40 0.48 rg 48 ${y + 8} Td (${escapePdfText(label)}) Tj ET\n`;
+    s += `BT /F1 9 Tf 0.10 0.15 0.25 rg 200 ${y + 8} Td (${escapePdfText(fitTextToWidth(String(value), 345, 9))}) Tj ET\n`;
+  });
+  s += `0.85 0.88 0.92 RG 0.5 w 40 ${y} 515 ${718 + 20 - y} re S\n`;
+
+  const notes = splitTextToLines(doc.description || doc.notes || '', 500, 9).slice(0, 12);
+  if (notes.length) {
+    y -= 34;
+    s += `BT /F2 8.5 Tf 0.08 0.18 0.36 rg 40 ${y} Td (NOTES) Tj ET\n`;
+    notes.forEach((line) => {
+      y -= 13;
+      s += `BT /F1 9 Tf 0.15 0.18 0.22 rg 40 ${y} Td (${escapePdfText(line)}) Tj ET\n`;
+    });
+  }
+
+  s += `0.88 0.90 0.94 RG 0.5 w 40 60 m 555 60 l S\n`;
+  s += `BT /F1 7.5 Tf 0.50 0.55 0.62 rg 40 48 Td (A record of this document in LogisticsHQ. The original file was not attached here.) Tj ET\n`;
+  s += `Q\n`;
+  return packagePdfDocument(s);
 }
 
 /**

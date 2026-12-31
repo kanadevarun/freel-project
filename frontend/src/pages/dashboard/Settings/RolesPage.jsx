@@ -672,7 +672,7 @@ export default function RolesPage() {
             const userCount = entry.count ?? 0;
             const colorClasses = ['border-green','border-blue','border-purple','border-orange','border-teal','border-red','border-blue'];
             return (
-              <div key={roleName} className={`ra-card ${colorClasses[idx % colorClasses.length]}`}>
+              <div key={roleName || entry.role_id || idx} className={`ra-card ${colorClasses[idx % colorClasses.length]}`}>
                 <span className="ra-role-name">{roleName}</span>
                 <span className="ra-count">{userCount}</span>
                 <span className="ra-label">Active Users</span>

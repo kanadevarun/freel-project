@@ -3949,7 +3949,7 @@ export function handleMockRequest(path, opts = {}) {
         active_members: 5,
         system_coverage: 100,
         total_permissions: 40,
-        role_counts: rolesStore.map(r => ({ role_id: r.id, count: 1 })),
+        role_counts: rolesStore.map(r => ({ role: r.name, role_id: r.id, count: 1 })),
       },
       total_roles: rolesStore.length,
       total_permissions: 40,

@@ -443,7 +443,7 @@ export function buildQuotationPdfBlob(q) {
 export function generateQuotationPDF(q, mode = 'view') {
   if (!q) return;
 
-  const quoteNumber = q.quotation_number || `LFQ-2026-${String(q.id || '0142').padStart(4, '0')}`;
+  const quoteNumber = q.quotation_number || (q.id ? `QT-${q.id}` : 'Quotation');
   const fileName = `Quotation_${quoteNumber}.pdf`;
   const blob = buildQuotationPdfBlob(q);
   const url = window.URL.createObjectURL(blob);

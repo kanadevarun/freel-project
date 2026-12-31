@@ -189,8 +189,17 @@ export default function DocumentWorkspace({ shipmentId, shipment, onRefreshShipm
       }
       return;
     }
+    // The shipment's own route, carrier, flight and AWB fill what the document record doesn't hold.
+    const fromShipment = shipment ? {
+      transport_mode: shipment.transport_mode, carrier_name: shipment.carrier_name,
+      origin: shipment.origin_port || shipment.origin, destination: shipment.destination_port || shipment.destination,
+      flight_number: shipment.flight_number, mbl_number: shipment.mbl_number, vessel_name: shipment.vessel_name,
+      voyage_number: shipment.voyage_number, etd: shipment.etd, eta: shipment.eta,
+      chargeable_weight_kg: shipment.chargeable_weight_kg, booking_number: shipment.booking_number,
+    } : {};
+    const filled = Object.fromEntries(Object.entries(fromShipment).filter(([, v]) => v != null && v !== ''));
     generateLogisticsDocumentPdf(
-      { ...doc, shipment_number: shipment?.shipment_number || doc.shipment_number || '', customer_name: shipment?.customer_name || doc.customer_name },
+      { ...filled, ...doc, shipment_number: shipment?.shipment_number || doc.shipment_number || '', customer_name: shipment?.customer_name || doc.customer_name },
       mode,
     );
   };

@@ -175,3 +175,34 @@ describe('LogisticsDocumentPdfGenerators Suite', () => {
     expect(pdf.includes('MBL-MSKU-98210452')).toBe(true);
   });
 });
+
+describe('documents print only what was given', () => {
+  // Lazy import so the file's existing mocks (if any) still apply.
+  const load = () => import('../../../../pages/dashboard/Documents/utils/logisticsDocumentPdfGenerator');
+  const INVENTED = ['ABC Exports', 'Global Imports', 'MSKU', 'MEDU', 'Hapag', 'CMA CGM', '942 kg', 'Maersk', "40' High Cube", '24 Oct 2026'];
+
+  it('an empty document of any type invents no shipper, carrier, weight or date', async () => {
+    const L = await load();
+    for (const t of ['PACKING_LIST', 'BOOKING_CONFIRMATION', 'HBL', 'SHIPPING_INSTRUCTIONS', 'ARRIVAL_NOTICE', 'DELIVERY_ORDER', 'MBL', 'CREDIT_NOTE']) {
+      const pdf = L.buildLogisticsDocumentPdf({ doc_type: t });
+      for (const word of INVENTED) expect(pdf, `${t} contains ${word}`).not.toContain(word);
+    }
+  });
+
+  it('an air waybill prints as a record under its own name, not a packing list', async () => {
+    const L = await load();
+    const pdf = L.buildLogisticsDocumentPdf({ doc_type: 'AIR_WAYBILL', reference_number: '176-12345675', shipment_number: 'SH-1', notes: 'From Emirates.' });
+    expect(pdf).toContain('AIR WAYBILL');
+    expect(pdf).toContain('176-12345675');
+    expect(pdf).toContain('SH-1');
+    expect(pdf).not.toContain('PACKING LIST');
+  });
+
+  it('an air booking confirmation names airports, flight and AWB', async () => {
+    const L = await load();
+    const pdf = L.buildLogisticsDocumentPdf({ doc_type: 'BOOKING_CONFIRMATION', transport_mode: 'AIR', origin: 'BOM', destination: 'DXB', flight_number: 'EK 501', mbl_number: '176-12345690', chargeable_weight_kg: 400 });
+    for (const text of ['ORIGIN AIRPORT', 'EK 501', 'MASTER AIR WAYBILL', '176-12345690', '400 kg']) expect(pdf).toContain(text);
+    expect(pdf).not.toContain('CONTAINER TYPE');
+    expect(pdf).not.toContain('VESSEL / VOYAGE');
+  });
+});
