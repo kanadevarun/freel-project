@@ -101,6 +101,22 @@ func (m *mockService) StarThread(ctx context.Context, accountID int64, threadID 
 	return m.returnErr
 }
 
+func (m *mockService) TrashThread(ctx context.Context, accountID int64, threadID int64, isTrashed bool) error {
+	return m.returnErr
+}
+
+func (m *mockService) ListLabels(ctx context.Context, accountID int64) ([]domain.EmailLabel, error) {
+	return []domain.EmailLabel{}, m.returnErr
+}
+
+func (m *mockService) CreateLabel(ctx context.Context, accountID int64, name string, color string) (*domain.EmailLabel, error) {
+	return &domain.EmailLabel{ID: 1, AccountID: accountID, Name: name, Color: color}, m.returnErr
+}
+
+func (m *mockService) SetThreadLabels(ctx context.Context, accountID int64, threadID int64, labelIDs []int64) ([]int64, error) {
+	return labelIDs, m.returnErr
+}
+
 func (m *mockService) MarkMessageRead(ctx context.Context, accountID int64, messageID int64, isRead bool) error {
 	return m.returnErr
 }

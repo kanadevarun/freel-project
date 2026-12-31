@@ -306,6 +306,8 @@ type EmailThread struct {
 	HasAttachments   bool      `db:"has_attachments" json:"has_attachments"`
 	IsArchived       bool      `db:"is_archived" json:"is_archived"`
 	IsStarred        bool      `db:"is_starred" json:"is_starred"`
+	IsTrashed        bool      `db:"is_trashed" json:"is_trashed"`
+	Labels           []int64   `db:"-" json:"labels"` // ids of this mailbox's labels on the thread
 	IsRestricted     bool      `db:"-" json:"is_restricted"`
 	SenderName       string    `db:"sender_name" json:"sender_name,omitempty"` // latest message's sender (list views)
 	SenderEmail      string    `db:"sender_email" json:"sender_email,omitempty"`
@@ -321,9 +323,22 @@ type ThreadFilter struct {
 	IsStarred      *bool  `json:"is_starred,omitempty"`
 	IsArchived     *bool  `json:"is_archived,omitempty"`
 	HasAttachments *bool  `json:"has_attachments,omitempty"`
+	LabelID        *int64 `json:"label_id,omitempty"`
+	FolderType     string `json:"-"` // set by the service from FolderID: Inbox hides archived mail, Archive and Trash add flagged threads
 	SortBy         string `json:"sort_by,omitempty"` // "date_desc", "date_asc", "unread_desc"
 	Limit          int    `json:"limit,omitempty"`
 	Offset         int    `json:"offset,omitempty"`
+}
+
+// EmailLabel is a mailbox's own label, kept in LogisticsHQ.
+type EmailLabel struct {
+	ID          int64     `db:"id" json:"id"`
+	OrgID       int64     `db:"org_id" json:"-"`
+	AccountID   int64     `db:"account_id" json:"account_id"`
+	Name        string    `db:"name" json:"name"`
+	Color       string    `db:"color" json:"color"`
+	ThreadCount int       `db:"thread_count" json:"thread_count"`
+	CreatedAt   time.Time `db:"created_at" json:"created_at"`
 }
 
 // EmailMessage represents a single email within a thread.

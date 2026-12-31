@@ -10,6 +10,8 @@ var (
 	ErrMailboxNotTeamMember    = errors.New("communications: this mailbox is not a team member's email; add the person under Team members first, or connect it as a shared mailbox while signed in as an admin")
 	ErrFolderNotFound          = errors.New("communications: folder not found")
 	ErrThreadNotFound          = errors.New("communications: thread not found")
+	ErrLabelNotFound           = errors.New("communications: label not found in this mailbox")
+	ErrInvalidLabel            = errors.New("label names need 1 to 30 characters")
 	ErrMessageNotFound         = errors.New("communications: message not found")
 	ErrAttachmentNotFound      = errors.New("communications: attachment not found")
 	ErrTenantMismatch          = errors.New("communications: tenant organization isolation violation")

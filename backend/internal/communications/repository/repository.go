@@ -46,6 +46,13 @@ type Repository interface {
 	FilterThreadsByAccount(ctx context.Context, orgID int64, accountID int64, filter domain.ThreadFilter) ([]domain.EmailThread, error)
 	UpdateThreadArchiveStatus(ctx context.Context, orgID int64, id int64, isArchived bool) error
 	UpdateThreadStarStatus(ctx context.Context, orgID int64, id int64, isStarred bool) error
+	UpdateThreadTrashStatus(ctx context.Context, orgID int64, id int64, isTrashed bool) error
+
+	// Labels
+	ListLabels(ctx context.Context, orgID int64, accountID int64) ([]domain.EmailLabel, error)
+	CreateLabel(ctx context.Context, label *domain.EmailLabel) error
+	SetThreadLabels(ctx context.Context, orgID int64, threadID int64, labelIDs []int64) error
+	LabelsForThreads(ctx context.Context, orgID int64, threadIDs []int64) (map[int64][]int64, error)
 	RecomputeThreadStats(ctx context.Context, orgID int64, threadID int64) error
 
 	// Message Operations
@@ -608,7 +615,7 @@ func (r *mysqlRepository) GetThreadByID(ctx context.Context, orgID int64, id int
 	query := `
 		SELECT id, account_id, org_id, provider_thread_id, subject,
 		       snippet, first_message_at, last_message_at, message_count,
-		       unread_count, has_attachments, is_archived, is_starred,
+		       unread_count, has_attachments, is_archived, is_starred, is_trashed,
 		       created_at, updated_at
 		FROM comm_threads
 		WHERE org_id = ? AND id = ?
@@ -720,8 +727,26 @@ func (r *mysqlRepository) FilterThreadsByAccount(ctx context.Context, orgID int6
 	useJoinMessage := false
 	if filter.FolderID != nil {
 		useJoinMessage = true
-		whereClauses = append(whereClauses, "m.folder_id = ?")
+		switch filter.FolderType {
+		case domain.FolderTypeArchive:
+			whereClauses = append(whereClauses, "(m.folder_id = ? OR t.is_archived = TRUE)")
+		case domain.FolderTypeTrash:
+			whereClauses = append(whereClauses, "(m.folder_id = ? OR t.is_trashed = TRUE)")
+		default:
+			whereClauses = append(whereClauses, "m.folder_id = ?")
+		}
 		args = append(args, *filter.FolderID)
+	}
+	// Trashed mail shows only in Trash; archived mail leaves the Inbox.
+	if filter.FolderType != domain.FolderTypeTrash {
+		whereClauses = append(whereClauses, "t.is_trashed = FALSE")
+	}
+	if filter.FolderType == domain.FolderTypeInbox {
+		whereClauses = append(whereClauses, "t.is_archived = FALSE")
+	}
+	if filter.LabelID != nil {
+		whereClauses = append(whereClauses, "EXISTS (SELECT 1 FROM comm_thread_labels tl WHERE tl.thread_id = t.id AND tl.label_id = ?)")
+		args = append(args, *filter.LabelID)
 	}
 
 	if strings.TrimSpace(filter.SearchQuery) != "" {
@@ -763,7 +788,7 @@ func (r *mysqlRepository) FilterThreadsByAccount(ctx context.Context, orgID int6
 		query = fmt.Sprintf(`
 			SELECT DISTINCT t.id, t.account_id, t.org_id, t.provider_thread_id, t.subject,
 			       t.snippet, t.first_message_at, t.last_message_at, t.message_count,
-			       t.unread_count, t.has_attachments, t.is_archived, t.is_starred,
+			       t.unread_count, t.has_attachments, t.is_archived, t.is_starred, t.is_trashed,
 			       t.created_at, t.updated_at,
 			       COALESCE((SELECT sm.sender_name FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_name,
 			       COALESCE((SELECT sm.sender_email FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_email
@@ -777,7 +802,7 @@ func (r *mysqlRepository) FilterThreadsByAccount(ctx context.Context, orgID int6
 		query = fmt.Sprintf(`
 			SELECT t.id, t.account_id, t.org_id, t.provider_thread_id, t.subject,
 			       t.snippet, t.first_message_at, t.last_message_at, t.message_count,
-			       t.unread_count, t.has_attachments, t.is_archived, t.is_starred,
+			       t.unread_count, t.has_attachments, t.is_archived, t.is_starred, t.is_trashed,
 			       t.created_at, t.updated_at,
 			       COALESCE((SELECT sm.sender_name FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_name,
 			       COALESCE((SELECT sm.sender_email FROM comm_messages sm WHERE sm.thread_id = t.id ORDER BY sm.received_at DESC LIMIT 1), '') AS sender_email
@@ -802,6 +827,76 @@ func (r *mysqlRepository) UpdateThreadArchiveStatus(ctx context.Context, orgID i
 	query := `UPDATE comm_threads SET is_archived = ?, updated_at = NOW() WHERE org_id = ? AND id = ?`
 	_, err := r.db.ExecContext(ctx, query, isArchived, orgID, id)
 	return err
+}
+
+func (r *mysqlRepository) UpdateThreadTrashStatus(ctx context.Context, orgID int64, id int64, isTrashed bool) error {
+	_, err := r.db.ExecContext(ctx, `UPDATE comm_threads SET is_trashed = ?, updated_at = NOW() WHERE org_id = ? AND id = ?`, isTrashed, orgID, id)
+	return err
+}
+
+// ListLabels returns the mailbox's labels with how many threads outside Trash carry each.
+func (r *mysqlRepository) ListLabels(ctx context.Context, orgID int64, accountID int64) ([]domain.EmailLabel, error) {
+	var labels []domain.EmailLabel
+	err := r.db.SelectContext(ctx, &labels, `
+		SELECT l.id, l.org_id, l.account_id, l.name, l.color, l.created_at,
+		       (SELECT COUNT(*) FROM comm_thread_labels tl JOIN comm_threads t ON t.id = tl.thread_id
+		         WHERE tl.label_id = l.id AND t.is_trashed = FALSE) AS thread_count
+		FROM comm_labels l
+		WHERE l.org_id = ? AND l.account_id = ?
+		ORDER BY l.created_at, l.id`, orgID, accountID)
+	return labels, err
+}
+
+// CreateLabel adds a label; a name the mailbox already has returns that label instead.
+func (r *mysqlRepository) CreateLabel(ctx context.Context, l *domain.EmailLabel) error {
+	_, err := r.db.ExecContext(ctx, `INSERT INTO comm_labels (org_id, account_id, name, color) VALUES (?, ?, ?, ?)
+		ON DUPLICATE KEY UPDATE id = id`, l.OrgID, l.AccountID, l.Name, l.Color)
+	if err != nil {
+		return err
+	}
+	return r.db.GetContext(ctx, l, `SELECT id, org_id, account_id, name, color, created_at, 0 AS thread_count
+		FROM comm_labels WHERE org_id = ? AND account_id = ? AND name = ?`, l.OrgID, l.AccountID, l.Name)
+}
+
+// SetThreadLabels replaces the thread's labels in one transaction.
+func (r *mysqlRepository) SetThreadLabels(ctx context.Context, orgID int64, threadID int64, labelIDs []int64) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM comm_thread_labels WHERE org_id = ? AND thread_id = ?`, orgID, threadID); err != nil {
+		return err
+	}
+	for _, id := range labelIDs {
+		if _, err := tx.ExecContext(ctx, `INSERT IGNORE INTO comm_thread_labels (thread_id, label_id, org_id) VALUES (?, ?, ?)`, threadID, id, orgID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// LabelsForThreads returns label ids per thread in one query, for list views.
+func (r *mysqlRepository) LabelsForThreads(ctx context.Context, orgID int64, threadIDs []int64) (map[int64][]int64, error) {
+	out := map[int64][]int64{}
+	if len(threadIDs) == 0 {
+		return out, nil
+	}
+	query, args, err := sqlx.In(`SELECT thread_id, label_id FROM comm_thread_labels WHERE org_id = ? AND thread_id IN (?) ORDER BY label_id`, orgID, threadIDs)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		ThreadID int64 `db:"thread_id"`
+		LabelID  int64 `db:"label_id"`
+	}
+	if err := r.db.SelectContext(ctx, &rows, r.db.Rebind(query), args...); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		out[row.ThreadID] = append(out[row.ThreadID], row.LabelID)
+	}
+	return out, nil
 }
 
 func (r *mysqlRepository) UpdateThreadStarStatus(ctx context.Context, orgID int64, id int64, isStarred bool) error {

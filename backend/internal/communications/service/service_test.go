@@ -32,6 +32,55 @@ type mockRepo struct {
 	rawMessages          map[int64]*domain.EmailMessage
 	attachments          map[int64]*domain.EmailAttachment
 	settings             map[int64]*domain.EmailSettings
+	labels               []domain.EmailLabel
+	threadLabels         map[int64][]int64
+}
+
+func (m *mockRepo) UpdateThreadTrashStatus(ctx context.Context, orgID int64, id int64, isTrashed bool) error {
+	if t, ok := m.threads[id]; ok && t.OrgID == orgID {
+		t.IsTrashed = isTrashed
+	}
+	return nil
+}
+
+func (m *mockRepo) ListLabels(ctx context.Context, orgID int64, accountID int64) ([]domain.EmailLabel, error) {
+	var out []domain.EmailLabel
+	for _, l := range m.labels {
+		if l.OrgID == orgID && l.AccountID == accountID {
+			out = append(out, l)
+		}
+	}
+	return out, nil
+}
+
+func (m *mockRepo) CreateLabel(ctx context.Context, l *domain.EmailLabel) error {
+	for _, x := range m.labels {
+		if x.AccountID == l.AccountID && x.Name == l.Name {
+			*l = x
+			return nil
+		}
+	}
+	l.ID = int64(len(m.labels) + 1)
+	m.labels = append(m.labels, *l)
+	return nil
+}
+
+func (m *mockRepo) SetThreadLabels(ctx context.Context, orgID int64, threadID int64, labelIDs []int64) error {
+	if m.threadLabels == nil {
+		m.threadLabels = map[int64][]int64{}
+	}
+	m.threadLabels[threadID] = labelIDs
+	return nil
+}
+
+func (m *mockRepo) LabelsForThreads(ctx context.Context, orgID int64, threadIDs []int64) (map[int64][]int64, error) {
+	out := map[int64][]int64{}
+	for _, id := range threadIDs {
+		if ids, ok := m.threadLabels[id]; ok {
+			out[id] = ids
+		}
+	}
+	return out, nil
 }
 
 func newMockRepo() *mockRepo {

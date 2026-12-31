@@ -92,6 +92,10 @@ func (h *CommunicationsHandler) RegisterRoutes(r chi.Router) {
 	r.Get("/accounts/{id}/threads/{threadId}", h.HandleGetThreadDetail)
 	r.Post("/accounts/{id}/threads/{threadId}/archive", h.HandleArchiveThread)
 	r.Post("/accounts/{id}/threads/{threadId}/star", h.HandleStarThread)
+	r.Post("/accounts/{id}/threads/{threadId}/trash", h.HandleTrashThread)
+	r.Put("/accounts/{id}/threads/{threadId}/labels", h.HandleSetThreadLabels)
+	r.Get("/accounts/{id}/labels", h.HandleListLabels)
+	r.Post("/accounts/{id}/labels", h.HandleCreateLabel)
 	r.Post("/accounts/{id}/messages/{messageId}/read", h.HandleMarkMessageRead)
 
 	// Outbound Email, Drafts, Replies & Attachments (Task 6)
@@ -401,6 +405,10 @@ func (h *CommunicationsHandler) HandleGetThreads(w http.ResponseWriter, r *http.
 		filter.IsArchived = &ar
 	}
 
+	if lid, err := strconv.ParseInt(r.URL.Query().Get("label_id"), 10, 64); err == nil && lid > 0 {
+		filter.LabelID = &lid
+	}
+
 	if att := r.URL.Query().Get("has_attachments"); att != "" {
 		ha := att == "true" || att == "1"
 		filter.HasAttachments = &ha
@@ -481,6 +489,98 @@ func (h *CommunicationsHandler) HandleStarThread(w http.ResponseWriter, r *http.
 		"thread_id":  threadID,
 		"is_starred": req.IsStarred,
 	})
+}
+
+// accountAndThread reads the {id} and {threadId} path values; ok is false after a 400 was written.
+func accountAndThread(w http.ResponseWriter, r *http.Request) (int64, int64, bool) {
+	accountID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || accountID <= 0 {
+		utils.Error(w, http.StatusBadRequest, "Invalid account ID", "INVALID_INPUT")
+		return 0, 0, false
+	}
+	threadID, err := strconv.ParseInt(chi.URLParam(r, "threadId"), 10, 64)
+	if err != nil || threadID <= 0 {
+		utils.Error(w, http.StatusBadRequest, "Invalid thread ID", "INVALID_INPUT")
+		return 0, 0, false
+	}
+	return accountID, threadID, true
+}
+
+// HandleTrashThread moves a thread to Trash, or restores it with {"is_trashed": false}.
+// POST /api/v1/communications/accounts/{id}/threads/{threadId}/trash
+func (h *CommunicationsHandler) HandleTrashThread(w http.ResponseWriter, r *http.Request) {
+	accountID, threadID, ok := accountAndThread(w, r)
+	if !ok {
+		return
+	}
+	req := struct {
+		IsTrashed bool `json:"is_trashed"`
+	}{IsTrashed: true}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	if err := h.svc.TrashThread(r.Context(), accountID, threadID, req.IsTrashed); err != nil {
+		h.handleError(w, err)
+		return
+	}
+	utils.Success(w, http.StatusOK, "Thread trash status updated", map[string]interface{}{"thread_id": threadID, "is_trashed": req.IsTrashed})
+}
+
+// HandleSetThreadLabels replaces a thread's labels.
+// PUT /api/v1/communications/accounts/{id}/threads/{threadId}/labels  {"label_ids": [1, 2]}
+func (h *CommunicationsHandler) HandleSetThreadLabels(w http.ResponseWriter, r *http.Request) {
+	accountID, threadID, ok := accountAndThread(w, r)
+	if !ok {
+		return
+	}
+	var req struct {
+		LabelIDs []int64 `json:"label_ids"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		utils.Error(w, http.StatusBadRequest, "Send label_ids as a list of label ids", "INVALID_INPUT")
+		return
+	}
+	ids, err := h.svc.SetThreadLabels(r.Context(), accountID, threadID, req.LabelIDs)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+	utils.Success(w, http.StatusOK, "Labels updated", map[string]interface{}{"thread_id": threadID, "labels": ids})
+}
+
+// HandleListLabels returns the mailbox's labels with thread counts.
+// GET /api/v1/communications/accounts/{id}/labels
+func (h *CommunicationsHandler) HandleListLabels(w http.ResponseWriter, r *http.Request) {
+	accountID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || accountID <= 0 {
+		utils.Error(w, http.StatusBadRequest, "Invalid account ID", "INVALID_INPUT")
+		return
+	}
+	labels, err := h.svc.ListLabels(r.Context(), accountID)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+	utils.Success(w, http.StatusOK, "Labels retrieved", labels)
+}
+
+// HandleCreateLabel adds a label to the mailbox.
+// POST /api/v1/communications/accounts/{id}/labels  {"name": "Pharma", "color": "#2563eb"}
+func (h *CommunicationsHandler) HandleCreateLabel(w http.ResponseWriter, r *http.Request) {
+	accountID, err := strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil || accountID <= 0 {
+		utils.Error(w, http.StatusBadRequest, "Invalid account ID", "INVALID_INPUT")
+		return
+	}
+	var req struct {
+		Name  string `json:"name"`
+		Color string `json:"color"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	label, err := h.svc.CreateLabel(r.Context(), accountID, req.Name, req.Color)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+	utils.Success(w, http.StatusCreated, "Label created", label)
 }
 
 // HandleMarkMessageRead updates read status for a message.
@@ -1801,6 +1901,12 @@ func (h *CommunicationsHandler) handleError(w http.ResponseWriter, err error) {
 		utils.Error(w, http.StatusForbidden, mailboxNotMemberMsg, "MAILBOX_NOT_TEAM_MEMBER")
 	case errors.Is(err, domain.ErrAccountNotFound):
 		utils.Error(w, http.StatusNotFound, "Email account not found", "ACCOUNT_NOT_FOUND")
+	case errors.Is(err, domain.ErrLabelNotFound):
+		utils.Error(w, http.StatusNotFound, "Label not found in this mailbox", "LABEL_NOT_FOUND")
+	case errors.Is(err, domain.ErrInvalidLabel):
+		utils.Error(w, http.StatusBadRequest, "Label names need 1 to 30 characters", "INVALID_INPUT")
+	case errors.Is(err, domain.ErrFolderNotFound):
+		utils.Error(w, http.StatusNotFound, "Folder not found", "FOLDER_NOT_FOUND")
 	case errors.Is(err, domain.ErrThreadNotFound):
 		utils.Error(w, http.StatusNotFound, "Conversation thread not found", "THREAD_NOT_FOUND")
 	case errors.Is(err, domain.ErrShipmentChangeNotFound):

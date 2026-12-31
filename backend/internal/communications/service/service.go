@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/freel/backend/internal/communications/domain"
 	"github.com/freel/backend/internal/communications/provider"
@@ -59,6 +60,10 @@ type Service interface {
 	FilterThreads(ctx context.Context, accountID int64, filter domain.ThreadFilter) ([]domain.EmailThread, error)
 	ArchiveThread(ctx context.Context, accountID int64, threadID int64, isArchived bool) error
 	StarThread(ctx context.Context, accountID int64, threadID int64, isStarred bool) error
+	TrashThread(ctx context.Context, accountID int64, threadID int64, isTrashed bool) error
+	ListLabels(ctx context.Context, accountID int64) ([]domain.EmailLabel, error)
+	CreateLabel(ctx context.Context, accountID int64, name string, color string) (*domain.EmailLabel, error)
+	SetThreadLabels(ctx context.Context, accountID int64, threadID int64, labelIDs []int64) ([]int64, error)
 	MarkMessageRead(ctx context.Context, accountID int64, messageID int64, isRead bool) error
 	GetThreadDetail(ctx context.Context, accountID int64, threadID int64) (*ThreadDetailResponse, error)
 	AssociateLead(ctx context.Context, threadID int64, leadID int64, assocType string) error
@@ -279,7 +284,126 @@ func (s *communicationsService) FilterThreads(ctx context.Context, accountID int
 	if err != nil {
 		return nil, err
 	}
-	return s.repo.FilterThreadsByAccount(ctx, account.OrgID, account.ID, filter)
+	if filter.FolderID != nil {
+		folder, err := s.repo.GetFolderByID(ctx, account.OrgID, *filter.FolderID)
+		if err != nil || folder == nil || folder.AccountID != account.ID {
+			return nil, domain.ErrFolderNotFound
+		}
+		filter.FolderType = folder.FolderType
+	}
+	threads, err := s.repo.FilterThreadsByAccount(ctx, account.OrgID, account.ID, filter)
+	if err != nil {
+		return nil, err
+	}
+	return threads, s.attachLabels(ctx, account.OrgID, threads)
+}
+
+// attachLabels fills each thread's label ids with one query for the whole list.
+func (s *communicationsService) attachLabels(ctx context.Context, orgID int64, threads []domain.EmailThread) error {
+	ids := make([]int64, len(threads))
+	for i, t := range threads {
+		ids[i] = t.ID
+	}
+	byThread, err := s.repo.LabelsForThreads(ctx, orgID, ids)
+	if err != nil {
+		return err
+	}
+	for i := range threads {
+		threads[i].Labels = byThread[threads[i].ID]
+		if threads[i].Labels == nil {
+			threads[i].Labels = []int64{}
+		}
+	}
+	return nil
+}
+
+// ownThread returns the thread when it belongs to this mailbox.
+func (s *communicationsService) ownThread(ctx context.Context, account *domain.EmailAccount, threadID int64) error {
+	thread, err := s.repo.GetThreadByID(ctx, account.OrgID, threadID)
+	if err != nil || thread == nil || thread.AccountID != account.ID {
+		return domain.ErrThreadNotFound
+	}
+	return nil
+}
+
+// TrashThread moves a thread to Trash, or back out of it.
+func (s *communicationsService) TrashThread(ctx context.Context, accountID int64, threadID int64, isTrashed bool) error {
+	account, err := s.AuthorizeAccountAccess(ctx, accountID, ActionWrite)
+	if err != nil {
+		return err
+	}
+	if err := s.ownThread(ctx, account, threadID); err != nil {
+		return err
+	}
+	return s.repo.UpdateThreadTrashStatus(ctx, account.OrgID, threadID, isTrashed)
+}
+
+// ListLabels returns the mailbox's labels with their thread counts.
+func (s *communicationsService) ListLabels(ctx context.Context, accountID int64) ([]domain.EmailLabel, error) {
+	account, err := s.AuthorizeAccountAccess(ctx, accountID, ActionRead)
+	if err != nil {
+		return nil, err
+	}
+	labels, err := s.repo.ListLabels(ctx, account.OrgID, account.ID)
+	if labels == nil {
+		labels = []domain.EmailLabel{}
+	}
+	return labels, err
+}
+
+var labelColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
+var labelPalette = []string{"#7c3aed", "#0891b2", "#d97706", "#16a34a", "#dc2626", "#2563eb", "#db2777", "#0d9488"}
+
+// CreateLabel adds a label to the mailbox; an existing name returns that label.
+func (s *communicationsService) CreateLabel(ctx context.Context, accountID int64, name string, color string) (*domain.EmailLabel, error) {
+	account, err := s.AuthorizeAccountAccess(ctx, accountID, ActionWrite)
+	if err != nil {
+		return nil, err
+	}
+	name = strings.Join(strings.Fields(name), " ")
+	if name == "" || utf8.RuneCountInString(name) > 30 {
+		return nil, domain.ErrInvalidLabel
+	}
+	if !labelColor.MatchString(color) {
+		existing, _ := s.repo.ListLabels(ctx, account.OrgID, account.ID)
+		color = labelPalette[len(existing)%len(labelPalette)]
+	}
+	label := &domain.EmailLabel{OrgID: account.OrgID, AccountID: account.ID, Name: name, Color: color}
+	if err := s.repo.CreateLabel(ctx, label); err != nil {
+		return nil, err
+	}
+	return label, nil
+}
+
+// SetThreadLabels replaces a thread's labels; every label must be this mailbox's own.
+func (s *communicationsService) SetThreadLabels(ctx context.Context, accountID int64, threadID int64, labelIDs []int64) ([]int64, error) {
+	account, err := s.AuthorizeAccountAccess(ctx, accountID, ActionWrite)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.ownThread(ctx, account, threadID); err != nil {
+		return nil, err
+	}
+	own, err := s.repo.ListLabels(ctx, account.OrgID, account.ID)
+	if err != nil {
+		return nil, err
+	}
+	mine := map[int64]bool{}
+	for _, l := range own {
+		mine[l.ID] = true
+	}
+	ids := []int64{}
+	seen := map[int64]bool{}
+	for _, id := range labelIDs {
+		if !mine[id] {
+			return nil, domain.ErrLabelNotFound
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	return ids, s.repo.SetThreadLabels(ctx, account.OrgID, threadID, ids)
 }
 
 // ArchiveThread modifies a conversation thread's archived state.
@@ -360,8 +484,13 @@ func (s *communicationsService) GetThreadDetail(ctx context.Context, accountID i
 		rfqAssocs = []domain.EmailRFQAssociation{}
 	}
 
+	withLabels := []domain.EmailThread{*thread}
+	if err := s.attachLabels(ctx, account.OrgID, withLabels); err != nil {
+		return nil, err
+	}
+
 	return &ThreadDetailResponse{
-		Thread:               *thread,
+		Thread:               withLabels[0],
 		Messages:             messages,
 		LeadAssociations:     leadAssocs,
 		CustomerAssociations: customerAssocs,

@@ -78,6 +78,7 @@ export default function MessageReaderColumn({
 
   const messages = threadDetail?.messages || [];
   const thread = threadDetail?.thread;
+  const inTrash = thread?.folder === "TRASH" || Boolean(thread?.is_trashed);
 
   useEffect(() => {
     if (!thread?.id) {
@@ -475,16 +476,16 @@ export default function MessageReaderColumn({
               <button
                 type="button"
                 className="btn-reader-action"
-                onClick={() => onTrashThread(thread.id, thread.folder !== 'TRASH')}
-                title={thread.folder === 'TRASH' ? 'Move back to Inbox' : 'Move to Trash'}
-                aria-label={thread.folder === 'TRASH' ? 'Move back to Inbox' : 'Move to Trash'}
+                onClick={() => onTrashThread(thread.id, !inTrash)}
+                title={inTrash ? 'Move back to Inbox' : 'Move to Trash'}
+                aria-label={inTrash ? 'Move back to Inbox' : 'Move to Trash'}
                 data-testid="reader-trash-btn"
               >
                 <Trash2 size={16} />
               </button>
             )}
 
-            {onToggleLabel && labels.length > 0 && (
+            {onToggleLabel && (labels.length > 0 || onCreateLabel) && (
               <span className="label-menu-wrap">
                 <button
                   type="button"

@@ -38,6 +38,7 @@ export default function EmailWorkspacePage() {
   const [accounts, setAccounts] = useState([]);
   const [activeAccount, setActiveAccount] = useState(null);
   const [folders, setFolders] = useState([]);
+  const [labels, setLabels] = useState(demoLabels);
   const [activeFolder, setActiveFolder] = useState(null);
   const [threads, setThreads] = useState([]);
   const [selectedThread, setSelectedThread] = useState(null);
@@ -108,6 +109,35 @@ export default function EmailWorkspacePage() {
     loadFolders(activeAccount.id);
   }, [activeAccount]);
 
+  // A label in the left bar lists that label's threads; any other entry is a mailbox folder.
+  const threadQuery = (folderId) => (String(folderId).startsWith('label:') ? { labelId: String(folderId).slice(6) } : { folderId });
+  const labelFolders = (list) => list.map((l) => ({ id: `label:${l.id}`, account_id: activeAccount?.id, display_name: l.name,
+    folder_type: `LABEL:${l.id}`, color: l.color, is_label: true, total_item_count: l.thread_count }));
+  const loadRealLabels = async (accountId) => {
+    try {
+      const own = await communicationsService.getLabels(accountId);
+      setLabels(own);
+      return own;
+    } catch {
+      setLabels([]);
+      return [];
+    }
+  };
+  // After a change on the server: fresh label counts and the folder shown again, since the thread may have left it.
+  const refreshReal = async (threadId) => {
+    const own = await loadRealLabels(activeAccount.id);
+    setFolders((prev) => [...prev.filter((f) => !f.is_label), ...labelFolders(own)]);
+    const list = await communicationsService.getThreads(activeAccount.id, threadQuery(activeFolder?.id)).catch(() => null);
+    if (!Array.isArray(list)) return;
+    if (threadId && !list.some((t) => t.id === threadId)) {
+      const i = threads.findIndex((t) => t.id === threadId);
+      const next = list[Math.min(Math.max(i, 0), list.length - 1)] || null;
+      setSelectedThread(next);
+      if (!next) setThreadDetail(null);
+    }
+    setThreads(list);
+  };
+
   const loadFolders = async (accountId) => {
     try {
       if (accountId === DEV_FIXTURE_ACCOUNT.id) {
@@ -118,7 +148,8 @@ export default function EmailWorkspacePage() {
       }
       const data = await communicationsService.getFolders(accountId);
       if (Array.isArray(data) && data.length > 0) {
-        setFolders(data);
+        const own = await loadRealLabels(accountId);
+        setFolders([...data, ...labelFolders(own)]);
         setActiveFolder(data[0]);
       } else {
         setFolders([]);
@@ -140,7 +171,7 @@ export default function EmailWorkspacePage() {
   const loadThreads = async (accountId, folderId, { silent = false } = {}) => {
     if (silent) {
       try {
-        const data = await communicationsService.getThreads(accountId, { folderId });
+        const data = await communicationsService.getThreads(accountId, threadQuery(folderId));
         if (Array.isArray(data)) setThreads(data);
       } catch { /* the next check tries again */ }
       return;
@@ -156,7 +187,7 @@ export default function EmailWorkspacePage() {
         if (!target) setThreadDetail(null);
         return;
       }
-      const data = await communicationsService.getThreads(accountId, { folderId });
+      const data = await communicationsService.getThreads(accountId, threadQuery(folderId));
       if (Array.isArray(data) && data.length > 0) {
         setThreads(data);
         const target = urlThreadId ? (data.find(t => String(t.id) === String(urlThreadId)) || data[0]) : data[0];
@@ -427,13 +458,40 @@ export default function EmailWorkspacePage() {
       await communicationsService.archiveThread(activeAccount.id, threadId, isArchived);
       patchThread(threadId, { is_archived: isArchived });
       toast.success(isArchived ? 'Archived' : 'Moved to Inbox');
+      refreshReal(threadId);
     } catch (err) {
       toast.error(err?.message || 'Could not archive this conversation.');
     }
   };
 
-  const handleTrashThread = (threadId, toTrash) =>
-    demoChange(threadId, { folder: toTrash ? 'TRASH' : 'INBOX' }, toTrash ? 'Moved to Trash' : 'Moved to Inbox');
+  const handleTrashThread = async (threadId, toTrash) => {
+    const msg = toTrash ? 'Moved to Trash' : 'Moved to Inbox';
+    if (isDemoMailbox) return demoChange(threadId, { folder: toTrash ? 'TRASH' : 'INBOX' }, msg);
+    try {
+      await communicationsService.trashThread(activeAccount.id, threadId, toTrash);
+      patchThread(threadId, { is_trashed: toTrash });
+      toast.success(msg);
+      refreshReal(threadId);
+    } catch (err) {
+      toast.error(err?.message || 'Could not move this conversation.');
+    }
+  };
+
+  // Real mailbox: save the thread's new label set, then refresh counts.
+  const saveRealLabels = async (threadId, next, toastMsg) => {
+    const before = threads.find((t) => t.id === threadId)?.labels || threadDetail?.thread?.labels || [];
+    patchThread(threadId, { labels: next });
+    try {
+      await communicationsService.setThreadLabels(activeAccount.id, threadId, next);
+      if (toastMsg) toast.success(toastMsg);
+      refreshReal(threadId);
+    } catch (err) {
+      patchThread(threadId, { labels: before });
+      toast.error(err?.message || 'Could not change labels.');
+    }
+  };
+  const currentLabels = (threadId) =>
+    (threadDetail?.thread?.id === threadId ? threadDetail.thread.labels : threads.find((t) => t.id === threadId)?.labels) || [];
 
   const handleStarThread = async (threadId, isStarred) => {
     if (isDemoMailbox) return demoChange(threadId, { is_starred: isStarred });
@@ -459,9 +517,19 @@ export default function EmailWorkspacePage() {
     }
   };
 
-  const [labels, setLabels] = useState(demoLabels);
-  // Demo: a new label is made, added to this email, and listed in the left bar.
-  const handleCreateLabel = (threadId, name) => {
+  // A new label is made, added to this email, and listed in the left bar.
+  const handleCreateLabel = async (threadId, name) => {
+    if (!isDemoMailbox) {
+      try {
+        const label = await communicationsService.createLabel(activeAccount.id, name);
+        const cur = currentLabels(threadId);
+        if (!cur.includes(label.id)) await saveRealLabels(threadId, [...cur, label.id], `Label "${label.name}" added`);
+        else refreshReal(threadId);
+      } catch (err) {
+        toast.error(err?.message || 'Could not create this label.');
+      }
+      return;
+    }
     const label = createDemoLabel(name);
     if (!label) return;
     setLabels(demoLabels());
@@ -470,6 +538,10 @@ export default function EmailWorkspacePage() {
   };
 
   const handleToggleLabel = (threadId, labelId) => {
+    if (!isDemoMailbox) {
+      const cur = currentLabels(threadId);
+      return saveRealLabels(threadId, cur.includes(labelId) ? cur.filter((l) => l !== labelId) : [...cur, labelId]);
+    }
     const cur = demoThread(threadId)?.labels || [];
     demoChange(threadId, { labels: cur.includes(labelId) ? cur.filter((l) => l !== labelId) : [...cur, labelId] });
   };
@@ -604,7 +676,7 @@ export default function EmailWorkspacePage() {
             folderName={activeFolder?.display_name || 'Inbox'}
             isLoading={isLoadingThreads}
             onRefresh={() => loadThreads(activeAccount?.id, activeFolder?.id)}
-            labels={isDemoMailbox ? labels : []}
+            labels={labels}
             onBackToFolders={() => setMobileView('folders')}
           />
         </div>
@@ -621,10 +693,10 @@ export default function EmailWorkspacePage() {
             onArchiveThread={handleArchiveThread}
             onStarThread={handleStarThread}
             onMarkRead={handleMarkRead}
-            onTrashThread={isDemoMailbox ? handleTrashThread : undefined}
-            labels={isDemoMailbox ? labels : []}
-            onToggleLabel={isDemoMailbox ? handleToggleLabel : undefined}
-            onCreateLabel={isDemoMailbox ? handleCreateLabel : undefined}
+            onTrashThread={handleTrashThread}
+            labels={labels}
+            onToggleLabel={handleToggleLabel}
+            onCreateLabel={handleCreateLabel}
             onReply={handleReply}
             onReplyAll={handleReplyAll}
             onForward={handleForward}

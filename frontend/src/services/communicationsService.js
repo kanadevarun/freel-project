@@ -69,6 +69,7 @@ export const communicationsService = {
     if (params.starred !== undefined) query.set('starred', params.starred);
     if (params.archived !== undefined) query.set('archived', params.archived);
     if (params.hasAttachments !== undefined) query.set('has_attachments', params.hasAttachments);
+    if (params.labelId) query.set('label_id', params.labelId);
     if (params.sort) query.set('sort', params.sort);
 
     const queryString = query.toString() ? `?${query.toString()}` : '';
@@ -83,6 +84,29 @@ export const communicationsService = {
    * @param {boolean} [isArchived=true]
    * @returns {Promise<Object>}
    */
+  /** Move a thread to Trash, or back out with isTrashed false. */
+  async trashThread(accountId, threadId, isTrashed = true) {
+    const res = await api.post(`/api/v1/communications/accounts/${accountId}/threads/${threadId}/trash`, { is_trashed: isTrashed });
+    return res?.data || res;
+  },
+
+  /** The mailbox's labels, each with id, name, color and thread_count. */
+  async getLabels(accountId) {
+    const res = await api.get(`/api/v1/communications/accounts/${accountId}/labels`);
+    return Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+  },
+
+  async createLabel(accountId, name) {
+    const res = await api.post(`/api/v1/communications/accounts/${accountId}/labels`, { name });
+    return res?.data || res;
+  },
+
+  /** Replace a thread's labels with labelIds. */
+  async setThreadLabels(accountId, threadId, labelIds) {
+    const res = await api.put(`/api/v1/communications/accounts/${accountId}/threads/${threadId}/labels`, { label_ids: labelIds });
+    return res?.data || res;
+  },
+
   async archiveThread(accountId, threadId, isArchived = true) {
     const res = await api.post(`/api/v1/communications/accounts/${accountId}/threads/${threadId}/archive`, {
       is_archived: isArchived,
