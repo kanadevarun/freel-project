@@ -237,6 +237,14 @@ export default function ApiConsumptionPage() {
     setIsDrawerOpen(true);
   };
 
+  const carrierList = useMemo(() => {
+    const rawList = overview?.carriers || [];
+    if (selectedCarrier === 'ALL') return rawList;
+    return rawList.filter(
+      (c) => (c.carrier_code || c.carrierCode || '').toUpperCase() === selectedCarrier.toUpperCase()
+    );
+  }, [overview, selectedCarrier]);
+
   // If user is not authorized, render clean 403 Forbidden alert
   if (!isAuthorized) {
     return (
@@ -259,14 +267,6 @@ export default function ApiConsumptionPage() {
   }
 
   // Filtered carriers for display
-  const carrierList = useMemo(() => {
-    const rawList = overview?.carriers || [];
-    if (selectedCarrier === 'ALL') return rawList;
-    return rawList.filter(
-      (c) => (c.carrier_code || c.carrierCode || '').toUpperCase() === selectedCarrier.toUpperCase()
-    );
-  }, [overview, selectedCarrier]);
-
   return (
     <div className="consumption-page-container" data-testid="api-consumption-page">
       {/* ── 1. Page Header ─────────────────────────────────────────────── */}

@@ -20,7 +20,8 @@ import {
   Package,
   Activity,
   Check,
-  Plane
+  Plane,
+  Loader2,
 } from 'lucide-react';
 import { isAir } from '../../../../utils/air';
 import { useNavigate } from 'react-router-dom';

@@ -3125,6 +3125,9 @@ export function handleMockRequest(path, opts = {}) {
   // ── Contracts Endpoints ─────────────────────────────────────────────────────
   if (cleanPath.startsWith('/api/v1/contracts')) {
     const searchParams = new URLSearchParams(path.split('?')[1] || '');
+    const body = (() => {
+      try { return typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {}); } catch { return {}; }
+    })();
 
     if (cleanPath === '/api/v1/contracts/overview' || cleanPath.startsWith('/api/v1/contracts/overview')) {
       const overviewObj = contractOverview(contractsStore);
@@ -4777,7 +4780,7 @@ export function handleMockRequest(path, opts = {}) {
   if (cleanPath.includes('/contract-rates/search')) {
     let reqBody = {};
     try {
-      reqBody = typeof options.body === 'string' ? JSON.parse(options.body) : (options.body || {});
+      reqBody = typeof opts.body === 'string' ? JSON.parse(opts.body) : (opts.body || {});
     } catch {}
 
     if (cleanPath.includes('/carriers/one/') || cleanPath.includes('/one/') || reqBody.porCode) {

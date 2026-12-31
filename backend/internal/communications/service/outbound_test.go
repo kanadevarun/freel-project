@@ -85,6 +85,7 @@ func (m *mockOutboundProvider) UpdateDraft(ctx context.Context, account *domain.
 	if m.draftErr != nil {
 		return nil, m.draftErr
 	}
+	m.lastInput = input
 	return &domain.EmailMessage{
 		AccountID:         account.ID,
 		OrgID:             account.OrgID,
@@ -532,5 +533,47 @@ func TestSanitizeFilename_PathTraversal(t *testing.T) {
 		if actual != tc.expected {
 			t.Errorf("SanitizeFilename(%q) = %q; expected %q", tc.input, actual, tc.expected)
 		}
+	}
+}
+
+// Editing a reply before sending must keep it in the customer's conversation:
+// the rewritten draft carries In-Reply-To, References and the provider thread id.
+func TestEditedReplyStaysInTheConversation(t *testing.T) {
+	svc, repo, mockP, _, ctx := setupOutboundService(t)
+	repo.threads[500] = &domain.EmailThread{ID: 500, OrgID: 1001, AccountID: 1, ProviderThreadID: "prov-thread-500"}
+	msgID, refs := "<orig-77@mail.example.com>", "<first@mail.example.com>"
+	_ = repo.UpsertMessage(ctx, &domain.EmailMessage{
+		ID: 77, AccountID: 1, OrgID: 1001, ThreadID: 500, ProviderMessageID: "graph_orig_msg_77",
+		Subject: "Air freight quote", SenderEmail: "priya@example.com", InternetMessageID: &msgID, ReferencesHeader: &refs,
+	})
+
+	draft, err := svc.ReplyToMessage(ctx, 1, 77, domain.ReplyRequest{Comment: "Our offers"}, false)
+	if err != nil {
+		t.Fatalf("ReplyToMessage: %v", err)
+	}
+	if draft.InReplyTo == nil || *draft.InReplyTo != msgID {
+		t.Fatalf("reply draft In-Reply-To = %v, want %s", draft.InReplyTo, msgID)
+	}
+	if draft.ReferencesHeader == nil || *draft.ReferencesHeader != refs+" "+msgID {
+		t.Fatalf("reply draft References = %v, want %q", draft.ReferencesHeader, refs+" "+msgID)
+	}
+
+	_, err = svc.UpdateDraft(ctx, 1, draft.ID, domain.DraftRequest{
+		Subject: "Re: Air freight quote", BodyText: "Edited offers",
+		ToRecipients: []domain.EmailAddressPair{{Name: "Priya", Email: "priya@example.com"}},
+	})
+	if err != nil {
+		t.Fatalf("UpdateDraft: %v", err)
+	}
+	got := mockP.lastInput
+	if got.InReplyTo != msgID || got.References != refs+" "+msgID || got.ProviderThreadID != "prov-thread-500" {
+		t.Fatalf("edited reply lost its conversation: InReplyTo=%q References=%q Thread=%q", got.InReplyTo, got.References, got.ProviderThreadID)
+	}
+
+	// A plain new draft names no conversation.
+	plain, _ := svc.CreateDraft(ctx, 1, domain.DraftRequest{Subject: "New", ToRecipients: []domain.EmailAddressPair{{Email: "a@example.com"}}})
+	_, _ = svc.UpdateDraft(ctx, 1, plain.ID, domain.DraftRequest{Subject: "New", BodyText: "x", ToRecipients: []domain.EmailAddressPair{{Email: "a@example.com"}}})
+	if mockP.lastInput.InReplyTo != "" || mockP.lastInput.ProviderThreadID != "" {
+		t.Fatalf("a new email was attached to a conversation: %+v", mockP.lastInput)
 	}
 }

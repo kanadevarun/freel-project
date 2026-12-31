@@ -7,7 +7,7 @@ test.beforeEach(async ({ page, request }, testInfo) => {
   await signIn(page, mode);
 });
 
-const TABS = ['Operational Volume & Ops', 'Revenue & Invoicing', 'Commercial Funnel', 'Contracts & Compliance'];
+const TABS = ['Shipments', 'Revenue', 'Sales pipeline', 'Contracts'];
 const cards = (page) => page.locator('.metric-card').allInnerTexts();
 
 test.describe('Reports', () => {
@@ -19,7 +19,7 @@ test.describe('Reports', () => {
     await settle(page);
     const seen = new Set();
     for (const tab of TABS) {
-      await page.getByRole('button', { name: tab, exact: true }).click();
+      await page.getByRole('button', { name: new RegExp(`^${tab}\\b`) }).click();
       await settle(page);
       await expect.poll(async () => (await cards(page)).join(' | '), { message: tab }).not.toBe('');
       seen.add((await cards(page)).join(' | '));
@@ -49,7 +49,7 @@ test.describe('Reports', () => {
   test('money cards add up and rates stay between 0 and 100%', async ({ page }) => {
     await page.goto('/dashboard/reports');
     await settle(page);
-    await page.getByRole('button', { name: 'Commercial Funnel', exact: true }).click();
+    await page.getByRole('button', { name: /^Sales pipeline/ }).click();
     await settle(page);
     await expect(page.locator('.metric-card', { hasText: 'Win rate' })).toBeVisible();
     const rate = Number((await page.locator('.metric-card', { hasText: 'Win rate' }).innerText()).match(/([\d.]+)%/)?.[1]);

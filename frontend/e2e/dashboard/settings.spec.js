@@ -39,14 +39,7 @@ test.describe('Settings', () => {
     for (const n of names) expect(n).not.toMatch(/^(User|Unknown User)$/);
   });
 
-  test('carriers are listed once each', async ({ page }) => {
-    await page.goto('/dashboard/settings/carrier-integrations');
-    await settle(page);
-    const rows = await page.locator('main tbody tr').allInnerTexts();
-    const names = rows.map((r) => r.split('\n').find((l) => /[a-z]/.test(l) && l.length > 3)).filter(Boolean);
-    expect(names.length).toBeGreaterThan(0);
-    expect(new Set(names).size, `duplicates in ${names.join(', ')}`).toBe(names.length);
-  });
+  // Carrier integrations is ocean-only and hidden in the air-first release (see smoke.spec.js).
 
   test('subscription usage shows real counts, not a fake limit of 0', async ({ page, request }, testInfo) => {
     await page.goto('/dashboard/settings/subscription');

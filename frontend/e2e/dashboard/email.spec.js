@@ -7,7 +7,7 @@ test.beforeEach(async ({ page, request }, testInfo) => {
   await signIn(page, mode);
 });
 
-const SAMPLE = /MSC ULYSSES|Contract Rate Addendum|MSKU9482910/;
+const SAMPLE = /Air freight quote: 2 pallets Mumbai to Dubai|Rate request: pharma samples|AWB 176-12345675/;
 
 test.describe('Email workspace', () => {
   test('demo shows the sample inbox; a real company without a mailbox is asked to connect one', async ({ page }, testInfo) => {
