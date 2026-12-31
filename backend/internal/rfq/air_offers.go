@@ -2,6 +2,7 @@ package rfq
 
 import (
 	"context"
+	"sort"
 	"time"
 
 	"github.com/freel/backend/internal/air"
@@ -52,21 +53,34 @@ func (b *businessLogic) GetAirOffers(ctx context.Context, orgID, rfqID int32) (*
 	if r.Origin == nil || r.Destination == nil {
 		return nil, airOfferError("add the origin and destination airports to get airline offers")
 	}
-	provider, err := air.ResolveOfferProvider()
-	if err != nil {
-		return nil, airOfferError(err.Error())
-	}
 	ready := time.Now().UTC().Add(48 * time.Hour)
 	if r.TargetDate != nil && r.TargetDate.After(ready) {
 		ready = *r.TargetDate
 	}
 	kg := chargeableKg(r)
-	offers, err := provider.Offers(ctx, air.OfferRequest{Origin: *r.Origin, Destination: *r.Destination, ReadyDate: ready, ChargeableKg: kg})
+	cards, err := b.dl.ValidAirRateCards(ctx, orgID, *r.Origin, *r.Destination, ready)
 	if err != nil {
-		// shortcut: provider errors are shown as written; wrap a live marketplace's network errors before showing them.
-		return nil, airOfferError(err.Error())
+		return nil, err
 	}
-	return &AirOffersResponse{Provider: provider.Name(), Simulated: provider.Name() == "AIR_OFFERS_SIMULATED", ChargeableKg: kg, Offers: offers}, nil
+	resp := &AirOffersResponse{ChargeableKg: kg, Offers: air.RateCardOffers(cards, kg)}
+	provider, perr := air.ResolveOfferProvider()
+	if perr == nil {
+		live, err := provider.Offers(ctx, air.OfferRequest{Origin: *r.Origin, Destination: *r.Destination, ReadyDate: ready, ChargeableKg: kg})
+		if err != nil {
+			// shortcut: provider errors are shown as written; wrap a live marketplace's network errors before showing them.
+			return nil, airOfferError(err.Error())
+		}
+		for i := range live {
+			live[i].Source = "MARKETPLACE"
+		}
+		resp.Offers = append(resp.Offers, live...)
+		resp.Provider, resp.Simulated = provider.Name(), provider.Name() == "AIR_OFFERS_SIMULATED"
+	} else if len(resp.Offers) == 0 {
+		return nil, airOfferError("no air rate card for " + *r.Origin + " → " + *r.Destination + " is valid on " + ready.Format("2 Jan 2006") +
+			", and live airline offers are not connected yet. Add a rate card under Rate Management, or enter the airline's price as a manual quote.")
+	}
+	sort.SliceStable(resp.Offers, func(i, j int) bool { return resp.Offers[i].Total < resp.Offers[j].Total })
+	return resp, nil
 }
 
 func makeGetAirOffersEndpoint(bl BusinessLogic) endpoint.Endpoint {

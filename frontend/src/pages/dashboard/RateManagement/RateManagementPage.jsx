@@ -5,12 +5,13 @@ import {
   Search, Plus, Filter, RotateCcw, ArrowUpDown, ChevronDown,
   Eye, Edit3, Trash2, Calendar, DollarSign, MapPin,
   CheckCircle, XCircle, ArrowRight, Check,
-  SlidersHorizontal, ChevronRight, ChevronLeft, X, Receipt, Tag, ListOrdered, GitBranch, History, FileText, BarChart3, RefreshCw, Send, Zap, Scale, BarChart2
+  SlidersHorizontal, ChevronRight, ChevronLeft, X, Receipt, Tag, ListOrdered, GitBranch, History, FileText, BarChart3, RefreshCw, Send, Zap, Scale, BarChart2, Plane
 } from 'lucide-react';
 import { rateService } from '../../../services/rateService';
 import RateContractsWorkspace from './RateContractsWorkspace';
 import SpotRateWorkspace from './SpotRateWorkspace';
 import LiveCarrierRatesWorkspace from './LiveCarrierRatesWorkspace';
+import AirRateCardsWorkspace from './AirRateCardsWorkspace';
 import ConfirmModal from '../Settings/ConfirmModal';
 import ModuleHeroEmptyState from '../../../components/dashboard/ModuleHeroEmptyState';
 import toast from 'react-hot-toast';
@@ -128,6 +129,7 @@ const anyOf = (list, label) => list.map((v) => (v === 'ALL' ? { value: 'ALL', la
 // The areas of this page. Expiry tracking is the status cards on "Rates"; carriers' own
 // contract rates (MSC, ONE) live on Schedules at /dashboard/contract-rates.
 const WORKSPACES = [
+  { id: 'air_cards', label: 'Air rate cards', hint: 'Airline rates by weight', Icon: Plane },
   { id: 'rates', label: 'Rates', hint: 'Buy rates you have filed', Icon: Layers },
   { id: 'contracts', label: 'Contracts', hint: 'Carrier agreements behind them', Icon: FileText },
   { id: 'spot_requests', label: 'Spot requests', hint: 'Ask carriers for a one-off price', Icon: Send },
@@ -197,7 +199,7 @@ export default function RateManagementPage() {
   const [searchParams] = useSearchParams();
   // ── Task 19.3: Workspace Switcher State ──
   const requestedWorkspace = searchParams.get('workspace');
-  const initialWorkspace = WORKSPACES.some((w) => w.id === requestedWorkspace) ? requestedWorkspace : 'rates';
+  const initialWorkspace = WORKSPACES.some((w) => w.id === requestedWorkspace) ? requestedWorkspace : 'air_cards';
   const [activeWorkspace, setActiveWorkspace] = useState(initialWorkspace); // 'rates' | 'contracts' | 'spot_requests' | 'lifecycle' | 'live_carrier' | 'contract_rates'
 
   // ── Drawer & Tab State ──
@@ -716,14 +718,16 @@ export default function RateManagementPage() {
             Keep the rates your carriers give you here, with their start and end dates. When you price a quote, these are your costs.
           </p>
         </div>
-        <button
-          type="button"
-          className="rm-btn-create"
-          onClick={() => { resetForm(); setCreateModalOpen(true); }}
-        >
-          <Plus size={16} aria-hidden="true" />
-          <span>Add a rate</span>
-        </button>
+        {activeWorkspace !== 'air_cards' && (
+          <button
+            type="button"
+            className="rm-btn-create"
+            onClick={() => { resetForm(); setCreateModalOpen(true); }}
+          >
+            <Plus size={16} aria-hidden="true" />
+            <span>Add a rate</span>
+          </button>
+        )}
       </div>
 
       <div className="rm-tabs" role="tablist" aria-label="Rate areas">
@@ -746,7 +750,9 @@ export default function RateManagementPage() {
       </div>
 
       {/* ── Conditional Workspace Rendering (Tasks 19.3, 19.4, 19.6 & Carrier Task 5) ── */}
-      {activeWorkspace === 'contracts' ? (
+      {activeWorkspace === 'air_cards' ? (
+        <AirRateCardsWorkspace />
+      ) : activeWorkspace === 'contracts' ? (
         <RateContractsWorkspace
           CustomSelect={CustomSelect}
           onOpenRateDetail={handleOpenDetail}

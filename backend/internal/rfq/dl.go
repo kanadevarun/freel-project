@@ -9,11 +9,14 @@ import (
 	"time"
 
 	"github.com/freel/backend/internal/air"
+	"github.com/freel/backend/internal/airrates"
 	"github.com/freel/backend/internal/rfq/spec"
 	"github.com/jmoiron/sqlx"
 )
 
 type Datalayer interface {
+	// ValidAirRateCards returns the company's air rate cards on a lane that are valid on the day.
+	ValidAirRateCards(ctx context.Context, orgID int32, origin, destination string, on time.Time) ([]air.RateCard, error)
 	// UserDisplayName is a member's name in that company, or "" if unknown.
 	UserDisplayName(ctx context.Context, orgID int32, userID int64) string
 	CreateRFQ(ctx context.Context, rfq *spec.RFQ) error
@@ -86,6 +89,10 @@ type dataLayer struct {
 
 func NewDataLayer(db *sqlx.DB) Datalayer {
 	return &dataLayer{db: db}
+}
+
+func (d *dataLayer) ValidAirRateCards(ctx context.Context, orgID int32, origin, destination string, on time.Time) ([]air.RateCard, error) {
+	return airrates.ValidCards(ctx, d.db, int64(orgID), origin, destination, on)
 }
 
 func (d *dataLayer) CreateRFQ(ctx context.Context, rfq *spec.RFQ) error {

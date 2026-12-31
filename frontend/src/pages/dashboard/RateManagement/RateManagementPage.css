@@ -1710,7 +1710,7 @@
 .rm-head .rm-btn-create { background: #fff; color: #0f2a4a; padding: 12px 22px; font-size: 15px; min-height: 44px; box-shadow: 0 6px 18px -6px rgba(0,0,0,0.35); }
 .rm-head .rm-btn-create:hover { background: #ecfeff; color: #0f2a4a; }
 
-.rm-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.rm-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .rm-tab {
   display: flex; align-items: center; gap: 12px; text-align: left; min-height: 64px;
   padding: 12px 14px; border-radius: 14px; border: 1px solid #e2e8f0; background: #fff;

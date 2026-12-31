@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/freel/backend/internal/airrates"
 	"github.com/freel/backend/internal/auth"
 	commProvider "github.com/freel/backend/internal/communications/provider"
 	commGmail "github.com/freel/backend/internal/communications/provider/gmail"
@@ -681,6 +682,12 @@ func (s *Server) setupRoutes() {
 		r.Route("/rates", func(r chi.Router) {
 			r.Use(rbacGuard.RequireModule(rbac.ResourceRFQs))
 			rates.AddRatesHandlers(r, s.ratesEndpoints, authGuard.RequireAuth)
+		})
+
+		// Air rate cards: airline buy rates by weight break (internal/airrates)
+		r.Route("/air-rate-cards", func(r chi.Router) {
+			r.Use(rbacGuard.RequireModule(rbac.ResourceRFQs))
+			airrates.NewHandler(s.db).Routes(r)
 		})
 
 		// ── Contract Intelligence Endpoints ────────────────────────────────────

@@ -34,3 +34,7 @@
   .aop-times { grid-column: 2 / -1; grid-row: 2; }
   .aop-approve { grid-template-columns: 1fr; }
 }
+
+/* Where an offer comes from: the company's own rate card */
+.aop-source { display: inline-flex; align-items: center; align-self: flex-start; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 750; }
+.aop-source-card { background: #ecfdf5; color: #047857; }

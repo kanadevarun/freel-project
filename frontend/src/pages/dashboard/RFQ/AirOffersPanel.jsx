@@ -11,8 +11,10 @@ const DEFAULT_MARGIN = 1.2;
 
 const money = (n, cur = 'USD') => new Intl.NumberFormat(undefined, { style: 'currency', currency: cur, maximumFractionDigits: 2 }).format(n);
 const when = (iso) => new Date(iso).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-const hours = (o) => (new Date(o.arrives) - new Date(o.departs)) / 3600000;
+const hours = (o) => (o.departs && o.arrives ? (new Date(o.arrives) - new Date(o.departs)) / 3600000 : 0);
 const transit = (o) => { const h = hours(o); return h < 24 ? `${Math.round(h)} h` : `${Math.floor(h / 24)} d ${Math.round(h % 24)} h`; };
+const isCard = (o) => o.source === 'RATE_CARD';
+const breakLabel = (b) => (b === 'N' ? 'under 45 kg rate' : `${b}+ kg rate`);
 
 export default function AirOffersPanel({ rfq, onAdded }) {
   const [data, setData] = useState(null);
@@ -55,17 +57,20 @@ export default function AirOffersPanel({ rfq, onAdded }) {
     if (!sellOk) return;
     setSending(true);
     try {
-      const route = `${offer.flights.join(' + ')} ${offer.via ? `via ${offer.via}` : 'direct'} · ${money(offer.rate_per_kg, offer.currency)}/kg on ${Number(data.chargeable_weight_kg).toLocaleString()} kg`;
+      const kgText = `${Number(data.chargeable_weight_kg).toLocaleString()} kg`;
+      const route = isCard(offer)
+        ? `From your rate card: ${money(offer.rate_per_kg, offer.currency)}/kg (${breakLabel(offer.weight_break)}) on ${kgText}, plus ${money(offer.surcharges || 0, offer.currency)} fuel and security`
+        : `${offer.flights.join(' + ')} ${offer.via ? `via ${offer.via}` : 'direct'} · ${money(offer.rate_per_kg, offer.currency)}/kg on ${kgText}`;
       await rfqService.createQuote(rfq.id, {
         carrier_name: offer.airline,
         currency: offer.currency,
         buy_price: offer.total,
         sell_price: sellNum,
-        transit_time_days: Math.max(1, Math.ceil(hours(offer) / 24)),
-        etd: offer.departs,
-        eta: offer.arrives,
+        transit_time_days: isCard(offer) ? undefined : Math.max(1, Math.ceil(hours(offer) / 24)),
+        etd: offer.departs || undefined,
+        eta: offer.arrives || undefined,
         valid_until: offer.valid_until,
-        notes: data.simulated ? `${route}. Simulated offer (development only).` : route,
+        notes: data.simulated && !isCard(offer) ? `${route}. Simulated offer (development only).` : route,
       });
       toast.success(`${offer.airline} added as a carrier quote`);
       onAdded?.();
@@ -90,7 +95,7 @@ export default function AirOffersPanel({ rfq, onAdded }) {
 
       {data?.simulated && (
         <p className="aop-sim" role="note">
-          <AlertTriangle size={15} aria-hidden="true" /> Simulated offers for testing (development only). These airlines, flights and prices are made up. Real offers appear once an airline marketplace is connected.
+          <AlertTriangle size={15} aria-hidden="true" /> Offers tagged Simulated are for testing (development only): their flights and prices are made up. Offers tagged Your rate card come from your own air rate cards.
         </p>
       )}
 
@@ -101,20 +106,31 @@ export default function AirOffersPanel({ rfq, onAdded }) {
         <>
           <ul className="aop-list" role="radiogroup" aria-label="Airline offers">
             {data.offers.map((o, i) => (
-              <li key={`${o.airline_code}-${o.flights.join('-')}`}>
+              <li key={isCard(o) ? `card-${o.rate_card_id}` : `${o.airline_code}-${o.flights.join('-')}`}>
                 <label className={`aop-offer${selected === i ? ' is-selected' : ''}`}>
                   <input type="radio" name="air-offer" checked={selected === i} onChange={() => pick(i)} />
                   <span className="aop-airline">
                     <strong>{o.airline}</strong>
-                    <span>{o.flights.join(' + ')} · {o.via ? `via ${o.via}` : 'Direct'}</span>
+                    {isCard(o)
+                      ? <span>{breakLabel(o.weight_break)} · valid until {new Date(o.valid_until).toLocaleDateString(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' })}</span>
+                      : <span>{o.flights.join(' + ')} · {o.via ? `via ${o.via}` : 'Direct'}</span>}
                   </span>
                   <span className="aop-times">
-                    <span>{when(o.departs)}</span>
-                    <span className="aop-muted">{transit(o)} in transit</span>
+                    {isCard(o) ? (
+                      <>
+                        <span className="aop-source aop-source-card">Your rate card</span>
+                        <span className="aop-muted">Book the flight with the airline</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>{when(o.departs)}</span>
+                        <span className="aop-muted">{transit(o)} in transit{data.simulated ? ' · Simulated' : ''}</span>
+                      </>
+                    )}
                   </span>
                   <span className="aop-price">
                     <strong>{money(o.total, o.currency)}</strong>
-                    <span className="aop-muted">{money(o.rate_per_kg, o.currency)}/kg</span>
+                    <span className="aop-muted">{money(o.rate_per_kg, o.currency)}/kg{isCard(o) && o.surcharges ? ' + surcharges' : ''}</span>
                   </span>
                   {i === 0 && <span className="aop-tag">Cheapest</span>}
                 </label>

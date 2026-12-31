@@ -14,6 +14,7 @@ import (
 	reflect "reflect"
 	time "time"
 
+	air "github.com/freel/backend/internal/air"
 	spec "github.com/freel/backend/internal/rfq/spec"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -765,11 +766,6 @@ func (mr *MockDatalayerMockRecorder) ApplyCarrierWebhookBookingUpdate(ctx, orgID
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ApplyCarrierWebhookBookingUpdate", reflect.TypeOf((*MockDatalayer)(nil).ApplyCarrierWebhookBookingUpdate), ctx, orgID, bookingID, carrierRef, carrierStatus, amendmentStatus, cancellationStatus, internalStatus, activityAction, activityDetail, actor)
 }
 
-
-
-
-
-
 // UserDisplayName mocks base method.
 func (m *MockDatalayer) UserDisplayName(ctx context.Context, orgID int32, userID int64) string {
 	m.ctrl.T.Helper()
@@ -782,4 +778,19 @@ func (m *MockDatalayer) UserDisplayName(ctx context.Context, orgID int32, userID
 func (mr *MockDatalayerMockRecorder) UserDisplayName(ctx, orgID, userID any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UserDisplayName", reflect.TypeOf((*MockDatalayer)(nil).UserDisplayName), ctx, orgID, userID)
+}
+
+// ValidAirRateCards mocks base method.
+func (m *MockDatalayer) ValidAirRateCards(ctx context.Context, orgID int32, origin, destination string, on time.Time) ([]air.RateCard, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "ValidAirRateCards", ctx, orgID, origin, destination, on)
+	ret0, _ := ret[0].([]air.RateCard)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// ValidAirRateCards indicates an expected call of ValidAirRateCards.
+func (mr *MockDatalayerMockRecorder) ValidAirRateCards(ctx, orgID, origin, destination, on any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "ValidAirRateCards", reflect.TypeOf((*MockDatalayer)(nil).ValidAirRateCards), ctx, orgID, origin, destination, on)
 }

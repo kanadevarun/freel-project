@@ -24,13 +24,33 @@ type Offer struct {
 	Airline     string    `json:"airline"`
 	AirlineCode string    `json:"airline_code"`
 	Flights     []string  `json:"flights"`
-	Via         string    `json:"via,omitempty"` // connection airport, empty for a direct flight
-	Departs     time.Time `json:"departs"`
-	Arrives     time.Time `json:"arrives"`
+	Via         string    `json:"via,omitempty"`    // connection airport, empty for a direct flight
+	Departs     time.Time `json:"departs,omitzero"` // not known for a rate card
+	Arrives     time.Time `json:"arrives,omitzero"`
 	RatePerKg   float64   `json:"rate_per_kg"`
 	Currency    string    `json:"currency"`
 	Total       float64   `json:"total"`
 	ValidUntil  time.Time `json:"valid_until"`
+	// Source is RATE_CARD for the company's own rate cards, MARKETPLACE otherwise.
+	Source      string  `json:"source"`
+	RateCardID  int64   `json:"rate_card_id,omitempty"`
+	WeightBreak string  `json:"weight_break,omitempty"` // rate card break used: N, 45, 100, …
+	Surcharges  float64 `json:"surcharges,omitempty"`   // rate card fuel and security, included in Total
+}
+
+// RateCardOffers prices kg on each rate card, as offers the user can pick from.
+func RateCardOffers(cards []RateCard, kg float64) []Offer {
+	offers := make([]Offer, 0, len(cards))
+	for _, c := range cards {
+		p := c.Price(kg)
+		offers = append(offers, Offer{
+			Airline: c.AirlineName, AirlineCode: c.AirlineCode, Flights: []string{},
+			RatePerKg: p.RatePerKg, Currency: c.Currency, Total: p.Total,
+			ValidUntil: c.ValidTo.Add(12 * time.Hour), Source: "RATE_CARD", // noon UTC: the same calendar day from UTC-11 to UTC+11
+			RateCardID: c.ID, WeightBreak: p.Break, Surcharges: p.Surcharge,
+		})
+	}
+	return offers
 }
 
 // TransitHours is the time from departure to arrival.
