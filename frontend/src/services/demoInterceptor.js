@@ -96,7 +96,8 @@ let airRateCardsStore = loadStore('air_rate_cards', DEMO_AIR_RATE_CARDS);
 let rfqCarrierQuotesStore = loadStore('rfq_carrier_quotes', []);
 // v2: demo quotes now have validity dates relative to today; older saved
 // copies had fixed 2026 dates that would all show as expired.
-const QUOTATIONS_STORE_KEY = 'quotations_v2';
+// v3: only the air sample quotation remains; the older sea samples were removed.
+const QUOTATIONS_STORE_KEY = 'quotations_v3';
 let quotationsStore = loadStore(QUOTATIONS_STORE_KEY, DEMO_QUOTATIONS);
 let bookingsStore = loadStore('bookings', DEMO_BOOKINGS);
 let shipmentsStore = loadStore('shipments', DEMO_SHIPMENTS);
