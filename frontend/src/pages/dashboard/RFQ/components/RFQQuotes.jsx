@@ -34,6 +34,8 @@ import { isAir } from '../../../../utils/air';
 import AirlineCombobox from './AirlineCombobox';
 import ChoiceSelect from './ChoiceSelect';
 
+const CLOSED_QUOTE_STATUSES = new Set(['WITHDRAWN', 'REJECTED', 'EXPIRED']);
+
 const STATUS_CONFIG = {
   APPROVED: {
     label: 'Approved',
@@ -682,6 +684,8 @@ export default function RFQQuotes({
                   const statusInfo = STATUS_CONFIG[quote.status] || STATUS_CONFIG.DRAFT;
                   const StatusIcon = statusInfo.icon;
                   const isApproved = quote.status === 'APPROVED' || quote.status === 'SELECTED_FOR_CUSTOMER';
+                  // A withdrawn, rejected or expired quote can no longer be approved or recommended.
+                  const isClosed = CLOSED_QUOTE_STATUSES.has(quote.status);
                   const isRecommended = quote.is_recommended || quote.status === 'RECOMMENDED';
                   const isExpiringSoon = quote.validity_status === 'EXPIRING_SOON';
                   const isExpired = quote.validity_status === 'EXPIRED';
@@ -920,7 +924,7 @@ export default function RFQQuotes({
                                   <span>View Deep Breakdown</span>
                                 </button>
 
-                                {!isApproved && (
+                                {!isApproved && !isClosed && (
                                   <>
                                     <button
                                       onClick={() => handleStatusChange(quote.id, 'UNDER_REVIEW')}
@@ -1152,7 +1156,7 @@ export default function RFQQuotes({
 
             {/* Drawer Actions */}
             <div className="pt-4 border-t border-slate-200 flex flex-col gap-2">
-              {drawerQuote.status !== 'APPROVED' && (
+              {drawerQuote.status !== 'APPROVED' && drawerQuote.status !== 'SELECTED_FOR_CUSTOMER' && !CLOSED_QUOTE_STATUSES.has(drawerQuote.status) && (
                 <button
                   disabled={actionLoading}
                   onClick={() => handleApprove(drawerQuote.id)}
@@ -1164,7 +1168,7 @@ export default function RFQQuotes({
                 </button>
               )}
 
-              {!drawerQuote.is_recommended && drawerQuote.status !== 'APPROVED' && (
+              {!drawerQuote.is_recommended && drawerQuote.status !== 'APPROVED' && drawerQuote.status !== 'SELECTED_FOR_CUSTOMER' && !CLOSED_QUOTE_STATUSES.has(drawerQuote.status) && (
                 <button
                   disabled={actionLoading}
                   onClick={() => handleRecommend(drawerQuote.id)}

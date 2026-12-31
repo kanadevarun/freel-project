@@ -36,6 +36,7 @@ async function liveSetup(request) {
 
 async function liveCleanup(request, ctx) {
   if (!ctx) return;
+  if (ctx.quotationId) await request.post(api(`/quotations/${ctx.quotationId}/cancel`), { headers: AUTH, data: { reason: 'TEST DATA e2e cleanup' } });
   const quotes = await unwrap(await request.get(api(`/rfqs/${ctx.rfqId}/quotes`), { headers: AUTH }));
   const qs = Array.isArray(quotes) ? quotes : quotes?.quotes || quotes?.items || [];
   for (const q of qs.filter((x) => x.carrier_name === AIRLINE)) {
@@ -71,6 +72,40 @@ test.describe('Air pricing', () => {
     await page.getByRole('button', { name: /Add as carrier quote/i }).click();
     await expect(page.getByText(`${ctx.airline} added as a carrier quote`)).toBeVisible();
     await expect(page.getByTestId('rfq-quotes-table')).toContainText(ctx.airline);
+    expect(crashes, 'page errors').toEqual([]);
+  });
+
+  test('the approved airline quote becomes a draft customer quotation', async ({ page, request }, testInfo) => {
+    const mode = modeOf(testInfo);
+    if (mode === 'live') {
+      await requireBackend(request);
+      ctx = await liveSetup(request);
+    } else {
+      ctx = { rfqId: 190, airline: 'Emirates SkyCargo', total: '$1,080.00' };
+    }
+    await signIn(page, mode);
+    const crashes = watchCrashes(page);
+    await page.goto(`/dashboard/rfqs/${ctx.rfqId}?tab=quotes`);
+    await settle(page);
+
+    const offer = page.locator('.aop-list li', { hasText: ctx.airline }).first();
+    await offer.getByRole('radio').check();
+    await page.getByRole('button', { name: /Add as carrier quote/i }).click();
+    await expect(page.getByText(`${ctx.airline} added as a carrier quote`)).toBeVisible();
+
+    // Earlier runs leave withdrawn copies behind (deleting a quote withdraws it): take the new one.
+    const row = page.getByTestId('rfq-quotes-table').locator('tr', { hasText: ctx.airline }).filter({ hasText: /Received/i }).first();
+    await row.locator('[data-testid^="view-quote-btn-"]').click();
+    await page.getByRole('button', { name: /Approve This Carrier Quote/i }).click();
+    await page.getByTestId('create-customer-quotation-btn').click();
+
+    await page.waitForURL(/\/dashboard\/quotations\?open=\d+/);
+    ctx.quotationId = Number(new URL(page.url()).searchParams.get('open'));
+    await settle(page);
+    const panel = page.locator('.qt-detail-panel');
+    await expect(panel).toContainText('Draft');
+    await panel.getByRole('tab', { name: 'Charges' }).or(panel.getByRole('button', { name: 'Charges' })).first().click();
+    await expect(panel).toContainText(`Air freight (${ctx.airline})`);
     expect(crashes, 'page errors').toEqual([]);
   });
 
