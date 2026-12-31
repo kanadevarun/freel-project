@@ -18,6 +18,7 @@ vi.mock('../../../services/communicationsService', () => ({
     triggerSync: vi.fn(),
     createDraft: vi.fn(),
     sendEmail: vi.fn(),
+    downloadAttachment: vi.fn(),
   },
 }));
 
@@ -249,5 +250,31 @@ describe('EmailWorkspacePage Component', () => {
     // Click "Collapse all"
     const collapseAllBtn = screen.getByText('Collapse all');
     fireEvent.click(collapseAllBtn);
+  });
+
+  it('downloads a real attachment from its own mailbox', async () => {
+    demoMode = false;
+    const account = { id: 701, org_id: 100, provider: 'GMAIL', email_address: 'ops@ff.example.com', display_name: 'Ops', status: 'CONNECTED' };
+    const thread = { id: 901, account_id: 701, subject: 'Packing list', unread_count: 0, has_attachments: true, sender_name: 'Shipper', sender_email: 'shipper@example.com' };
+    communicationsService.getAccounts.mockResolvedValueOnce([account]);
+    communicationsService.getFolders.mockResolvedValueOnce([{ id: 801, account_id: 701, display_name: 'Inbox', folder_type: 'INBOX' }]);
+    communicationsService.getThreads.mockResolvedValueOnce([thread]);
+    communicationsService.getThreadDetail.mockResolvedValueOnce({
+      thread,
+      messages: [{ id: 1001, sender_name: 'Shipper', sender_email: 'shipper@example.com', subject: 'Packing list', body_text: 'Attached.', received_at: new Date().toISOString(),
+        attachments: [{ id: 55, message_id: 1001, file_name: 'PL.pdf', content_type: 'application/pdf', size_bytes: 100 }] }],
+      lead_associations: [], customer_associations: [],
+    });
+    communicationsService.downloadAttachment.mockResolvedValueOnce(new Blob(['%PDF'], { type: 'application/pdf' }));
+    URL.createObjectURL = vi.fn(() => 'blob:x');
+    URL.revokeObjectURL = vi.fn();
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+
+    renderWithRouter(<EmailWorkspacePage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Download PL.pdf' }));
+
+    await waitFor(() => expect(communicationsService.downloadAttachment).toHaveBeenCalledWith(701, 55));
+    await waitFor(() => expect(click).toHaveBeenCalled());
+    click.mockRestore();
   });
 });

@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import toast from 'react-hot-toast';
+import { buildLogisticsDocumentPdfBlob } from '../Documents/utils/logisticsDocumentPdfGenerator';
 import { useSearchParams } from 'react-router-dom';
 import { Mail, RefreshCw, AlertCircle, Info, CheckCircle2 } from 'lucide-react';
 import { communicationsService } from '../../../services/communicationsService';
@@ -441,19 +443,21 @@ export default function EmailWorkspacePage() {
         window.open(attachment.download_url, '_blank');
         return;
       }
-      if (communicationsService && typeof communicationsService.downloadAttachment === 'function' && attachment.id) {
-        const blob = await communicationsService.downloadAttachment(attachment.id);
-        const url = window.URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = attachment.file_name || 'attachment';
-        document.body.appendChild(a);
-        a.click();
-        window.URL.revokeObjectURL(url);
-        a.remove();
-      }
+      const accountId = attachment.account_id || activeAccount?.id;
+      const blob = attachment.sample_doc
+        ? buildLogisticsDocumentPdfBlob(attachment.sample_doc)
+        : await communicationsService.downloadAttachment(accountId, attachment.id);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = attachment.file_name || 'attachment';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => window.URL.revokeObjectURL(url), 10000);
     } catch (err) {
       console.error('Failed to download attachment:', err);
+      toast.error(err?.message ? `Could not download ${attachment.file_name || 'the file'}: ${err.message}` : `Could not download ${attachment.file_name || 'the file'}.`);
     }
   };
 

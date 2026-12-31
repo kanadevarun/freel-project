@@ -174,7 +174,19 @@ export const DEV_FIXTURE_THREAD_DETAIL = {
       is_draft: false,
       received_at: ago(25),
       attachments: [
-        { id: 7001, message_id: 3003, file_name: 'Packing_List_Apex_BOM_DXB.pdf', content_type: 'application/pdf', size_bytes: 84210 },
+        {
+          id: 7001, message_id: 3003, file_name: 'Packing_List_Apex_BOM_DXB.pdf', content_type: 'application/pdf', size_bytes: 84210,
+          // Demo only: the page draws this sample packing list itself, as there is no server file.
+          sample_doc: {
+            doc_type: 'PACKING_LIST', document_number: 'PL-APEX-0412',
+            letterhead: { name: 'APEX GLOBAL LOGISTICS CORP', address: 'Andheri East, Mumbai, India', tax_id: '' }, shipment_number: 'Not booked yet',
+            booking_reference: 'Not booked yet', invoice_reference: 'APX-INV-2611',
+            shipper_name: 'Apex Global Logistics Corp', shipper_address: 'Andheri East, Mumbai, India',
+            consignee_name: 'Gulf Auto Spares LLC', consignee_address: 'Al Quoz, Dubai, UAE',
+            items: [{ description: 'Auto spare parts (brake pads, filters)', packages: '2 pallets', net_weight: '290 kg', gross_weight: '310 kg', dimensions: '120 x 100 x 100 cm' }],
+            total_packages: '2 pallets', total_net_weight: '290 kg', total_gross_weight: '310 kg',
+          },
+        },
       ],
     },
   ],

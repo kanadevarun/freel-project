@@ -169,6 +169,8 @@ export function getForwarderProfile(doc = {}) {
     phone: '',
     tax_id: 'Not set',
   };
+  // A document someone else issued (a shipper's packing list) carries their letterhead, not ours.
+  if (doc.letterhead) return { ...profile, ...doc.letterhead };
 
   try {
     if (typeof localStorage !== 'undefined') {
