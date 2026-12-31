@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LogisticsHQ: Test and Demo Setup Guide</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 18mm; }
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color: #1e293b; font-size: 10.5pt; line-height: 1.5; margin: 0; }
+  h1 { font-size: 24pt; margin: 0 0 6px; color: #0f172a; }
+  h2 { font-size: 15pt; margin: 26px 0 8px; color: #0f3d8c; border-bottom: 2px solid #dbe5f5; padding-bottom: 4px; page-break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 16px 0 6px; color: #0f172a; page-break-after: avoid; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; }
+  li { margin: 3px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; font-size: 9.5pt; page-break-inside: auto; }
+  tr { page-break-inside: avoid; }
+  th { background: #eef3fb; text-align: left; padding: 6px 8px; border: 1px solid #d5dff0; color: #0f3d8c; }
+  td { padding: 6px 8px; border: 1px solid #e2e8f0; vertical-align: top; }
+  code { font-family: Menlo, Consolas, monospace; font-size: 8.8pt; background: #f1f5f9; padding: 1px 4px; border-radius: 3px; word-break: break-all; }
+  .cover { padding: 40px 0 10px; }
+  .sub { color: #475569; font-size: 12pt; }
+  .meta { color: #64748b; font-size: 9.5pt; margin-top: 14px; }
+  .box { border: 1px solid #d5dff0; background: #f8fbff; border-radius: 8px; padding: 10px 14px; margin: 10px 0; page-break-inside: avoid; }
+  .warn { border-color: #f5c27a; background: #fffaf0; }
+  .ok { border-color: #a7e3bd; background: #f3fcf6; }
+  .tag { display: inline-block; font-size: 8pt; font-weight: 700; padding: 1px 7px; border-radius: 10px; margin-right: 4px; }
+  .must { background: #fde2e2; color: #9b1c1c; }
+  .later { background: #e0ecff; color: #1e429f; }
+  .opt { background: #eceff3; color: #374151; }
+  .step { border-left: 4px solid #2563eb; padding: 4px 0 4px 12px; margin: 12px 0; page-break-inside: avoid; }
+  .step h3 { margin-top: 0; }
+  .tick { font-family: Menlo, monospace; }
+  .pb { page-break-before: always; }
+  .small { font-size: 9pt; color: #475569; }
+  .flow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 8px 0; }
+  .flow span { background: #eef3fb; border: 1px solid #d5dff0; border-radius: 6px; padding: 3px 8px; font-size: 9pt; }
+  .flow b { color: #94a3b8; }
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <h1>LogisticsHQ: Test and Demo Setup Guide</h1>
+  <p class="sub">Everything you need to test the whole air freight workflow with your own email addresses, and to prepare a rate sheet for the demo.</p>
+  <p class="meta">Version 1 · 31 December 2026 · For the LogisticsHQ team only. Contains no passwords or keys.</p>
+</div>
+
+<div class="box">
+  <strong>The short version</strong>
+  <ol>
+    <li>Make 3 Gmail accounts (or use ones you have): one for you as the forwarder's boss, one for a teammate, one pretending to be a customer.</li>
+    <li>Create a free Google Cloud project so LogisticsHQ can read and send the teammate's Gmail (section 3, step 1). <strong>This is the only setup you must do to test on your laptop.</strong></li>
+    <li>Optional on your laptop: let LogisticsHQ send real invite emails through your Gmail (step 2). Without it, invite links still appear in the server log.</li>
+    <li>For a test anyone can open online (not just your laptop), you also need AWS: login (Cognito), email sending (SES), and a server (section 4).</li>
+    <li>Fill in the rate sheet with real airline rates for 3–5 lanes you know (section 6). A sample file comes with this guide.</li>
+  </ol>
+</div>
+
+<div class="box warn">
+  <strong>Golden rule for keys and passwords.</strong> Never paste a key, secret or password into the chat, an email or a document. You type them only into the file <code>backend/.env</code> on your own laptop (or the server's settings). That file is never uploaded to GitHub. When a step is done, just tell me "Google client ready", "SES verified" and so on.
+</div>
+
+<h2>1. The workflow you will test</h2>
+<p>This is the journey a freight forwarder (FF) goes through. Each box is something you will click through and check.</p>
+<div class="flow">
+  <span>Boss signs in</span><b>→</b><span>Adds teammate</span><b>→</b><span>Invitation email</span><b>→</b><span>Teammate joins</span><b>→</b><span>Connects Gmail</span><b>→</b><span>Customer emails a quote request</span><b>→</b><span>Only freight emails show</span><b>→</b><span>RFQ created</span><b>→</b><span>Priced from rate sheet</span><b>→</b><span>Quotation PDF</span><b>→</b><span>Reply sent to customer</span><b>→</b><span>Booking with AWB</span><b>→</b><span>Shipment and steps</span><b>→</b><span>Invoice</span>
+</div>
+<p>Where it is today:</p>
+<table>
+  <tr><th style="width:34%">Part</th><th style="width:22%">On your laptop</th><th>What it needs</th></tr>
+  <tr><td>Sign in, roles, teammates, invitations</td><td>Works</td><td>Nothing for the laptop. Online needs AWS Cognito.</td></tr>
+  <tr><td>Invitation and status emails actually arriving</td><td>Needs step 2</td><td>Gmail app password (laptop) or Amazon SES (online). Without it, links are printed in the server log.</td></tr>
+  <tr><td>Reading the teammate's Gmail, sorting freight emails</td><td>Needs step 1</td><td>Google Cloud project with the Gmail API.</td></tr>
+  <tr><td>RFQ, rate sheet pricing, quotation PDF, booking, shipment, invoice</td><td>Works</td><td>Nothing.</td></tr>
+  <tr><td>Live airline tracking</td><td>Not yet</td><td>Airline API keys (see the earlier Airline Setup Steps PDF). Steps can be updated by hand meanwhile.</td></tr>
+  <tr><td>Gmail attachments (packing lists sent by customers)</td><td>Not yet</td><td>Server work on my side. Attachments are not saved during Gmail sync today.</td></tr>
+</table>
+
+<h2>2. Your test people: use your own emails</h2>
+<p>Treat this as your own private test company. Use 3 Gmail accounts you control. Gmail "+" addresses (like <code>you+boss@gmail.com</code>) all land in one inbox, which is fine for signing in, but the mailbox you connect must be its own Google account.</p>
+<table>
+  <tr><th style="width:20%">Who</th><th style="width:30%">Example</th><th>What they do in the test</th></tr>
+  <tr><td><strong>A. Boss</strong> (forwarder admin)</td><td>your main Gmail</td><td>Signs in first, sets up the company profile, adds teammate B, uploads the rate sheet, approves quotations.</td></tr>
+  <tr><td><strong>B. Teammate</strong> (sales / operations)</td><td>a second Gmail</td><td>Gets the invitation email, joins, connects this Gmail in Connected Accounts. Customer emails arrive here.</td></tr>
+  <tr><td><strong>C. Customer</strong> (shipper)</td><td>a third Gmail, or a friend's with permission</td><td>Sends quote requests to B, receives the quotation reply.</td></tr>
+</table>
+<div class="box">Tip: also send B one or two non-freight emails (a newsletter, "lunch tomorrow?"). The test checks that LogisticsHQ hides them.</div>
+
+<h2>3. Setup for testing on your laptop</h2>
+
+<div class="step">
+  <h3><span class="tag must">MUST</span> Step 1. Google Cloud project for Gmail (free, about 30 minutes)</h3>
+  <p><strong>Why:</strong> Google only lets an app read and send Gmail if the app is registered. This registration gives LogisticsHQ a "client ID" and "client secret".</p>
+  <ol>
+    <li>Go to <code>https://console.cloud.google.com</code> and sign in with account A.</li>
+    <li>Top bar → project picker → <strong>New project</strong>. Name it <code>LogisticsHQ Dev</code>. Create.</li>
+    <li>Menu → <strong>APIs &amp; Services → Library</strong>. Search <strong>Gmail API</strong> → <strong>Enable</strong>.</li>
+    <li>Menu → <strong>APIs &amp; Services → OAuth consent screen</strong> (newer screens call it <strong>Google Auth Platform</strong>).
+      <ul>
+        <li>User type: <strong>External</strong>. App name: <code>LogisticsHQ Dev</code>. Support email: account A.</li>
+        <li>Leave the app in <strong>Testing</strong>. Do not publish it.</li>
+        <li><strong>Test users → Add users</strong>: add account B (and A). Only these accounts can connect while in Testing; up to 100 are allowed.</li>
+      </ul>
+    </li>
+    <li>Menu → <strong>APIs &amp; Services → Credentials → Create credentials → OAuth client ID</strong>.
+      <ul>
+        <li>Application type: <strong>Web application</strong>. Name: <code>LogisticsHQ local</code>.</li>
+        <li>Authorised redirect URI: <code>http://localhost:8080/api/v1/communications/oauth/gmail/callback</code></li>
+        <li>Create. Copy the <strong>Client ID</strong> and <strong>Client secret</strong> straight into <code>backend/.env</code> (below). Do not paste them anywhere else.</li>
+      </ul>
+    </li>
+  </ol>
+  <p>Add these lines to <code>backend/.env</code>:</p>
+  <p><code>GOOGLE_CLIENT_ID=</code>(the client ID)<br>
+     <code>GOOGLE_CLIENT_SECRET=</code>(the client secret)<br>
+     <code>GOOGLE_REDIRECT_URI=http://localhost:8080/api/v1/communications/oauth/gmail/callback</code></p>
+  <p class="small">What LogisticsHQ asks Google for: read mail, send mail, change labels (mark read, archive), and your name and email. When B connects, Google shows a warning "Google hasn't verified this app": that is normal in Testing. Click <strong>Continue</strong>.</p>
+  <p><strong>Tell me:</strong> "Google client ready". I restart the local server and check the connection with you.</p>
+</div>
+
+<div class="step">
+  <h3><span class="tag opt">OPTIONAL</span> Step 2. Send real emails from your laptop (free, 10 minutes)</h3>
+  <p><strong>Why:</strong> so invitations, customer status emails and test messages really arrive in inboxes. Without this step, the server prints each invitation link in its log, and I can give it to you.</p>
+  <ol>
+    <li>In account A: <code>https://myaccount.google.com/security</code> → turn on <strong>2-Step Verification</strong>.</li>
+    <li>Then open <code>https://myaccount.google.com/apppasswords</code> → name it <code>LogisticsHQ dev</code> → Create. Google shows a 16-letter password once.</li>
+    <li>Put it in <code>backend/.env</code>:<br>
+      <code>MAIL_PROVIDER=smtp</code><br>
+      <code>SMTP_HOST=smtp.gmail.com</code> · <code>SMTP_PORT=587</code><br>
+      <code>SMTP_USERNAME=</code>(account A's address) · <code>SMTP_PASSWORD=</code>(the 16 letters)<br>
+      <code>MAIL_FROM=</code>(account A's address, because Gmail only sends as the signed-in account)</li>
+  </ol>
+  <p class="small">This is only for testing. Customers will get email from support@logisticshq.in through Amazon SES (section 4).</p>
+  <p><strong>Tell me:</strong> "Gmail sending ready".</p>
+</div>
+
+<div class="step">
+  <h3><span class="tag must">MUST</span> Step 3. Two secret keys you make yourself (2 minutes)</h3>
+  <p><strong>Why:</strong> LogisticsHQ locks the Gmail sign-in tokens it stores, so nobody reading the database can use them.</p>
+  <p>In Terminal, run this command twice, and paste each result into <code>backend/.env</code>:</p>
+  <p><code>openssl rand -base64 32</code></p>
+  <p><code>MAILBOX_ENCRYPTION_KEY=</code>(first result) · <code>COMMUNICATIONS_TOKEN_KEY=</code>(second result)</p>
+  <p class="small">If these lines already exist in your file, keep them. Changing them later disconnects every mailbox.</p>
+</div>
+
+<div class="step">
+  <h3><span class="tag opt">OPTIONAL</span> Step 4. AI key for smarter email sorting (free tier)</h3>
+  <p><strong>Why:</strong> LogisticsHQ already sorts emails with built-in word rules (quote, AWB, cargo, kg…), so freight emails show and others are hidden. An AI key makes that sorting better on unusual emails. Everything else works without it.</p>
+  <ol>
+    <li><code>https://aistudio.google.com/apikey</code> → <strong>Create API key</strong> (account A).</li>
+    <li>Put it in the AI service's settings as <code>GEMINI_API_KEY=</code>(key). I start the AI service for you once you say it's there.</li>
+  </ol>
+  <p><strong>Tell me:</strong> "Gemini key added".</p>
+</div>
+
+<div class="step">
+  <h3><span class="tag opt">LATER</span> Step 5. Outlook mailboxes</h3>
+  <p>Only if a pilot forwarder uses Outlook / Microsoft 365. It is the same idea as step 1, at <code>https://entra.microsoft.com</code> (App registrations). Skip it for the first test.</p>
+</div>
+
+<h2 class="pb">4. Setup for an online test (AWS)</h2>
+<p>Your laptop test needs none of this. You need it when other people (your friend, a pilot forwarder) should use the real system from their own computers. Use the <strong>Mumbai region (ap-south-1)</strong> for everything.</p>
+
+<div class="step">
+  <h3><span class="tag later">ONLINE</span> 4.1 AWS account basics (30 minutes)</h3>
+  <ol>
+    <li>Sign in at <code>https://console.aws.amazon.com</code> as the account owner. Turn on MFA (phone app) for the owner login.</li>
+    <li><strong>Billing → Budgets</strong>: create a monthly budget alert (for example USD 25) so there are no surprises.</li>
+    <li><strong>IAM Identity Center</strong> or <strong>IAM → Users</strong>: create a separate admin login for daily work. Don't use the owner login every day.</li>
+  </ol>
+</div>
+
+<div class="step">
+  <h3><span class="tag later">ONLINE</span> 4.2 Login: Amazon Cognito (20 minutes)</h3>
+  <p><strong>Why:</strong> Cognito stores passwords safely and checks them at sign-in. LogisticsHQ never sees a password.</p>
+  <ol>
+    <li>AWS console → <strong>Cognito → Create user pool</strong>.</li>
+    <li>Sign-in option: <strong>Email</strong>. Password policy: default. MFA: optional for now.</li>
+    <li>App client: type <strong>Confidential client</strong> (with a client secret). Under authentication flows, turn on <strong>ALLOW_USER_PASSWORD_AUTH</strong> and <strong>ALLOW_REFRESH_TOKEN_AUTH</strong>.</li>
+    <li>Note the <strong>User pool ID</strong>, <strong>Client ID</strong> and <strong>Client secret</strong>. They go into the server's settings as <code>COGNITO_USER_POOL_ID</code>, <code>COGNITO_CLIENT_ID</code>, <code>COGNITO_CLIENT_SECRET</code>, with <code>AWS_REGION=ap-south-1</code>.</li>
+  </ol>
+  <p><strong>Tell me:</strong> "Cognito pool ready".</p>
+</div>
+
+<div class="step">
+  <h3><span class="tag later">ONLINE</span> 4.3 Email from support@logisticshq.in: Amazon SES (1 hour, plus AWS review of about 1 day)</h3>
+  <ol>
+    <li>AWS console → <strong>SES → Identities → Create identity → Domain</strong> → <code>logisticshq.in</code>.</li>
+    <li>SES shows DNS records (DKIM). Add them where your domain's DNS is managed (the same place that points logisticshq.in at Vercel). Wait until SES says <strong>Verified</strong>.</li>
+    <li>New SES accounts are in a "sandbox": they can only send to verified addresses. Click <strong>Request production access</strong>. Say: transactional emails only (invitations, quotations, shipment updates) to business customers, no marketing.</li>
+    <li>Server settings: <code>MAIL_PROVIDER=ses</code>, <code>SES_FROM_EMAIL=support@logisticshq.in</code>.</li>
+  </ol>
+  <p class="small">Until production access comes through, you can still test by verifying accounts A, B and C as individual email identities in SES.</p>
+  <p><strong>Tell me:</strong> "SES domain verified" and later "SES production access approved".</p>
+</div>
+
+<div class="step">
+  <h3><span class="tag later">ONLINE</span> 4.4 A server and database</h3>
+  <p>The backend (Go) and its MySQL database need a home. For a pilot, the simplest is one small server plus a managed MySQL database in Mumbai. We will pick the exact service together when you are ready, based on cost. What you will need to decide:</p>
+  <ul>
+    <li>The address, for example <code>api.logisticshq.in</code> for the server and <code>app.logisticshq.in</code> for the dashboard.</li>
+    <li>Who at your company owns the AWS account and the domain's DNS.</li>
+  </ul>
+  <p>For the online version, step 1's Google client also needs a second redirect URI with the online address, for example <code>https://api.logisticshq.in/api/v1/communications/oauth/gmail/callback</code>.</p>
+</div>
+
+<div class="box">
+  <strong>Costs, roughly.</strong> Google Cloud project, Gmail API, Gemini free tier, Cognito for a few users: no charge at pilot size. SES: about USD 0.10 per 1,000 emails. Server and database: the main monthly cost, decided in 4.4. Check each provider's pricing page for current prices.
+</div>
+
+<h2 class="pb">5. The test, step by step</h2>
+<p>Do these in order. Each line says what to do and what you should see. Tick when it works; write down anything else.</p>
+<table>
+  <tr><th style="width:4%">#</th><th style="width:44%">Do this</th><th>You should see</th><th style="width:5%">✓</th></tr>
+  <tr><td>1</td><td>Sign in as A. Open <strong>Settings → Company profile</strong>, fill in company name, address, phone, logo.</td><td>Saved. The quotation and invoice PDFs later show these details.</td><td class="tick">☐</td></tr>
+  <tr><td>2</td><td><strong>Settings → Team members → Invite Team Member</strong>: B, role Sales (or Operations).</td><td>B gets an email "You're invited to LogisticsHQ" (or I give you the link from the log).</td><td class="tick">☐</td></tr>
+  <tr><td>3</td><td>As B, open the link, set name and password.</td><td>B lands on the dashboard and sees only the menus their role allows.</td><td class="tick">☐</td></tr>
+  <tr><td>4</td><td>As B: <strong>Connected Accounts → Connect Gmail</strong>, sign in with B's Google account, allow access.</td><td>B's mailbox shows as Connected, with a last-synced time.</td><td class="tick">☐</td></tr>
+  <tr><td>5</td><td>From C, email B: "Quote needed: 2 pallets garments, 310 kg, 2.4 CBM, Mumbai to Dubai, ready Monday."</td><td>Within a few minutes it appears in <strong>Email Workspace</strong>, marked as a quote request.</td><td class="tick">☐</td></tr>
+  <tr><td>6</td><td>From C (or anyone), send B a non-freight email.</td><td>It does <strong>not</strong> appear in the Email Workspace inbox.</td><td class="tick">☐</td></tr>
+  <tr><td>7</td><td>Open C's email. Look at the right-hand panel.</td><td>Route, weight and volume are read from the email. "Missing for a quote" lists what C didn't say (for example Incoterms).</td><td class="tick">☐</td></tr>
+  <tr><td>8</td><td>Click <strong>Ask customer for these</strong> and send.</td><td>C receives the reply inside the same Gmail conversation.</td><td class="tick">☐</td></tr>
+  <tr><td>9</td><td>As A: <strong>Rate Management → Import rate sheet</strong>, choose your filled CSV (section 6).</td><td>The rate cards appear. A row with a mistake is listed with its row number, and nothing is saved.</td><td class="tick">☐</td></tr>
+  <tr><td>10</td><td>Create the RFQ from C's email (<strong>Create RFQ</strong> in the panel) and open its <strong>Quotes</strong> tab.</td><td>Airline offers from your rate cards, cheapest first, priced on chargeable weight (400 kg for 310 kg / 2.4 CBM).</td><td class="tick">☐</td></tr>
+  <tr><td>11</td><td>Pick one, set your margin, <strong>Add as carrier quote</strong>, approve it, then <strong>Create customer quotation</strong>.</td><td>A draft quotation opens in Quotations with the charge lines and your sell price.</td><td class="tick">☐</td></tr>
+  <tr><td>12</td><td>Open the quotation's PDF. Then submit, approve, and send it to C.</td><td>A one-page PDF with your company details, charges, inclusions and terms. C receives it.</td><td class="tick">☐</td></tr>
+  <tr><td>13</td><td>Mark the quotation accepted, then create the booking for this RFQ (Bookings → New booking): airline, flight (for example EK 501), MAWB (for example 176-12345675).</td><td>A wrong AWB check digit is refused in plain words. The booking shows the airline code.</td><td class="tick">☐</td></tr>
+  <tr><td>14</td><td>Create the shipment from the booking. Use <strong>Update Milestone</strong> to mark "Flight departed".</td><td>The shipment shows the flight, AWB and steps. If customer emails are on, C gets a status email.</td><td class="tick">☐</td></tr>
+  <tr><td>15</td><td>Create the invoice from the shipment, download its PDF.</td><td>Invoice with your details, the MAWB and flight, and the balance due.</td><td class="tick">☐</td></tr>
+  <tr><td>16</td><td>As B, try to open a page B's role doesn't allow (for example Settings → Roles).</td><td>B is sent back; the menu doesn't show it.</td><td class="tick">☐</td></tr>
+</table>
+<p class="small">If a step fails, note the step number, what you clicked and what you saw (a screenshot helps). Don't retry sending to customers more than once; tell me first.</p>
+
+<h2 class="pb">6. The rate sheet: prepare it for the demo</h2>
+<p>A rate sheet is the list of prices airlines (or their sales agents, called GSAs) give you per kilo, for each route. LogisticsHQ uses it to price every air RFQ automatically. This is the part a forwarder will judge you on, so use real numbers you trust for the demo lanes.</p>
+
+<h3>What each column means</h3>
+<table>
+  <tr><th style="width:22%">Column</th><th style="width:20%">Example</th><th>Meaning</th></tr>
+  <tr><td><code>airline_code</code></td><td>EK</td><td>The airline's 2-letter code.</td></tr>
+  <tr><td><code>airline_name</code></td><td>Emirates SkyCargo</td><td>The name shown to your team.</td></tr>
+  <tr><td><code>origin</code>, <code>destination</code></td><td>BOM, DXB</td><td>3-letter airport codes.</td></tr>
+  <tr><td><code>currency</code></td><td>USD</td><td>The currency of all prices in the row.</td></tr>
+  <tr><td><code>min_charge</code></td><td>75</td><td>The least the airline charges for any shipment ("M" rate).</td></tr>
+  <tr><td><code>normal</code></td><td>3.10</td><td>Price per kg under 45 kg ("N" rate).</td></tr>
+  <tr><td><code>45</code>, <code>100</code>, <code>300</code>, <code>500</code>, <code>1000</code></td><td>2.40 … 1.50</td><td>Price per kg from that weight up. Leave a cell empty if the airline gave no price for that weight.</td></tr>
+  <tr><td><code>fuel_per_kg</code>, <code>security_per_kg</code></td><td>0.85, 0.15</td><td>Fuel (FSC/MYC) and security (SSC) surcharges per kg.</td></tr>
+  <tr><td><code>valid_from</code>, <code>valid_to</code></td><td>2027-01-01</td><td>The dates the rates hold, written year-month-day.</td></tr>
+  <tr><td><code>notes</code></td><td>via DOH</td><td>Anything your team should know: routing, conditions.</td></tr>
+</table>
+<p>Your own sheet can use other common names: "Carrier", "From", "To", "+45", "FSC", "Valid until" are understood too.</p>
+
+<h3>How LogisticsHQ prices a shipment</h3>
+<ol>
+  <li><strong>Chargeable weight</strong> = the bigger of the real weight and the volume weight (CBM × about 167, the same as cm³ ÷ 6000), rounded up to the next half kilo. 310 kg and 2.4 CBM gives 400 kg.</li>
+  <li>It takes the per-kg price for that weight band, and also checks the next band up, choosing whichever is cheaper, the way airlines charge.</li>
+  <li>It adds fuel and security per kg, and never goes below the minimum charge.</li>
+  <li>Your margin goes on top when you add the offer as a carrier quote (20% suggested).</li>
+</ol>
+
+<h3>Steps to prepare it</h3>
+<ol>
+  <li>Pick 3–5 lanes your pilot forwarder ships most, for example BOM→DXB, DEL→FRA, MAA→SIN, BLR→LHR, DEL→JFK.</li>
+  <li>For each lane, collect this month's rates from 2–3 airlines or GSAs (their weekly rate email or Excel).</li>
+  <li>Open the sample file <code>docs/demo-setup/sample-air-rate-sheet.csv</code> in Excel (or download the template from Rate Management → Template).</li>
+  <li>Replace the sample prices with real ones. Keep the header row. Delete rows you don't need.</li>
+  <li>Save as <strong>CSV (comma separated)</strong>, not .xlsx.</li>
+  <li>Import it in Rate Management → Import rate sheet. Fix any row it lists, and import again.</li>
+  <li>Check one lane by hand: price a 400 kg shipment yourself and compare with the RFQ's offer.</li>
+</ol>
+<div class="box warn">The sample file's prices are made up, for practice only. Every row says "SAMPLE RATE - demo only". Don't show them to a forwarder as real market rates.</div>
+
+<h2>7. Demo day checklist</h2>
+<table>
+  <tr><th style="width:30%">Before the demo</th><th>Check</th></tr>
+  <tr><td>Which version you show</td><td><strong>logisticshq.in</strong> (demo mode, sample data, works anywhere) or <strong>your laptop</strong> (real Gmail and your rate sheet). Laptop is more impressive; demo mode is safer on bad Wi-Fi. Have both ready.</td></tr>
+  <tr><td>Rate sheet</td><td>Imported, valid for the demo date, covering the lanes you'll show.</td></tr>
+  <tr><td>A fresh quote request</td><td>Send C → B one new quote email shortly before the demo, so the inbox shows it as new.</td></tr>
+  <tr><td>Company profile</td><td>Name, logo, address filled in, so the PDFs look finished.</td></tr>
+  <tr><td>Browser</td><td>Signed in, zoom at 100%, other tabs closed, notifications off.</td></tr>
+</table>
+<p><strong>A 10-minute story:</strong> a customer's email arrives → LogisticsHQ reads it and lists what's missing → one click asks the customer → the RFQ is priced from your rate sheet in seconds → a clean quotation PDF goes out in the same email thread → it becomes a booking with an AWB → the shipment shows each flight step → the invoice is one click away.</p>
+
+<h2>8. What to tell me as you go</h2>
+<table>
+  <tr><th style="width:38%">When this is done</th><th>Say</th><th>What I do next</th></tr>
+  <tr><td>Step 1, Google client</td><td>"Google client ready"</td><td>Restart the local server, connect B's Gmail with you, run test steps 4–8.</td></tr>
+  <tr><td>Step 2, Gmail sending</td><td>"Gmail sending ready"</td><td>Send a test invitation to B.</td></tr>
+  <tr><td>Step 4, Gemini key</td><td>"Gemini key added"</td><td>Start the AI service, recheck email sorting.</td></tr>
+  <tr><td>Rate sheet</td><td>"Rate sheet ready" (just save the CSV in <code>docs/demo-setup/</code>)</td><td>Import it, check prices on test RFQs.</td></tr>
+  <tr><td>4.2 Cognito</td><td>"Cognito pool ready"</td><td>Connect sign-in for the online version.</td></tr>
+  <tr><td>4.3 SES</td><td>"SES domain verified"</td><td>Switch emails to support@logisticshq.in.</td></tr>
+  <tr><td>4.4 Server choice</td><td>"Ready to pick hosting"</td><td>Compare options and costs with you, then deploy.</td></tr>
+</table>
+
+<h2>9. Known gaps before the online pilot</h2>
+<ul>
+  <li><strong>Gmail attachments:</strong> files that customers attach (packing lists) are not saved during Gmail sync yet. I'll build this next if you want it before the demo.</li>
+  <li><strong>Live flight tracking:</strong> needs the airline sign-ups from the Airline Setup Steps PDF. Until then, steps are updated by hand.</li>
+  <li><strong>Labels and Trash</strong> stay inside LogisticsHQ and are not copied back into Gmail.</li>
+  <li><strong>Gmail app verification:</strong> while the Google project is in Testing, only listed test users can connect. Before real customers, Google must review the app (they ask for a privacy policy and a short video). Plan 2–6 weeks.</li>
+</ul>
+
+</body>
+</html>
