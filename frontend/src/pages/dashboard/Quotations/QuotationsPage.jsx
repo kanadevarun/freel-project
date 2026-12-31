@@ -12,7 +12,7 @@ import {
   ThumbsDown, RotateCcw, FileSignature, History, UserCheck,
   Printer, ExternalLink, Ban, Share2, CheckSquare, Briefcase,
   CheckCheck, ArrowUpRight, Compass, ShieldCheck, BarChart3, GitBranch,
-  Sliders
+  Sliders, Phone, Mail
 } from 'lucide-react';
 import quotationService from '../../../services/quotationService';
 import { generateQuotationPDF, DEFAULT_AIR_TERMS } from './utils/quotationPdfGenerator';
@@ -1495,8 +1495,8 @@ function CommercialTermsTab({ quotation, onTermsUpdated }) {
     <form className="qt-terms-tab" onSubmit={handleSave}>
       <div className="qt-terms-header">
         <div>
-          <h3 className="qt-section-heading">Commercial Terms, Validity & Operational Notes</h3>
-          <p className="qt-section-sub">Configure customer contract terms, payment conditions, and private internal instructions.</p>
+          <h3 className="qt-section-heading">Terms</h3>
+          <p className="qt-section-sub">How long the price holds, when the customer pays, and notes for your team.</p>
         </div>
         {isEditable && (
           <button type="submit" className="qt-btn qt-btn--primary qt-btn--sm" disabled={saving}>
@@ -1606,7 +1606,7 @@ function CommercialTermsTab({ quotation, onTermsUpdated }) {
         </div>
         <div className="qt-internal-lock-banner">
           <Shield size={13} />
-          <span>🔒 <strong>Internal only:</strong> These notes are visible strictly to your operations & pricing team. They are never exported or sent to the customer.</span>
+          <span><Lock size={12} aria-hidden="true" /> <strong>Only your team sees these notes.</strong> They never go on the PDF or to the customer.</span>
         </div>
         <textarea
           rows={3}
@@ -1719,7 +1719,7 @@ function PricingChargesTab({ quotation, onPricingUpdated, onOpenApplyTemplate, o
           <h3 className="qt-section-heading">Charges</h3>
           {!isEditable && (
             <span className="qt-locked-pill">
-              🔒 Locked — charges can only be changed while the quote is a draft or has changes requested
+              <Lock size={12} aria-hidden="true" /> Charges can only be changed while the quote is a draft, or after the customer asks for changes.
             </span>
           )}
         </div>
@@ -2221,7 +2221,7 @@ function NewQuotationModal({ onClose, onCreated }) {
 function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpenTemplatesManager }) {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState('pricing');
+  const [activeTab, setActiveTab] = useState('overview');
 
   const [showApplyTmplModal, setShowApplyTmplModal] = useState(false);
   const [showSaveTmplModal, setShowSaveTmplModal] = useState(false);
@@ -2375,9 +2375,19 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
         <div className="qt-detail-title-row">
           <div>
             <h2 className="qt-detail-number">{loading ? '…' : (q?.quotation_number || '—')}</h2>
+            {q && !loading && (
+              <p className="qt-detail-summary">
+                {[q.customer_name || customer?.name,
+                  (q.origin_code || q.origin) && (q.destination_code || q.destination)
+                    ? `${q.origin_code || q.origin} → ${q.destination_code || q.destination}` : null,
+                  isAir(q.transport_mode) ? 'Air freight' : null,
+                ].filter(Boolean).join(' · ')}
+                {q.total_amount > 0 && <strong className="qt-detail-summary-total">{fmtAmount(q.total_amount, q.currency)}</strong>}
+              </p>
+            )}
             {exp && !loading && (
               <p className="qt-detail-validity">
-                Valid Till: {fmtDate(q?.valid_until)}&nbsp;
+                Valid until {fmtDate(q?.valid_until)}&nbsp;
                 <span style={{ color: exp.color }}>({exp.text})</span>
               </p>
             )}
@@ -2397,10 +2407,6 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
               <span>Convert to Booking</span>
             </button>
           )}
-          <button className="qt-action-btn" onClick={() => setShowSaveTmplModal(true)}>
-            <Copy size={14} />
-            <span>Save as Template</span>
-          </button>
           <button
             className="qt-action-btn"
             onClick={handleViewPDF}
@@ -2418,6 +2424,10 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
           >
             <Download size={14} />
             <span>{downloadingPDF ? 'Generating...' : 'Download PDF'}</span>
+          </button>
+          <button className="qt-action-btn qt-action-btn--quiet" onClick={() => setShowSaveTmplModal(true)} title="Reuse these charges and terms for future quotes">
+            <Copy size={14} />
+            <span>Save as template</span>
           </button>
         </div>
 
@@ -2487,11 +2497,10 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
         {/* Tabs */}
         <div className="qt-detail-tabs">
           {[
+            { id: 'overview', label: 'Overview' },
             { id: 'pricing',  label: 'Charges' },
             { id: 'terms',    label: 'Terms' },
             { id: 'handover', label: 'Booking' },
-            { id: 'overview', label: 'Overview' },
-            { id: 'activity', label: 'Activity' },
           ].map(t => (
             <button
               key={t.id}
@@ -2544,14 +2553,14 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
                     <span className="qt-cust-avatar">{customer.name?.[0] || '?'}</span>
                     <div>
                       <div className="qt-cust-name">{customer.name}</div>
-                      <div className="qt-cust-code">{customer.customer_code}</div>
+                      {customer.customer_code && <div className="qt-cust-code">{customer.customer_code}</div>}
                     </div>
                   </div>
                   {customer.contact_phone && (
-                    <div className="qt-cust-row">📞 {customer.contact_phone}</div>
+                    <div className="qt-cust-row"><Phone size={13} aria-hidden="true" /> {customer.contact_phone}</div>
                   )}
                   {customer.contact_email && (
-                    <div className="qt-cust-row">✉️ {customer.contact_email}</div>
+                    <div className="qt-cust-row"><Mail size={13} aria-hidden="true" /> {customer.contact_email}</div>
                   )}
                 </div>
               </div>
@@ -2574,9 +2583,10 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
                       {q.destination}{q.destination_code ? ` (${q.destination_code})` : ''}
                     </span>
                   </div>
-                  {q.service_type && (
+                  {(q.service_type || q.transport_mode) && (
                     <div className="qt-route-service">
-                      {q.service_type} • {q.transport_mode}
+                      {[q.service_type && String(q.service_type).replace(/_/g, ' ').toLowerCase().replace(/^\w/, c => c.toUpperCase()),
+                        isAir(q.transport_mode) ? 'Air freight' : q.transport_mode].filter(Boolean).join(' • ')}
                     </div>
                   )}
                 </div>
@@ -2590,29 +2600,18 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
                 Price summary
               </div>
               <div className="qt-detail-card">
-                <div className="qt-summary-row">
-                  <span>Subtotal</span>
-                  <span>{fmtAmount(q?.subtotal, q?.currency)}</span>
-                </div>
-                <div className="qt-summary-row">
-                  <span>Surcharges</span>
-                  <span>{fmtAmount(q?.surcharges, q?.currency)}</span>
-                </div>
-                <div className="qt-summary-row">
-                  <span>Taxes</span>
-                  <span>{fmtAmount(q?.taxes, q?.currency)}</span>
-                </div>
+                {/* the line-by-line breakdown lives on the Charges tab; stored subtotal fields can disagree with it */}
                 <div className="qt-summary-row qt-summary-total">
-                  <span>Total Amount</span>
+                  <span>Total for the customer</span>
                   <span>{fmtAmount(q?.total_amount, q?.currency)}</span>
                 </div>
                 {q?.total_cost > 0 && (
                   <div className="qt-summary-row" style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed #E2E8F0' }}>
-                    <span>Gross Margin</span>
+                    <span>Your margin</span>
                     <MarginBadge health={q.gross_margin_pct < 15 ? 'LOW' : 'HEALTHY'} marginPct={q.gross_margin_pct} />
                   </div>
                 )}
-                <div className="qt-summary-currency">Currency: {q?.currency || 'Not set'} • Payment: {formatPaymentTerms(q?.payment_terms) || 'Not set'}</div>
+                <div className="qt-summary-currency">Payment: {formatPaymentTerms(q?.payment_terms) || 'Not set'} · Each charge is on the Charges tab</div>
               </div>
             </div>
 
@@ -2639,23 +2638,7 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
               </div>
             )}
           </>
-        ) : (
-          <div className="qt-timeline">
-            {activity.length === 0 ? (
-              <div className="qt-empty-small">No activity recorded.</div>
-            ) : activity.map((act, idx) => (
-              <div key={act.id || idx} className="qt-timeline-item">
-                <div className="qt-timeline-dot" />
-                <div className="qt-timeline-content">
-                  <div className="qt-timeline-event">{act.description || act.activity_type}</div>
-                  <div className="qt-timeline-meta">
-                    {fmtDate(act.created_at)}{act.actor ? ` by ${act.actor}` : ''}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+        ) : null}
       </div>
 
       {/* Apply Template Modal */}
@@ -2778,8 +2761,8 @@ function CommercialHandoverTab({ quotation, onConverted, onOpenConvertModal }) {
       {/* Header */}
       <div className="qt-handover-header">
         <div>
-          <h3 className="qt-section-heading">Operational Lineage & Handover Workspace</h3>
-          <p className="qt-section-sub">Trace end-to-end chain from Accepted Quote → Booking → Shipment → Tracking with full commercial snapshot integrity.</p>
+          <h3 className="qt-section-heading">Booking</h3>
+          <p className="qt-section-sub">Once the customer accepts, turn this quote into a booking. You can follow it through to the shipment here.</p>
         </div>
         <button className="qt-btn qt-btn--ghost qt-btn--sm" onClick={fetchHandoverData} title="Refresh Status">
           <RefreshCw size={13} className={loading ? 'qt-spin' : ''} />
@@ -2803,7 +2786,7 @@ function CommercialHandoverTab({ quotation, onConverted, onOpenConvertModal }) {
       <div className="qt-lineage-card">
         <div className="qt-lineage-header">
           <div className="qt-lineage-title">
-            <GitBranch size={15} /> End-to-End Operational Lineage
+            <GitBranch size={15} /> Quote → booking → shipment
           </div>
           {handoverData?.handover_status && (
             <span className={`qt-handover-status-tag ${handoverData.handover_status.toLowerCase()}`}>
@@ -3023,7 +3006,7 @@ function CommercialHandoverTab({ quotation, onConverted, onOpenConvertModal }) {
 
           <div className="qt-guarantee-note">
             <ShieldCheck size={14} />
-            <span>🔒 Commercial Snapshot Integrity: Operations modifications will never silently overwrite this accepted price quotation.</span>
+            <span><Lock size={12} aria-hidden="true" /> The accepted price is saved as it was. Later changes by operations never overwrite it.</span>
           </div>
         </div>
       )}

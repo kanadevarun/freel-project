@@ -99,7 +99,7 @@ let rfqCarrierQuotesStore = loadStore('rfq_carrier_quotes', []);
 // v3: only the air sample quotation remains; the older sea samples were removed.
 const QUOTATIONS_STORE_KEY = 'quotations_v3';
 let quotationsStore = loadStore(QUOTATIONS_STORE_KEY, DEMO_QUOTATIONS);
-let bookingsStore = loadStore('bookings', DEMO_BOOKINGS);
+let bookingsStore = loadStore('bookings_v2', DEMO_BOOKINGS);
 let shipmentsStore = loadStore('shipments', DEMO_SHIPMENTS);
 let customersStore = loadStore('customers', DEMO_CUSTOMERS);
 let leadsStore = loadStore('leads', DEMO_LEADS);
@@ -114,7 +114,7 @@ let debitNotesStore = loadStore('debit_notes', DEMO_DEBIT_NOTES);
 let creditNotesStore = loadStore('credit_notes', DEMO_CREDIT_NOTES);
 let recommendationsStore = loadStore('recommendations', DEMO_RECOMMENDATIONS);
 // v2: demo approvals now use the backend's shape (status 'Pending', requester id).
-const APPROVALS_STORE_KEY = 'approvals_v2';
+const APPROVALS_STORE_KEY = 'approvals_v3';
 let approvalsStore = loadStore(APPROVALS_STORE_KEY, DEMO_APPROVALS);
 // Built from the demo records by the server's rules (see syncDemoAlerts); the
 // old fixed sample alerts no longer matched the records.
@@ -498,7 +498,7 @@ export function handleMockRequest(path, opts = {}) {
           created_at: new Date().toISOString(),
         };
         bookingsStore = [newBooking, ...bookingsStore];
-        saveStore('bookings', bookingsStore);
+        saveStore('bookings_v2', bookingsStore);
         return { success: true, data: newBooking, ...newBooking };
       }
       return { success: true, data: bookingsStore.filter((b) => b.rfq_id === rfqId) };
@@ -982,7 +982,7 @@ export function handleMockRequest(path, opts = {}) {
       bookingsStore = [newBooking, ...bookingsStore];
 
       saveStore(QUOTATIONS_STORE_KEY, quotationsStore);
-      saveStore('bookings', bookingsStore);
+      saveStore('bookings_v2', bookingsStore);
 
       return {
         success: true,
@@ -1146,7 +1146,7 @@ export function handleMockRequest(path, opts = {}) {
           carrier_booking_status: body.status || 'CONFIRMED',
           updated_at: new Date().toISOString(),
         };
-        saveStore('bookings', bookingsStore);
+        saveStore('bookings_v2', bookingsStore);
         return { success: true, data: bookingsStore[idx], ...bookingsStore[idx] };
       }
     }
@@ -1220,7 +1220,7 @@ export function handleMockRequest(path, opts = {}) {
           shipment_number: newShipmentNumber,
           updated_at: new Date().toISOString(),
         };
-        saveStore('bookings', bookingsStore);
+        saveStore('bookings_v2', bookingsStore);
       }
 
       shipmentsStore = [newShipment, ...shipmentsStore];
@@ -1239,7 +1239,7 @@ export function handleMockRequest(path, opts = {}) {
           status: 'CONFIRMED',
           carrier_booking_reference: `CAR-${Date.now().toString().slice(-6)}`,
         };
-        saveStore('bookings', bookingsStore);
+        saveStore('bookings_v2', bookingsStore);
         return { success: true, data: bookingsStore[idx], ...bookingsStore[idx] };
       }
     }
@@ -1281,7 +1281,7 @@ export function handleMockRequest(path, opts = {}) {
       },
       commercial_quote: commercialQuote ? {
         id: commercialQuote.id || 101,
-        quote_reference: commercialQuote.quotation_number || commercialQuote.quote_number || 'QT-2026-DEV-001',
+        quote_reference: commercialQuote.quotation_number || commercialQuote.quote_number || '',
         carrier_name: booking.carrier_name,
         buy_price: Math.round((booking.quote_sell_price || 2850) * 0.78),
         sell_price: booking.quote_sell_price || 2850,
@@ -4026,7 +4026,7 @@ export function handleMockRequest(path, opts = {}) {
       action, module, resource_type, resource_id: resource_name, resource_name, description, result: 'SUCCESS', created_at,
     });
     const logs = [
-      entry(4, '2026-10-23T11:00:00Z', 'APPROVE', 'QUOTATIONS', 'QUOTATION', 'QT-2026-DEV-002', 'Approved quotation QT-2026-DEV-002'),
+      entry(4, '2026-10-23T11:00:00Z', 'APPROVE', 'QUOTATIONS', 'QUOTATION', 'QT-2026-DEV-AIR-01', 'Approved quotation QT-2026-DEV-AIR-01'),
       entry(3, '2026-10-22T09:15:00Z', 'CREATE', 'RFQS', 'RFQ', 'RFQ-2026-DEV-003', 'Created RFQ RFQ-2026-DEV-003', 'Priya Sharma', 'SALES'),
       entry(2, '2026-10-21T10:30:00Z', 'CREATE', 'SHIPMENTS', 'SHIPMENT', 'SH-2026-DEV-001', 'Created shipment SH-2026-DEV-001'),
       entry(1, '2026-10-20T08:00:00Z', 'UPDATE', 'SETTINGS', 'ORGANIZATION', 'Company profile', 'Updated the company profile'),

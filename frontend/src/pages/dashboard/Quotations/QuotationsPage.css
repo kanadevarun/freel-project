@@ -3806,3 +3806,33 @@ button.qt-kpi-card {
 .qt-air-preset:hover { background: #e0f2fe; }
 .qt-air-preset:focus-visible { outline: 2px solid #0284c7; outline-offset: 2px; }
 .qt-air-preset.is-active { background: #0284c7; border-color: #0284c7; color: #fff; }
+
+/* Quotation side panel: one-line summary and a quiet secondary action */
+.qt-detail-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 2px 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #334155;
+}
+.qt-detail-summary-total {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0F172A;
+}
+.qt-action-btn--quiet {
+  margin-left: auto;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: #64748B;
+}
+.qt-action-btn--quiet:hover {
+  background: #F1F5F9;
+  border-color: transparent;
+  transform: none;
+}
+.qt-cust-row svg { vertical-align: -2px; margin-right: 4px; color: #64748B; }
