@@ -131,6 +131,7 @@ class ApiClient {
       }
       return data;
     } catch (err) {
+      if (!ENV.DEMO) throw err;
       // If customer organization tries to login, reject properly as per security rules
       if (credentials?.email && (credentials.email.toLowerCase().includes('customer') || credentials.email.toLowerCase().includes('tata-exports'))) {
         const accessErr = new Error('Access denied: Customer organizations cannot access SPortal.');
@@ -182,7 +183,9 @@ class ApiClient {
   async getMe() {
     try {
       return await this.get('/api/v1/sportal/auth/me');
-    } catch {
+    } catch (err) {
+      // A real server answer (401, 403…) wins; only a network failure falls back to the saved session.
+      if (!ENV.DEMO && err?.status) throw err;
       const stored = localStorage.getItem('sportal_session_user');
       if (stored) {
         try {

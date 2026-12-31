@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"net/http"
 	"os"
@@ -16,6 +17,8 @@ import (
 	"time"
 
 	"github.com/jmoiron/sqlx"
+
+	"github.com/freel/backend/internal/rbac"
 )
 
 // InternalUserRecord represents user membership and identity resolved from authoritative database tables.
@@ -1148,7 +1151,7 @@ func (r *repositoryImpl) CreateOrganization(ctx context.Context, req CreateOrgan
 
 	// 4. Assign default subscription
 	var planID int64
-	err = tx.QueryRowxContext(ctx, `SELECT id FROM subscription_plans WHERE name = ? OR code = ? LIMIT 1`, req.InitialPlan, req.InitialPlan).Scan(&planID)
+	err = tx.QueryRowxContext(ctx, `SELECT id FROM subscription_plans WHERE name = ? AND is_active = 1 LIMIT 1`, req.InitialPlan).Scan(&planID)
 	if err != nil || planID <= 0 {
 		planID = 1 // Default to plan 1
 	}
@@ -1160,6 +1163,15 @@ func (r *repositoryImpl) CreateOrganization(ctx context.Context, req CreateOrgan
 
 	if err := tx.Commit(); err != nil {
 		return 0, fmt.Errorf("failed to commit organization creation: %w", err)
+	}
+
+	// The same roles a self sign-up gets (Sales, Pricing, Operations, Finance,
+	// Documentation, HR), so the customer's admin can give teammates a role.
+	roles := rbac.NewService(r.db, nil)
+	if err := roles.SeedSystemPermissions(ctx); err != nil {
+		log.Printf("[SPORTAL] organization %d: could not ensure permissions: %v", orgID, err)
+	} else if err := roles.SeedDefaultRolesForOrg(ctx, orgID); err != nil {
+		log.Printf("[SPORTAL] organization %d: could not create default roles: %v", orgID, err)
 	}
 
 	return orgID, nil

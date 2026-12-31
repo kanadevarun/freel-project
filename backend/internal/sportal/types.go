@@ -1017,6 +1017,8 @@ type InvitationRecord struct {
 	ExpiresAt time.Time `json:"expires_at" db:"expires_at"`
 	Status         string    `json:"status"` // PENDING, EXPIRED, ACCEPTED
 	ActivationLink string    `json:"activation_link,omitempty"`
+	EmailSent      bool      `json:"email_sent"`
+	EmailError     string    `json:"email_error,omitempty"`
 	CreatedAt      time.Time `json:"created_at" db:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at" db:"updated_at"`
 }

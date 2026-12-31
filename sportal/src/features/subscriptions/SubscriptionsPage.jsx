@@ -178,13 +178,10 @@ export function SubscriptionsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-xl font-bold text-slate-900">Commercial Subscriptions & Plans</h1>
-            <span className="rounded-full bg-navy-100 px-2.5 py-0.5 text-xs font-bold text-navy-800">
-              Commercial Engine
-            </span>
+            <h1 className="text-xl font-bold text-slate-900">Plans & subscriptions</h1>
           </div>
           <p className="text-xs text-slate-500 mt-1">
-            Manage customer forwarder plan tiers, recurring billing intervals, renewal schedules, and quotas
+            Which plan each customer is on, when it renews, and the plans you sell.
           </p>
         </div>
 

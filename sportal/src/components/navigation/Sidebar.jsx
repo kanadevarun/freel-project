@@ -1,38 +1,24 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import {
+  NavLink,
+} from 'react-router-dom';
 import {
   LayoutDashboard,
   Building2,
-  TrendingUp,
   CreditCard,
-  Receipt,
   Users,
-  Compass,
-  BarChart2,
-  Heart,
-  Share2,
-  FileText,
-  Headphones,
   Settings,
-  ShieldCheck,
   Inbox,
 } from 'lucide-react';
-import { ROUTES } from '../../app/config/env';
+import {
+  ROUTES,
+} from '../../app/config/env';
 
 const NAV_ITEMS = [
   { name: 'Dashboard', path: ROUTES.DASHBOARD, icon: LayoutDashboard },
-  { name: 'Organizations', path: ROUTES.ORGANIZATIONS, icon: Building2 },
   { name: 'Demo Requests', path: ROUTES.DEMO_REQUESTS, icon: Inbox },
-  { name: 'Onboarding', path: ROUTES.ONBOARDING, icon: TrendingUp },
-  { name: 'Subscriptions', path: ROUTES.SUBSCRIPTIONS, icon: CreditCard },
-  { name: 'Billing & Finance', path: ROUTES.BILLING, icon: Receipt },
-  { name: 'Users & Roles', path: ROUTES.USERS, icon: Users },
-  { name: 'Customer 360', path: '/customer-360', icon: Compass },
-  { name: 'Usage & Analytics', path: ROUTES.USAGE, icon: BarChart2 },
-  { name: 'Customer Health', path: ROUTES.CUSTOMER_HEALTH, icon: Heart },
-  { name: 'Integrations', path: ROUTES.INTEGRATIONS, icon: Share2 },
-  { name: 'Documents & Compliance', path: ROUTES.DOCUMENTS, icon: FileText },
-  { name: 'Support & Activity', path: ROUTES.SUPPORT, icon: Headphones },
+  { name: 'Customers', path: ROUTES.ORGANIZATIONS, icon: Building2 },
+  { name: 'Users & Invites', path: ROUTES.USERS, icon: Users },
+  { name: 'Plans & Subscriptions', path: ROUTES.SUBSCRIPTIONS, icon: CreditCard },
   { name: 'Settings', path: ROUTES.SETTINGS, icon: Settings },
 ];
 
@@ -51,7 +37,7 @@ export function Sidebar() {
         </div>
         <div className="flex flex-col min-w-0">
           <span className="text-white font-bold text-base tracking-tight leading-tight">LogisticsHQ</span>
-          <span className="text-[8px] text-blue-400 font-semibold tracking-wider uppercase truncate">SMART LOGISTICS. STRONGER TOGETHER.</span>
+          <span className="text-[10px] text-blue-300 font-semibold tracking-wider uppercase truncate">Team portal</span>
         </div>
       </div>
 
@@ -87,21 +73,6 @@ export function Sidebar() {
         })}
       </div>
 
-      {/* Bottom Brand Card */}
-      <div className="p-3 border-t border-[#17263C] bg-[#07101E]">
-        <div className="bg-[#0D1C33] rounded-xl p-3 border border-[#1E3252] flex items-center space-x-3">
-          <div className="w-8 h-8 rounded-lg bg-blue-600/30 border border-blue-500/40 flex items-center justify-center text-blue-400 flex-shrink-0">
-            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
-            </svg>
-          </div>
-          <div className="flex flex-col min-w-0 leading-tight">
-            <span className="text-white text-xs font-semibold">LogisticsHQ</span>
-            <span className="text-[10px] text-slate-400">Smarter Logistics.</span>
-            <span className="text-[10px] text-slate-400">Stronger Business.</span>
-          </div>
-        </div>
-      </div>
     </aside>
   );
 }

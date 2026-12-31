@@ -1,4 +1,9 @@
-import { api } from './api';
+import {
+  api,
+} from './api';
+import {
+  ENV,
+} from '../app/config/env';
 import {
   MOCK_ORGANIZATIONS,
   MOCK_OVERVIEW,
@@ -6,7 +11,6 @@ import {
   MOCK_SUBSCRIPTIONS,
   MOCK_USERS,
   MOCK_INTEGRATION_ITEMS,
-  MOCK_CARRIER_CATALOG,
   MOCK_WEBHOOKS,
   MOCK_SYNC_JOBS,
   MOCK_SHIPMENTS,
@@ -22,6 +26,7 @@ import {
   getMockCustomerIntegrations,
 } from './mockData';
 
+
 export const sportalService = {
   /**
    * Public health check for SPortal subsystem
@@ -29,7 +34,8 @@ export const sportalService = {
   async getHealth() {
     try {
       return await api.get('/api/v1/sportal/health');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { status: 'healthy', subsystem: 'sportal', timestamp: new Date().toISOString() };
     }
   },
@@ -40,7 +46,8 @@ export const sportalService = {
   async getMeta() {
     try {
       return await api.get('/api/v1/sportal/meta');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         portal_name: 'LogisticsHQ SPortal',
         portal_version: '2.0.0-production',
@@ -58,7 +65,8 @@ export const sportalService = {
   async getOverview() {
     try {
       return await api.get('/api/v1/sportal/overview');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_OVERVIEW;
     }
   },
@@ -69,7 +77,8 @@ export const sportalService = {
   async getRecentOrganizations(limit = 10) {
     try {
       return await api.get(`/api/v1/sportal/organizations/recent?limit=${limit}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_ORGANIZATIONS.slice(0, limit);
     }
   },
@@ -89,7 +98,8 @@ export const sportalService = {
       if (params.sortDir) query.append('sort_dir', params.sortDir);
       const qs = query.toString();
       return await api.get(`/api/v1/sportal/organizations${qs ? `?${qs}` : ''}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       let items = [...MOCK_ORGANIZATIONS];
       if (params.search) {
         const q = params.search.toLowerCase();
@@ -129,7 +139,8 @@ export const sportalService = {
   async getOrganizationDetails(orgId) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return getMockOrganizationDetails(orgId);
     }
   },
@@ -140,7 +151,8 @@ export const sportalService = {
   async createOrganization(payload) {
     try {
       return await api.post('/api/v1/sportal/organizations', payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       const newOrg = {
         id: Date.now(),
         name: payload.name || 'New Freight Forwarder',
@@ -164,7 +176,8 @@ export const sportalService = {
   async updateOrganization(orgId, payload) {
     try {
       return await api.patch(`/api/v1/sportal/organizations/${orgId}`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, ...payload, id: Number(orgId), updated_at: new Date().toISOString() };
     }
   },
@@ -177,7 +190,8 @@ export const sportalService = {
       const formData = new FormData();
       formData.append('logo', file);
       return await api.post(`/api/v1/sportal/organizations/${orgId}/logo`, formData);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { logo_url: URL.createObjectURL(file) };
     }
   },
@@ -188,7 +202,8 @@ export const sportalService = {
   async getSubscriptionPlans() {
     try {
       return await api.get('/api/v1/sportal/subscriptions/plans');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_SUBSCRIPTION_PLANS;
     }
   },
@@ -199,7 +214,8 @@ export const sportalService = {
   async getSubscriptionPlan(id) {
     try {
       return await api.get(`/api/v1/sportal/subscriptions/plans/${id}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_SUBSCRIPTION_PLANS.find((p) => p.id === Number(id)) || MOCK_SUBSCRIPTION_PLANS[0];
     }
   },
@@ -210,7 +226,8 @@ export const sportalService = {
   async createSubscriptionPlan(payload) {
     try {
       return await api.post('/api/v1/sportal/subscriptions/plans', payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       const newPlan = { id: Date.now(), ...payload };
       MOCK_SUBSCRIPTION_PLANS.push(newPlan);
       return newPlan;
@@ -223,7 +240,8 @@ export const sportalService = {
   async updateSubscriptionPlan(id, payload) {
     try {
       return await api.patch(`/api/v1/sportal/subscriptions/plans/${id}`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { id: Number(id), ...payload };
     }
   },
@@ -244,7 +262,8 @@ export const sportalService = {
       if (params.sortOrder) query.append('sort_order', params.sortOrder);
       const qs = query.toString();
       return await api.get(`/api/v1/sportal/subscriptions${qs ? `?${qs}` : ''}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         items: MOCK_SUBSCRIPTIONS,
         total: MOCK_SUBSCRIPTIONS.length,
@@ -273,7 +292,8 @@ export const sportalService = {
   async getOrganizationSubscription(orgId) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/subscription`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       const numId = Number(orgId) || 1;
       const sub = MOCK_SUBSCRIPTIONS.find((s) => s.org_id === numId) || MOCK_SUBSCRIPTIONS[0];
       return {
@@ -290,7 +310,8 @@ export const sportalService = {
   async assignOrganizationSubscription(orgId, payload) {
     try {
       return await api.post(`/api/v1/sportal/organizations/${orgId}/subscription`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, org_id: Number(orgId), ...payload };
     }
   },
@@ -301,7 +322,8 @@ export const sportalService = {
   async changeOrganizationPlan(orgId, payload) {
     try {
       return await api.patch(`/api/v1/sportal/organizations/${orgId}/subscription/plan`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, org_id: Number(orgId), ...payload };
     }
   },
@@ -312,7 +334,8 @@ export const sportalService = {
   async toggleOrganizationAutoRenew(orgId, payload) {
     try {
       return await api.patch(`/api/v1/sportal/organizations/${orgId}/subscription/auto-renew`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, auto_renew: payload.auto_renew };
     }
   },
@@ -323,7 +346,8 @@ export const sportalService = {
   async renewOrganizationSubscription(orgId, payload) {
     try {
       return await api.post(`/api/v1/sportal/organizations/${orgId}/subscription/renew`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, renewed_until: '2027-11-15T00:00:00Z' };
     }
   },
@@ -334,7 +358,8 @@ export const sportalService = {
   async cancelOrganizationSubscription(orgId, payload) {
     try {
       return await api.post(`/api/v1/sportal/organizations/${orgId}/subscription/cancel`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, cancelled: true };
     }
   },
@@ -353,7 +378,8 @@ export const sportalService = {
       if (params.limit) query.append('limit', params.limit);
       const qs = query.toString();
       return await api.get(`/api/v1/sportal/users${qs ? `?${qs}` : ''}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         items: MOCK_USERS,
         total: MOCK_USERS.length,
@@ -374,7 +400,8 @@ export const sportalService = {
       if (params.status) query.append('status', params.status);
       const qs = query.toString();
       return await api.get(`/api/v1/sportal/organizations/${orgId}/users${qs ? `?${qs}` : ''}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_USERS;
     }
   },
@@ -385,7 +412,8 @@ export const sportalService = {
   async getCustomerUserDetail(orgId, userId) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/users/${userId}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       const u = MOCK_USERS.find((usr) => usr.user_id === Number(userId)) || MOCK_USERS[0];
       return {
         ...u,
@@ -403,7 +431,8 @@ export const sportalService = {
   async getOrgUserSummary(orgId) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/users/summary`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         total_users: MOCK_USERS.length,
         active_users: MOCK_USERS.filter((u) => u.status === 'ACTIVE').length,
@@ -425,7 +454,8 @@ export const sportalService = {
     try {
       const qs = orgId ? `?org_id=${orgId}` : '';
       return await api.get(`/api/v1/sportal/users/roles${qs}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return [
         { id: 1, name: 'SUPER_ADMIN', display_name: 'Super Admin', description: 'Complete administrative access' },
         { id: 2, name: 'OPS_MANAGER', display_name: 'Operations Manager', description: 'Manages shipments, containers, and exceptions' },
@@ -441,7 +471,8 @@ export const sportalService = {
   async inviteCustomerUser(orgId, payload) {
     try {
       return await api.post(`/api/v1/sportal/organizations/${orgId}/users/invite`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, message: 'Invitation email dispatched successfully' };
     }
   },
@@ -452,7 +483,8 @@ export const sportalService = {
   async resendCustomerInvitation(invitationId) {
     try {
       return await api.post(`/api/v1/sportal/users/invitations/${invitationId}/resend`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true };
     }
   },
@@ -463,7 +495,8 @@ export const sportalService = {
   async revokeCustomerInvitation(invitationId) {
     try {
       return await api.delete(`/api/v1/sportal/users/invitations/${invitationId}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true };
     }
   },
@@ -474,7 +507,8 @@ export const sportalService = {
   async updateCustomerUserStatus(orgId, userId, payload) {
     try {
       return await api.patch(`/api/v1/sportal/organizations/${orgId}/users/${userId}/status`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, status: payload.status };
     }
   },
@@ -486,7 +520,8 @@ export const sportalService = {
     try {
       const qs = orgId ? `?org_id=${orgId}` : '';
       return await api.get(`/api/v1/sportal/roles/matrix${qs}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         roles: [
           { name: 'SUPER_ADMIN', display_name: 'Super Admin' },
@@ -512,7 +547,8 @@ export const sportalService = {
   async updateCustomerUserRole(orgId, userId, payload) {
     try {
       return await api.patch(`/api/v1/sportal/organizations/${orgId}/users/${userId}/role`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, role: payload.role };
     }
   },
@@ -523,7 +559,8 @@ export const sportalService = {
   async getCustomerShipments(orgId, limit = 50) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/shipments?limit=${limit}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_SHIPMENTS;
     }
   },
@@ -534,7 +571,8 @@ export const sportalService = {
   async getCustomerInvoices(orgId, limit = 50) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/invoices?limit=${limit}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_INVOICES;
     }
   },
@@ -545,7 +583,8 @@ export const sportalService = {
   async getCustomerContracts(orgId, limit = 50) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/contracts?limit=${limit}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_CONTRACTS;
     }
   },
@@ -556,7 +595,8 @@ export const sportalService = {
   async getCustomerExceptions(orgId, limit = 50) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/exceptions?limit=${limit}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_EXCEPTIONS;
     }
   },
@@ -567,7 +607,8 @@ export const sportalService = {
   async getCustomerIntegrations(orgId) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/integrations`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return getMockCustomerIntegrations(orgId);
     }
   },
@@ -578,7 +619,8 @@ export const sportalService = {
   async getCustomerDocuments(orgId, limit = 50) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/documents?limit=${limit}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_DOCUMENTS;
     }
   },
@@ -596,7 +638,8 @@ export const sportalService = {
       if (params.doc_type && params.doc_type !== 'ALL') qs.append('doc_type', params.doc_type);
       if (params.status && params.status !== 'ALL') qs.append('status', params.status);
       return await api.get(`/api/v1/sportal/organizations/${orgId}/documents?${qs.toString()}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         items: MOCK_DOCUMENTS,
         total: MOCK_DOCUMENTS.length,
@@ -612,7 +655,8 @@ export const sportalService = {
   async getCustomerDocumentDetail(orgId, docId) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/documents/${docId}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       const doc = MOCK_DOCUMENTS.find((d) => d.id === Number(docId)) || MOCK_DOCUMENTS[0];
       return {
         ...doc,
@@ -633,7 +677,8 @@ export const sportalService = {
   async updateCustomerDocumentStatus(orgId, docId, payload) {
     try {
       return await api.patch(`/api/v1/sportal/organizations/${orgId}/documents/${docId}/status`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, status: payload.status };
     }
   },
@@ -646,7 +691,8 @@ export const sportalService = {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/documents/${docId}/download`, {
         responseType: 'blob',
       });
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return new Blob(['Sample bill of lading document payload'], { type: 'application/pdf' });
     }
   },
@@ -657,7 +703,8 @@ export const sportalService = {
   async getPlatformDocumentsOverview() {
     try {
       return await api.get('/api/v1/sportal/documents/overview');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         total_documents: 148,
         verified_count: 136,
@@ -675,7 +722,8 @@ export const sportalService = {
   async getCustomerUsageAnalytics(orgId, timeframe = 'current_month') {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/usage?timeframe=${timeframe}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         org_id: Number(orgId),
         shipment_count: 52,
@@ -694,7 +742,8 @@ export const sportalService = {
   async getPlatformUsageAnalytics(timeframe = 'current_month') {
     try {
       return await api.get(`/api/v1/sportal/usage?timeframe=${timeframe}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         total_active_shipments: 412,
         monthly_active_users: 284,
@@ -715,7 +764,8 @@ export const sportalService = {
   async getCustomerHealth(orgId) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/health`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         health_score: 88,
         status: 'Healthy',
@@ -734,7 +784,8 @@ export const sportalService = {
     try {
       const qs = orgId ? `?orgId=${encodeURIComponent(orgId)}` : '';
       return await api.get(`/api/v1/sportal/customer-health${qs}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         health_score: 88,
         average_health_score: 88.2,
@@ -751,7 +802,8 @@ export const sportalService = {
   async createCustomerNote(orgId, noteData) {
     try {
       return await api.post(`/api/v1/sportal/organizations/${orgId}/health/notes`, noteData);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { id: Date.now(), ...noteData, created_at: new Date().toISOString() };
     }
   },
@@ -762,7 +814,8 @@ export const sportalService = {
   async getCustomerNotes(orgId) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/health/notes`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return [
         {
           id: 1,
@@ -780,7 +833,8 @@ export const sportalService = {
   async getCustomerWebhooks(orgId, limit = 50) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/integrations/webhooks?limit=${limit}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_WEBHOOKS;
     }
   },
@@ -791,7 +845,8 @@ export const sportalService = {
   async getCustomerSyncJobs(orgId, limit = 50) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/integrations/sync-jobs?limit=${limit}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_SYNC_JOBS;
     }
   },
@@ -802,7 +857,8 @@ export const sportalService = {
   async toggleCustomerIntegration(orgId, payload) {
     try {
       return await api.post(`/api/v1/sportal/organizations/${orgId}/integrations/toggle`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       const item = MOCK_INTEGRATION_ITEMS.find((i) => i.provider_name === payload.provider_name);
       if (item) {
         item.is_enabled = payload.enabled;
@@ -819,7 +875,8 @@ export const sportalService = {
   async testCustomerIntegration(orgId, payload) {
     try {
       return await api.post(`/api/v1/sportal/organizations/${orgId}/integrations/test`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         success: true,
         status: 'HEALTHY',
@@ -838,7 +895,8 @@ export const sportalService = {
     try {
       const qs = orgId ? `?orgId=${encodeURIComponent(orgId)}` : '';
       return await api.get(`/api/v1/sportal/integrations${qs}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return getMockCustomerIntegrations(orgId || 1);
     }
   },
@@ -855,7 +913,8 @@ export const sportalService = {
         route,
         filter_context: filterContext,
       });
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         answer: `I have analyzed the customer intelligence context for Freel Global Logistics. Key metrics indicate high operational health (88/100) across 14 active shipments. Container MSKU9182736 (Maersk) is currently gated in at Nhava Sheva. Customs hold at Antwerp for HLCU7162534 is actively being addressed. Carrier integrations with Maersk, MSC, and Hapag-Lloyd are fully synchronized.`,
         suggested_actions: ['Inspect Belgian Customs Hold', 'Review Maersk Contract SC-MAEU-99201-2026', 'View Live Webhook Stream'],
@@ -871,7 +930,8 @@ export const sportalService = {
         organization_id: Number(organizationId),
         payload,
       });
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, message: `Action "${actionTitle}" executed with internal audit confirmation.` };
     }
   },
@@ -879,7 +939,8 @@ export const sportalService = {
   async getAiWorkforceOverview() {
     try {
       return await api.get('/api/v1/sportal/ai/workforce');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         active_agents: 4,
         tasks_today: 184,
@@ -898,7 +959,8 @@ export const sportalService = {
     try {
       const qs = orgId ? `?org_id=${encodeURIComponent(orgId)}` : '';
       return await api.get(`/api/v1/sportal/ai/recommendations${qs}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return [
         {
           id: 1,
@@ -923,7 +985,8 @@ export const sportalService = {
   async getCustomerAiContext(orgId) {
     try {
       return await api.get(`/api/v1/sportal/organizations/${orgId}/ai-context`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         organization_name: 'Freel Global Logistics Pvt Ltd',
         active_tier: 'Enterprise',
@@ -939,7 +1002,8 @@ export const sportalService = {
   async getSettingsOverview() {
     try {
       return await api.get('/api/v1/sportal/settings/overview');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         platform_name: 'LogisticsHQ Enterprise SPortal',
         system_version: '2.0.0-PROD',
@@ -955,7 +1019,8 @@ export const sportalService = {
   async getInternalUserProfile() {
     try {
       return await api.get('/api/v1/sportal/settings/profile');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         id: 1,
         email: 'ceo@freel-demo.local',
@@ -971,7 +1036,8 @@ export const sportalService = {
   async updateInternalUserProfile(profileData) {
     try {
       return await api.patch('/api/v1/sportal/settings/profile', profileData);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, ...profileData };
     }
   },
@@ -979,7 +1045,8 @@ export const sportalService = {
   async getPlatformSettings() {
     try {
       return await api.get('/api/v1/sportal/settings/platform');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return [
         { setting_key: 'PLATFORM_NAME', setting_value: 'LogisticsHQ SPortal', description: 'Public platform branding name' },
         { setting_key: 'SESSION_TIMEOUT_MINUTES', setting_value: '120', description: 'Admin JWT session validity' },
@@ -993,7 +1060,8 @@ export const sportalService = {
       return await api.patch(`/api/v1/sportal/settings/platform/${encodeURIComponent(key)}`, {
         setting_value: settingValue,
       });
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, setting_key: key, setting_value: settingValue };
     }
   },
@@ -1001,7 +1069,8 @@ export const sportalService = {
   async getFeatureFlags() {
     try {
       return await api.get('/api/v1/sportal/settings/feature-flags');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return [
         { flag_key: 'ENABLE_AI_REASONING_AGENT', is_enabled: true, description: 'Autonomous agentic AI workflow execution' },
         { flag_key: 'ENABLE_CARRIER_DIRECT_BOOKING', is_enabled: true, description: 'Direct e-booking dispatch for Maersk & Hapag-Lloyd' },
@@ -1013,7 +1082,8 @@ export const sportalService = {
   async updateFeatureFlag(key, flagData) {
     try {
       return await api.patch(`/api/v1/sportal/settings/feature-flags/${encodeURIComponent(key)}`, flagData);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, flag_key: key, ...flagData };
     }
   },
@@ -1021,7 +1091,8 @@ export const sportalService = {
   async getAutonomyPolicies() {
     try {
       return await api.get('/api/v1/sportal/settings/autonomy');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         halt_active: false,
         governance_level: 'SUPERVISED_AUTONOMOUS',
@@ -1038,7 +1109,8 @@ export const sportalService = {
         module: module || undefined,
         reason,
       });
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, halt_active: haltActive, module, reason };
     }
   },
@@ -1046,7 +1118,8 @@ export const sportalService = {
   async getIntegrationSettings() {
     try {
       return await api.get('/api/v1/sportal/settings/integrations');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return [
         { integration_type: 'CARRIER_GATEWAY', is_enabled: true, provider_count: 5 },
         { integration_type: 'AWS_S3_VAULT', is_enabled: true, provider_count: 1 },
@@ -1061,7 +1134,8 @@ export const sportalService = {
         is_enabled: isEnabled,
         reason,
       });
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, type, is_enabled: isEnabled };
     }
   },
@@ -1069,7 +1143,8 @@ export const sportalService = {
   async getRecentAdministrativeAudits(limit = 50) {
     try {
       return await api.get(`/api/v1/sportal/settings/audit?limit=${limit}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_AUDIT_LOGS;
     }
   },
@@ -1077,7 +1152,8 @@ export const sportalService = {
   async getOperationsHealth() {
     try {
       return await api.get('/api/v1/sportal/settings/operations');
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         overall_status: 'HEALTHY',
         active_background_jobs: 14,
@@ -1096,7 +1172,8 @@ export const sportalService = {
       if (params.severity) query.append('severity', params.severity);
       if (params.search) query.append('search', params.search);
       return await api.get(`/api/v1/sportal/support/cases?${query.toString()}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { items: MOCK_SUPPORT_CASES, total: MOCK_SUPPORT_CASES.length };
     }
   },
@@ -1104,7 +1181,8 @@ export const sportalService = {
   async getSupportCaseDetail(caseId) {
     try {
       return await api.get(`/api/v1/sportal/support/cases/${caseId}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_SUPPORT_CASES.find((c) => c.id === Number(caseId)) || MOCK_SUPPORT_CASES[0];
     }
   },
@@ -1112,7 +1190,8 @@ export const sportalService = {
   async updateSupportCaseStatus(caseId, payload) {
     try {
       return await api.patch(`/api/v1/sportal/support/cases/${caseId}/status`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true, case_id: Number(caseId), ...payload };
     }
   },
@@ -1120,7 +1199,8 @@ export const sportalService = {
   async addSupportCaseNote(caseId, payload) {
     try {
       return await api.post(`/api/v1/sportal/support/cases/${caseId}/notes`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { id: Date.now(), case_id: Number(caseId), ...payload, created_at: new Date().toISOString() };
     }
   },
@@ -1128,7 +1208,8 @@ export const sportalService = {
   async createSupportCase(payload) {
     try {
       return await api.post('/api/v1/sportal/support/cases', payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       const newCase = { id: Date.now(), case_number: `SUP-2026-${Math.floor(1000 + Math.random() * 9000)}`, ...payload, created_at: new Date().toISOString() };
       MOCK_SUPPORT_CASES.unshift(newCase);
       return newCase;
@@ -1141,7 +1222,8 @@ export const sportalService = {
       if (params.orgId) query.append('org_id', params.orgId);
       if (params.isRead !== undefined && params.isRead !== null) query.append('is_read', params.isRead);
       return await api.get(`/api/v1/sportal/notifications?${query.toString()}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { items: MOCK_NOTIFICATIONS, total: MOCK_NOTIFICATIONS.length, unread_count: MOCK_NOTIFICATIONS.filter((n) => !n.is_read).length };
     }
   },
@@ -1149,7 +1231,8 @@ export const sportalService = {
   async markNotificationRead(id) {
     try {
       return await api.patch(`/api/v1/sportal/notifications/${id}/read`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true };
     }
   },
@@ -1158,7 +1241,8 @@ export const sportalService = {
     try {
       const query = orgId ? `?org_id=${orgId}` : '';
       return await api.post(`/api/v1/sportal/notifications/mark-all-read${query}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true };
     }
   },
@@ -1166,7 +1250,8 @@ export const sportalService = {
   async acknowledgeNotification(id) {
     try {
       return await api.patch(`/api/v1/sportal/notifications/${id}/acknowledge`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { success: true };
     }
   },
@@ -1178,7 +1263,8 @@ export const sportalService = {
       if (params.category) query.append('category', params.category);
       if (params.limit) query.append('limit', params.limit || 40);
       return await api.get(`/api/v1/sportal/activity/timeline?${query.toString()}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return MOCK_ACTIVITY_TIMELINE;
     }
   },
@@ -1191,7 +1277,8 @@ export const sportalService = {
       if (params.search) query.append('search', params.search);
       if (params.limit) query.append('limit', params.limit || 50);
       return await api.get(`/api/v1/sportal/audit/search?${query.toString()}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { items: MOCK_AUDIT_LOGS, total: MOCK_AUDIT_LOGS.length };
     }
   },
@@ -1205,7 +1292,8 @@ export const sportalService = {
       if (params.page) query.append('page', params.page);
       if (params.limit) query.append('limit', params.limit || 25);
       return await api.get(`/api/v1/sportal/demo-requests?${query.toString()}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       const items = [
         {
           id: 1,
@@ -1277,7 +1365,8 @@ export const sportalService = {
   async getDemoRequest(id) {
     try {
       return await api.get(`/api/v1/sportal/demo-requests/${id}`);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return {
         id: Number(id),
         full_name: 'Rajesh Singhania',
@@ -1303,7 +1392,8 @@ export const sportalService = {
   async updateDemoRequest(id, payload) {
     try {
       return await api.patch(`/api/v1/sportal/demo-requests/${id}`, payload);
-    } catch {
+    } catch (err) {
+      if (!ENV.DEMO) throw err;
       return { id: Number(id), ...payload, updated_at: new Date().toISOString() };
     }
   },

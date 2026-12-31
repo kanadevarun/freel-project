@@ -1,28 +1,34 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import {
+  useState,
+  useEffect,
+  useCallback,
+} from 'react';
+import {
+  useNavigate,
+} from 'react-router-dom';
 import {
   Building2,
   Search,
   Plus,
-  Filter,
   ArrowUpDown,
   RefreshCw,
   ExternalLink,
   Users,
-  CreditCard,
-  CheckCircle2,
   AlertCircle,
-  Clock,
   ChevronLeft,
   ChevronRight,
   MapPin,
   Edit2,
-  ShieldCheck,
-  Building
 } from 'lucide-react';
-import { sportalService } from '../../services/sportalService';
-import { CreateOrganizationModal } from './CreateOrganizationModal';
-import { EditOrganizationModal } from './EditOrganizationModal';
+import {
+  sportalService,
+} from '../../services/sportalService';
+import {
+  CustomerOnboardingModal,
+} from '../onboarding/CustomerOnboardingModal';
+import {
+  EditOrganizationModal,
+} from './EditOrganizationModal';
 
 export function OrganizationsPage() {
   const navigate = useNavigate();
@@ -101,8 +107,6 @@ export function OrganizationsPage() {
   };
 
   // Metrics derived from live items / totals
-  const activeCount = organizations.filter((o) => (o.status || '').toLowerCase() === 'active').length;
-  const enterpriseCount = organizations.filter((o) => (o.plan_name || '').toLowerCase() === 'enterprise').length;
 
   return (
     <div className="space-y-6 pb-12">
@@ -111,10 +115,10 @@ export function OrganizationsPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2.5">
             <Building2 className="h-7 w-7 text-navy-900" />
-            <span>Freight Forwarder Organizations</span>
+            <span>Customers</span>
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Authoritative directory of customer tenant organizations, subscription tiers, and Customer 360 profiles.
+            Every freight forwarder company on LogisticsHQ. Open one to see its plan, users and activity.
           </p>
         </div>
 
@@ -123,7 +127,7 @@ export function OrganizationsPage() {
             onClick={() => fetchOrganizations()}
             disabled={loading}
             className="flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-xs transition-colors"
-            title="Refresh Directory"
+            title="Refresh"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-navy-900' : 'text-slate-500'}`} />
             <span>Refresh</span>
@@ -134,47 +138,8 @@ export function OrganizationsPage() {
             className="flex items-center gap-2 rounded-lg bg-navy-900 px-4 py-2 text-sm font-semibold text-white hover:bg-navy-800 shadow-xs transition-colors"
           >
             <Plus className="h-4 w-4 text-sky-400" />
-            <span>Add Organization</span>
+            <span>Onboard customer</span>
           </button>
-        </div>
-      </div>
-
-      {/* Directory Metrics Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Registered</span>
-            <Building className="h-4 w-4 text-navy-900" />
-          </div>
-          <p className="text-2xl font-bold text-slate-900 mt-1">{total}</p>
-          <span className="text-[11px] text-slate-400">Authoritative MariaDB tenants</span>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Active Status</span>
-            <CheckCircle2 className="h-4 w-4 text-emerald-500" />
-          </div>
-          <p className="text-2xl font-bold text-emerald-600 mt-1">{total > 0 ? total : 0}</p>
-          <span className="text-[11px] text-slate-400">Operational forwarder workspaces</span>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Enterprise Tier</span>
-            <CreditCard className="h-4 w-4 text-purple-500" />
-          </div>
-          <p className="text-2xl font-bold text-purple-600 mt-1">{enterpriseCount}</p>
-          <span className="text-[11px] text-slate-400">High-volume SLA contracts</span>
-        </div>
-
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Tenant Isolation</span>
-            <ShieldCheck className="h-4 w-4 text-sky-500" />
-          </div>
-          <p className="text-sm font-bold text-slate-800 mt-2">Org-ID Enforced</p>
-          <span className="text-[11px] text-emerald-600 font-medium">100% MariaDB Row Guard</span>
         </div>
       </div>
 
@@ -421,7 +386,7 @@ export function OrganizationsPage() {
                           onClick={() => navigate(`/organizations/${org.id}`)}
                           className="inline-flex items-center gap-1 rounded-md bg-navy-900/5 hover:bg-navy-900/10 px-2 py-1 text-xs font-semibold text-navy-900 transition-colors"
                         >
-                          <span>Customer 360</span>
+                          <span>Open</span>
                           <ExternalLink className="h-2.5 w-2.5" />
                         </button>
                       </div>
@@ -485,7 +450,7 @@ export function OrganizationsPage() {
       </div>
 
       {/* Create Organization Modal */}
-      <CreateOrganizationModal
+      <CustomerOnboardingModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}
         onSuccess={() => {

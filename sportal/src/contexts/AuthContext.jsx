@@ -1,5 +1,17 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { api } from '../services/api';
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+} from 'react';
+import {
+  api,
+} from '../services/api';
+import {
+  ENV,
+} from '../app/config/env';
+
 
 const AuthContext = createContext(null);
 
@@ -46,8 +58,8 @@ export function AuthProvider({ children }) {
             setRole(null);
           }
         }
-      } else {
-        // Auto-provision demo Super Admin session for immediate inspection without barrier
+      } else if (ENV.DEMO) {
+        // Demo build only: open a sample Super Admin session without signing in
         const demoUser = {
           id: 1,
           email: 'ceo@freel-demo.local',

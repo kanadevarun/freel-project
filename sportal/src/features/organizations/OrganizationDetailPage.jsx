@@ -1,5 +1,13 @@
-import React, { useState, useEffect } from 'react';
-import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
+import {
+  useState,
+  useEffect,
+} from 'react';
+import {
+  useParams,
+  useNavigate,
+  Link,
+  useSearchParams,
+} from 'react-router-dom';
 import {
   Building2,
   ArrowLeft,
@@ -11,69 +19,61 @@ import {
   CreditCard,
   Users,
   Package,
-  FileCheck,
   Calendar,
   AlertTriangle,
   CheckCircle2,
-  Clock,
-  Shield,
   Edit3,
-  ExternalLink,
-  Activity,
-  Layers,
   ChevronRight,
   ChevronLeft,
   ChevronDown,
-  Info,
   UserPlus,
-  Eye,
-  UserX,
-  UserCheck,
   ArrowRightLeft,
   RefreshCw,
-  Ban,
-  ToggleLeft,
-  ToggleRight,
-  Heart,
-  TrendingUp,
-  TrendingDown,
   DollarSign,
-  AlertCircle,
   FileSpreadsheet,
-  Cpu,
-  Workflow,
-  Zap,
-  Check,
-  Plus,
-  Sparkles,
-  Search,
-  Filter,
-  ArrowUpRight,
-  Rocket,
-  BarChart2,
-  Compass,
-  Link2
 } from 'lucide-react';
-import { sportalService } from '../../services/sportalService';
-import { EditOrganizationModal } from './EditOrganizationModal';
-import { InviteCustomerUserModal } from '../users/InviteCustomerUserModal';
-import { CustomerUserDetailModal } from '../users/CustomerUserDetailModal';
-import { ConfirmUserStatusModal } from '../users/ConfirmUserStatusModal';
-import { ChangeUserRoleModal } from '../users/ChangeUserRoleModal';
-import { ChangeSubscriptionPlanModal } from '../subscriptions/ChangeSubscriptionPlanModal';
-import { RenewSubscriptionModal } from '../subscriptions/RenewSubscriptionModal';
-import { CancelSubscriptionModal } from '../subscriptions/CancelSubscriptionModal';
-import { AssignSubscriptionModal } from '../subscriptions/AssignSubscriptionModal';
-import { CustomerUsageView } from '../usage/CustomerUsageView';
-import { CustomerHealthView } from '../health/CustomerHealthView';
-import { CustomerCompanyView } from '../company/CustomerCompanyView';
-import { CustomerOnboardingModal } from '../onboarding/CustomerOnboardingModal';
-import { CustomerOnboardingView } from '../onboarding/CustomerOnboardingView';
-import { CustomerSubscriptionView } from '../subscriptions/CustomerSubscriptionView';
-import { CustomerUsersView } from '../users/CustomerUsersView';
-import { CustomerExceptionsView } from '../exceptions/CustomerExceptionsView';
-import { CustomerContractsView } from '../contracts/CustomerContractsView';
-import { CustomerIntegrationsView } from '../integrations/CustomerIntegrationsView';
+import {
+  sportalService,
+} from '../../services/sportalService';
+import {
+  EditOrganizationModal,
+} from './EditOrganizationModal';
+import {
+  InviteCustomerUserModal,
+} from '../users/InviteCustomerUserModal';
+import {
+  CustomerUserDetailModal,
+} from '../users/CustomerUserDetailModal';
+import {
+  ConfirmUserStatusModal,
+} from '../users/ConfirmUserStatusModal';
+import {
+  ChangeUserRoleModal,
+} from '../users/ChangeUserRoleModal';
+import {
+  ChangeSubscriptionPlanModal,
+} from '../subscriptions/ChangeSubscriptionPlanModal';
+import {
+  RenewSubscriptionModal,
+} from '../subscriptions/RenewSubscriptionModal';
+import {
+  CancelSubscriptionModal,
+} from '../subscriptions/CancelSubscriptionModal';
+import {
+  AssignSubscriptionModal,
+} from '../subscriptions/AssignSubscriptionModal';
+import {
+  CustomerCompanyView,
+} from '../company/CustomerCompanyView';
+import {
+  CustomerOnboardingModal,
+} from '../onboarding/CustomerOnboardingModal';
+import {
+  CustomerSubscriptionView,
+} from '../subscriptions/CustomerSubscriptionView';
+import {
+  CustomerUsersView,
+} from '../users/CustomerUsersView';
 
 export function OrganizationDetailPage() {
   const { organizationId } = useParams();
@@ -105,9 +105,6 @@ export function OrganizationDetailPage() {
   }, [searchParams]);
 
   // Lazy Domain Subsystem State for Retained Deep Tabs
-  const [contractsState, setContractsState] = useState({ loading: false, data: null, error: null });
-  const [exceptionsState, setExceptionsState] = useState({ loading: false, data: null, error: null });
-  const [integrationsState, setIntegrationsState] = useState({ loading: false, data: null, error: null });
 
   // Modals State
   const [selectedDetailUser, setSelectedDetailUser] = useState(null);
@@ -125,7 +122,6 @@ export function OrganizationDetailPage() {
   const [isAssignOpen, setIsAssignOpen] = useState(false);
   const [togglingAutoRenew, setTogglingAutoRenew] = useState(false);
   const [isOnboardingOpen, setIsOnboardingOpen] = useState(false);
-  const [onboardingStage, setOnboardingStage] = useState(1);
 
   // Fetch core foundation data
   const fetchDetails = async () => {
@@ -163,44 +159,6 @@ export function OrganizationDetailPage() {
     }
   }, [organizationId]);
 
-  // Lazy tab data loaders for retained tabs
-  useEffect(() => {
-    if (!organizationId) return;
-
-    if ((activeTab === 'contracts' || activeTab === 'onboarding') && !contractsState.data && !contractsState.loading) {
-      setContractsState((prev) => ({ ...prev, loading: true }));
-      sportalService
-        .getCustomerContracts(organizationId)
-        .then((res) => {
-          const items = res?.items || res?.data?.items || (Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []));
-          setContractsState({ loading: false, data: items, error: null });
-        })
-        .catch((err) => setContractsState({ loading: false, data: [], error: err.message }));
-    }
-
-    if (activeTab === 'exceptions' && !exceptionsState.data && !exceptionsState.loading) {
-      setExceptionsState((prev) => ({ ...prev, loading: true }));
-      sportalService
-        .getCustomerExceptions(organizationId)
-        .then((res) => {
-          const items = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
-          setExceptionsState({ loading: false, data: items, error: null });
-        })
-        .catch((err) => setExceptionsState({ loading: false, data: [], error: err.message }));
-    }
-
-    if ((activeTab === 'integrations' || activeTab === 'onboarding') && !integrationsState.data && !integrationsState.loading) {
-      setIntegrationsState((prev) => ({ ...prev, loading: true }));
-      sportalService
-        .getCustomerIntegrations(organizationId)
-        .then((res) => {
-          const items = res?.items || res?.data?.items || (Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []));
-          setIntegrationsState({ loading: false, data: items, error: null });
-        })
-        .catch((err) => setIntegrationsState({ loading: false, data: [], error: err.message }));
-    }
-  }, [activeTab, organizationId]);
-
   const handleToggleAutoRenew = async () => {
     if (!richSub || togglingAutoRenew) return;
     try {
@@ -208,7 +166,7 @@ export function OrganizationDetailPage() {
       const newSetting = !richSub.auto_renew;
       const res = await sportalService.toggleOrganizationAutoRenew(organizationId, {
         auto_renew: newSetting,
-        reason: `Auto-renew set to ${newSetting ? 'ENABLED' : 'DISABLED'} from Customer 360`,
+        reason: `Auto-renew set to ${newSetting ? 'ENABLED' : 'DISABLED'} from the customer page`,
       });
       setRichSub(res?.data || res);
       fetchDetails();
@@ -244,7 +202,7 @@ export function OrganizationDetailPage() {
           className="inline-flex items-center gap-2 rounded-lg bg-navy-900 px-4 py-2 text-sm font-medium text-white hover:bg-navy-800"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Back to Organizations</span>
+          <span>Back to Customers</span>
         </button>
       </div>
     );
@@ -256,9 +214,6 @@ export function OrganizationDetailPage() {
     users = [],
     stats = {},
     recent_activity: activity = [],
-    health = { status: 'Good', score: 94, summary: 'No critical issues', risk_indicators: [] },
-    shipment_trends: trends = [],
-    open_alerts: alerts = [],
     team_summary: team = { total_users: users.length, active_users: users.length, pending_users: 0, suspended_users: 0, primary_admin: null, other_key_users: [] }
   } = details || {};
 
@@ -276,15 +231,9 @@ export function OrganizationDetailPage() {
   // Nav Tabs List (10 Retained Customer 360 Tabs per UI specification)
   const navTabs = [
     { id: 'overview', label: 'Overview', icon: FileText },
-    { id: 'health', label: 'Health & Retention', icon: Activity },
-    { id: 'usage', label: 'Usage & Analytics', icon: BarChart2 },
     { id: 'company', label: 'Company', icon: Building2 },
-    { id: 'onboarding', label: 'Onboarding', icon: Compass },
     { id: 'subscription', label: 'Subscription', icon: CreditCard },
     { id: 'users', label: 'Users', icon: Users, count: users.length },
-    { id: 'exceptions', label: 'Exceptions', icon: AlertTriangle, count: stats.open_exceptions_count ?? 0 },
-    { id: 'contracts', label: 'Contracts', icon: FileText, count: stats.expiring_contracts_count ? `${stats.expiring_contracts_count} Due` : null },
-    { id: 'integrations', label: 'Integrations', icon: Link2 },
   ];
 
   const primaryAdminUser = team.primary_admin || (users.length > 0 ? users[0] : null);
@@ -299,7 +248,7 @@ export function OrganizationDetailPage() {
             className="flex items-center gap-1.5 font-bold text-slate-600 hover:text-blue-600 transition-colors"
           >
             <Building2 className="h-4 w-4 text-blue-600 shrink-0" />
-            <span>Organizations</span>
+            <span>Customers</span>
           </Link>
           <ChevronRight className="h-3.5 w-3.5 text-slate-300 shrink-0" />
           <span
@@ -309,11 +258,6 @@ export function OrganizationDetailPage() {
           >
             <span className="h-2 w-2 rounded-full bg-blue-600 shrink-0" />
             <span className="truncate max-w-xs">{org.name || 'Organization'}</span>
-          </span>
-          <ChevronRight className="h-3.5 w-3.5 text-slate-300 shrink-0" />
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-black text-blue-700 bg-blue-50 px-3 py-1 rounded-full border border-blue-200/80 shadow-2xs">
-            <Compass className="h-3.5 w-3.5 text-blue-600 shrink-0" />
-            <span>Customer 360</span>
           </span>
           {activeTab !== 'overview' && (
             <>
@@ -379,7 +323,7 @@ export function OrganizationDetailPage() {
                 <span className="text-slate-300">•</span>
                 <span className="inline-flex items-center gap-1">
                   <MapPin className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-                  <span>{[org.city, org.country].filter(Boolean).join(', ') || 'Navi Mumbai, India'}</span>
+                  <span>{[org.city, org.country].filter(Boolean).join(', ') || '—'}</span>
                 </span>
                 <span className="text-slate-300">•</span>
                 <span className="inline-flex items-center gap-1">
@@ -419,28 +363,17 @@ export function OrganizationDetailPage() {
                   </span>
                 )}
 
-                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50/70 border border-blue-200/80 text-blue-900 text-xs font-semibold">
-                  <span className="font-mono text-[11px] text-blue-950 font-bold">
-                    GST: {org.tax_number || '27AABCL9921L1Z9'}
+                {org.tax_number && (
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-blue-50/70 border border-blue-200/80 font-mono text-[11px] text-blue-950 font-bold">
+                    GST: {org.tax_number}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-blue-700 bg-white px-1.5 py-0.2 rounded-full border border-blue-200">
-                    <CheckCircle2 className="h-2.5 w-2.5 text-blue-600" />
-                    Verified
-                  </span>
-                </div>
+                )}
               </div>
             </div>
           </div>
 
           {/* Action Controls */}
           <div className="flex items-center gap-2.5 shrink-0 self-start lg:self-center flex-wrap">
-            <Link
-              to={`/ai?orgId=${org.id}`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-purple-200 bg-purple-50 hover:bg-purple-100 px-3.5 py-2 text-xs font-bold text-purple-700 transition-colors shadow-2xs"
-            >
-              <Sparkles className="h-3.5 w-3.5 text-purple-600" />
-              <span>Ask AI Copilot</span>
-            </Link>
 
             <button
               type="button"
@@ -509,7 +442,7 @@ export function OrganizationDetailPage() {
                       className="w-full px-4 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer"
                     >
                       <FileSpreadsheet className="h-4 w-4 text-slate-500" />
-                      <span>Export Customer Dossier</span>
+                      <span>Print this page</span>
                     </button>
                   </div>
                 </div>
@@ -602,7 +535,7 @@ export function OrganizationDetailPage() {
       {activeTab === 'overview' && (
         <div className="space-y-6">
           {/* Top 6 KPI Metric Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3.5 sm:gap-4">
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
             {/* 1. Active Shipments */}
             <div className="rounded-2xl border border-slate-200/90 bg-white p-4.5 shadow-xs hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between">
               <div className="flex items-center justify-between mb-2">
@@ -613,27 +546,6 @@ export function OrganizationDetailPage() {
               </div>
               <div>
                 <p className="text-2xl font-black text-slate-900">{stats.active_shipments_count ?? stats.shipments_count ?? 0}</p>
-                <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 mt-1">
-                  <TrendingUp className="h-3 w-3" />
-                  <span>↑ 20% vs last month</span>
-                </div>
-              </div>
-            </div>
-
-            {/* 2. Open Exceptions */}
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4.5 shadow-xs hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-slate-500">Open Exceptions</span>
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-600 shadow-2xs">
-                  <AlertCircle className="h-4 w-4" />
-                </div>
-              </div>
-              <div>
-                <p className="text-2xl font-black text-slate-900">{stats.open_exceptions_count ?? 0}</p>
-                <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 mt-1">
-                  <TrendingDown className="h-3 w-3" />
-                  <span>↓ 40% vs last month</span>
-                </div>
               </div>
             </div>
 
@@ -647,10 +559,6 @@ export function OrganizationDetailPage() {
               </div>
               <div>
                 <p className="text-2xl font-black text-slate-900">{users.length}</p>
-                <div className="flex items-center gap-1 text-[11px] font-bold text-emerald-600 mt-1">
-                  <TrendingUp className="h-3 w-3" />
-                  <span>↑ 12% vs last month</span>
-                </div>
               </div>
             </div>
 
@@ -680,31 +588,15 @@ export function OrganizationDetailPage() {
               </div>
               <div>
                 <p className="text-base sm:text-lg font-black text-slate-900 leading-tight">
-                  {(richSub || sub)?.plan_name || 'Starter Plan'}
+                  {(richSub || sub)?.plan_name || 'No plan yet'}
                 </p>
                 <div className="text-[11px] font-semibold text-slate-500 mt-1 flex items-center gap-1">
                   <Calendar className="h-3 w-3 text-slate-400 shrink-0" />
-                  <span>Renews in {(richSub || sub)?.days_until_renewal ?? 29}d</span>
+                  <span>{(richSub || sub)?.days_until_renewal != null ? `Renews in ${(richSub || sub).days_until_renewal}d` : 'No renewal date'}</span>
                 </div>
               </div>
             </div>
 
-            {/* 6. Customer Health */}
-            <div className="rounded-2xl border border-slate-200/90 bg-white p-4.5 shadow-xs hover:shadow-sm hover:border-slate-300 transition-all flex flex-col justify-between">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-semibold text-slate-500">Customer Health</span>
-                <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-50 text-rose-600 shadow-2xs">
-                  <Heart className="h-4 w-4" />
-                </div>
-              </div>
-              <div>
-                <p className="text-2xl font-black text-emerald-600">{health.status}</p>
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 mt-1">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                  <span className="truncate" title={health.summary}>94% Retention Score</span>
-                </div>
-              </div>
-            </div>
           </div>
 
           {/* Middle Row: 4 Panels */}
@@ -736,7 +628,7 @@ export function OrganizationDetailPage() {
                   </div>
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-slate-500 shrink-0">Type</span>
-                    <span className="text-slate-800 truncate max-w-[65%]">{org.company_type || 'Private Limited'}</span>
+                    <span className="text-slate-800 truncate max-w-[65%]">{org.company_type || '—'}</span>
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-slate-500 shrink-0">Status</span>
@@ -752,7 +644,7 @@ export function OrganizationDetailPage() {
                   </div>
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-slate-500 shrink-0">Phone</span>
-                    <span className="text-slate-800 font-mono text-[11px]">{org.phone_number || '+91 98765 43210'}</span>
+                    <span className="text-slate-800 font-mono text-[11px]">{org.phone_number || '—'}</span>
                   </div>
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-slate-500 shrink-0">Email</span>
@@ -763,23 +655,19 @@ export function OrganizationDetailPage() {
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-slate-500 shrink-0">Website</span>
                     <span className="text-blue-600 hover:underline truncate max-w-[65%]">
-                      {org.website ? org.website.replace(/^https?:\/\//, '') : `www.${org.name.toLowerCase().replace(/[^a-z0-9]/g, '')}.com`}
+                      {org.website ? org.website.replace(/^https?:\/\//, '') : '—'}
                     </span>
                   </div>
                   <div className="flex justify-between items-center gap-2">
                     <span className="text-slate-500 shrink-0">GST Number</span>
                     <div className="flex items-center gap-1">
-                      <span className="font-mono font-medium text-slate-800">{org.tax_number || '27AABCU8925J125'}</span>
-                      <span className="inline-flex items-center gap-0.5 rounded-full bg-blue-50 px-1 py-0.2 text-[9px] font-bold text-blue-700 border border-blue-200">
-                        <CheckCircle2 className="h-2 w-2 text-blue-600" />
-                        <span>Verified</span>
-                      </span>
+                      <span className="font-mono font-medium text-slate-800">{org.tax_number || '—'}</span>
                     </div>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Location</span>
                     <span className="text-slate-800 text-right truncate max-w-[140px]">
-                      {[org.city, org.country].filter(Boolean).join(', ') || 'Navi Mumbai, India'}
+                      {[org.city, org.country].filter(Boolean).join(', ') || '—'}
                     </span>
                   </div>
                 </div>
@@ -804,10 +692,10 @@ export function OrganizationDetailPage() {
                 <div className="rounded-lg border border-slate-100 bg-slate-50 p-3 mb-3 flex items-center justify-between">
                   <div>
                     <span className="text-[10px] font-medium text-slate-400 uppercase tracking-wider block">CURRENT PLAN</span>
-                    <p className="text-base font-black text-slate-900">{(richSub || sub)?.plan_name || 'Starter'}</p>
+                    <p className="text-base font-black text-slate-900">{(richSub || sub)?.plan_name || 'No plan yet'}</p>
                   </div>
                   <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200">
-                    {(richSub || sub)?.status?.toUpperCase() || 'ACTIVE'}
+                    {(richSub || sub)?.status?.toUpperCase() || 'NOT SET'}
                   </span>
                 </div>
 
@@ -821,13 +709,13 @@ export function OrganizationDetailPage() {
                     <span className="text-slate-800">
                       {formatDate((richSub || sub)?.current_period_end)}
                       <span className="text-amber-600 text-[11px] block text-right font-medium">
-                        (in {(richSub || sub)?.days_until_renewal ?? 29} days)
+                        {(richSub || sub)?.days_until_renewal != null && `(in ${(richSub || sub).days_until_renewal} days)`}
                       </span>
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Billing Cycle</span>
-                    <span className="text-slate-800 capitalize">{(richSub || sub)?.billing_cycle || 'Monthly'}</span>
+                    <span className="text-slate-800 capitalize">{(richSub || sub)?.billing_cycle || '—'}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">Amount</span>
@@ -853,12 +741,6 @@ export function OrganizationDetailPage() {
               <div>
                 <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
                   <h3 className="text-sm font-bold text-slate-900">Recent Activity</h3>
-                  <Link
-                    to={`/support?tab=activity&orgId=${org.id}`}
-                    className="text-xs font-semibold text-blue-600 hover:underline"
-                  >
-                    View All
-                  </Link>
                 </div>
 
                 {activity.length === 0 ? (
@@ -988,269 +870,16 @@ export function OrganizationDetailPage() {
             </div>
           </div>
 
-          {/* Row 2: Integrations and Compliance & Documents (matching sportalCustomer360Overview.png) */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Card 1: Integrations */}
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="text-sm font-bold text-slate-900">Integrations</h3>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('integrations')}
-                  className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
-                >
-                  View All
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                {/* Twilio */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-center flex flex-col items-center justify-between gap-2.5">
-                  <div className="h-9 w-9 rounded-lg bg-rose-50 border border-rose-100 flex items-center justify-center text-rose-600">
-                    <Phone className="h-4 w-4 text-rose-500" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">Twilio</p>
-                    <span className="text-[10px] text-slate-400 font-medium">Not Configured</span>
-                  </div>
-                </div>
-
-                {/* AWS SES */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-center flex flex-col items-center justify-between gap-2.5">
-                  <div className="h-9 w-9 rounded-lg bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
-                    <Mail className="h-4 w-4 text-amber-600" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">AWS SES</p>
-                    <span className="text-[10px] text-slate-400 font-medium">Not Configured</span>
-                  </div>
-                </div>
-
-                {/* S3 Storage */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-center flex flex-col items-center justify-between gap-2.5">
-                  <div className="h-9 w-9 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-                    <Package className="h-4 w-4 text-emerald-600" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">S3 Storage</p>
-                    <span className="inline-flex items-center gap-1 text-[10px] text-emerald-700 font-semibold">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                      Connected
-                    </span>
-                  </div>
-                </div>
-
-                {/* Carrier APIs */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-center flex flex-col items-center justify-between gap-2.5">
-                  <div className="h-9 w-9 rounded-lg bg-purple-50 border border-purple-100 flex items-center justify-center text-purple-600">
-                    <Zap className="h-4 w-4 text-purple-600" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">Carrier APIs</p>
-                    <span className="text-[10px] text-slate-400 font-medium">Not Configured</span>
-                  </div>
-                </div>
-
-                {/* EDI */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-center flex flex-col items-center justify-between gap-2.5">
-                  <div className="h-9 w-9 rounded-lg bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600">
-                    <FileText className="h-4 w-4 text-blue-600" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">EDI</p>
-                    <span className="text-[10px] text-slate-400 font-medium">Not Configured</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Card 2: Compliance & Documents */}
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="text-sm font-bold text-slate-900">Compliance & Documents</h3>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('contracts')}
-                  className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
-                >
-                  View All
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-                {/* GST Certificate */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-center flex flex-col items-center justify-between gap-2.5">
-                  <div className="h-9 w-9 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-                    <FileCheck className="h-4 w-4 text-emerald-600" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">GST Certificate</p>
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.2 text-[9px] font-bold text-emerald-700 border border-emerald-200">
-                      Verified
-                    </span>
-                  </div>
-                </div>
-
-                {/* Business Registration */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-center flex flex-col items-center justify-between gap-2.5">
-                  <div className="h-9 w-9 rounded-lg bg-amber-50 border border-amber-100 flex items-center justify-center text-amber-600">
-                    <FileText className="h-4 w-4 text-amber-600" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">Business Registration</p>
-                    <span className="rounded-full bg-amber-50 px-2 py-0.2 text-[9px] font-bold text-amber-700 border border-amber-200">
-                      • Pending
-                    </span>
-                  </div>
-                </div>
-
-                {/* Insurance */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-center flex flex-col items-center justify-between gap-2.5">
-                  <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500">
-                    <Shield className="h-4 w-4 text-slate-500" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">Insurance</p>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.2 text-[9px] font-medium text-slate-600 border border-slate-200">
-                      Not Uploaded
-                    </span>
-                  </div>
-                </div>
-
-                {/* Contracts */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-center flex flex-col items-center justify-between gap-2.5">
-                  <div className="h-9 w-9 rounded-lg bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
-                    <FileText className="h-4 w-4 text-emerald-600" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">Contracts</p>
-                    <span className="rounded-full bg-emerald-50 px-2 py-0.2 text-[9px] font-bold text-emerald-700 border border-emerald-200">
-                      {contractsState.data ? `${contractsState.data.filter(c => c.status === 'ACTIVE').length} Active` : '0 Active'}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Other Documents */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-3 text-center flex flex-col items-center justify-between gap-2.5">
-                  <div className="h-9 w-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-500">
-                    <FileSpreadsheet className="h-4 w-4 text-slate-500" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-slate-900">Other Documents</p>
-                    <span className="rounded-full bg-slate-100 px-2 py-0.2 text-[9px] font-medium text-slate-600 border border-slate-200">
-                      0 Files
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Row 3: Open Support Cases and Key Contacts (matching sportalCustomer360Overview.png) */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-            {/* Card 1: Open Support Cases */}
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="text-sm font-bold text-slate-900">Open Support Cases</h3>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('exceptions')}
-                  className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
-                >
-                  View All
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                {/* Open */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 shrink-0">
-                    <AlertCircle className="h-5 w-5 text-amber-600" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-black text-slate-900">{stats.open_exceptions_count ?? 0}</p>
-                    <span className="text-xs font-medium text-slate-500">Open</span>
-                  </div>
-                </div>
-
-                {/* In Progress */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600 shrink-0">
-                    <Clock className="h-5 w-5 text-blue-600" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-black text-slate-900">0</p>
-                    <span className="text-xs font-medium text-slate-500">In Progress</span>
-                  </div>
-                </div>
-
-                {/* Resolved */}
-                <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4 flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shrink-0">
-                    <CheckCircle2 className="h-5 w-5 text-emerald-600" />
-                  </div>
-                  <div>
-                    <p className="text-2xl font-black text-slate-900">0</p>
-                    <span className="text-xs font-medium text-slate-500">Resolved</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Card 2: Key Contacts */}
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h3 className="text-sm font-bold text-slate-900">Key Contacts</h3>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('company')}
-                  className="text-xs font-semibold text-blue-600 hover:underline cursor-pointer"
-                >
-                  View All
-                </button>
-              </div>
-
-              <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-4 rounded-xl bg-slate-50/50 border border-slate-100">
-                <div className="flex items-center gap-3">
-                  <div className="h-10 w-10 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 shrink-0">
-                    <Users className="h-5 w-5 text-slate-400" />
-                  </div>
-                  <span className="text-xs text-slate-500 font-medium">No key contacts added yet.</span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setIsEditOpen(true)}
-                  className="rounded-lg bg-blue-50 hover:bg-blue-100 px-3.5 py-1.5 text-xs font-semibold text-blue-700 border border-blue-200 transition-colors cursor-pointer"
-                >
-                  Add Contact
-                </button>
-              </div>
-            </div>
-          </div>
         </div>
       )}
 
       {/* ========================================================================= */}
       {/* TAB: HEALTH & RETENTION INTELLIGENCE (Task S11) */}
       {/* ========================================================================= */}
-      {activeTab === 'health' && (
-        <CustomerHealthView
-          key={organizationId}
-          orgId={Number(organizationId)}
-          onNavigateTab={(t) => setActiveTab(t)}
-        />
-      )}
 
       {/* ========================================================================= */}
       {/* TAB: USAGE & PLATFORM ANALYTICS (Task S10) */}
       {/* ========================================================================= */}
-      {activeTab === 'usage' && (
-        <CustomerUsageView
-          organizationId={organizationId}
-          orgName={org.name}
-          onNavigateTab={(t) => setActiveTab(t)}
-        />
-      )}
 
       {/* ========================================================================= */}
       {/* TAB: COMPANY INFORMATION (Task C360-5) */}
@@ -1267,24 +896,6 @@ export function OrganizationDetailPage() {
       {/* ========================================================================= */}
       {/* TAB 3: ONBOARDING (Task C360-6 Primary Specification View) */}
       {/* ========================================================================= */}
-      {activeTab === 'onboarding' && (
-        <CustomerOnboardingView
-          org={org}
-          users={users}
-          subscription={richSub || sub}
-          contracts={contractsState.data || []}
-          integrations={integrationsState.data || []}
-          onOpenStage={(stageNum) => {
-            setOnboardingStage(stageNum);
-            setIsOnboardingOpen(true);
-          }}
-          onOpenEditModal={() => setIsEditOpen(true)}
-          onOrgUpdated={(updatedOrg) => {
-            setDetails((prev) => (prev ? { ...prev, organization: updatedOrg } : prev));
-          }}
-          onNavigateTab={(t) => handleTabChange(t)}
-        />
-      )}
 
       {/* ========================================================================= */}
       {/* TAB 4: SUBSCRIPTION (Task C360-7 Primary Specification View) */}
@@ -1336,7 +947,7 @@ export function OrganizationDetailPage() {
                 org_id: org.id,
                 org_name: org.name,
               },
-              newStatus: u.status === 'Active' ? 'SUSPENDED' : 'ACTIVE',
+              newStatus: (u.status || '').toUpperCase() === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE',
             })
           }
           onNavigateTab={(tab) => handleTabChange(tab)}
@@ -1346,36 +957,14 @@ export function OrganizationDetailPage() {
       {/* ========================================================================= */}
       {/* TAB 8: EXCEPTIONS (Task C360-9 Primary Specification View) */}
       {/* ========================================================================= */}
-      {activeTab === 'exceptions' && (
-        <CustomerExceptionsView
-          org={org}
-          exceptions={exceptionsState.data || []}
-          onRefresh={fetchDetails}
-          onNavigateTab={(tab) => handleTabChange(tab)}
-        />
-      )}
 
       {/* ========================================================================= */}
       {/* TAB 9: CONTRACTS (Task C360-10 Primary Specification View) */}
       {/* ========================================================================= */}
-      {activeTab === 'contracts' && (
-        <CustomerContractsView
-          org={org}
-          onRefresh={fetchDetails}
-          onNavigateTab={(tab) => handleTabChange(tab)}
-        />
-      )}
 
       {/* ========================================================================= */}
       {/* TAB 10: INTEGRATIONS (Task C360-11 Primary Specification View) */}
       {/* ========================================================================= */}
-      {activeTab === 'integrations' && (
-        <CustomerIntegrationsView
-          org={org}
-          onRefresh={fetchDetails}
-          onNavigateTab={(tab) => handleTabChange(tab)}
-        />
-      )}
 
       {/* Modals */}
       <EditOrganizationModal

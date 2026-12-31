@@ -3,6 +3,8 @@ package sportal
 import (
 	"context"
 	"fmt"
+	"github.com/freel/backend/internal/common/events"
+	"github.com/freel/backend/internal/notifications"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,11 +15,11 @@ import (
 )
 
 type mockRepository struct {
-	overview *PlatformOverview
-	orgs     []OrganizationSummary
-	users    map[string]*InternalUserRecord
+	overview  *PlatformOverview
+	orgs      []OrganizationSummary
+	users     map[string]*InternalUserRecord
 	usersByID map[int64]*InternalUserRecord
-	err      error
+	err       error
 }
 
 func (m *mockRepository) GetPlatformOverview(ctx context.Context) (*PlatformOverview, error) {
@@ -560,9 +562,9 @@ func (m *mockRepository) GetCustomerUsageAnalytics(ctx context.Context, orgID in
 		ModuleAdoption: []ModuleAdoptionItem{
 			{ModuleKey: "shipments", ModuleName: "Shipments", Category: "Operations", TotalActivity: 4, PeriodActivity: 4, ActiveActors: 5, Status: "ACTIVE", DrillDownURL: fmt.Sprintf("/shipments?orgId=%d", orgID)},
 		},
-		AdoptionScore:          73,
-		ActiveModulesCount:     11,
-		TotalModulesCount:      15,
+		AdoptionScore:      73,
+		ActiveModulesCount: 11,
+		TotalModulesCount:  15,
 		AdoptionJourney: []AdoptionJourneyMilestone{
 			{MilestoneKey: "onboarded", Title: "Organization Onboarded", Completed: true, SequenceOrder: 1},
 		},
@@ -675,28 +677,28 @@ func (m *mockRepository) GetCustomerIntegrationsOverview(ctx context.Context, or
 		OverallHealthStatus: "HEALTHY",
 		Items: []CustomerIntegrationDetail{
 			{
-				ID:              1,
-				Category:        "CARRIER",
-				ProviderName:    "MAERSK",
-				DisplayName:     "A.P. Moller – Maersk",
-				Status:          "CONNECTED",
-				IsEnabled:       true,
-				IsConfigured:    true,
-				HealthScore:     100,
-				CanTest:         true,
-				CanSync:         true,
-				CanToggle:       true,
+				ID:           1,
+				Category:     "CARRIER",
+				ProviderName: "MAERSK",
+				DisplayName:  "A.P. Moller – Maersk",
+				Status:       "CONNECTED",
+				IsEnabled:    true,
+				IsConfigured: true,
+				HealthScore:  100,
+				CanTest:      true,
+				CanSync:      true,
+				CanToggle:    true,
 			},
 			{
-				ID:              2,
-				Category:        "EMAIL",
-				ProviderName:    "AWS_SES",
-				DisplayName:     "AWS SES Enterprise Email",
-				Status:          "CONNECTED",
-				IsEnabled:       true,
-				IsConfigured:    true,
-				HealthScore:     100,
-				CanTest:         true,
+				ID:           2,
+				Category:     "EMAIL",
+				ProviderName: "AWS_SES",
+				DisplayName:  "AWS SES Enterprise Email",
+				Status:       "CONNECTED",
+				IsEnabled:    true,
+				IsConfigured: true,
+				HealthScore:  100,
+				CanTest:      true,
 			},
 		},
 		WebhooksSummary: CustomerWebhookSummary{
@@ -1205,7 +1207,6 @@ func (m *mockRepository) GetDemoRequestByID(ctx context.Context, id int64) (*Dem
 func (m *mockRepository) UpdateDemoRequest(ctx context.Context, id int64, req UpdateDemoRequestPayload) error {
 	return m.err
 }
-
 
 func TestSPortalService_GetMeta(t *testing.T) {
 	svc := NewService(&mockRepository{}, "test")
@@ -1885,6 +1886,21 @@ func TestSPortalService_OrgUserSummaryAndRoleBreakdown(t *testing.T) {
 	}
 }
 
+func TestSPortalService_InviteWithLoggingMailerIsNotSent(t *testing.T) {
+	svc := NewServiceWithDeps(&mockRepository{}, "test", nil, notifications.NewMockInAppService(events.NewInProcessBus()), "http://localhost:5173")
+	staffCtx := middleware.UserContext{UserID: 1, OrgID: 1, Role: "CEO"}
+	invite, err := svc.InviteCustomerUser(context.Background(), staffCtx, 2, InviteCustomerUserRequest{Email: "a@example.com", RoleName: "SUPER_ADMIN"}, "127.0.0.1", "test-agent")
+	if err != nil {
+		t.Fatalf("invite: %v", err)
+	}
+	if invite.EmailSent || invite.EmailError == "" {
+		t.Errorf("a mailer that only logs must not count as sent, got sent=%v error=%q", invite.EmailSent, invite.EmailError)
+	}
+	if invite.ActivationLink == "" {
+		t.Error("the link must still be returned so staff can send it themselves")
+	}
+}
+
 func TestSPortalService_CustomerUserInvitationLifecycle(t *testing.T) {
 	svc := NewService(&mockRepository{}, "test")
 
@@ -1907,6 +1923,9 @@ func TestSPortalService_CustomerUserInvitationLifecycle(t *testing.T) {
 	}
 	if invite.Email != "newsuperadmin@freightcorp.com" || invite.Token == "" {
 		t.Errorf("unexpected invitation record: %+v", invite)
+	}
+	if invite.EmailSent || invite.EmailError == "" {
+		t.Errorf("with no mail service the invite must say the email was not sent, got sent=%v error=%q", invite.EmailSent, invite.EmailError)
 	}
 
 	// 2. Resend invite
@@ -2866,6 +2885,3 @@ func TestSPortalService_DemoRequests(t *testing.T) {
 		t.Fatalf("expected non-nil updated demo request")
 	}
 }
-
-
-

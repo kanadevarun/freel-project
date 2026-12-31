@@ -1,42 +1,35 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import {
+  useState,
+  useEffect,
+  useMemo,
+  useCallback,
+} from 'react';
 import {
   Inbox,
   Search,
   RefreshCw,
   Clock,
-  User,
   CheckCircle2,
-  AlertCircle,
   Eye,
   Mail,
-  Phone,
   Building2,
-  Globe,
-  ArrowRight,
   X,
   UserCheck,
   Check,
-  ExternalLink,
-  MessageSquare,
   Sparkles,
-  Layers,
   Ship,
-  Package,
-  Calendar,
   Copy,
-  TrendingUp,
-  SlidersHorizontal,
   ChevronRight,
-  ShieldCheck,
-  Briefcase,
-  Cpu,
-  Compass,
-  Zap,
-  Tag
 } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
 import EmptyState from '../../components/common/EmptyState';
-import { sportalService } from '../../services/sportalService';
+import {
+  sportalService,
+} from '../../services/sportalService';
+import {
+  CustomerOnboardingModal,
+} from '../onboarding/CustomerOnboardingModal';
+
 
 // Color map for avatar monograms based on initials
 const AVATAR_GRADIENTS = [
@@ -149,6 +142,34 @@ export function DemoRequestsPage() {
     setEditAssignedTo(lead.assigned_to || '');
     setFeedbackMsg('');
     setDetailModalOpen(true);
+  };
+
+  const [onboardLead, setOnboardLead] = useState(null);
+  const onboardPrefill = useMemo(() => {
+    if (!onboardLead) return null;
+    const names = (onboardLead.full_name || '').trim().split(/\s+/);
+    return {
+      company_name: onboardLead.company_name,
+      email: onboardLead.email,
+      phone: onboardLead.phone,
+      country: onboardLead.country,
+      first_name: names[0] || '',
+      last_name: names.slice(1).join(' '),
+    };
+  }, [onboardLead]);
+
+  // A demo request becomes a customer: mark it converted once its company and invitation exist.
+  const handleOnboarded = async () => {
+    const lead = onboardLead;
+    if (!lead) return;
+    try {
+      const updated = await sportalService.updateDemoRequest(lead.id, { status: 'CONVERTED', notes: lead.notes || '', assigned_to: lead.assigned_to || '' });
+      const item = (updated?.id ? updated : updated?.data) || { ...lead, status: 'CONVERTED' };
+      setRequests(prev => prev.map(r => (r.id === lead.id ? item : r)));
+      if (selectedLead?.id === lead.id) { setSelectedLead(item); setEditStatus('CONVERTED'); }
+    } catch (err) {
+      setFeedbackMsg('Customer onboarded, but the request could not be marked converted: ' + err.message);
+    }
   };
 
   const handleSaveLead = async () => {
@@ -274,15 +295,14 @@ export function DemoRequestsPage() {
         <div>
           <div className="flex items-center gap-2 mb-1.5">
             <span className="px-2.5 py-0.5 text-[11px] font-bold tracking-wider uppercase rounded-full bg-blue-50 text-blue-700 border border-blue-200/80">
-              Freight Forwarder Inbound
+              From the website
             </span>
-            <span className="text-xs text-slate-400 font-medium">• Commercial Operations</span>
           </div>
           <h1 className="text-2xl font-black text-slate-900 tracking-tight">
-            Demo Requests & Inbound Pipeline
+            Demo requests
           </h1>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Review freight forwarders, NVOCCs, and logistics brokers requesting automated tariff and quoting walkthroughs.
+            Forwarders who asked for a demo. Contact them, then click Onboard as customer to create their company and invite their admin.
           </p>
         </div>
 
@@ -292,7 +312,7 @@ export function DemoRequestsPage() {
           className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 hover:border-slate-300 transition-all shadow-2xs disabled:opacity-50"
         >
           <RefreshCw className={`w-3.5 h-3.5 text-slate-500 ${loading ? 'animate-spin text-blue-600' : ''}`} />
-          <span>Sync Pipeline</span>
+          <span>Refresh</span>
         </button>
       </div>
 
@@ -307,7 +327,7 @@ export function DemoRequestsPage() {
               <Inbox className="w-5 h-5" />
             </div>
             <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200/70">
-              Total Inquiries
+              All requests
             </span>
           </div>
           <div className="mt-4">
@@ -315,12 +335,8 @@ export function DemoRequestsPage() {
               {kpis.total}
             </div>
             <div className="text-xs text-slate-500 mt-1 font-medium">
-              Registered forwarder leads
+              Since launch
             </div>
-          </div>
-          <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Website intake</span>
-            <span className="font-semibold text-blue-600">100% Inbound</span>
           </div>
         </div>
 
@@ -333,7 +349,7 @@ export function DemoRequestsPage() {
             </div>
             <span className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200/70">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-              Requires Action
+              New
             </span>
           </div>
           <div className="mt-4">
@@ -341,12 +357,8 @@ export function DemoRequestsPage() {
               {kpis.newCount}
             </div>
             <div className="text-xs text-slate-500 mt-1 font-medium">
-              Awaiting initial outreach
+              Not contacted yet
             </div>
-          </div>
-          <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Target Response</span>
-            <span className="font-semibold text-amber-600">&lt; 2h SLA</span>
           </div>
         </div>
 
@@ -358,7 +370,7 @@ export function DemoRequestsPage() {
               <UserCheck className="w-5 h-5" />
             </div>
             <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200/70">
-              In Qualification
+              Qualified
             </span>
           </div>
           <div className="mt-4">
@@ -366,12 +378,8 @@ export function DemoRequestsPage() {
               {kpis.contactedCount}
             </div>
             <div className="text-xs text-slate-500 mt-1 font-medium">
-              Demonstration & sandbox test
+              Demo given or planned
             </div>
-          </div>
-          <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <span>Sandbox status</span>
-            <span className="font-semibold text-purple-600">Active Pilots</span>
           </div>
         </div>
 
@@ -383,7 +391,7 @@ export function DemoRequestsPage() {
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70">
-              Won Forwarders
+              Converted
             </span>
           </div>
           <div className="mt-4">
@@ -391,7 +399,7 @@ export function DemoRequestsPage() {
               {kpis.convertedCount}
             </div>
             <div className="text-xs text-slate-500 mt-1 font-medium">
-              Signed commercial contracts
+              Now customers
             </div>
           </div>
           <div className="mt-3.5 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
@@ -840,6 +848,16 @@ export function DemoRequestsPage() {
               </a>
 
               <div className="flex items-center justify-end gap-2">
+                {selectedLead.status !== 'CONVERTED' && (
+                  <button
+                    type="button"
+                    onClick={() => { setOnboardLead(selectedLead); setDetailModalOpen(false); }}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition shadow-sm"
+                  >
+                    <UserCheck className="w-3.5 h-3.5" />
+                    <span>Onboard as customer</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setDetailModalOpen(false)}
@@ -873,6 +891,12 @@ export function DemoRequestsPage() {
         </div>
       )}
 
+      <CustomerOnboardingModal
+        isOpen={Boolean(onboardLead)}
+        onClose={() => setOnboardLead(null)}
+        prefill={onboardPrefill}
+        onSuccess={handleOnboarded}
+      />
     </div>
   );
 }

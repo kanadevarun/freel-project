@@ -54,6 +54,9 @@ func (s *mockInAppServiceImpl) SendEmail(ctx context.Context, to string, subject
 func (s *mockInAppServiceImpl) SendWhatsApp(ctx context.Context, phone string, message string) error {
 	return nil
 }
+// MailNotConfigured reports that this service only logs email (no MAIL_PROVIDER set).
+func (s *mockInAppServiceImpl) MailNotConfigured() bool { return true }
+
 func (s *mockInAppServiceImpl) SendInviteEmail(ctx context.Context, toEmail, token, orgName string) error {
 	// No mail provider is set (local development): nothing is sent, so print the link to open instead.
 	log.Printf("[mail:mock] invitation to %s for %s was not emailed (no MAIL_PROVIDER). Accept it at /invite/accept?token=%s", toEmail, orgName, token)

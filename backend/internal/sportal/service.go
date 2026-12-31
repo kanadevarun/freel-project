@@ -157,6 +157,15 @@ type serviceImpl struct {
 	checkPassword PasswordChecker
 }
 
+// mailConfigured is false when there is no mail service, or only the local one that logs.
+func (s *serviceImpl) mailConfigured() bool {
+	if s.emailNotifSvc == nil {
+		return false
+	}
+	nc, ok := s.emailNotifSvc.(interface{ MailNotConfigured() bool })
+	return !ok || !nc.MailNotConfigured()
+}
+
 // PasswordChecker verifies a staff member's password with the sign-in
 // provider (Cognito) and returns their real session token.
 type PasswordChecker func(ctx context.Context, email, password string) (accessToken string, expiresIn int32, err error)
@@ -1368,13 +1377,14 @@ func (s *serviceImpl) InviteCustomerUser(ctx context.Context, userCtx middleware
 
 	invitation.ActivationLink = fmt.Sprintf("%s/invite/accept?token=%s", s.frontendURL, invitation.Token)
 
-	if s.emailNotifSvc != nil {
-		errMail := s.emailNotifSvc.SendInviteEmail(ctx, cleanEmail, invitation.Token, invitation.OrgName)
-		if errMail != nil {
-			log.Printf("[SPORTAL INVITE ERROR] Failed to dispatch activation email to %s: %v", cleanEmail, errMail)
-		} else {
-			log.Printf("[SPORTAL INVITE SUCCESS] Dispatched activation email to %s for org '%s' (%s)", cleanEmail, invitation.OrgName, invitation.ActivationLink)
-		}
+	if !s.mailConfigured() {
+		invitation.EmailError = "email sending is not set up on this server"
+	} else if errMail := s.emailNotifSvc.SendInviteEmail(ctx, cleanEmail, invitation.Token, invitation.OrgName); errMail != nil {
+		log.Printf("[SPORTAL INVITE ERROR] Failed to dispatch activation email to %s: %v", cleanEmail, errMail)
+		invitation.EmailError = errMail.Error()
+	} else {
+		invitation.EmailSent = true
+		log.Printf("[SPORTAL INVITE SUCCESS] Dispatched activation email to %s for org '%s' (%s)", cleanEmail, invitation.OrgName, invitation.ActivationLink)
 	}
 
 	return invitation, nil
@@ -1399,13 +1409,14 @@ func (s *serviceImpl) ResendCustomerInvitation(ctx context.Context, userCtx midd
 
 	invitation.ActivationLink = fmt.Sprintf("%s/invite/accept?token=%s", s.frontendURL, invitation.Token)
 
-	if s.emailNotifSvc != nil {
-		errMail := s.emailNotifSvc.SendInviteEmail(ctx, invitation.Email, invitation.Token, invitation.OrgName)
-		if errMail != nil {
-			log.Printf("[SPORTAL INVITE ERROR] Failed to resend activation email to %s: %v", invitation.Email, errMail)
-		} else {
-			log.Printf("[SPORTAL INVITE SUCCESS] Resent activation email to %s for org '%s' (%s)", invitation.Email, invitation.OrgName, invitation.ActivationLink)
-		}
+	if !s.mailConfigured() {
+		invitation.EmailError = "email sending is not set up on this server"
+	} else if errMail := s.emailNotifSvc.SendInviteEmail(ctx, invitation.Email, invitation.Token, invitation.OrgName); errMail != nil {
+		log.Printf("[SPORTAL INVITE ERROR] Failed to resend activation email to %s: %v", invitation.Email, errMail)
+		invitation.EmailError = errMail.Error()
+	} else {
+		invitation.EmailSent = true
+		log.Printf("[SPORTAL INVITE SUCCESS] Resent activation email to %s for org '%s' (%s)", invitation.Email, invitation.OrgName, invitation.ActivationLink)
 	}
 
 	actorID := userCtx.UserID

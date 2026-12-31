@@ -1,5 +1,13 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { useParams, Link, useSearchParams } from 'react-router-dom';
+import {
+  useState,
+  useEffect,
+  useCallback,
+} from 'react';
+import {
+  useParams,
+  Link,
+  useSearchParams,
+} from 'react-router-dom';
 import {
   Users,
   Search,
@@ -11,7 +19,6 @@ import {
   UserCheck,
   Building,
   Shield,
-  Clock,
   CheckCircle,
   AlertCircle,
   Mail,
@@ -21,17 +28,29 @@ import {
   ChevronRight,
   RotateCcw,
   Layers,
-  ArrowRightLeft,
-  Edit3
+  Edit3,
 } from 'lucide-react';
-import { sportalService } from '../../services/sportalService';
-import { StatusBadge } from '../../components/common/StatusBadge';
-import { InviteCustomerUserModal } from './InviteCustomerUserModal';
-import { CustomerUserDetailModal } from './CustomerUserDetailModal';
-import { ConfirmUserStatusModal } from './ConfirmUserStatusModal';
-import { RoleMatrixView } from './RoleMatrixView';
-import { AccessGovernanceBoundaryView } from './AccessGovernanceBoundaryView';
-import { ChangeUserRoleModal } from './ChangeUserRoleModal';
+import {
+  sportalService,
+} from '../../services/sportalService';
+import {
+  StatusBadge,
+} from '../../components/common/StatusBadge';
+import {
+  InviteCustomerUserModal,
+} from './InviteCustomerUserModal';
+import {
+  CustomerUserDetailModal,
+} from './CustomerUserDetailModal';
+import {
+  ConfirmUserStatusModal,
+} from './ConfirmUserStatusModal';
+import {
+  RoleMatrixView,
+} from './RoleMatrixView';
+import {
+  ChangeUserRoleModal,
+} from './ChangeUserRoleModal';
 
 export function UsersPage() {
   const { organizationId } = useParams();
@@ -39,7 +58,7 @@ export function UsersPage() {
   const urlTab = searchParams.get('tab');
 
   const [activeMainTab, setActiveMainTab] = useState(
-    urlTab === 'matrix' ? 'matrix' : urlTab === 'governance' ? 'governance' : 'directory'
+    urlTab === 'matrix' ? 'matrix' : 'directory'
   );
 
   useEffect(() => {
@@ -164,8 +183,10 @@ export function UsersPage() {
     try {
       setActionLoadingId(invitationId);
       setActionFeedback({ message: '', type: '' });
-      await sportalService.resendCustomerInvitation(invitationId);
-      setActionFeedback({ message: `Invitation #${invitationId} refreshed and resent.`, type: 'success' });
+      const inv = await sportalService.resendCustomerInvitation(invitationId);
+      setActionFeedback(inv?.email_sent
+        ? { message: `Invitation #${invitationId} emailed to ${inv.email}.`, type: 'success' }
+        : { message: `Invitation #${invitationId} was not emailed${inv?.email_error ? ` (${inv.email_error})` : ''}. Send this link yourself: ${inv?.activation_link || ''}`, type: 'error' });
       fetchUsers();
     } catch (err) {
       setActionFeedback({
@@ -203,10 +224,10 @@ export function UsersPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-            Customer Users & Access Lifecycle
+            Customer users & invitations
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            Authoritative cross-tenant directory of freight forwarding personnel, initial Super Admins, and pending invitations.
+            Everyone at your customers who can log in, and invitations not accepted yet.
           </p>
         </div>
         <div className="flex items-center gap-2.5">
@@ -235,9 +256,8 @@ export function UsersPage() {
       <div className="border-b border-slate-200">
         <div className="flex space-x-8">
           {[
-            { id: 'directory', label: 'Customer Personnel Directory', icon: Users },
-            { id: 'matrix', label: 'Role Catalog & Permission Matrix', icon: Layers },
-            { id: 'governance', label: 'Access Governance & SPortal/CPortal Boundary', icon: ArrowRightLeft },
+            { id: 'directory', label: 'Users & invitations', icon: Users },
+            { id: 'matrix', label: 'Roles & permissions', icon: Layers },
           ].map((tab) => {
             const Icon = tab.icon;
             const isActive = activeMainTab === tab.id;
@@ -730,9 +750,6 @@ export function UsersPage() {
       )}
 
       {/* TAB 3: ACCESS GOVERNANCE & RESPONSIBILITY BOUNDARY (TASK S7) */}
-      {activeMainTab === 'governance' && (
-        <AccessGovernanceBoundaryView />
-      )}
 
       {/* Modals */}
       <InviteCustomerUserModal

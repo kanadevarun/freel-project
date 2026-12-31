@@ -1422,10 +1422,10 @@ export default function AirFreightPage() {
             <div className="af-hub-final-overlay"></div>
             <div className="af-hub-final-content">
               <h2>Ready To Move Cargo Smarter?</h2>
-              <p>Join thousands of businesses using modern logistics intelligence to reduce costs, avoid delays and make better shipping decisions.</p>
+              <p>Price air RFQs from your airline rate sheets, book with AWB checks and keep customers updated, all in one place.</p>
               <div className="af-hub-final-btns">
-                <Link to="/signup" className="af-hub-final-btn primary"><Rocket size={20} /> Get Started</Link>
-                <Link to="/contact" className="af-hub-final-btn secondary"><CalendarDays size={20} /> Request Demo</Link>
+                <Link to="/demo" className="af-hub-final-btn primary"><CalendarDays size={20} /> Request a demo</Link>
+                <Link to="/contact" className="af-hub-final-btn secondary"><Rocket size={20} /> Talk to us</Link>
               </div>
             </div>
           </div>

@@ -51,7 +51,6 @@ import { Link } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { RBACProvider } from './context/RBACContext';
 import AuthLayout from './layouts/AuthLayout/AuthLayout';
-const SignupPage = lazyWithRetry(() => import('./pages/auth/Signup/SignupPage'));
 const VerifyEmailPage = lazyWithRetry(() => import('./pages/auth/VerifyEmail/VerifyEmailPage'));
 const LoginPage = lazyWithRetry(() => import('./pages/auth/Login/LoginPage'));
 const ForgotPasswordPage = lazyWithRetry(() => import('./pages/auth/ForgotPassword/ForgotPasswordPage'));
@@ -308,7 +307,6 @@ export default function App() {
               {/* ── AUTH ROUTES (Split Panel Layout) ── */}
               <Route element={<PublicOnlyRoute />}>
                 <Route element={<AuthLayout />}>
-                  <Route path="/signup" element={<SignupPage />} />
                   <Route path="/verify-email" element={<VerifyEmailPage />} />
                   <Route path="/forgot-password" element={<ForgotPasswordPage />} />
                   <Route path="/reset-password" element={<ResetPasswordPage />} />
@@ -500,6 +498,8 @@ export default function App() {
               <Route path="/platform" element={<Navigate to="/services" replace />} />
               <Route path="/demo" element={<RequestDemoPage />} />
               <Route path="/request-demo" element={<Navigate to="/demo" replace />} />
+              {/* Accounts are created by LogisticsHQ from the support portal; visitors request a demo. */}
+              <Route path="/signup" element={<Navigate to="/demo" replace />} />
 
               {/* Phase 2 auth routes removed from here (handled above) */}
 

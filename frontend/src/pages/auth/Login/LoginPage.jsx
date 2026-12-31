@@ -271,7 +271,7 @@ export default function LoginPage() {
 
           {/* Footer Create Account */}
           <p className="login-footer-text">
-            Don't have an account? <Link to="/signup" className="create-account-link">Create Account</Link>
+            New to LogisticsHQ? <Link to="/demo" className="create-account-link">Request a demo</Link>
           </p>
         </div>
 

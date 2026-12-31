@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>LogisticsHQ release plan</title>
+<style>
+@page { size: A4; margin: 16mm 14mm; }
+:root { --navy:#0f2a4a; --teal:#0e7490; --blue:#2563eb; --ink:#0f172a; --muted:#475569; --line:#e2e8f0; --soft:#f1f5f9; --amber:#b45309; --green:#15803d; --red:#b91c1c; }
+* { box-sizing: border-box; }
+body { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); font-size: 10.5pt; line-height: 1.5; margin: 0; }
+a { color: var(--teal); word-break: break-all; }
+code { font-family: Menlo, Consolas, monospace; font-size: 8.8pt; background: var(--soft); padding: 0 1mm; border-radius: 1mm; word-break: break-all; }
+h1,h2,h3 { color: var(--navy); margin: 0; line-height: 1.2; }
+h2 { font-size: 16pt; margin: 0 0 4mm; padding-bottom: 2mm; border-bottom: 2px solid var(--teal); }
+h3 { font-size: 12pt; margin: 4mm 0 2mm; }
+section { page-break-before: always; }
+p { margin: 0 0 2.5mm; }
+.cover { height: 262mm; display:flex; flex-direction:column; justify-content:space-between; background: linear-gradient(150deg,#0f2a4a 0%,#134e6f 55%,#0e7490 100%); color:#fff; padding: 22mm 18mm; border-radius: 3mm; }
+.cover h1 { color:#fff; font-size: 32pt; margin-top: 8mm; }
+.cover .sub { font-size: 13.5pt; margin-top: 5mm; opacity:.92; max-width: 150mm; }
+.cover .tag { letter-spacing:.18em; text-transform:uppercase; font-size:10pt; opacity:.8; }
+.cover .box { background: rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.3); border-radius: 2mm; padding: 5mm 6mm; font-size: 10.5pt; }
+.cover .box ol { margin: 1mm 0 0; }
+.rule { background:#fef3c7; border-left: 4px solid var(--amber); padding: 3mm 4mm; border-radius: 1.5mm; margin: 3mm 0; }
+.ok { background:#ecfdf5; border-left: 4px solid var(--green); padding: 3mm 4mm; border-radius: 1.5mm; margin: 3mm 0; }
+table { width:100%; border-collapse: collapse; font-size: 9.3pt; margin: 2mm 0 4mm; }
+th { background: var(--navy); color:#fff; text-align:left; padding: 2mm; }
+td { border-bottom: 1px solid var(--line); padding: 2mm; vertical-align: top; }
+tr, li { page-break-inside: avoid; } h3 { page-break-after: avoid; }
+.step { border: 1px solid var(--line); border-radius: 2mm; padding: 4mm 5mm; margin: 0 0 4.5mm; page-break-inside: avoid; }
+.sh { display:flex; gap: 3mm; align-items:flex-start; margin-bottom: 2mm; }
+.num { background: var(--teal); color:#fff; font-weight:700; border-radius: 50%; min-width: 9mm; height: 9mm; display:flex; align-items:center; justify-content:center; }
+.step h3 { font-size: 12pt; margin: 0; }
+.who { display:inline-block; font-size: 8pt; font-weight:700; letter-spacing:.06em; text-transform: uppercase; border-radius: 1mm; padding: .3mm 1.8mm; margin-top: 1mm; }
+.who.you { background:#fef3c7; color: var(--amber); }
+.who.app { background:#dbeafe; color: var(--blue); }
+.who.me { background:#dcfce7; color: var(--green); }
+.meta { color: var(--muted); font-size: 9pt; margin-top: 1mm; }
+ol { margin: 0 0 3mm; padding-left: 6mm; } ul { margin: 0 0 3mm; padding-left: 5mm; } li { margin-bottom: 1.2mm; }
+.flow { display:grid; grid-template-columns: repeat(5, 1fr); gap: 2mm; margin: 3mm 0 5mm; }
+.flow div { background: var(--soft); border:1px solid var(--line); border-radius: 1.5mm; padding: 2.5mm; font-size: 8.8pt; text-align:center; }
+.flow b { display:block; color: var(--navy); font-size: 9.5pt; margin-bottom: .5mm; }
+.small { color: var(--muted); font-size: 9pt; }
+.pill { display:inline-block; border-radius: 1mm; padding: 0 1.6mm; font-size: 8.5pt; font-weight:700; color:#fff; }
+.box2 { display:grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.card { border:1px solid var(--line); border-radius: 2mm; padding: 3mm 4mm; page-break-inside: avoid; }
+.card h3 { margin-top: 0; }
+td.c { width: 7mm; font-size: 12pt; }
+</style></head><body>
+
+<div class="cover">
+  <div>
+    <div class="tag">LogisticsHQ · Air freight first release</div>
+    <h1>Release plan</h1>
+    <div class="sub">How the product works from a forwarder's demo request to a paid invoice, what to hide and fix before launch, and the exact AWS, Google and Microsoft setup steps.</div>
+  </div>
+  <div class="box">
+    <b>Read in this order</b>
+    <ol>
+      <li>How LogisticsHQ works, start to finish (section 1)</li>
+      <li>The support portal, for LogisticsHQ staff (section 1b)</li>
+      <li>Invoices: how they work (section 2)</li>
+      <li>What to hide for launch, and what to fix (sections 3 and 4)</li>
+      <li>AWS setup (section 5)</li>
+      <li>Gmail and Outlook setup (section 6)</li>
+      <li>Go-live day, in order (section 7)</li>
+    </ol>
+    <p style="margin-top:3mm" class="small"><span style="color:#fff;opacity:.85">Written 31 Dec 2026 from the code as it stands. Labels on each step: <b>YOU</b> = your team does it, <b>APP</b> = LogisticsHQ does it by itself, <b>CLAUDE</b> = I can build it.</span></p>
+  </div>
+</div>
+
+<section>
+<h2>1. How LogisticsHQ works, start to finish</h2>
+<p>Here's one forwarder's journey, from the demo request to a paid invoice. There is no public sign-up: the website only has <b>Request a demo</b> and <b>Log in</b>, and every company is created by your team in the support portal. Every step below exists in the code today unless it says otherwise.</p>
+<div class="flow">
+  <div><b>Onboard</b>Demo request, then your team creates the company in the portal</div>
+  <div><b>Invite</b>CEO, then the team, get emails from support@</div>
+  <div><b>Connect</b>Each person links Gmail or Outlook</div>
+  <div><b>Read</b>Only freight emails show up</div>
+  <div><b>Work</b>RFQ, quote, booking, shipment, invoice</div>
+</div>
+
+<div class="step"><div class="sh"><div class="num">1</div><div><h3>From demo request to the CEO's first login</h3><span class="who you">Customer</span> <span class="who you">You</span> <span class="who app">App</span></div></div>
+<ol>
+  <li><b>Request a demo</b> on www.logisticshq.in (the only way in; <code>/signup</code> now opens the demo form). The request lands in the support portal under <b>Demo Requests</b>, with name, work email, company, role and team size.</li>
+  <li>After the demo, your team opens the request and clicks <b>Onboard as customer</b>. A 4-step form opens, already filled in from the request:
+    <ol>
+      <li><b>Company</b>: name, legal name, GSTIN, registration number, address.</li>
+      <li><b>Contact &amp; plan</b>: company email, phone, country, and the plan (Starter, Growth or Professional, read from the database with their prices).</li>
+      <li><b>Customer admin</b>: the CEO's first name, last name and work email. That email becomes their login.</li>
+      <li><b>Review &amp; invite</b>: check everything, then <b>Create &amp; send invite</b>.</li>
+    </ol></li>
+  <li>LogisticsHQ creates the company on the chosen plan, adds the 7 standard roles (Super Admin, Sales, Pricing, Operations, Finance, Documentation, HR) with their permissions, and sends the CEO an invitation <b>from support@logisticshq.in</b>. The link works for <b>7 days</b>. The demo request is marked <b>Converted</b>.</li>
+  <li>The portal says honestly whether the email went out. If email sending isn't set up yet, it says <b>"not sent"</b> and shows the link with a <b>Copy</b> button, so you can send it yourself. <b>Users → Resend</b> does the same and keeps the same link.</li>
+  <li>The CEO opens the link, enters their name, sets a password and clicks accept. In production LogisticsHQ creates their Amazon Cognito login (AWS's login service) and marks the email as verified, so no code is needed. They join the company as <b>Super Admin</b> and go to <b>Log in</b>.</li>
+  <li>The CEO fills in <b>Settings → Company Profile</b>: legal name, address, GSTIN and phone. These print at the top of every quote and invoice PDF.</li>
+</ol>
+<p class="small">Tested on the laptop today, end to end: website demo request → portal → Onboard as customer → company on the Growth plan with 7 roles → invitation → accepted on the website → the CEO is an active Super Admin and the invitation is used up. Logging in afterwards needs Cognito, so that last step can only be tested on the real server.</p></div>
+
+<div class="step"><div class="sh"><div class="num">2</div><div><h3>The CEO adds teammates</h3><span class="who you">Customer</span> <span class="who app">App</span></div></div>
+<ol>
+  <li><b>Settings → Users &amp; Team → Invite</b>: the CEO types the teammate's work email and picks a role, for example Sales.</li>
+  <li>LogisticsHQ emails an invitation <b>from support@logisticshq.in</b>, with the company name and a private link. The link works for <b>7 days</b>, and the admin can cancel it any time.</li>
+  <li>The teammate clicks the link, sets a password and joins the company with that role. The sidebar then only shows what that role may open, and the server enforces the same rules.</li>
+</ol>
+<p class="small">Needs from you: a production mail service (Amazon SES, section 5). Without it, the server won't start in production; this is on purpose, so invites never silently go nowhere.</p></div>
+
+<div class="step"><div class="sh"><div class="num">3</div><div><h3>Each teammate connects their mailbox</h3><span class="who you">Customer</span> <span class="who app">App</span></div></div>
+<ol>
+  <li><b>Settings → Email → Connect Gmail</b> (or Outlook). Google's or Microsoft's own sign-in page opens and asks the person to allow LogisticsHQ to read, label and send their mail.</li>
+  <li>LogisticsHQ only accepts a mailbox that is <b>the person's own login email</b>, or a shared mailbox (like ops@company) that an admin connects. Anyone else's mailbox is refused with a clear message.</li>
+  <li>The mailbox's sign-in is stored encrypted, with a key only your server holds.</li>
+</ol></div>
+
+<div class="step"><div class="sh"><div class="num">4</div><div><h3>Only freight emails are kept</h3><span class="who app">App</span></div></div>
+<ol>
+  <li>LogisticsHQ reads new mail from each connected mailbox, and Gmail and Outlook can notify it of new mail straight away.</li>
+  <li>With <b>Smart filtering</b> on (Settings → Email → AI Email Processing), each email is sorted: RFQs, quote requests, booking and shipment emails are kept and shown in the <b>Email Workspace</b>.</li>
+  <li>Emails that aren't about freight (newsletters, personal mail) are marked as skipped, <b>hidden from the workspace, and their text is deleted</b>, so personal mail isn't kept.</li>
+  <li>From a freight email, the person can reply, forward, or turn it into an RFQ.</li>
+</ol>
+<p class="small">The sorting uses the AI service (the separate Python service). If it isn't running, nothing is hidden: every email shows until it has been sorted.</p></div>
+</section>
+
+<section>
+<h2>1. How it works (continued): the daily work</h2>
+<div class="step"><div class="sh"><div class="num">5</div><div><h3>RFQ: what the customer wants to ship</h3><span class="who you">Customer</span></div></div>
+<p>From an email, or with <b>New RFQ</b>: customer, From and To airports, Incoterm, and now the cargo: what it is, pieces, total weight (kg), total volume (CBM) and ready date. LogisticsHQ works out the <b>chargeable weight</b>, the higher of the actual weight and the volume weight (1 CBM = 166.67 kg). An air RFQ can't be saved without a weight or volume, because without one it can't be priced.</p></div>
+
+<div class="step"><div class="sh"><div class="num">6</div><div><h3>Price it from rate cards</h3><span class="who you">Customer</span> <span class="who app">App</span></div></div>
+<ol>
+  <li>The forwarder uploads each airline's rate sheet under <b>Rate Management → Air rate cards</b>: a CSV export from Excel, or typed in one by one.</li>
+  <li>On the RFQ's <b>Quotes</b> tab, <b>Airline offers</b> lists every valid rate card for that route, priced at the cheapest weight break the way airlines charge, plus fuel and security per kg, cheapest first.</li>
+  <li>The forwarder picks one, sets the selling price (20% on top by default) and adds it as a quote. The note records which rate was used.</li>
+</ol></div>
+
+<div class="step"><div class="sh"><div class="num">7</div><div><h3>Quote, customer says yes, booking</h3><span class="who you">Customer</span></div></div>
+<p>The quote goes through Draft → submitted → approved → sent → accepted (or declined). After the customer accepts, the forwarder books space with the airline the way they do today (phone, email or the airline's website), then enters the <b>airline, flight and air waybill (AWB) number</b> in LogisticsHQ. The AWB is checked as it's typed (a wrong check digit is caught), and the airline code is filled in.</p></div>
+
+<div class="step"><div class="sh"><div class="num">8</div><div><h3>Shipment and customer updates</h3><span class="who you">Customer</span> <span class="who app">App</span></div></div>
+<p>The booking becomes a shipment with its steps (booked, departed, arrived, delivered). Steps are updated by hand for launch. Live airline tracking comes later (section 7). When a step changes, the customer can get a status email, if the company has switched those emails on and the customer has a contact email.</p></div>
+
+<div class="step"><div class="sh"><div class="num">9</div><div><h3>Invoice and payment</h3><span class="who you">Customer</span></div></div>
+<p>An invoice is made from the shipment, with its charge lines, then issued, downloaded as a PDF and sent to the customer. Payments are recorded against it until it's paid. Details are on the next page.</p></div>
+</section>
+
+<section>
+<h2>1b. The support portal (for LogisticsHQ staff)</h2>
+<p>The support portal is a separate small website in the <code>sportal</code> folder, used only by your team. Customers never see it. It talks to the same backend as the main website.</p>
+<table>
+<tr><th style="width:42mm">What staff do there</th><th>How</th></tr>
+<tr><td><b>Dashboard</b></td><td>New demo requests, number of customers, paid subscriptions and monthly revenue, the newest customers, and renewals due in the next 30 days. All from the database.</td></tr>
+<tr><td><b>Demo Requests</b></td><td>Every website demo request, with status New → Contacted → Qualified → Converted. <b>Onboard as customer</b> starts the 4-step form in section 1.</td></tr>
+<tr><td><b>Customers</b></td><td>Every forwarder company. <b>Onboard customer</b> opens the same 4-step form. Each company page has four tabs: Overview, Company (details as stored, "Not set" where missing), Subscription (plan, renewal, change history) and Users (change role, suspend, invite).</td></tr>
+<tr><td><b>Users &amp; Invites</b></td><td>Every customer user and pending invitation, plus a Roles &amp; permissions tab. <b>Resend</b> keeps the same link and says whether the email went out; <b>Revoke</b> cancels the link.</td></tr>
+<tr><td><b>Plans &amp; Subscriptions</b></td><td>Which plan each customer is on and when it renews, and the plans you sell (from the <code>subscription_plans</code> table: Starter, Growth, Professional).</td></tr>
+<tr><td><b>Settings</b></td><td>Your own name, your role and what it can do, and a log of recent staff actions (logins, invites, companies created).</td></tr>
+</table>
+
+<h3>Fixed in the portal today</h3>
+<ul>
+  <li><b>No more fake success.</b> Before, if the server was down or refused a save, the portal quietly showed sample data or said "saved". A wrong password even logged you in as a sample Super Admin. Now every error is shown, and sample data only appears in a demo build.</li>
+  <li><b>Onboarding form rebuilt.</b> The old 10-step form came pre-filled with invented details (a sample admin name, "Verified" GST, made-up documents and ocean EDI settings) and never sent an invite. The new 4-step form only asks what the backend saves, and sends the invite.</li>
+  <li><b>Roles for new companies.</b> Companies made in the portal had no roles, so the CEO's invite had nothing to give. They now get the 7 standard roles.</li>
+  <li><b>Plan choice.</b> The plan lookup asked for a database column that doesn't exist, so every company silently got Starter. It now saves the plan you pick.</li>
+  <li><b>Honest invite emails.</b> The portal reports "sent" only when an email really went out, and otherwise shows the link to send yourself.</li>
+  <li><b>Cut to 6 pages.</b> Removed pages that were empty, broken or for customers rather than staff: Customer 360, Health, Usage, Integrations, Documents, Support, Billing, Contracts, Exceptions and an AI assistant. Old links go to the Dashboard.</li>
+  <li><b>No invented figures.</b> The home page used to show made-up revenue (₹12.4L), 87 customers and sample renewals; company pages showed invented GST numbers, phone numbers, documents, five "Paid" invoices and twelve sample users. All of it is gone; pages now show only what is stored.</li>
+  <li><b>Settings no longer crashes.</b> The old 11-tab Settings page failed to open. It is now one simple page.</li>
+  <li><b>Suspend works.</b> On a company's Users tab, Suspend on an active user tried to activate them instead, because of a capital-letter mismatch.</li>
+</ul>
+
+<h3>Running it</h3>
+<table>
+<tr><th style="width:42mm">Setting</th><th>What to do</th></tr>
+<tr><td><b>Hosting</b></td><td>A second Vercel project from the same GitHub repository, root folder <code>sportal</code>, at for example <code>admin.logisticshq.in</code>.</td></tr>
+<tr><td><code>VITE_API_URL</code></td><td>The backend address, for example <code>https://api.logisticshq.in</code>.</td></tr>
+<tr><td><code>VITE_SPORTAL_DEMO</code></td><td><b>Leave it unset in production.</b> Set it to <code>true</code> only for a demo copy with sample data.</td></tr>
+<tr><td><b>Staff logins</b></td><td>The shared development password only works when the server runs in development. In production each staff member needs their own login with a staff role (CEO, Support, Sales and so on).</td></tr>
+</table>
+</section>
+
+<section>
+<h2>2. Invoices: how they work</h2>
+<h3>The life of an invoice</h3>
+<table>
+<tr><th style="width:30mm">Status</th><th>What it means</th><th style="width:52mm">What can happen next</th></tr>
+<tr><td><b>Draft</b></td><td>Being prepared. Charge lines can still be changed, and the PDF is marked SAMPLE / DRAFT. No payments can be recorded.</td><td>Issued, sent for approval, or cancelled</td></tr>
+<tr><td><b>Pending approval</b></td><td>Waiting for someone allowed to approve invoices.</td><td>Issued, back to draft, or cancelled</td></tr>
+<tr><td><b>Issued</b></td><td>Final. Charge lines are locked, so the amount the customer saw can't change afterwards.</td><td>Partially paid, paid, overdue, or cancelled</td></tr>
+<tr><td><b>Partially paid</b></td><td>Some money received. The PDF shows what was paid and the balance due.</td><td>Paid or overdue</td></tr>
+<tr><td><b>Overdue</b></td><td>Past its due date with a balance left.</td><td>Partially paid or paid</td></tr>
+<tr><td><b>Paid</b></td><td>Nothing left to pay.</td><td>End</td></tr>
+</table>
+<ul>
+  <li><b>Totals come from the charge lines.</b> The server adds up the lines, so the total can't disagree with them.</li>
+  <li><b>Company check:</b> an invoice can only point at the forwarder's own customers, shipments, bookings and quotes.</li>
+  <li><b>Corrections:</b> a <b>debit note</b> adds a charge to an issued invoice, and a <b>credit note</b> takes money off. Each has its own PDF.</li>
+  <li><b>Not built yet:</b> emailing the invoice from LogisticsHQ. For launch, download the PDF and send it yourself. <span class="who me">Claude can build</span></li>
+</ul>
+
+<h3>The invoice PDF: what changed today</h3>
+<div class="box2">
+<div class="card"><h3>Before</h3><ul class="small">
+<li>"COMPANY NAME NOT SET", "Address not set" and "Tax ID: Not set" printed on the customer's copy when a detail was missing.</li>
+<li>Empty "Bank:" and "Account name:" lines.</li>
+<li>A line of program code printed in the footer.</li>
+<li>Long invoices ran off the page: no second page.</li>
+<li>The file was written in a way that made some PDF readers repair it on opening.</li>
+</ul></div>
+<div class="card"><h3>Now</h3><ul class="small">
+<li>Your company name, address, email, phone and GSTIN at the top; anything missing is simply left out.</li>
+<li>A coloured status badge: Paid green, Partially paid amber, Overdue red.</li>
+<li>Shipment facts in one row: shipment, booking, route, mode, MAWB, flight.</li>
+<li>Charges continue onto more pages with the table header repeated, and "Page 1 of 3" on every page.</li>
+<li>Totals, Paid and a dark Balance due box kept together; notes and a signature line.</li>
+</ul></div>
+</div>
+<p class="small" style="margin-top:3mm">Bank details: the company profile has no bank fields yet, so the PDF says "Bank details on request" with your billing email. Adding bank name, account and IFSC to Company Profile is a small job. <span class="who me">Claude can build</span></p>
+</section>
+
+<section>
+<h2>3. What to hide for launch</h2>
+<p>These screens exist but depend on connections that aren't live, so a customer would see "not connected" or an empty page. Hide them the same way the ocean screens are hidden, behind one switch, so they can come back later.</p>
+<table>
+<tr><th>Screen</th><th>Why hide it</th><th style="width:35mm">Comes back when</th></tr>
+<tr><td>Rate Management → <b>Live carrier prices</b></td><td>No airline or marketplace is connected; it would always be empty.</td><td>A marketplace (cargo.one, CargoAi or WebCargo) is chosen and connected</td></tr>
+<tr><td>Rate Management → <b>Spot requests</b></td><td>Sends price requests to carriers through connections that don't exist yet.</td><td>Same as above</td></tr>
+<tr><td><b>Refresh tracking</b> button on air shipments</td><td>On the live server it says "Live air tracking is not connected yet".</td><td>A tracking key arrives (Lufthansa, Qatar or a tracking service)</td></tr>
+<tr><td>Settings → <b>Carrier integrations</b></td><td>Lists ocean carriers only (already hidden by the ocean switch); no airline to connect.</td><td>First airline connection</td></tr>
+<tr><td>AI-only panels (for example "Autonomous…" cards)</td><td>Need the separate AI service hosted and paid for. Without it they show errors or nothing.</td><td>You decide to host the AI service</td></tr>
+<tr><td>Contracts and allocations</td><td>Built around ocean container quotas; not yet in kg or tonnes for air.</td><td>Air allocations are built</td></tr>
+</table>
+<div class="rule"><b>Waiting on your yes:</b> I haven't hidden these yet. Say "hide them" and I'll put them behind one switch, check every page, and walk you through it on localhost before anything is committed.</div>
+
+<h3>Keep for launch (they work without any airline connection)</h3>
+<p>Leads, Customers, Email Workspace, RFQs, Air rate cards, Quotations, Bookings (manual AWB), Shipments (manual steps), customer status emails, Invoices, Payments, Debit and credit notes, Users &amp; Team, Roles &amp; Permissions, Company Profile, Audit log.</p>
+</section>
+
+<section>
+<h2>4. What to fix or set before launch</h2>
+<table>
+<tr><th class="c"></th><th>Item</th><th>What to do</th><th style="width:22mm">Who</th></tr>
+<tr><td class="c">☐</td><td><b>Database changes</b></td><td>Run the database migrations on the production database: <code>go run ./cmd/migrate up</code>. They include 152–156 (air fields, airlines, status emails, flights, air rate cards).</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☐</td><td><b>Demo mode</b></td><td>On Vercel, set <code>VITE_DEMO_MODE=false</code> once the real backend is live. While it's true, every login opens sample data.</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☐</td><td><b>Point the website at the server</b></td><td>On Vercel, set the API address (for example <code>https://api.logisticshq.in</code>). On the server, set <code>FRONTEND_URL=https://www.logisticshq.in</code>; invitation links use it.</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☐</td><td><b>Encryption keys</b></td><td>Create <code>MAILBOX_ENCRYPTION_KEY</code> and <code>CARRIER_ENCRYPTION_KEY</code> once, store them in AWS Secrets Manager, and <b>never change or lose them</b>. If they change, every connected mailbox has to be connected again. (That is why MSC searches failed on the laptop.)</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☐</td><td><b>Email sending</b></td><td><code>MAIL_PROVIDER=ses</code>, <code>SES_FROM_EMAIL=support@logisticshq.in</code> after SES is set up (section 5).</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☐</td><td><b>Gmail webhook secret</b></td><td>Set <code>GMAIL_WEBHOOK_TOKEN</code> to a long random value, so only Google can tell the server about new mail.</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☐</td><td><b>Database connection</b></td><td>The code no longer asks for <code>multiStatements</code>. If the server's <code>DB_URL</code> still contains <code>multiStatements=true</code>, remove it. (The laptop's <code>backend/.env</code> still has it.)</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☐</td><td><b>Environment name</b></td><td><code>APP_ENV=production</code>. This switches off the development login and all simulators (fake airline offers and tracking).</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☐</td><td><b>Homepage numbers</b></td><td>Replace any figures that aren't real yet on the public site before you advertise.</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☐</td><td><b>Terms and privacy pages</b></td><td>Google and Microsoft both ask for these links before approving mailbox access (section 6). A lawyer should write them.</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☐</td><td><b>Public sign-up on the server</b></td><td>The website no longer offers sign-up, but the backend's <code>POST /signup</code> still accepts anyone who calls it directly and would create a company outside the portal. Decide whether to switch it off for launch.</td><td><span class="who you">You</span> <span class="who me">Claude</span></td></tr>
+<tr><td class="c">☐</td><td><b>Support portal setup</b></td><td>Run <code>npm install</code> in the <code>sportal</code> folder once (it has no packages installed of its own yet). Host it as in section 1b, with <code>VITE_SPORTAL_DEMO</code> unset.</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☐</td><td><b>Staff accounts for the portal</b></td><td>Create a portal login for each team member, with their own password, before turning off development mode.</td><td><span class="who you">You</span></td></tr>
+<tr><td class="c">☑</td><td><b>Portal home page figures</b></td><td>Done: the portal's home page and company pages now show only real counts and stored details.</td><td><span class="who me">Claude</span></td></tr>
+<tr><td class="c">☐</td><td><b>Invite links in server logs</b></td><td>The server's request log prints the full invite link, private token included, when the page checks it. Remove the token from the log before launch.</td><td><span class="who me">Claude</span></td></tr>
+<tr><td class="c">☐</td><td><b>Bank details on invoices</b></td><td>Add bank name, account and IFSC to Company Profile, printed on invoices.</td><td><span class="who me">Claude</span></td></tr>
+<tr><td class="c">☐</td><td><b>Hide unfinished screens</b></td><td>The list in section 3.</td><td><span class="who me">Claude</span></td></tr>
+<tr><td class="c">☐</td><td><b>Email the invoice</b> (optional for launch)</td><td>A "Send to customer" button that emails the PDF from support@ or the forwarder's own mailbox.</td><td><span class="who me">Claude</span></td></tr>
+</table>
+<div class="rule"><b>Never send keys or passwords in chat.</b> You put them into AWS Secrets Manager or Vercel yourself. Just tell me "SES approved" or "Google app created", and I'll tell you the next setting.</div>
+</section>
+
+<section>
+<h2>5. AWS setup</h2>
+<p>You already have AWS. This is everything the backend needs there, in order. Pick one region for everything: <b>Asia Pacific (Mumbai), ap-south-1</b>, which keeps data in India and close to your users.</p>
+
+<div class="step"><div class="sh"><div class="num">1</div><div><h3>Lock down the account</h3><span class="who you">You</span><div class="meta">About 30 minutes</div></div></div>
+<ol>
+  <li>Sign in at <a href="https://console.aws.amazon.com/">console.aws.amazon.com</a> as the root user and switch on MFA (a second login step) for root.</li>
+  <li>In <b>IAM Identity Center</b>, create a named admin login for each person who needs one. Stop using root day to day.</li>
+  <li>In <b>Billing → Budgets</b>, create a monthly budget with an email alert, so a mistake can't run up a bill.</li>
+</ol></div>
+
+<div class="step"><div class="sh"><div class="num">2</div><div><h3>Database: Amazon RDS for MySQL</h3><span class="who you">You</span><div class="meta">About 1 hour</div></div></div>
+<ol>
+  <li><b>RDS → Create database → MySQL 8</b>. For launch, a small instance (for example db.t4g.small) is enough. Turn on <b>automated backups</b> (7 days or more) and <b>deletion protection</b>.</li>
+  <li><b>Public access: No.</b> Only the backend can reach it.</li>
+  <li>Create a database named <code>freel_mysql</code> and a user just for the app. Put the user and password into Secrets Manager (step 4), not into a file.</li>
+  <li>Run the migrations once the backend can reach it: <code>go run ./cmd/migrate up</code>.</li>
+</ol></div>
+
+<div class="step"><div class="sh"><div class="num">3</div><div><h3>Run the backend: AWS App Runner (simplest)</h3><span class="who you">You</span> <span class="who me">Claude can help</span><div class="meta">About 2 hours</div></div></div>
+<ol>
+  <li>The backend already has a <code>backend/Dockerfile</code>. Build the image and push it to <b>Amazon ECR</b> (AWS's image store).</li>
+  <li><b>App Runner → Create service</b> from that image, port 8080, health check <code>/health</code>.</li>
+  <li>Connect it to the database's private network with a <b>VPC connector</b>.</li>
+  <li>Give it the settings from section 4 and the secrets from step 4.</li>
+  <li>Add a custom domain such as <code>api.logisticshq.in</code>. App Runner gives you the DNS records and a free HTTPS certificate.</li>
+</ol>
+<p class="small">If you'd rather use ECS Fargate or an EC2 server, the same Docker image works. I can write the deployment script for whichever you pick.</p></div>
+
+<div class="step"><div class="sh"><div class="num">4</div><div><h3>Secrets: AWS Secrets Manager</h3><span class="who you">You</span><div class="meta">About 30 minutes</div></div></div>
+<p>Store these here, never in the repository: database password, <code>COGNITO_CLIENT_SECRET</code>, <code>MAILBOX_ENCRYPTION_KEY</code>, <code>CARRIER_ENCRYPTION_KEY</code>, <code>GMAIL_CLIENT_SECRET</code> or <code>GOOGLE_CLIENT_SECRET</code>, <code>MICROSOFT_CLIENT_SECRET</code>, <code>GMAIL_WEBHOOK_TOKEN</code>, <code>INTERNAL_SERVICE_KEY</code>, and Stripe keys if you take card payments. App Runner reads them at start-up.</p></div>
+</section>
+
+<section>
+<h2>5. AWS setup (continued)</h2>
+<div class="step"><div class="sh"><div class="num">5</div><div><h3>Email: Amazon SES for support@logisticshq.in</h3><span class="who you">You</span><div class="meta">1 hour of work, then about a day waiting for AWS</div></div></div>
+<ol>
+  <li><b>SES → Identities → Create identity → Domain</b>: <code>logisticshq.in</code>. Add the DKIM records it shows at your domain provider (they prove the mail is really from you).</li>
+  <li>Also add SPF and a DMARC record. SES's page lists them. Without them, invites land in spam.</li>
+  <li>New SES accounts are in a <b>sandbox</b> that can only email verified addresses. Click <b>Request production access</b>, and say you send invitations and shipment status emails to business users who signed up. AWS usually answers within about a day.</li>
+  <li>Make sure the <b>support@logisticshq.in</b> inbox exists and someone reads it, because people will reply to invites.</li>
+  <li>Set <code>MAIL_PROVIDER=ses</code> and <code>SES_FROM_EMAIL=support@logisticshq.in</code> on the backend.</li>
+</ol></div>
+
+<div class="step"><div class="sh"><div class="num">6</div><div><h3>Logins: Amazon Cognito</h3><span class="who you">You</span><div class="meta">About 1 hour</div></div></div>
+<ol>
+  <li><b>Cognito → Create user pool</b>: sign-in with email, email verification on, a password policy, MFA optional.</li>
+  <li>Add a custom attribute <code>role</code>. Sign-up writes it as <code>custom:role</code>.</li>
+  <li>Create an <b>app client with a client secret</b>; the backend uses a secret hash.</li>
+  <li>Give the backend <code>COGNITO_USER_POOL_ID</code>, <code>COGNITO_CLIENT_ID</code>, <code>COGNITO_CLIENT_SECRET</code> and <code>AWS_REGION</code>.</li>
+  <li>Cognito's own verification emails can send through SES, so they also come from your domain.</li>
+</ol></div>
+
+<div class="step"><div class="sh"><div class="num">7</div><div><h3>Files: Amazon S3 for documents</h3><span class="who you">You</span><div class="meta">About 30 minutes</div></div></div>
+<ol>
+  <li>Create a private bucket in ap-south-1, with <b>Block all public access</b> on and versioning on.</li>
+  <li>Let only the backend's role read and write it. The backend already has an S3 storage module.</li>
+</ol></div>
+
+<div class="step"><div class="sh"><div class="num">8</div><div><h3>Watch it: logs, alarms, backups</h3><span class="who you">You</span><div class="meta">About 1 hour</div></div></div>
+<ol>
+  <li>App Runner sends logs to <b>CloudWatch</b>. Add an alarm for errors and one for the service being down, emailed to you.</li>
+  <li>Test a database restore from backup once before launch, so you know it works.</li>
+</ol></div>
+</section>
+
+<section>
+<h2>6. Gmail setup (Google Cloud)</h2>
+<p>This is what lets a forwarder click <b>Connect Gmail</b>. Start it early: the app works for up to 100 test users straight away, but Google must approve it before any other customer can connect.</p>
+<div class="step"><div class="sh"><div class="num">1</div><div><h3>Create the Google Cloud project</h3><span class="who you">You</span><div class="meta">About 30 minutes</div></div></div>
+<ol>
+  <li>Go to <a href="https://console.cloud.google.com/">console.cloud.google.com</a>, signed in with a company Google account (not a personal one), and create a project called "LogisticsHQ".</li>
+  <li><b>APIs &amp; Services → Library</b>: enable the <b>Gmail API</b>, plus <b>Cloud Pub/Sub API</b> for instant new-mail alerts.</li>
+</ol></div>
+<div class="step"><div class="sh"><div class="num">2</div><div><h3>Consent screen (what customers see)</h3><span class="who you">You</span><div class="meta">About 30 minutes</div></div></div>
+<ol>
+  <li><b>Google Auth Platform → Branding</b>: app name LogisticsHQ, support email support@logisticshq.in, logo, home page, and your <b>privacy policy</b> and <b>terms</b> links.</li>
+  <li><b>Audience</b>: External. While in "Testing", add your own team's Gmail addresses as test users.</li>
+  <li><b>Data access (scopes)</b>: add exactly what the code asks for:
+    <ul><li><code>gmail.readonly</code>, <code>gmail.send</code>, <code>gmail.modify</code></li><li><code>userinfo.email</code>, <code>userinfo.profile</code></li></ul></li>
+</ol></div>
+<div class="step"><div class="sh"><div class="num">3</div><div><h3>Create the login keys</h3><span class="who you">You</span><div class="meta">About 15 minutes</div></div></div>
+<ol>
+  <li><b>Clients → Create client → Web application</b>.</li>
+  <li>Authorised redirect URIs, both on your API domain:
+    <ul><li><code>https://api.logisticshq.in/api/v1/communications/oauth/gmail/callback</code></li>
+    <li><code>https://api.logisticshq.in/api/v1/organizations/mailboxes/connect/gmail/callback</code></li></ul></li>
+  <li>Put the client ID and secret into Secrets Manager as <code>GOOGLE_CLIENT_ID</code> / <code>GOOGLE_CLIENT_SECRET</code> (and the <code>GMAIL_</code> versions), and set <code>GOOGLE_REDIRECT_URI</code> / <code>GMAIL_REDIRECT_URI</code> to the URIs above.</li>
+</ol></div>
+<div class="step"><div class="sh"><div class="num">4</div><div><h3>Instant new-mail alerts (Pub/Sub)</h3><span class="who you">You</span> <span class="who me">Claude can help</span></div></div>
+<ol>
+  <li>Create a Pub/Sub topic, let Gmail's service account publish to it, and set <code>GOOGLE_PUBSUB_TOPIC</code>.</li>
+  <li>Add a push subscription to <code>https://api.logisticshq.in/api/v1/communications/webhooks/gmail</code>, carrying <code>GMAIL_WEBHOOK_TOKEN</code>.</li>
+</ol></div>
+<div class="rule"><b>Google's approval takes weeks:</b> <code>gmail.readonly</code> and <code>gmail.modify</code> are "restricted" permissions. Before the public can connect, Google reviews the app, and restricted Gmail permissions also need a yearly independent security assessment, which costs money. Apply as soon as the privacy policy is live. Until then, pilot forwarders can be added as test users (up to 100).</div>
+</section>
+
+<section>
+<h2>6. Outlook setup (Microsoft Entra)</h2>
+<div class="step"><div class="sh"><div class="num">1</div><div><h3>Register the app</h3><span class="who you">You</span><div class="meta">About 30 minutes</div></div></div>
+<ol>
+  <li>Go to <a href="https://entra.microsoft.com/">entra.microsoft.com</a> → <b>App registrations → New registration</b>, named "LogisticsHQ".</li>
+  <li>Supported accounts: <b>accounts in any organisational directory and personal Microsoft accounts</b>, so any forwarder's Outlook can connect.</li>
+  <li>Redirect URI (Web): <code>https://api.logisticshq.in/api/v1/communications/oauth/microsoft/callback</code>, and set <code>MICROSOFT_REDIRECT_URI</code> to exactly the same address.</li>
+  <li><b>API permissions → Microsoft Graph → Delegated</b>: <code>offline_access</code>, <code>User.Read</code>, <code>Mail.ReadWrite</code>, <code>Mail.Send</code> (what the code asks for).</li>
+  <li><b>Certificates &amp; secrets → New client secret</b>. Store it as <code>MICROSOFT_CLIENT_SECRET</code>, with <code>MICROSOFT_CLIENT_ID</code> and <code>MICROSOFT_REDIRECT_URI</code>.</li>
+  <li><b>Branding</b>: add the privacy and terms links, and complete <b>publisher verification</b> through a Microsoft partner account, so customers see a verified name instead of a warning.</li>
+</ol>
+<p class="small">Some companies only let their IT admin approve new apps. Their admin may need to click "Grant admin consent" once for the whole company.</p></div>
+
+<h3>Test the whole flow before inviting customers</h3>
+<table>
+<tr><th class="c"></th><th>Check</th><th>Expected</th></tr>
+<tr><td class="c">☐</td><td>Request a demo on the website, then onboard it from the portal</td><td>Request shows in Demo Requests; invite email from support@logisticshq.in arrives; the portal says "sent"</td></tr>
+<tr><td class="c">☐</td><td>Accept the invite as the test CEO, then log in</td><td>Password set; first login shows an empty dashboard as Super Admin; the request shows Converted</td></tr>
+<tr><td class="c">☐</td><td>Invite a teammate as Sales</td><td>Email from support@logisticshq.in in the inbox, not spam; link opens; password set; Billing is not visible to them</td></tr>
+<tr><td class="c">☐</td><td>Teammate connects their Gmail</td><td>Google consent screen; mailbox shows Connected</td></tr>
+<tr><td class="c">☐</td><td>Connect someone else's mailbox</td><td>Refused with "not a team member's email"</td></tr>
+<tr><td class="c">☐</td><td>Send an RFQ email and a newsletter to that mailbox</td><td>RFQ shows in Email Workspace; newsletter doesn't</td></tr>
+<tr><td class="c">☐</td><td>RFQ → rate card offer → quote → accept → booking with AWB → shipment → invoice → payment</td><td>Each step saves; invoice PDF shows your company and the right balance</td></tr>
+</table>
+</section>
+
+<section>
+<h2>7. Go-live day, in order</h2>
+<table>
+<tr><th style="width:8mm">#</th><th>Step</th><th style="width:24mm">Who</th></tr>
+<tr><td>1</td><td>AWS: account secured, RDS created, secrets stored, SES out of the sandbox, Cognito pool ready, S3 bucket ready.</td><td><span class="who you">You</span></td></tr>
+<tr><td>2</td><td>Backend image built and running on App Runner at <code>api.logisticshq.in</code>, with <code>APP_ENV=production</code>. <code>/health</code> answers.</td><td><span class="who you">You</span> <span class="who me">Claude</span></td></tr>
+<tr><td>3</td><td>Migrations run on RDS.</td><td><span class="who you">You</span></td></tr>
+<tr><td>4</td><td>Google and Microsoft apps created, with your team as test users.</td><td><span class="who you">You</span></td></tr>
+<tr><td>5</td><td>Unfinished screens hidden (section 3), after your yes and a localhost walkthrough.</td><td><span class="who me">Claude</span></td></tr>
+<tr><td>6</td><td>Vercel: API address set, <code>VITE_DEMO_MODE=false</code>, redeploy. Support portal deployed at its own address with <code>VITE_SPORTAL_DEMO</code> unset, and staff logins created.</td><td><span class="who you">You</span></td></tr>
+<tr><td>7</td><td>Run the test table in section 6 end to end with a test company.</td><td><span class="who you">You</span> <span class="who me">Claude</span></td></tr>
+<tr><td>8</td><td>Invite the first 1–2 pilot forwarders as Gmail and Outlook test users; onboard them from the portal and walk them through the invite.</td><td><span class="who you">You</span></td></tr>
+<tr><td>9</td><td>Apply for Google's verification and Microsoft publisher verification.</td><td><span class="who you">You</span></td></tr>
+<tr><td>10</td><td>After the pilot: live tracking first (one tracking service sign-up), then marketplace prices, then direct airline booking.</td><td><span class="who you">You</span> <span class="who me">Claude</span></td></tr>
+</table>
+<div class="ok"><b>What's already done in code:</b> demo requests and onboarding from the support portal, roles and permissions on screens and server, each company sees only its own data, team invitations with 7-day links, own-mailbox-only rule, freight-only email filtering, air RFQs with chargeable weight, air rate cards and pricing, quotes, bookings with AWB checks, shipments with customer status emails, invoices with payments and the new PDF.</div>
+<p class="small">Timings are estimates. Google's and Microsoft's review times and costs are set by them and change; check their current pages when you apply.</p>
+</section>
+</body></html>
