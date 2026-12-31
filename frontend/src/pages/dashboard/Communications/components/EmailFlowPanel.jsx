@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, Sparkles, User, FileText, Plane, Send, Loader2, ExternalLink, Link2, Plus, AlertTriangle, MessageSquareReply } from 'lucide-react';
+import { Check, Sparkles, User, FileText, Plane, Send, Loader2, ExternalLink, Link2, Plus, AlertTriangle, MessageSquareReply, Package, ArrowRight } from 'lucide-react';
 import api from '../../../../services/api';
 import { createLead } from '../../../../services/leadsService';
-import { MARGIN, money, hours, parseEntities, companyFromEmail, tagOffers, quoteReplyText, quoteDetails, askMissingText } from '../emailFlow';
+import { MARGIN, money, hours, parseEntities, companyFromEmail, tagOffers, quoteReplyText, quoteDetails, askMissingText, airlineUpdate } from '../emailFlow';
 import { parseShipmentText } from '../../RFQ/utils/parseShipmentText';
 
 const INTENT_TITLES = {
@@ -34,6 +34,56 @@ function Chip({ href, label, onRemove }) {
       <Link to={href}>{label} <ExternalLink size={11} aria-hidden="true" /></Link>
       {onRemove && <button type="button" className="flow-chip-x" onClick={onRemove} aria-label={`Unlink ${label}`}>×</button>}
     </span>
+  );
+}
+
+// Airline status emails get their own steps: what happened, which shipment, what to do next.
+function AirlineUpdatePanel({ update }) {
+  const [found, setFound] = useState({ awb: null, shipment: undefined, error: '' });
+  useEffect(() => {
+    let live = true;
+    api.get('/api/v1/shipments', { params: { search: update.awb, limit: 1, workspace: 'true' } })
+      .then((r) => { if (live) setFound({ awb: update.awb, shipment: (r?.shipments || r?.data?.shipments || [])[0] || null, error: '' }); })
+      .catch((e) => { if (live) setFound({ awb: update.awb, shipment: null, error: e?.message || 'Could not look up the shipment.' }); });
+    return () => { live = false; };
+  }, [update.awb]);
+  const shipment = found.awb === update.awb ? found.shipment : undefined;
+  const warn = update.event === 'Offloaded';
+
+  return (
+    <aside className="flow-panel" aria-label="LogisticsHQ steps for this email" data-testid="email-flow-panel">
+      <header className="flow-panel-head">
+        <span className="flow-brand"><Sparkles size={15} aria-hidden="true" /> LogisticsHQ</span>
+        <span className={`flow-status ${warn ? 'flow-status-not-freight' : 'flow-status-update'}`}>{warn ? 'Needs action' : 'Airline update'}</span>
+      </header>
+      <ol className="flow-steps">
+        <Step done icon={Plane} title={update.event} testId="flow-step-airline">
+          <dl className="flow-facts">
+            <dt>AWB</dt><dd>{update.awb}</dd>
+            {update.flights.length > 0 && <><dt>{update.flights.length > 1 ? 'Flights' : 'Flight'}</dt><dd>{update.flights.join(warn ? ' → ' : ', ')}</dd></>}
+            {update.route && <><dt>Route</dt><dd>{update.route}</dd></>}
+          </dl>
+        </Step>
+        <Step done={!!shipment} icon={Package} title="Shipment" testId="flow-step-shipment">
+          {shipment === undefined && <p className="flow-muted"><Loader2 size={13} className="spin" aria-hidden="true" /> Looking for AWB {update.awb}…</p>}
+          {shipment && (
+            <>
+              <div className="flow-chips"><Chip href={`/dashboard/shipments/${shipment.id}`} label={shipment.shipment_number || `Shipment #${shipment.id}`} /></div>
+              {shipment.customer_name && <p className="flow-muted">For {shipment.customer_name}</p>}
+            </>
+          )}
+          {shipment === null && (
+            <>
+              <p className="flow-muted">{found.error || `No shipment has AWB ${update.awb} yet.`}</p>
+              <Link className="flow-link" to="/dashboard/bookings">Open bookings <ArrowRight size={12} aria-hidden="true" /></Link>
+            </>
+          )}
+        </Step>
+        <Step done={false} icon={warn ? AlertTriangle : Send} title="Next step" testId="flow-step-next">
+          <p className={warn ? 'flow-missing-title' : 'flow-muted'}>{update.next}</p>
+        </Step>
+      </ol>
+    </aside>
   );
 }
 
@@ -95,6 +145,10 @@ export default function EmailFlowPanel({
       setCreatingLead(false);
     }
   };
+
+  // An airline's status email is about a shipment, not a new quote.
+  const update = !isRequest ? airlineUpdate(thread.subject, customerText) : null;
+  if (update) return <AirlineUpdatePanel key={thread.id} update={update} />;
 
   const draftQuote = () => onReply(customerMsg, {
     prefilledBody: quoteReplyText({

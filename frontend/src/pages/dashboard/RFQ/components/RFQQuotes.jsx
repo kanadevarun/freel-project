@@ -27,7 +27,8 @@ import {
 } from 'lucide-react';
 import { rfqService } from '../../../../services/rfqService';
 import AirOffersPanel from '../AirOffersPanel';
-import { AIRLINES, isAir } from '../../../../utils/air';
+import { isAir } from '../../../../utils/air';
+import AirlineCombobox from './AirlineCombobox';
 
 const STATUS_CONFIG = {
   APPROVED: {
@@ -1223,20 +1224,24 @@ export default function RFQQuotes({
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Carrier Name <span className="text-rose-500">*</span>
                     </label>
-                    <input
-                      type="text"
-                      required
-                      placeholder={airRfq ? 'e.g. Qatar Airways Cargo, Emirates SkyCargo' : 'e.g. Maersk Line, Hapag-Lloyd, MSC, CMA CGM'}
-                      list={airRfq ? 'rfq-airlines' : undefined}
-                      value={formData.carrier_name}
-                      onChange={(e) => setFormData(prev => ({ ...prev, carrier_name: e.target.value }))}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-500"
-                      data-testid="input-carrier-name"
-                    />
-                    {airRfq && (
-                      <datalist id="rfq-airlines">
-                        {AIRLINES.map(a => <option key={a} value={a} />)}
-                      </datalist>
+                    {airRfq ? (
+                      <AirlineCombobox
+                        required
+                        value={formData.carrier_name}
+                        onChange={(v) => setFormData(prev => ({ ...prev, carrier_name: v }))}
+                        onPick={(name, code) => setFormData(prev => ({ ...prev, carrier_name: name, carrier_id: code }))}
+                        testId="input-carrier-name"
+                      />
+                    ) : (
+                      <input
+                        type="text"
+                        required
+                        placeholder="e.g. Maersk Line, Hapag-Lloyd, MSC, CMA CGM"
+                        value={formData.carrier_name}
+                        onChange={(e) => setFormData(prev => ({ ...prev, carrier_name: e.target.value }))}
+                        className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-500"
+                        data-testid="input-carrier-name"
+                      />
                     )}
                   </div>
 

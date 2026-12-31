@@ -89,3 +89,27 @@ export function askMissingText({ name, route, missing }) {
     'Best regards,',
   ].join('\n');
 }
+
+// An airline's own status email: booking confirmed, received, departed, arrived, offloaded or delivered.
+// Needs a master AWB (3-digit airline prefix + 8 digits); returns null for anything else.
+const AIRLINE_EVENTS = [
+  [/offload/i, 'Offloaded', 'Cargo moved to another flight. Tell the customer the new times.'],
+  [/booking (is )?confirmed|booking confirmation/i, 'Booking confirmed', 'Send the AWB and the cargo cut-off time to the shipper.'],
+  [/received at|cargo received|ready for carriage|acceptance (done|complete)/i, 'Cargo received', 'The airline has the cargo. No action needed unless the weight changed.'],
+  [/departed|departure confirmed|airborne/i, 'Flight departed', 'Send the pre-alert to the destination agent.'],
+  [/delivered|proof of delivery/i, 'Delivered', 'Close the shipment and raise the invoice.'],
+  [/arrived|arrival/i, 'Arrived', 'Tell the consignee and arrange customs clearance.'],
+];
+
+export function airlineUpdate(subject = '', text = '') {
+  const all = `${subject}\n${text}`;
+  const awb = all.match(/\b(\d{3})[-\s]?(\d{8})\b/);
+  if (!awb) return null;
+  const event = AIRLINE_EVENTS.find(([re]) => re.test(subject)) || AIRLINE_EVENTS.find(([re]) => re.test(text));
+  if (!event) return null;
+  const flights = [...new Set([...all.matchAll(/\b([A-Z]{2}|[A-Z]\d|\d[A-Z]) ?(\d{2,4})\b/g)].map((m) => `${m[1]} ${m[2]}`))];
+  const codes = [...all.matchAll(/\(([A-Z]{3})\)/g)].map((m) => m[1]);
+  const pair = all.match(/\b([A-Z]{3})-([A-Z]{3})\b/);
+  const route = codes.length >= 2 ? `${codes[0]} → ${codes[1]}` : pair ? `${pair[1]} → ${pair[2]}` : (codes[0] ? `at ${codes[0]}` : '');
+  return { awb: `${awb[1]}-${awb[2]}`, event: event[1], next: event[2], flights, route };
+}

@@ -28,6 +28,13 @@ export const AIRLINES = [
   'KLM Cargo', 'Air India Cargo', 'IndiGo CarGo', 'Singapore Airlines Cargo', 'Turkish Cargo', 'Etihad Cargo',
 ];
 
+// Each airline's two-letter IATA code, filled in when the airline is picked.
+export const AIRLINE_CODES = {
+  'Qatar Airways Cargo': 'QR', 'Emirates SkyCargo': 'EK', 'Cathay Cargo': 'CX', 'Lufthansa Cargo': 'LH',
+  'Air France Cargo': 'AF', 'KLM Cargo': 'KL', 'Air India Cargo': 'AI', 'IndiGo CarGo': '6E',
+  'Singapore Airlines Cargo': 'SQ', 'Turkish Cargo': 'TK', 'Etihad Cargo': 'EY',
+};
+
 // IATA special handling codes most forwarders use.
 export const SPECIAL_HANDLING = [
   { code: 'DGR', label: 'Dangerous goods' },
