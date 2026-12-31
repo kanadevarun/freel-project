@@ -41,41 +41,33 @@ import { notificationCenterService } from '../../services/notificationCenterServ
 import './Sidebar.css';
 import { OCEAN_CARRIERS_ENABLED, ADJUSTMENT_NOTES_ENABLED } from '../../config/features';
 
+// In the order a forwarder works: mail comes in, sales prices it, operations moves it, finance bills it.
 const NAV_GROUPS = [
   {
-    section: 'OPERATIONS',
+    section: 'INBOX',
     items: [
-      { path: '/dashboard/leads', label: 'Leads', Icon: Target, badgeKey: 'open_leads', module: 'LEADS', action: 'READ' },
-      { path: '/dashboard/rfqs', label: 'RFQs', Icon: FileText, badgeKey: 'open_rfqs', module: 'RFQS', action: 'READ' },
-      { path: '/dashboard/shipments', label: 'Shipments', Icon: Ship, badgeKey: 'active_shipments', module: 'SHIPMENTS', action: 'READ' },
-      { path: '/dashboard/bookings', label: 'Bookings', Icon: Package, badgeKey: 'booked_shipments', module: 'SHIPMENTS', action: 'READ' },
-      { path: '/dashboard/tracking', label: 'Tracking', Icon: MapPin, module: 'SHIPMENTS', action: 'READ' },
-      ...(OCEAN_CARRIERS_ENABLED ? [{ path: '/dashboard/schedules', label: 'Schedules', Icon: Compass, module: 'SHIPMENTS', action: 'READ' }] : []),
+      { path: '/dashboard/communications/email', label: 'Email Workspace', Icon: Mail, module: 'SETTINGS', action: 'READ' },
     ],
   },
   {
-    section: 'COMMERCIAL',
+    section: 'SALES',
     items: [
+      { path: '/dashboard/leads', label: 'Leads', Icon: Target, badgeKey: 'open_leads', module: 'LEADS', action: 'READ' },
+      { path: '/dashboard/customers', label: 'Customers', Icon: Users, module: 'COMPANIES', action: 'READ' },
+      { path: '/dashboard/rfqs', label: 'RFQs', Icon: FileText, badgeKey: 'open_rfqs', module: 'RFQS', action: 'READ' },
       { path: '/dashboard/quotations', label: 'Quotations', Icon: FileSpreadsheet, module: 'OPPORTUNITIES', action: 'READ' },
       { path: '/dashboard/rate-management', label: 'Rate Management', Icon: BarChart3, module: 'RFQS', action: 'READ' },
       { path: '/dashboard/contracts', label: 'Contracts', Icon: ScrollText, module: 'DOCUMENTS', action: 'READ' },
-      { path: '/dashboard/customers', label: 'Customers', Icon: Users, module: 'COMPANIES', action: 'READ' },
     ],
   },
   {
-    section: 'COMMUNICATIONS',
+    section: 'OPERATIONS',
     items: [
-      { path: '/dashboard/communications/email', label: 'Email Workspace', Icon: Mail, module: 'SETTINGS', action: 'READ' },
-      { path: '/dashboard/communications/accounts', label: 'Connected Accounts', Icon: AtSign, module: 'SETTINGS', action: 'READ' },
-      { path: '/dashboard/communications/analytics', label: 'Sync & Operations', Icon: Activity, module: 'SETTINGS', action: 'READ' },
-    ],
-  },
-  {
-    section: 'DOCUMENTS',
-    items: [
+      { path: '/dashboard/bookings', label: 'Bookings', Icon: Package, badgeKey: 'booked_shipments', module: 'SHIPMENTS', action: 'READ' },
+      { path: '/dashboard/shipments', label: 'Shipments', Icon: Ship, badgeKey: 'active_shipments', module: 'SHIPMENTS', action: 'READ' },
+      { path: '/dashboard/tracking', label: 'Tracking', Icon: MapPin, module: 'SHIPMENTS', action: 'READ' },
+      ...(OCEAN_CARRIERS_ENABLED ? [{ path: '/dashboard/schedules', label: 'Schedules', Icon: Compass, module: 'SHIPMENTS', action: 'READ' }] : []),
       { path: '/dashboard/documents', label: 'Documents', Icon: Folder, module: 'DOCUMENTS', action: 'READ' },
-      { path: '/dashboard/approvals', label: 'Approvals', Icon: CheckSquare, module: 'DOCUMENTS', action: 'READ' },
-      { path: '/dashboard/notifications', label: 'Notifications', Icon: Bell, badgeKey: 'unread_notifications' },
     ],
   },
   {
@@ -92,6 +84,10 @@ const NAV_GROUPS = [
   {
     section: 'ADMIN',
     items: [
+      { path: '/dashboard/approvals', label: 'Approvals', Icon: CheckSquare, module: 'DOCUMENTS', action: 'READ' },
+      { path: '/dashboard/notifications', label: 'Notifications', Icon: Bell, badgeKey: 'unread_notifications' },
+      { path: '/dashboard/communications/accounts', label: 'Connected Accounts', Icon: AtSign, module: 'SETTINGS', action: 'READ' },
+      { path: '/dashboard/communications/analytics', label: 'Sync & Operations', Icon: Activity, module: 'SETTINGS', action: 'READ' },
       { path: '/dashboard/settings', label: 'Settings', Icon: Settings, anyOf: [['SETTINGS', 'READ'], ['USERS', 'READ']], sensitive: true },
     ],
   },
