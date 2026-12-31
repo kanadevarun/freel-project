@@ -1,4 +1,8 @@
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+
+// The reader links to RFQs and leads inside the app, so it needs a router.
+const render = (ui) => rtlRender(ui, { wrapper: MemoryRouter });
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import MessageReaderColumn from '../../../pages/dashboard/Communications/components/MessageReaderColumn';
 

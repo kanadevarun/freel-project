@@ -1,5 +1,5 @@
 import React from 'react';
-import { Inbox, Send, FileEdit, Archive, Trash2, Folder, Settings, Plus, ChevronDown, FolderTree } from 'lucide-react';
+import { Inbox, Send, FileEdit, Archive, Trash2, Folder, Settings, Plus, ChevronDown, FolderTree, Star } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
 export default function FolderNavColumn({
@@ -23,14 +23,17 @@ export default function FolderNavColumn({
         return <Archive size={16} />;
       case 'TRASH':
         return <Trash2 size={16} />;
+      case 'STARRED':
+        return <Star size={16} />;
       default:
         return <Folder size={16} />;
     }
   };
 
-  const standardFolderTypes = ['INBOX', 'SENT', 'DRAFTS', 'ARCHIVE', 'TRASH'];
+  const standardFolderTypes = ['INBOX', 'STARRED', 'SENT', 'DRAFTS', 'ARCHIVE', 'TRASH'];
+  const labelFolders = folders.filter((f) => f.is_label);
   const standardFolders = folders.filter((f) => standardFolderTypes.includes(f.folder_type));
-  const customFolders = folders.filter((f) => !standardFolderTypes.includes(f.folder_type));
+  const customFolders = folders.filter((f) => !standardFolderTypes.includes(f.folder_type) && !f.is_label);
 
   const displayFolders = standardFolders.length > 0 ? standardFolders : folders;
 
@@ -104,6 +107,7 @@ export default function FolderNavColumn({
                   onClick={() => onSelectFolder(folder)}
                   title={folder.display_name}
                   aria-current={isSelected ? 'page' : undefined}
+                  data-testid={`folder-${folder.folder_type}`}
                 >
                   <span className="folder-icon">{getFolderIcon(folder.folder_type)}</span>
                   <span className="folder-name">{folder.display_name}</span>
@@ -115,6 +119,27 @@ export default function FolderNavColumn({
             );
           })}
         </ul>
+
+        {labelFolders.length > 0 && (
+          <>
+            <div className="comm-nav-section-title mt-4">Labels</div>
+            <ul className="comm-folder-list" data-testid="label-list">
+              {labelFolders.map((folder) => {
+                const isSelected = activeFolder?.id === folder.id;
+                return (
+                  <li key={folder.id}>
+                    <button type="button" className={`comm-folder-item ${isSelected ? 'active' : ''}`} onClick={() => onSelectFolder(folder)}
+                      title={folder.display_name} aria-current={isSelected ? "page" : undefined} data-testid={`label-folder-${folder.folder_type.slice(6)}`}>
+                      <span className="folder-icon"><span className="label-dot" style={{ background: folder.color }} aria-hidden="true" /></span>
+                      <span className="folder-name">{folder.display_name}</span>
+                      {folder.total_item_count > 0 && <span className="folder-count">{folder.total_item_count}</span>}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
 
         {/* Custom Mailbox Folders (if any) */}
         {customFolders.length > 0 && (

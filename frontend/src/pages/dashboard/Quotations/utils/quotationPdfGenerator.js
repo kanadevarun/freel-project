@@ -2,17 +2,14 @@
  * quotationPdfGenerator.js
  * Authoritative Commercial Freight Quotation PDF Generator & Export Suite
  *
- * Implements the finalized Modern Corporate Freight Quotation format:
- * - Option A Modern Corporate header with onboarded Forwarder Logo & Company profile
- * - Prepared For & Multi-Modal Routing Corridor Bar
- * - 4-Column x 2-Row Shipment Overview Specification Matrix
- * - Itemized Quoted Charges table with financial subtotals and high-visibility total banner
- * - Inclusions, Exclusions & Commercial Notes (Green/Amber dual-column layout)
- * - Legal validity terms, Prepared By, and Customer Acceptance signature blocks
+ * Built from the quotation itself: included charges (fee, comment, rate, qty), the total,
+ * charges not included (billed only if they apply), the quotation's own terms and notes,
+ * and an acceptance box. Long quotations continue on further pages.
  */
 
 import { DEMO_ORG } from '../../../../services/demoMockData';
 import { isDemoSession } from '../../../../services/demoInterceptor';
+import { makePage, assemblePdf, PAGE_W, PAGE_H, MARGIN, CONTENT_W, NAVY, BLUE, INK, MUTED, LINE, SOFT } from '../../Finance/utils/invoicePdfGenerator';
 
 /**
  * Escapes characters for PDF string literals in Type 1 fonts (ASCII/WinAnsiEncoding).
@@ -197,458 +194,242 @@ export function getFreightForwarderProfile(q = {}) {
   return profile;
 }
 
-/**
- * Builds standard-compliant PDF 1.4 binary string for finalized freight quotation.
- * @param {Object} q Quotation data object
- * @returns {string} PDF 1.4 binary content
- */
-export function buildQuotationPdf(q = {}) {
-  const quoteNumber = q.quotation_number || `LFQ-2026-${String(q.id || '0142').padStart(4, '0')}`;
-  const customerName = q.customer_name || (q.customer && q.customer.name) || 'ABC Imports Pvt. Ltd.';
+// What the customer is charged for: included lines go in the total, optional ones are listed
+// as "not included" (billed only if they happen), as the server's pricing engine counts them.
+export function quotationCharges(q = {}) {
+  const raw = q.charge_items || q.pricing?.charge_items || q.charges || q.line_items || q.items || [];
+  return raw.map((c) => {
+    const qty = Number(c.quantity ?? c.qty ?? 1) || 1;
+    const amount = Number(c.total_sell ?? c.sell_amount ?? c.amount ?? (Number(c.unit_price || 0) * qty)) || 0;
+    const rate = Number(c.unit_price ?? c.rate ?? (qty ? amount / qty : amount)) || 0;
+    return {
+      name: c.charge_name || c.description || c.name || 'Charge',
+      comment: c.notes || c.comment || '',
+      basis: BASIS_LABEL[String(c.calculation_basis || c.basis || '').toUpperCase()] || c.basis || '',
+      qty, rate, amount, optional: Boolean(c.is_optional),
+    };
+  });
+}
 
-  const formatDate = (d, fallback) => {
-    if (!d) return fallback;
-    try {
-      const parsed = new Date(d);
-      if (isNaN(parsed.getTime())) return d;
-      return parsed.toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' });
-    } catch (_) {
-      return fallback;
-    }
+const BASIS_LABEL = {
+  FLAT: 'Per shipment', PER_SHIPMENT: 'Per shipment', PER_KG: 'Per kg', PER_CHARGEABLE_KG: 'Per chargeable kg',
+  PER_CBM: 'Per CBM', PER_CONTAINER: 'Per container', PER_PIECE: 'Per piece', PER_HOUR: 'Per hour', PERCENTAGE: '% of freight',
+};
+
+// Standard air freight terms, used only when the quotation has none of its own.
+export const DEFAULT_AIR_TERMS = [
+  'Rates are valid until the date shown and subject to airline space at the time of booking.',
+  'Charged on chargeable weight: the greater of actual weight and volume weight (1 CBM = 167 kg).',
+  'Airline fuel and security surcharges may change; the rate on the flight date applies.',
+  'Charges listed under "Not included" are billed only if they apply to the shipment.',
+  'Duties, taxes and customs inspections are payable by the consignee unless stated.',
+];
+
+export function buildQuotationPdf(q = {}) {
+  const currency = q.currency || 'USD';
+  const money = (v) => Number(v || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const date = (d) => {
+    if (!d) return '';
+    const p = new Date(d);
+    return isNaN(p.getTime()) ? String(d) : p.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+  };
+  const ff = getFreightForwarderProfile(q);
+  const ffName = ff.name === 'YOUR FREIGHT FORWARDING COMPANY' ? '' : ff.name;
+  const ffAddress = ff.address.startsWith('Company address not set') ? '' : ff.address;
+  const quoteNumber = q.quotation_number || (q.id ? `QT-${q.id}` : 'Quotation');
+  const mode = String(q.transport_mode || q.mode || '').toUpperCase();
+  const isAir = mode.includes('AIR');
+  const isSea = mode.includes('SEA') || mode.includes('OCEAN') || mode.includes('FCL') || mode.includes('LCL');
+
+  const all = quotationCharges(q);
+  const included = all.filter((c) => !c.optional && c.amount > 0);
+  // A charge that will apply but has no price yet (e.g. the airline fee before the airline is chosen).
+  const toConfirm = all.filter((c) => !c.optional && !(c.amount > 0));
+  const notIncluded = all.filter((c) => c.optional);
+  const total = Number(q.total_amount) || included.reduce((a, c) => a + c.amount, 0);
+  const termsText = q.commercial_terms?.commercial_terms ?? q.commercial_terms;
+  const terms = String(typeof termsText === 'string' ? termsText : '').split(/\r?\n/).map((l) => l.replace(/^[-•*\s]+/, '').trim()).filter(Boolean);
+  const termLines = terms.length ? terms : (isAir ? DEFAULT_AIR_TERMS : []);
+  const notes = q.customer_notes || (typeof q.commercial_terms === 'object' ? q.commercial_terms?.customer_notes : '') || '';
+  const RED = '.8 .109804 .109804';
+  const HEAD = '.933333 .945098 .960784';
+  const AMBER = '.85098 .466667 .023529';
+  // "2.04 / kg": the unit sits with the price, as forwarders write it.
+  const unit = (c) => ({ 'Per chargeable kg': ' / kg', 'Per kg': ' / kg', 'Per shipment': '', 'Per CBM': ' / CBM', 'Per container': ' / container', 'Per piece': ' / piece', 'Per hour': ' / hour' }[c.basis] ?? (c.basis ? ` (${c.basis.toLowerCase()})` : ''));
+
+  const right = PAGE_W - MARGIN;
+  const pages = [makePage()];
+  let page = pages[0];
+  let y = PAGE_H - MARGIN;
+  const FOOTER = MARGIN + 34;
+  const newPage = () => { page = makePage(); pages.push(page); y = PAGE_H - MARGIN - 6; };
+  const room = (h) => { if (y - h < FOOTER) newPage(); };
+
+  // ── Header: forwarder on the left, document title and reference on the right ──
+  const nameLines = splitTextToLines(ffName || 'Freight quotation', 280, 14, true).slice(0, 2);
+  nameLines.forEach((l, i) => page.text(MARGIN, y - 14 - i * 16, l, { size: 14, bold: true, color: NAVY }));
+  let hy = y - 14 - nameLines.length * 16 - 2;
+  if (ffAddress) splitTextToLines(ffAddress, 280, 7.8).slice(0, 2).forEach((l) => { page.text(MARGIN, hy, l, { size: 7.8, color: MUTED }); hy -= 10; });
+  const contact = [ff.phone, ff.email, ff.website].filter(Boolean).join('   ');
+  if (contact) { page.text(MARGIN, hy, contact, { size: 7.8, color: MUTED, maxW: 290 }); hy -= 10; }
+
+  page.text(right, y - 14, `${isAir ? 'AIR FREIGHT ' : isSea ? 'SEA FREIGHT ' : ''}QUOTATION`, { size: 12.5, bold: true, color: BLUE, align: 'right' });
+  const meta = [['Reference', quoteNumber], ['Date', date(q.created_at || q.issue_date)], ['Valid until', date(q.valid_until || q.expiration_date)]].filter(([, v]) => v);
+  const valueW = Math.max(...meta.map(([, v]) => getTextWidth(v, 8.2, true)), 60);
+  meta.forEach(([k, v], i) => {
+    page.text(right - valueW - 54, y - 32 - i * 12, k, { size: 7.8, color: MUTED });
+    page.text(right, y - 32 - i * 12, v, { size: 8.2, bold: true, color: INK, align: 'right', maxW: 112 });
+  });
+  y = Math.min(hy, y - 32 - meta.length * 12) - 8;
+  page.rect(MARGIN, y, CONTENT_W, 1.4, BLUE);
+  y -= 16;
+
+  // ── Who it is for and what is moving: two columns of label and value ──
+  const left = [
+    ['To', q.customer_name || q.customer?.name],
+    ['Attention', q.customer?.contact_email || q.contact_email],
+    ['From', [q.origin, q.origin_code && q.origin !== q.origin_code ? `(${q.origin_code})` : ''].filter(Boolean).join(' ')],
+    ['To (destination)', [q.destination, q.destination_code && q.destination !== q.destination_code ? `(${q.destination_code})` : ''].filter(Boolean).join(' ')],
+    ['Service', [isAir ? 'Air freight' : isSea ? 'Sea freight' : '', q.service_type && String(q.service_type).replace(/_/g, ' ').toLowerCase()].filter(Boolean).join(', ')],
+    ['Carrier', q.carrier_name],
+    ['Transit time', q.transit_time_days ? `About ${q.transit_time_days} day${Number(q.transit_time_days) === 1 ? '' : 's'}` : q.transit_time],
+  ];
+  const rightCol = [
+    ['Cargo', q.commodity || q.cargo_description],
+    ['Pieces', q.pieces],
+    ['Gross weight', q.weight_kg || q.cargo_weight ? `${Number(q.weight_kg || q.cargo_weight).toLocaleString()} kg` : ''],
+    ['Volume', q.volume_cbm ? `${Number(q.volume_cbm)} CBM` : ''],
+    ['Chargeable weight', q.chargeable_weight_kg ? `${Number(q.chargeable_weight_kg).toLocaleString()} kg` : ''],
+    ['Dimensions', q.dimensions],
+    ['Incoterms', q.incoterms || q.incoterm],
+    ['Payment terms', q.payment_terms && String(q.payment_terms).replace(/^NET_?(\d+)$/, 'Net $1 days')],
+  ];
+  const keep = (rows) => rows.filter(([, v]) => v !== undefined && v !== null && String(v).trim() !== '');
+  const L = keep(left);
+  const R = keep(rightCol);
+  const half = CONTENT_W / 2;
+  const rowsH = Math.max(L.length, R.length) * 13 + 14;
+  page.rect(MARGIN, y - rowsH, CONTENT_W, rowsH, SOFT, LINE);
+  page.line(MARGIN + half, y - rowsH + 8, MARGIN + half, y - 8);
+  const kv = (rows, x) => rows.forEach(([k, v], i) => {
+    page.text(x, y - 16 - i * 13, k, { size: 7.6, bold: true, color: MUTED });
+    page.text(x + 84, y - 16 - i * 13, String(v), { size: 8.2, color: INK, maxW: half - 104 });
+  });
+  kv(L, MARGIN + 12);
+  kv(R, MARGIN + half + 12);
+  y -= rowsH + 18;
+
+  // ── Tables: a light header row, thin rules, no heavy bars ──
+  const X = { fee: MARGIN + 8, comment: MARGIN + 176, rate: right - 150, qty: right - 96, amount: right - 8 };
+  const title = (text, accent) => {
+    room(46);
+    if (accent) page.rect(MARGIN, y - 2, 3, 12, accent);
+    page.text(MARGIN + (accent ? 9 : 0), y, text, { size: 9, bold: true, color: NAVY });
+    y -= 10;
+  };
+  const head = (cols) => {
+    page.rect(MARGIN, y - 17, CONTENT_W, 17, HEAD);
+    cols.forEach(([label, x, align]) => page.text(x, y - 11.5, label, { size: 6.8, bold: true, color: MUTED, align }));
+    y -= 17;
+  };
+  const table = (heading, accent, cols, list, priced) => {
+    title(heading, accent);
+    head(cols);
+    list.forEach((c) => {
+      const commentW = (priced ? X.rate - 58 : X.amount - 110) - X.comment;
+      const commentLines = c.comment ? splitTextToLines(c.comment, commentW, 7.8) : [];
+      const nameLines = splitTextToLines(c.name, X.comment - X.fee - 12, 8.2, true).slice(0, 2);
+      const h = Math.max(20, 8 + Math.max(nameLines.length, commentLines.length) * 10.5);
+      if (y - h < FOOTER) { newPage(); title(`${heading} (continued)`, accent); head(cols); }
+      nameLines.forEach((l, k) => page.text(X.fee, y - 13 - k * 10.5, l, { size: 8.2, bold: true, color: INK }));
+      commentLines.forEach((l, k) => page.text(X.comment, y - 13 - k * 10.5, l, { size: 7.8, color: INK }));
+      if (priced) {
+        page.text(X.rate, y - 13, `${money(c.rate)}${unit(c)}`, { size: 8.2, color: INK, align: 'right' });
+        page.text(X.qty, y - 13, Number(c.qty).toLocaleString(), { size: 8.2, color: INK, align: 'right' });
+        page.text(X.amount, y - 13, money(c.amount), { size: 8.2, bold: true, color: INK, align: 'right' });
+      } else {
+        const price = c.rate || c.amount ? `${currency} ${money(c.rate || c.amount)}${unit(c).replace(' / ', ' per ')}` : 'To be confirmed';
+        page.text(X.amount, y - 13, price, { size: 8.2, bold: true, color: priced ? INK : (c.rate || c.amount ? INK : AMBER), align: 'right' });
+      }
+      y -= h;
+      page.line(MARGIN, y, right, y);
+    });
+    y -= 17;
   };
 
-  const issueDate = formatDate(q.created_at || q.issue_date, '16 Oct 2026');
-  const validUntil = formatDate(q.valid_until || q.expiration_date, '23 Oct 2026');
-
-  const origin = q.origin || q.origin_port || 'Nhava Sheva, India';
-  const destination = q.destination || q.destination_port || 'Jebel Ali, UAE';
-  const equipment = q.equipment || q.container_type || "1 x 40' HC";
-  const transitTime = q.transit_time
-    ? (String(q.transit_time).toLowerCase().includes('day') ? q.transit_time : `Approx. ${q.transit_time} days`)
-    : (q.transit_time_days ? `Approx. ${q.transit_time_days} days` : 'Approx. 12-16 days');
-  const commodity = q.commodity || 'General cargo (sample)';
-  const cargoWeight = q.cargo_weight
-    ? (String(q.cargo_weight).toLowerCase().includes('kg') ? q.cargo_weight : `${Number(q.cargo_weight).toLocaleString()} kg (estimated)`)
-    : (q.weight ? `${Number(q.weight).toLocaleString()} kg (estimated)` : '18,000 kg (estimated)');
-  const serviceType = q.service_type || q.service || 'Port-to-port';
-  const incoterm = q.incoterm || 'FOB (subject to confirmation)';
-
-  const modeRaw = (q.transport_mode || q.mode || 'OCEAN_FCL').toUpperCase();
-  const serviceTitle = modeRaw.includes('AIR') ? 'AIR FREIGHT' : modeRaw.includes('ROAD') ? 'ROAD FREIGHT' : 'SEA FREIGHT';
-  const serviceSub = modeRaw.includes('FCL') ? 'FCL | Port-to-Port' : modeRaw.includes('LCL') ? 'LCL | Port-to-Port' : 'FCL | Port-to-Port';
-
-  const currency = q.currency || 'USD';
-
-  // Process Itemized Charges (4 rows matching corporate sample)
-  let rawCharges = [];
-  if (Array.isArray(q.charges) && q.charges.length > 0) {
-    rawCharges = q.charges;
-  } else if (Array.isArray(q.line_items) && q.line_items.length > 0) {
-    rawCharges = q.line_items;
-  } else if (q.pricing && Array.isArray(q.pricing.charges) && q.pricing.charges.length > 0) {
-    rawCharges = q.pricing.charges;
-  }
-
-  const charges = [
-    {
-      desc: rawCharges[0]?.charge_name || rawCharges[0]?.description || 'Ocean freight',
-      basis: rawCharges[0]?.basis || 'Per container',
-      qty: String(rawCharges[0]?.qty || '1'),
-      rate: Number(rawCharges[0]?.rate || rawCharges[0]?.amount || 1250).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      amount: Number(rawCharges[0]?.amount || 1250).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-    },
-    {
-      desc: rawCharges[1]?.charge_name || rawCharges[1]?.description || 'Origin terminal handling',
-      basis: rawCharges[1]?.basis || 'Per container',
-      qty: String(rawCharges[1]?.qty || '1'),
-      rate: Number(rawCharges[1]?.rate || rawCharges[1]?.amount || 180).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      amount: Number(rawCharges[1]?.amount || 180).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-    },
-    {
-      desc: rawCharges[2]?.charge_name || rawCharges[2]?.description || 'Documentation fee',
-      basis: rawCharges[2]?.basis || 'Per shipment',
-      qty: String(rawCharges[2]?.qty || '1'),
-      rate: Number(rawCharges[2]?.rate || rawCharges[2]?.amount || 45).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      amount: Number(rawCharges[2]?.amount || 45).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-    },
-    {
-      desc: rawCharges[3]?.charge_name || rawCharges[3]?.description || 'Export documentation / filing',
-      basis: rawCharges[3]?.basis || 'Per shipment',
-      qty: String(rawCharges[3]?.qty || '1'),
-      rate: Number(rawCharges[3]?.rate || rawCharges[3]?.amount || 35).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-      amount: Number(rawCharges[3]?.amount || 35).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-    },
-  ];
-
-  const subtotalVal = q.subtotal ? Number(q.subtotal) : 1510;
-  const totalVal = q.total_amount ? Number(q.total_amount) : 1510;
-  const subtotalStr = subtotalVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const totalStr = totalVal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-  // Forwarder & Company Profile
-  const ffProfile = getFreightForwarderProfile(q);
-
-  const ops = [];
-
-  // Initial graphic state
-  ops.push('1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET');
-
-  // Bottom Footer Rule & Page metadata
-  ops.push('q');
-  ops.push('.862745 .898039 .937255 RG');
-  ops.push('.6 w');
-  ops.push('n 51.02362 45.35433 m 544.252 45.35433 l S');
-  ops.push('BT /F1 7.2 Tf 8.64 TL ET');
-  ops.push('.388235 .458824 .545098 rg');
-  ops.push('BT 1 0 0 1 51.02362 29.76378 Tm (ILLUSTRATIVE TEMPLATE | Rates and company details are fictional) Tj T* ET');
-  ops.push('BT 1 0 0 1 521.4352 29.76378 Tm (Page 1) Tj T* ET');
-  ops.push('Q');
-
-  // 1. Header Block (Logo + Company Profile + Freight Quotation)
-  ops.push('q');
-  ops.push('1 0 0 1 48.18898 720.874 cm');
-  ops.push('q');
-  ops.push('0 0 0 rg');
-  ops.push('BT /F1 10 Tf 12 TL ET');
-
-  // Forwarder Logo Box
-  ops.push('q');
-  ops.push('1 0 0 1 0 9.318898 cm');
-  ops.push('q');
-  ops.push('.933333 .960784 .988235 rg');
-  ops.push('n 0 62.3622 70.86614 -62.3622 re f*');
-  ops.push('0 0 0 rg');
-  ops.push('BT /F1 10 Tf 12 TL ET');
-
-  // Logo Placeholder / Text (When empty or default)
-  if (!ffProfile.logo || ffProfile.logo === 'default' || ffProfile.logo === 'placeholder') {
-    ops.push('q');
-    ops.push('1 0 0 1 6 19.1811 cm');
-    ops.push('q');
-    ops.push('BT 1 0 0 1 0 15 Tm 12 TL /F2 9 Tf .113725 .164706 .227451 rg (YOUR) Tj  T* (LOGO) Tj T* ET');
-    ops.push('Q');
-    ops.push('Q');
-  }
-
-  // Logo Border Box
-  ops.push('q');
-  ops.push('1 J 1 j');
-  ops.push('.098039 .462745 .823529 RG');
-  ops.push('.8 w');
-  ops.push('n 0 62.3622 m 70.86614 62.3622 l S');
-  ops.push('n 0 0 m 70.86614 0 l S');
-  ops.push('n 0 0 m 0 62.3622 l S');
-  ops.push('n 70.86614 0 m 70.86614 62.3622 l S');
-  ops.push('Q');
-  ops.push('Q');
-  ops.push('Q');
-
-  // Company Name & Address (next to logo)
-  ops.push('q');
-  ops.push('1 0 0 1 82.20472 34.5 cm');
-  ops.push('q');
-  ops.push('.078431 .203922 .356863 rg');
-  if (ffProfile.nameLine2) {
-    ops.push(`BT 1 0 0 1 0 21 Tm /F2 14 Tf 17 TL (${escapePdfText(ffProfile.nameLine1)}) Tj T* (${escapePdfText(ffProfile.nameLine2)}) Tj T* ET`);
+  if (included.length) {
+    table('CHARGES INCLUDED IN THE PRICE', null,
+      [['FEE', X.fee], ['COMMENT', X.comment], [`PRICE (${currency})`, X.rate, 'right'], ['QTY', X.qty, 'right'], [`AMOUNT (${currency})`, X.amount, 'right']],
+      included, true);
+    y += 12;
   } else {
-    ops.push(`BT 1 0 0 1 0 21 Tm /F2 14 Tf 17 TL (${escapePdfText(ffProfile.nameLine1)}) Tj T* ET`);
+    title('CHARGES INCLUDED IN THE PRICE');
+    page.text(MARGIN, y - 12, 'Charges will be added before this quotation is sent.', { size: 8, color: MUTED });
+    y -= 26;
   }
-  ops.push('Q');
-  ops.push('Q');
 
-  ops.push('q');
-  ops.push('1 0 0 1 82.20472 21.5 cm');
-  ops.push('q');
-  ops.push('.388235 .458824 .545098 rg');
-  ops.push(`BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (${escapePdfText(fitTextToWidth(ffProfile.address, 245, 8, false))}) Tj T* ET`);
-  ops.push('Q');
-  ops.push('Q');
+  // Total, right-aligned like a printed quotation, not a full-width banner.
+  room(44);
+  const tw = 230;
+  page.rect(right - tw, y - 30, tw, 30, NAVY);
+  page.text(right - tw + 12, y - 19, 'Total price', { size: 9, bold: true, color: '1 1 1' });
+  page.text(right - 12, y - 20, `${currency} ${money(total)}`, { size: 13, bold: true, color: '1 1 1', align: 'right' });
+  if (notIncluded.length || toConfirm.length) page.text(right - tw, y - 42, 'Charges listed below are not in this total.', { size: 7.2, color: MUTED });
+  y -= 56;
 
-  ops.push('q');
-  ops.push('1 0 0 1 82.20472 10.5 cm');
-  ops.push('q');
-  ops.push('.388235 .458824 .545098 rg');
-  ops.push(`BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (${escapePdfText(fitTextToWidth(`${ffProfile.phone} | ${ffProfile.email} | ${ffProfile.website}`, 245, 8, false))}) Tj T* ET`);
-  ops.push('Q');
-  ops.push('Q');
+  const plain = [['FEE', X.fee], ['COMMENT', X.comment], ['PRICE', X.amount, 'right']];
+  if (toConfirm.length) table('MANDATORY: PRICE TO BE CONFIRMED', AMBER, plain, toConfirm, false);
+  if (notIncluded.length) table('NOT INCLUDED: BILLED ONLY IF THEY APPLY', MUTED, plain, notIncluded, false);
 
-  // Top Right: FREIGHT QUOTATION Title & Metadata
-  ops.push('q');
-  ops.push('1 0 0 1 334.4882 40 cm');
-  ops.push('q');
-  ops.push('.078431 .203922 .356863 rg');
-  ops.push('BT 1 0 0 1 0 21 Tm /F2 15 Tf 18 TL (FREIGHT) Tj T* (QUOTATION) Tj T* ET');
-  ops.push('Q');
-  ops.push('Q');
+  // ── Terms and notes ──
+  const block = (heading, lines, numbered) => {
+    title(heading);
+    y -= 6;
+    lines.forEach((raw, i) => {
+      // A line written with "!" first is important: printed bold and red, as forwarders mark them.
+      const important = raw.startsWith('!');
+      const t = important ? raw.slice(1).trim() : raw;
+      splitTextToLines(t, CONTENT_W - 18, 7.9, important).forEach((l, k) => {
+        room(12);
+        if (k === 0) page.text(MARGIN, y, numbered ? `${i + 1}.` : '\x7f', { size: 7.9, bold: true, color: important ? RED : MUTED });
+        page.text(MARGIN + 16, y, l, { size: 7.9, color: important ? RED : INK, bold: important });
+        y -= 11;
+      });
+      y -= 2;
+    });
+    y -= 8;
+  };
+  if (termLines.length) block('TERMS AND CONDITIONS', termLines, true);
+  if (notes) block('NOTES', String(notes).split(/\r?\n/).filter((l) => l.trim()), false);
 
-  ops.push('q');
-  ops.push('1 0 0 1 334.4882 27 cm');
-  ops.push('q');
-  ops.push('.388235 .458824 .545098 rg');
-  ops.push(`BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (QUOTE NO. ${escapePdfText(quoteNumber)}) Tj T* ET`);
-  ops.push('Q');
-  ops.push('Q');
+  // ── Signatures ──
+  room(46);
+  y -= 22;
+  const sigW = half - 24;
+  page.line(MARGIN, y, MARGIN + sigW, y, MUTED, 0.6);
+  page.line(MARGIN + half + 24, y, right, y, MUTED, 0.6);
+  page.text(MARGIN, y - 11, ffName ? `For ${ffName}` : 'For the forwarder', { size: 7.6, bold: true, color: INK, maxW: sigW });
+  page.text(MARGIN, y - 21, ff.prepared_by ? `${ff.prepared_by}, authorised signatory` : 'Authorised signatory', { size: 7.4, color: MUTED, maxW: sigW });
+  page.text(MARGIN + half + 24, y - 11, 'Accepted by the customer', { size: 7.6, bold: true, color: INK });
+  page.text(MARGIN + half + 24, y - 21, 'Name, signature and date', { size: 7.4, color: MUTED });
 
-  ops.push('q');
-  ops.push('1 0 0 1 334.4882 5 cm');
-  ops.push('q');
-  ops.push('.388235 .458824 .545098 rg');
-  ops.push(`BT 1 0 0 1 0 14 Tm /F1 8 Tf 11 TL (ISSUED ${escapePdfText(issueDate)} | VALID UNTIL ${escapePdfText(validUntil)}) Tj T* ET`);
-  ops.push('Q');
-  ops.push('Q');
-
-  ops.push('q');
-  ops.push('Q');
-  ops.push('Q');
-  ops.push('Q');
-
-  // 2. Prepared For & Service Card
-  ops.push('q');
-  ops.push('1 0 0 1 57.02362 715.2047 cm');
-  ops.push('Q');
-  ops.push('q');
-  ops.push('1 0 0 1 48.18898 671.3622 cm');
-  ops.push('q');
-  ops.push('.960784 .972549 .988235 rg');
-  ops.push('n 0 43.84252 498.8976 -43.84252 re f*');
-  ops.push('0 0 0 rg');
-  ops.push('BT /F1 10 Tf 12 TL ET');
-  ops.push('q');
-  ops.push('1 0 0 1 11.33858 9.92126 cm');
-  ops.push('q');
-  ops.push(`BT 1 0 0 1 0 15.4 Tm 12 TL /F1 8.6 Tf .113725 .164706 .227451 rg (Prepared for ) Tj /F2 8.6 Tf (${escapePdfText(customerName)}) Tj /F1 8.6 Tf  T* .388235 .458824 .545098 rg (Attention: Logistics / Supply Chain Team) Tj T* ET`);
-  ops.push('Q');
-  ops.push('Q');
-  ops.push('q');
-  ops.push('1 0 0 1 325.9843 9.92126 cm');
-  ops.push('q');
-  ops.push(`BT 1 0 0 1 0 15.4 Tm 12 TL /F2 8.6 Tf .113725 .164706 .227451 rg (${escapePdfText(serviceTitle)}) Tj /F1 8.6 Tf  T* .388235 .458824 .545098 rg (${escapePdfText(serviceSub)}) Tj T* ET`);
-  ops.push('Q');
-  ops.push('Q');
-  ops.push('q');
-  ops.push('1 J 1 j');
-  ops.push('.862745 .898039 .937255 RG');
-  ops.push('.6 w');
-  ops.push('n 0 43.84252 m 498.8976 43.84252 l S');
-  ops.push('n 0 0 m 498.8976 0 l S');
-  ops.push('n 0 0 m 0 43.84252 l S');
-  ops.push('n 498.8976 0 m 498.8976 43.84252 l S');
-  ops.push('.098039 .462745 .823529 RG');
-  ops.push('1.5 w');
-  ops.push('n 314.6457 0 m 314.6457 43.84252 l S');
-  ops.push('Q');
-  ops.push('Q');
-  ops.push('Q');
-
-  // 3. SHIPMENT OVERVIEW Section
-  ops.push('q');
-  ops.push('1 0 0 1 57.02362 664.2756 cm');
-  ops.push('Q');
-  ops.push('q');
-  ops.push('1 0 0 1 57.02362 649.2756 cm');
-  ops.push('q');
-  ops.push('.078431 .203922 .356863 rg');
-  ops.push('BT 1 0 0 1 0 2.7 Tm /F2 9.3 Tf 12 TL (SHIPMENT OVERVIEW) Tj T* ET');
-  ops.push('Q');
-  ops.push('Q');
-  ops.push('q');
-  ops.push('1 0 0 1 48.18898 553.9921 cm');
-  ops.push('q');
-  ops.push('1 1 1 rg');
-  ops.push('n 0 90.28346 498.8976 -90.28346 re f*');
-  ops.push('.933333 .960784 .988235 rg');
-  ops.push('n 0 90.28346 498.8976 -18.07087 re f*');
-  ops.push('.933333 .960784 .988235 rg');
-  ops.push('n 0 51.14173 498.8976 -18.07087 re f*');
-  ops.push('0 0 0 rg');
-  ops.push('BT /F1 10 Tf 12 TL ET');
-
-  // Row 1 Labels
-  ops.push('q 1 0 0 1 8.503937 76.74803 cm q .388235 .458824 .545098 rg BT 1 0 0 1 0 1.7 Tm /F2 7.3 Tf 9 TL (ORIGIN) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 133.2283 76.74803 cm q .388235 .458824 .545098 rg BT 1 0 0 1 0 1.7 Tm /F2 7.3 Tf 9 TL (DESTINATION) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 257.9528 76.74803 cm q .388235 .458824 .545098 rg BT 1 0 0 1 0 1.7 Tm /F2 7.3 Tf 9 TL (EQUIPMENT) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 382.6772 76.74803 cm q .388235 .458824 .545098 rg BT 1 0 0 1 0 1.7 Tm /F2 7.3 Tf 9 TL (TRANSIT TIME) Tj T* ET Q Q');
-
-  // Row 1 Values
-  ops.push(`q 1 0 0 1 8.503937 55.67717 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(origin)}) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 133.2283 55.67717 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(destination)}) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 257.9528 55.67717 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(equipment)}) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 382.6772 55.67717 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(transitTime)}) Tj T* ET Q Q`);
-
-  // Row 2 Labels
-  ops.push('q 1 0 0 1 8.503937 37.6063 cm q .388235 .458824 .545098 rg BT 1 0 0 1 0 1.7 Tm /F2 7.3 Tf 9 TL (COMMODITY) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 133.2283 37.6063 cm q .388235 .458824 .545098 rg BT 1 0 0 1 0 1.7 Tm /F2 7.3 Tf 9 TL (CARGO WEIGHT) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 257.9528 37.6063 cm q .388235 .458824 .545098 rg BT 1 0 0 1 0 1.7 Tm /F2 7.3 Tf 9 TL (SERVICE) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 382.6772 37.6063 cm q .388235 .458824 .545098 rg BT 1 0 0 1 0 1.7 Tm /F2 7.3 Tf 9 TL (INCOTERM) Tj T* ET Q Q');
-
-  // Row 2 Values
-  ops.push(`q 1 0 0 1 8.503937 16.53543 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(commodity)}) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 133.2283 16.53543 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(cargoWeight)}) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 257.9528 16.53543 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(serviceType)}) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 382.6772 16.53543 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(incoterm)}) Tj T* ET Q Q`);
-
-  // Shipment Overview Borders
-  ops.push('q 1 J 1 j .862745 .898039 .937255 RG .6 w');
-  ops.push('n 0 90.28346 m 498.8976 90.28346 l S');
-  ops.push('n 0 0 m 498.8976 0 l S');
-  ops.push('n 0 0 m 0 90.28346 l S');
-  ops.push('n 498.8976 0 m 498.8976 90.28346 l S');
-  ops.push('.35 w');
-  ops.push('n 0 72.2126 m 498.8976 72.2126 l S');
-  ops.push('n 0 51.14173 m 498.8976 51.14173 l S');
-  ops.push('n 0 33.07087 m 498.8976 33.07087 l S');
-  ops.push('n 124.7244 0 m 124.7244 90.28346 l S');
-  ops.push('n 249.4488 0 m 249.4488 90.28346 l S');
-  ops.push('n 374.1732 0 m 374.1732 90.28346 l S');
-  ops.push('Q Q Q');
-
-  // 4. QUOTED CHARGES Section
-  ops.push('q 1 0 0 1 57.02362 546.9055 cm Q');
-  ops.push('q 1 0 0 1 57.02362 531.9055 cm q .078431 .203922 .356863 rg BT 1 0 0 1 0 2.7 Tm /F2 9.3 Tf 12 TL (QUOTED CHARGES) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 48.18898 424.8819 cm q');
-  ops.push('.078431 .203922 .356863 rg n 0 102.0236 498.8976 -19.20472 re f*');
-  ops.push('1 1 1 rg n 0 82.8189 498.8976 -82.8189 re f*');
-  ops.push('1 1 1 rg n 0 82.8189 498.8976 -20.70472 re f*');
-  ops.push('.960784 .972549 .988235 rg n 0 62.11417 498.8976 -20.70472 re f*');
-  ops.push('1 1 1 rg n 0 41.40945 498.8976 -20.70472 re f*');
-  ops.push('.960784 .972549 .988235 rg n 0 20.70472 498.8976 -20.70472 re f*');
-  ops.push('0 0 0 rg BT /F1 10 Tf 12 TL ET');
-
-  // Table Header Labels
-  ops.push('q 1 0 0 1 7.086614 87.92126 cm q 1 1 1 rg BT 1 0 0 1 0 1.4 Tm /F2 7.6 Tf 9 TL (CHARGE DESCRIPTION) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 165.8268 87.92126 cm q 1 1 1 rg BT 1 0 0 1 0 1.4 Tm /F2 7.6 Tf 9 TL (BASIS) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 267.874 87.92126 cm q 1 1 1 rg BT 1 0 0 1 0 1.4 Tm /F2 7.6 Tf 9 TL (QTY) Tj T* ET Q Q');
-  ops.push(`q 1 0 0 1 316.063 87.92126 cm q 1 1 1 rg BT 1 0 0 1 0 1.4 Tm /F2 7.6 Tf 9 TL (RATE \\(${currency}\\)) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 406.7717 87.92126 cm q 1 1 1 rg BT 1 0 0 1 0 1.4 Tm /F2 7.6 Tf 9 TL (AMOUNT \\(${currency}\\)) Tj T* ET Q Q`);
-
-  // 4 Charge Rows
-  const rowYOffsets = [67.21654, 46.51181, 25.80709, 5.102362];
-  charges.forEach((c, idx) => {
-    const ry = rowYOffsets[idx] || 5.102362;
-    ops.push(`q 1 0 0 1 7.086614 ${ry} cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 2.3 Tm /F1 8.2 Tf 10.5 TL (${escapePdfText(c.desc)}) Tj T* ET Q Q`);
-    ops.push(`q 1 0 0 1 165.8268 ${ry} cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 2.3 Tm /F1 8.2 Tf 10.5 TL (${escapePdfText(c.basis)}) Tj T* ET Q Q`);
-    ops.push(`q 1 0 0 1 267.874 ${ry} cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 2.3 Tm /F1 8.2 Tf 10.5 TL (${escapePdfText(c.qty)}) Tj T* ET Q Q`);
-    ops.push(`q 1 0 0 1 316.063 ${ry} cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 2.3 Tm /F1 8.2 Tf 10.5 TL (${escapePdfText(c.rate)}) Tj T* ET Q Q`);
-    ops.push(`q 1 0 0 1 406.7717 ${ry} cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 2.3 Tm /F2 8.2 Tf 10.5 TL (${escapePdfText(c.amount)}) Tj T* ET Q Q`);
+  pages.forEach((pg, i) => {
+    pg.line(MARGIN, MARGIN + 16, right, MARGIN + 16);
+    pg.text(MARGIN, MARGIN + 4, fitTextToWidth([ffName, ffAddress].filter(Boolean).join('  \x7f  ') || `Quotation ${quoteNumber}`, 400, 7), { size: 7, color: MUTED });
+    pg.text(right, MARGIN + 4, `${quoteNumber}  \x7f  Page ${i + 1} of ${pages.length}`, { size: 7, color: MUTED, align: 'right' });
   });
-
-  // Charges Table Grid Lines
-  ops.push('q 1 J 1 j .862745 .898039 .937255 RG .6 w');
-  ops.push('n 0 102.0236 m 498.8976 102.0236 l S');
-  ops.push('n 0 0 m 498.8976 0 l S');
-  ops.push('n 0 0 m 0 102.0236 l S');
-  ops.push('n 498.8976 0 m 498.8976 102.0236 l S');
-  ops.push('.35 w');
-  ops.push('n 0 62.11417 m 498.8976 62.11417 l S');
-  ops.push('n 0 41.40945 m 498.8976 41.40945 l S');
-  ops.push('n 0 20.70472 m 498.8976 20.70472 l S');
-  ops.push('n 158.7402 0 m 158.7402 82.8189 l S');
-  ops.push('n 260.7874 0 m 260.7874 82.8189 l S');
-  ops.push('n 308.9764 0 m 308.9764 82.8189 l S');
-  ops.push('n 399.685 0 m 399.685 82.8189 l S');
-  ops.push('Q Q Q');
-
-  // Subtotal and Taxes Block
-  ops.push('q 1 0 0 1 57.02362 419.2126 cm Q');
-  ops.push('q 1 0 0 1 48.18898 326.189 cm q 0 0 0 rg BT /F1 10 Tf 12 TL ET');
-  ops.push('q 1 0 0 1 0 46.34646 cm q 0 0 0 rg BT /F1 10 Tf 12 TL ET');
-  ops.push('q 1 0 0 1 8.503937 29.00787 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3.4 Tm /F1 8.6 Tf 12 TL (Subtotal) Tj T* ET Q Q');
-  ops.push(`q 1 0 0 1 342.9921 29.00787 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3.4 Tm /F1 8.6 Tf 12 TL (${currency} ${escapePdfText(subtotalStr)}) Tj T* ET Q Q`);
-  ops.push('q 1 0 0 1 8.503937 5.669291 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3.4 Tm /F1 8.6 Tf 12 TL (Taxes / other charges) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 342.9921 5.669291 cm q .113725 .164706 .227451 rg BT 1 0 0 1 0 3.4 Tm /F1 8.6 Tf 12 TL (Not included unless stated) Tj T* ET Q Q');
-  ops.push('q 1 J 1 j .862745 .898039 .937255 RG .5 w n 0 46.67717 m 498.8976 46.67717 l S Q Q Q');
-
-  // TOTAL QUOTED AMOUNT High Visibility Vibrant Blue Banner
-  ops.push('q 1 0 0 1 0 4.251969 cm q .098039 .462745 .823529 rg n 0 37.84252 498.8976 -37.84252 re f* 0 0 0 rg BT /F1 10 Tf 12 TL ET');
-  ops.push('q 1 0 0 1 11.33858 12.42126 cm q 1 1 1 rg BT 1 0 0 1 0 3 Tm /F2 10 Tf 13 TL (TOTAL QUOTED AMOUNT) Tj T* ET Q Q');
-  ops.push(`q 1 0 0 1 300.4724 9.92126 cm q 1 1 1 rg BT 1 0 0 1 0 2 Tm /F2 16 Tf 18 TL 86.59061 0 Td (${currency} ${escapePdfText(totalStr)}) Tj T* -86.59061 0 Td ET Q Q`);
-  ops.push('q Q Q Q q Q Q Q');
-
-  // 5. INCLUSIONS, EXCLUSIONS & COMMERCIAL NOTES (From Option B)
-  ops.push('q 1 0 0 1 51.35433 281 cm q BT 1 0 0 1 0 2 Tm 12 TL /F2 10 Tf .078431 .176471 .305882 rg (INCLUSIONS, EXCLUSIONS & COMMERCIAL NOTES) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 51.02362 208 cm q');
-  ops.push('.129412 .478431 .333333 rg n 0 70 243.7795 -17 re f*');
-  ops.push('.713725 .415686 .082353 rg n 243.7795 70 249.4488 -17 re f*');
-  ops.push('.960784 .972549 .984314 rg n 0 53 493.2283 -53 re f*');
-  ops.push('0 0 0 rg BT /F1 10 Tf 12 TL ET');
-
-  // Column Headers
-  ops.push('q 1 0 0 1 7 57 cm q 1 1 1 rg BT 1 0 0 1 0 1.5 Tm /F2 7.5 Tf 9 TL (INCLUDED IN THIS OFFER) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 250.7795 57 cm q 1 1 1 rg BT 1 0 0 1 0 1.5 Tm /F2 7.5 Tf 9 TL (EXCLUDED / SUBJECT TO ADDITIONAL COST) Tj T* ET Q Q');
-
-  // Inclusions Bullets
-  ops.push('q 1 0 0 1 7 22 cm q BT 1 0 0 1 0 19.5 Tm 9 TL /F1 7.5 Tf .14902 .203922 .270588 rg (\x7f Ocean freight as listed) Tj  T* (\x7f Origin terminal handling as listed) Tj  T* (\x7f Export documentation as listed) Tj T* ET Q Q');
-
-  // Exclusions Bullets
-  ops.push('q 1 0 0 1 250.7795 4 cm q BT 1 0 0 1 0 37.5 Tm 9 TL /F1 7.5 Tf .14902 .203922 .270588 rg (\x7f Destination terminal/port charges) Tj  T* (\x7f Customs clearance, duties and taxes) Tj  T* (\x7f Delivery / inland haulage unless listed) Tj  T* (\x7f Insurance, inspections, demurrage and detention) Tj  T* (\x7f Storage, exams, penalties and exceptional charges) Tj T* ET Q Q');
-
-  // Inclusions/Exclusions Card Borders
-  ops.push('q 1 J 1 j .835294 .878431 .917647 RG .5 w');
-  ops.push('n 0 70 m 493.2283 70 l S');
-  ops.push('n 0 0 m 493.2283 0 l S');
-  ops.push('n 0 0 m 0 70 l S');
-  ops.push('n 493.2283 0 m 493.2283 70 l S');
-  ops.push('.35 w n 0 53 m 493.2283 53 l S n 243.7795 0 m 243.7795 70 l S Q Q Q');
-
-  // Validity and conditions
-  ops.push('q 1 0 0 1 51.35433 202.3307 cm Q');
-  ops.push('q 1 0 0 1 51.35433 158.3307 cm q BT 1 0 0 1 0 30.5 Tm 9.5 TL /F2 7.5 Tf .4 .466667 .537255 rg (Validity and conditions:) Tj /F1 7.5 Tf ( Rates are illustrative and subject to space/equipment availability, final cargo details, carrier confirmation, surcharges and) Tj T* (changes imposed by carriers or authorities. Transit times are estimates, not guarantees. Any service or cost not expressly shown as included above) Tj T* (is excluded. Taxes, duties and destination charges are payable separately where applicable. Final booking is subject to written acceptance and) Tj T* (applicable service terms.) Tj T* ET Q Q');
-
-  // Prepared by & Customer Acceptance Signature Box
-  ops.push('q 1 0 0 1 51.35433 152.6614 cm Q');
-  ops.push('q 1 0 0 1 51.02362 118.6614 cm q 0 0 0 rg BT /F1 10 Tf 12 TL ET');
-  ops.push(`q 1 0 0 1 7 21 cm q BT 1 0 0 1 0 1.5 Tm 9 TL /F2 7.5 Tf .14902 .203922 .270588 rg (Prepared by:) Tj /F1 7.5 Tf ( [${escapePdfText(ffProfile.prepared_by)}]) Tj T* ET Q Q`);
-  ops.push('q 1 0 0 1 250.7795 21 cm q BT 1 0 0 1 0 1.5 Tm 9 TL /F2 7.5 Tf .14902 .203922 .270588 rg (Customer acceptance:) Tj /F1 7.5 Tf ( __________________________) Tj T* ET Q Q');
-  ops.push(`q 1 0 0 1 7 4 cm q BT 1 0 0 1 0 1.5 Tm 9 TL /F2 7.5 Tf .14902 .203922 .270588 rg (Email:) Tj /F1 7.5 Tf ( [${escapePdfText(ffProfile.email)}]) Tj T* ET Q Q`);
-  ops.push('q 1 0 0 1 250.7795 4 cm q BT 1 0 0 1 0 1.5 Tm 9 TL /F2 7.5 Tf .14902 .203922 .270588 rg (Name / Date:) Tj /F1 7.5 Tf ( _________________________________) Tj T* ET Q Q');
-
-  ops.push('q 1 J 1 j .835294 .878431 .917647 RG .5 w');
-  ops.push('n 0 34 m 493.2283 34 l S');
-  ops.push('n 0 0 m 493.2283 0 l S');
-  ops.push('n 0 0 m 0 34 l S');
-  ops.push('n 493.2283 0 m 493.2283 34 l S');
-  ops.push('.35 w n 0 17 m 493.2283 17 l S n 243.7795 0 m 243.7795 34 l S Q Q Q');
-  ops.push('q 1 0 0 1 51.35433 115.8268 cm Q');
-
-  const streamContent = ops.join('\n');
-  const streamBytes = new TextEncoder().encode(streamContent);
-  const streamLength = streamBytes.length;
-
-  const objects = [];
-  objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-  objects[2] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
-  objects[3] = '<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>';
-  objects[4] = `<< /Length ${streamLength} >>\nstream\n${streamContent}\nendstream`;
-  objects[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-  objects[6] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
-
-  let body = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
-  const offsets = [];
-
-  for (let i = 1; i <= 6; i++) {
-    offsets[i] = new TextEncoder().encode(body).length;
-    body += `${i} 0 obj\n${objects[i]}\nendobj\n`;
-  }
-
-  const startxref = new TextEncoder().encode(body).length;
-  body += 'xref\n0 7\n0000000000 65535 f \n';
-  for (let i = 1; i <= 6; i++) {
-    const offStr = String(offsets[i]).padStart(10, '0');
-    body += `${offStr} 00000 n \n`;
-  }
-  body += `trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${startxref}\n%%EOF\n`;
-  return body;
+  return assemblePdf(pages);
 }
 
 /**
- * Creates a standard Blob containing the PDF binary.
+ * Creates a Blob containing the PDF.
  * @param {Object} q Quotation data object
  * @returns {Blob}
  */
 export function buildQuotationPdfBlob(q) {
   const pdfString = buildQuotationPdf(q);
-  // Convert binary string to Uint8Array for exact binary preservation
-  const bytes = new TextEncoder().encode(pdfString);
+  // The PDF is WinAnsi: one byte per character (UTF-8 would shift the xref offsets).
+  const bytes = Uint8Array.from(pdfString, (ch) => ch.charCodeAt(0) & 0xff);
   return new Blob([bytes], { type: 'application/pdf' });
 }
 

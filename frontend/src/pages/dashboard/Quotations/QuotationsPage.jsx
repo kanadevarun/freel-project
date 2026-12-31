@@ -15,7 +15,7 @@ import {
   Sliders
 } from 'lucide-react';
 import quotationService from '../../../services/quotationService';
-import { generateQuotationPDF } from './utils/quotationPdfGenerator';
+import { generateQuotationPDF, DEFAULT_AIR_TERMS } from './utils/quotationPdfGenerator';
 import QuotationAnalyticsWorkspace from './QuotationAnalyticsWorkspace';
 import RateSelectionSection from './RateSelectionSection';
 import {
@@ -31,6 +31,26 @@ import { OCEAN_CARRIERS_ENABLED } from '../../../config/features';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
+
+// The PDF prints what the customer is charged, so it needs the charge lines and terms,
+// which the quotation list row does not carry.
+async function loadQuotationForPdf(id, base = {}) {
+  const [qr, pr] = await Promise.all([
+    quotationService.getQuotation(id).catch(() => null),
+    quotationService.getQuotationPricing(id).catch(() => null),
+  ]);
+  const d = qr?.data || qr || {};
+  const p = pr?.data || pr || {};
+  const terms = d.commercial_terms && typeof d.commercial_terms === 'object' ? d.commercial_terms : {};
+  return {
+    ...base,
+    ...(d.quotation || {}),
+    customer: d.customer || base.customer,
+    commercial_terms: terms.commercial_terms ?? d.quotation?.commercial_terms ?? base.commercial_terms ?? '',
+    customer_notes: terms.customer_notes ?? d.quotation?.customer_notes ?? base.customer_notes ?? '',
+    charge_items: p.charge_items || p.items || d.pricing?.charge_items || base.charge_items || base.charges || [],
+  };
+}
 const STATUS_TABS = [
   'All',
   'Draft',
@@ -718,18 +738,20 @@ function AddEditChargeModal({ quotation, initialData, onClose, onSaved }) {
                 checked={form.is_optional}
                 onChange={e => set('is_optional', e.target.checked)}
               />
-              <span>Optional Charge (Customer add-on, excluded from base subtotal)</span>
+              <span>Not included in the price: billed only if it applies (storage, waiting time, inspections)</span>
             </label>
           </div>
 
           <div className="qt-form-group">
-            <label>Notes / Operational Conditions</label>
+            <label>Comment (printed next to this charge on the quotation)</label>
             <input
               placeholder={airQuote ? 'e.g. Subject to airline space and rate on the day of booking' : 'e.g. Free time 14 days, subject to carrier GRI'}
               value={form.notes}
               onChange={e => set('notes', e.target.value)}
             />
           </div>
+
+          <p className="qt-card-desc">Will apply but you don't know the price yet (for example the airline fee)? Leave the price at 0 and write the usual range in the comment. It prints under "Price to be confirmed".</p>
 
           {/* Live Calculation Preview Banner */}
           <div className="qt-charge-preview-card">
@@ -1543,16 +1565,23 @@ function CommercialTermsTab({ quotation, onTermsUpdated }) {
       {/* Customer Commercial Terms */}
       <div className="qt-terms-card">
         <div className="qt-terms-card-title">
-          <FileText size={14} /> Standard Commercial Terms & Conditions (Customer-Facing)
+          <FileText size={14} /> Terms and conditions (printed on the quotation)
         </div>
-        <p className="qt-card-desc">Printed on client quotation document. Include demurrage/detention free time, carrier GRI terms, and exclusions.</p>
+        <p className="qt-card-desc">One term per line. Start a line with <strong>!</strong> to print it in red, for terms the customer must not miss.</p>
         <textarea
-          rows={3}
+          rows={6}
           disabled={!isEditable}
-          placeholder="e.g. Rate is valid for general cargo only. Free time: 7 days at POD. Subject to carrier space and equipment availability..."
+          placeholder={'Rates are valid for 7 days and subject to airline space.\n!Cargo must be palletised; the airline may refuse loose cargo.'}
           value={form.commercial_terms}
           onChange={e => setForm(f => ({ ...f, commercial_terms: e.target.value }))}
+          data-testid="quote-terms-input"
         />
+        {isEditable && !form.commercial_terms?.trim() && (
+          <button type="button" className="qt-btn qt-btn--secondary qt-btn--sm" style={{ marginTop: 8 }} data-testid="use-air-terms"
+            onClick={() => setForm(f => ({ ...f, commercial_terms: DEFAULT_AIR_TERMS.join('\n') }))}>
+            Use standard air freight terms
+          </button>
+        )}
       </div>
 
       {/* Customer-Facing Notes */}
@@ -2271,12 +2300,7 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
   const handleDownloadPDF = async () => {
     try {
       setDownloadingPDF(true);
-      let quoteData = q || detail?.quotation || detail;
-      if (!quoteData || !quoteData.quotation_number) {
-        const res = await quotationService.getQuotation(quotationId);
-        quoteData = res?.data?.quotation || res?.data || res;
-      }
-      generateQuotationPDF(quoteData, 'download');
+      generateQuotationPDF(await loadQuotationForPdf(quotationId, q || detail?.quotation), 'download');
     } catch (err) {
       console.error('PDF download error:', err);
       window.alert('Failed to download quotation PDF: ' + (err?.response?.data?.error?.message || err.message));
@@ -2288,12 +2312,7 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
   const handleViewPDF = async () => {
     try {
       setPreviewingPDF(true);
-      let quoteData = q || detail?.quotation || detail;
-      if (!quoteData || !quoteData.quotation_number) {
-        const res = await quotationService.getQuotation(quotationId);
-        quoteData = res?.data?.quotation || res?.data || res;
-      }
-      generateQuotationPDF(quoteData, 'view');
+      generateQuotationPDF(await loadQuotationForPdf(quotationId, q || detail?.quotation), 'view');
     } catch (err) {
       console.error('PDF view error:', err);
       window.alert('Failed to preview quotation PDF: ' + (err?.response?.data?.error?.message || err.message));
@@ -3442,12 +3461,7 @@ export default function QuotationsPage() {
     e.stopPropagation();
     try {
       setDownloadingQuoteId(quoteItem.id);
-      let fullQuote = quoteItem;
-      if (!fullQuote.items || fullQuote.items.length === 0) {
-        const res = await quotationService.getQuotation(quoteItem.id);
-        fullQuote = res?.data?.quotation || res?.data || res || quoteItem;
-      }
-      generateQuotationPDF(fullQuote, 'download');
+      generateQuotationPDF(await loadQuotationForPdf(quoteItem.id, quoteItem), 'download');
     } catch (err) {
       console.error('Quick PDF download error:', err);
     } finally {

@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { 
   Reply, ReplyAll, Forward, Star, Archive, Trash2, 
   Paperclip, Download, FileText, CheckCircle2, 
   AlertCircle, ChevronDown, ChevronUp, ChevronLeft, 
   Mail, MailOpen, Code, Eye,
-  Sparkles, X
+  Sparkles, X, Search, Check, Tag, Plus
 } from 'lucide-react';
 import commServiceModule, { communicationsService as commServiceNamed } from '../../../../services/communicationsService';
 import AiRfqInsightsCard from './AiRfqInsightsCard';
@@ -26,6 +27,10 @@ export default function MessageReaderColumn({
   onArchiveThread,
   onStarThread,
   onMarkRead,
+  onTrashThread,
+  labels = [],
+  onToggleLabel,
+  onCreateLabel,
   onReply,
   onReplyAll,
   onForward,
@@ -37,11 +42,14 @@ export default function MessageReaderColumn({
   const [assocEntityType, setAssocEntityType] = useState('LEAD'); // LEAD, CUSTOMER, RFQ
   const [entityIdInput, setEntityIdInput] = useState('');
   const [isAssociating, setIsAssociating] = useState(false);
+  const [showLabelMenu, setShowLabelMenu] = useState(false);
+  const [newLabel, setNewLabel] = useState('');
   const [actionFeedback, setActionFeedback] = useState(null);
 
   // Suggestions and Search state for Link Modal
   const [suggestions, setSuggestions] = useState([]);
   const [isLoadingSuggestions, setIsLoadingSuggestions] = useState(false);
+  const [pickedName, setPickedName] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -267,7 +275,7 @@ export default function MessageReaderColumn({
 
   // Search CRM entities when query changes
   useEffect(() => {
-    if (!showAssociateModal || !searchQuery.trim()) {
+    if (!showAssociateModal) {
       setSearchResults([]);
       return;
     }
@@ -334,7 +342,7 @@ export default function MessageReaderColumn({
     }));
   };
 
-  const handleCreateAssociation = async (e, directType = null, directId = null) => {
+  const handleCreateAssociation = async (e, directType = null, directId = null, directName = null) => {
     if (e && e.preventDefault) e.preventDefault();
     const targetType = directType || assocEntityType;
     const targetId = directId || entityIdInput.trim();
@@ -343,7 +351,7 @@ export default function MessageReaderColumn({
     setIsAssociating(true);
     try {
       if (targetType === 'LEAD') {
-        if (onAssociateLead) await onAssociateLead(thread.id, targetId);
+        if (onAssociateLead) await onAssociateLead(thread.id, targetId, directName || pickedName || undefined);
       } else if (targetType === 'CUSTOMER') {
         if (onAssociateCustomer) await onAssociateCustomer(thread.id, targetId);
       } else if (targetType === 'RFQ') {
@@ -351,6 +359,7 @@ export default function MessageReaderColumn({
       }
       setShowAssociateModal(false);
       setEntityIdInput('');
+      setPickedName('');
       setSearchQuery('');
       setSearchResults([]);
       setActionFeedback(`Successfully linked conversation to CRM ${targetType.toLowerCase()} #${targetId}`);
@@ -418,6 +427,14 @@ export default function MessageReaderColumn({
             <h2 className="reader-subject" title={thread.subject || '(No subject)'}>
               {thread.subject || '(No subject)'}
             </h2>
+            {labels.filter((l) => (thread.labels || []).includes(l.id)).map((l) => (
+              <span key={l.id} className="mail-label" style={{ '--label': l.color }} data-testid={`reader-label-${l.id}`}>
+                {l.name}
+                {onToggleLabel && (
+                  <button type="button" aria-label={`Remove label ${l.name}`} onClick={() => onToggleLabel(thread.id, l.id)}><X size={11} /></button>
+                )}
+              </span>
+            ))}
           </div>
 
           <div className="reader-actions">
@@ -453,6 +470,61 @@ export default function MessageReaderColumn({
             >
               <Archive size={16} />
             </button>
+
+            {onTrashThread && (
+              <button
+                type="button"
+                className="btn-reader-action"
+                onClick={() => onTrashThread(thread.id, thread.folder !== 'TRASH')}
+                title={thread.folder === 'TRASH' ? 'Move back to Inbox' : 'Move to Trash'}
+                aria-label={thread.folder === 'TRASH' ? 'Move back to Inbox' : 'Move to Trash'}
+                data-testid="reader-trash-btn"
+              >
+                <Trash2 size={16} />
+              </button>
+            )}
+
+            {onToggleLabel && labels.length > 0 && (
+              <span className="label-menu-wrap">
+                <button
+                  type="button"
+                  className="btn-reader-action"
+                  onClick={() => setShowLabelMenu((v) => !v)}
+                  aria-haspopup="true"
+                  aria-expanded={showLabelMenu}
+                  aria-label="Labels"
+                  title="Labels"
+                  data-testid="reader-label-btn"
+                >
+                  <Tag size={16} />
+                </button>
+                {showLabelMenu && (
+                  <div className="label-menu" role="menu">
+                    <p className="label-menu-title">Label as</p>
+                    {labels.map((l) => {
+                      const on = (thread.labels || []).includes(l.id);
+                      return (
+                        <button key={l.id} type="button" role="menuitemcheckbox" aria-checked={on} className="label-menu-item"
+                          onClick={() => onToggleLabel(thread.id, l.id)} data-testid={`label-option-${l.id}`}>
+                          <span className="label-menu-box">{on && <Check size={12} />}</span>
+                          <span className="label-dot" style={{ background: l.color }} aria-hidden="true" />
+                          {l.name}
+                        </button>
+                      );
+                    })}
+                    {onCreateLabel && (
+                      <form className="label-menu-new" onSubmit={(e) => { e.preventDefault(); onCreateLabel(thread.id, newLabel); setNewLabel(''); }}>
+                        <Plus size={14} aria-hidden="true" />
+                        <input value={newLabel} onChange={(e) => setNewLabel(e.target.value)} placeholder="Create new label" maxLength={30}
+                          aria-label="New label name" data-testid="new-label-input" />
+                        {newLabel.trim() && <button type="submit" data-testid="new-label-save">Add</button>}
+                      </form>
+                    )}
+                    <button type="button" className="label-menu-done" onClick={() => setShowLabelMenu(false)}>Done</button>
+                  </div>
+                )}
+              </span>
+            )}
           </div>
         </div>
       </div>
@@ -795,183 +867,81 @@ export default function MessageReaderColumn({
       />
      </div>
 
-      {/* Link Record Modal (Task 8 Enhanced) */}
-      {showAssociateModal && (
-        <div className="modal-backdrop" onClick={() => setShowAssociateModal(false)}>
-          <div className="modal-card modal-md" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="assoc-modal-title" style={{ maxWidth: '520px' }}>
-            <div className="modal-header">
-              <h3 id="assoc-modal-title" className="modal-title">Link Conversation to CRM</h3>
-              <button type="button" className="close-btn" onClick={() => setShowAssociateModal(false)}>×</button>
-            </div>
-            <form onSubmit={handleCreateAssociation}>
-              <div className="modal-body" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-                <p className="text-xs text-muted mb-3">
-                  Associating this conversation links the thread directly to CRM records and commercial timelines.
-                </p>
-
-                {/* Smart Match Suggestions Section */}
-                {isLoadingSuggestions ? (
-                  <div className="p-2 mb-3 bg-light rounded text-xs text-muted flex items-center gap-2">
-                    <Sparkles size={14} className="spin text-primary" />
-                    <span>Scanning email content for CRM matches...</span>
-                  </div>
-                ) : suggestions.length > 0 ? (
-                  <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                    <div className="flex items-center gap-1 text-xs font-bold text-blue-900 mb-2">
-                      <Sparkles size={14} className="text-blue-600" />
-                      <span>Suggested Matches (Safe Recommendations)</span>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                      {suggestions.map((sug, idx) => (
-                        <div key={idx} className="flex items-center justify-between p-2 bg-white rounded border border-blue-100 text-xs">
-                          <div>
-                            <div className="font-semibold text-gray-800">
-                              {sug.name || `${sug.entity_type} #${sug.entity_id}`}
-                            </div>
-                            <div className="text-gray-500 text-[11px]">
-                              {sug.reason} • <span className="font-medium text-blue-600">{sug.confidence} Confidence</span>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-primary py-1 px-2 text-xs"
-                            disabled={isAssociating}
-                            onClick={() => handleCreateAssociation(null, sug.entity_type, sug.entity_id)}
-                          >
-                            Confirm & Link
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
-
-                {/* Record Type Selector */}
-                <div className="mb-3">
-                  <label className="text-xs font-semibold block mb-1">Record Type</label>
-                  <div className="flex gap-4">
-                    <label className="text-xs inline-flex items-center gap-1 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="entityType"
-                        value="LEAD"
-                        checked={assocEntityType === 'LEAD'}
-                        onChange={() => {
-                          setAssocEntityType('LEAD');
-                          setSearchResults([]);
-                        }}
-                      />
-                      CRM Lead
-                    </label>
-                    <label className="text-xs inline-flex items-center gap-1 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="entityType"
-                        value="CUSTOMER"
-                        checked={assocEntityType === 'CUSTOMER'}
-                        onChange={() => {
-                          setAssocEntityType('CUSTOMER');
-                          setSearchResults([]);
-                        }}
-                      />
-                      Customer Account
-                    </label>
-                    <label className="text-xs inline-flex items-center gap-1 cursor-pointer">
-                      <input
-                        type="radio"
-                        name="entityType"
-                        value="RFQ"
-                        checked={assocEntityType === 'RFQ'}
-                        onChange={() => {
-                          setAssocEntityType('RFQ');
-                          setSearchResults([]);
-                        }}
-                      />
-                      Commercial RFQ
-                    </label>
-                  </div>
-                </div>
-
-                {/* Live Auto-Complete Search */}
-                <div className="mb-3">
-                  <label className="text-xs font-semibold block mb-1">
-                    Search {assocEntityType === 'LEAD' ? 'Leads' : assocEntityType === 'CUSTOMER' ? 'Customers' : 'RFQs'}
-                  </label>
-                  <div className="relative">
-                    <input
-                      type="text"
-                      className="comm-search-input"
-                      placeholder={`Search by name, reference or email...`}
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      style={{ width: '100%', padding: '0.4rem 0.6rem', fontSize: '0.8125rem' }}
-                    />
-                    {isSearching && (
-                      <span className="absolute right-2 top-2 text-xs text-muted">Searching...</span>
-                    )}
-                  </div>
-
-                  {searchResults.length > 0 && (
-                    <div className="mt-1 border border-gray-200 rounded max-h-36 overflow-y-auto bg-white shadow-sm">
-                      {searchResults.map((item) => (
-                        <div
-                          key={item.entity_id}
-                          className="p-2 border-b border-gray-100 hover:bg-gray-50 cursor-pointer flex justify-between items-center text-xs"
-                          onClick={() => {
-                            setEntityIdInput(String(item.entity_id));
-                            setSearchQuery(item.name);
-                            setSearchResults([]);
-                          }}
-                        >
-                          <div>
-                            <span className="font-semibold">{item.name}</span>
-                            {item.subtitle && <span className="text-gray-400 ml-2">({item.subtitle})</span>}
-                          </div>
-                          <span className="text-gray-400">ID #{item.entity_id}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {/* Direct ID input */}
-                <div>
-                  <label className="text-xs font-semibold block mb-1">
-                    {assocEntityType === 'LEAD' ? 'Lead ID' : assocEntityType === 'CUSTOMER' ? 'Customer ID' : 'RFQ ID'}
-                  </label>
-                  <input
-                    type="number"
-                    className="comm-search-input"
-                    placeholder={`e.g. ${assocEntityType === 'LEAD' ? '104' : assocEntityType === 'CUSTOMER' ? '202' : '303'}`}
-                    value={entityIdInput}
-                    onChange={(e) => setEntityIdInput(e.target.value)}
-                    required
-                    min="1"
-                    data-testid="crm-modal-entity-id-input"
-                    style={{ width: '100%', padding: '0.4rem 0.6rem', fontSize: '0.8125rem' }}
-                  />
-                </div>
+      {/* Link this conversation to a lead, customer or RFQ */}
+      {showAssociateModal && createPortal(
+        <div className="comm-modal-backdrop" onClick={() => setShowAssociateModal(false)}>
+          <div className="comm-modal" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-labelledby="assoc-modal-title" data-testid="crm-link-modal">
+            <header className="comm-modal-head">
+              <div>
+                <h3 id="assoc-modal-title">Link this conversation</h3>
+                <p>It then shows on that record&apos;s timeline, and its emails appear there.</p>
               </div>
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={() => setShowAssociateModal(false)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={isAssociating || !entityIdInput.trim()}
-                  data-testid="crm-modal-submit-btn"
-                >
-                  {isAssociating ? 'Linking...' : 'Link to Conversation'}
-                </button>
+              <button type="button" className="comm-modal-close" aria-label="Close" onClick={() => setShowAssociateModal(false)}><X size={18} /></button>
+            </header>
+            <form onSubmit={handleCreateAssociation} className="comm-modal-form">
+              <div className="comm-modal-body">
+                <div className="comm-seg" role="radiogroup" aria-label="What to link">
+                  {[['LEAD', 'Lead'], ['CUSTOMER', 'Customer'], ['RFQ', 'RFQ']].map(([v, label]) => (
+                    <button key={v} type="button" role="radio" aria-checked={assocEntityType === v}
+                      className={`comm-seg-btn${assocEntityType === v ? ' is-on' : ''}`}
+                      onClick={() => { setAssocEntityType(v); setSearchResults([]); setEntityIdInput(''); setPickedName(''); setSearchQuery(''); }}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {suggestions.filter((g) => g.entity_type === assocEntityType).length > 0 && (
+                  <div className="comm-suggest">
+                    <p className="comm-suggest-title"><Sparkles size={13} aria-hidden="true" /> Suggested from this email</p>
+                    {suggestions.filter((g) => g.entity_type === assocEntityType).map((g) => (
+                      <div key={`${g.entity_type}${g.entity_id}`} className="comm-suggest-row">
+                        <span><strong>{g.name || `#${g.entity_id}`}</strong><small>{g.reason}</small></span>
+                        <button type="button" className="comm-btn comm-btn-primary" disabled={isAssociating}
+                          onClick={() => handleCreateAssociation(null, g.entity_type, g.entity_id, g.name)}>Link</button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <label className="comm-field">
+                  <span>Find a {assocEntityType === 'LEAD' ? 'lead' : assocEntityType === 'CUSTOMER' ? 'customer' : 'RFQ'}</span>
+                  <span className="comm-search">
+                    <Search size={15} aria-hidden="true" />
+                    <input type="search" autoFocus value={searchQuery} data-testid="crm-modal-search"
+                      placeholder={assocEntityType === 'RFQ' ? 'RFQ number, customer or route' : 'Company, contact or email'}
+                      onChange={(e) => { setSearchQuery(e.target.value); setEntityIdInput(''); setPickedName(''); }} />
+                  </span>
+                </label>
+
+                <ul className="comm-results" role="listbox" aria-label="Matching records" data-testid="crm-modal-results">
+                  {isSearching && searchResults.length === 0 && <li className="comm-results-note">Searching…</li>}
+                  {!isSearching && searchResults.length === 0 && <li className="comm-results-note">Nothing found. Try another name, or check the spelling.</li>}
+                  {searchResults.map((item) => {
+                    const on = String(entityIdInput) === String(item.entity_id);
+                    return (
+                      <li key={item.entity_id}>
+                        <button type="button" role="option" aria-selected={on} className={`comm-result${on ? ' is-on' : ''}`}
+                          onClick={() => { setEntityIdInput(String(item.entity_id)); setPickedName(item.name); }}>
+                          <span className="comm-result-main"><strong>{item.name}</strong>{item.subtitle && <small>{item.subtitle}</small>}</span>
+                          <span className="comm-result-id">#{item.entity_id}</span>
+                          {on && <Check size={16} aria-hidden="true" />}
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+                <input type="hidden" value={entityIdInput} data-testid="crm-modal-entity-id-input" readOnly />
               </div>
+              <footer className="comm-modal-foot">
+                <button type="button" className="comm-btn" onClick={() => setShowAssociateModal(false)}>Cancel</button>
+                <button type="submit" className="comm-btn comm-btn-primary" disabled={isAssociating || !entityIdInput} data-testid="crm-modal-submit-btn">
+                  {isAssociating ? 'Linking…' : pickedName ? `Link to ${pickedName}` : 'Choose a record'}
+                </button>
+              </footer>
             </form>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* Review & Create RFQ Modal */}

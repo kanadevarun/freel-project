@@ -108,7 +108,7 @@ describe('AI RFQ Intelligence & Review Modal (Task 10)', () => {
       />
     );
 
-    expect(screen.getByRole('heading', { name: /Human-in-the-Loop RFQ Review/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Check the details, then create the RFQ/i })).toBeInTheDocument();
 
     // Wait for customer selector to be populated
     await waitFor(() => {
@@ -121,7 +121,7 @@ describe('AI RFQ Intelligence & Review Modal (Task 10)', () => {
     expect(screen.getByDisplayValue('18000')).toBeInTheDocument();
 
     // Submit review form
-    fireEvent.click(screen.getByRole('button', { name: /approve & create official rfq/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^create rfq$/i }));
 
     await waitFor(() => {
       expect(communicationsService.createRfqFromInsight).toHaveBeenCalledWith(101, expect.objectContaining({
@@ -140,5 +140,17 @@ describe('AI RFQ Intelligence & Review Modal (Task 10)', () => {
       expect(screen.getByText(/RFQ Successfully Created/i)).toBeInTheDocument();
       expect(screen.getByText(/RFQ-20261113-888/i)).toBeInTheDocument();
     });
+  });
+
+  it('an air request shows airports and pieces, and invents no Incoterms or container', async () => {
+    render(
+      <ReviewAndCreateRfqModal isOpen onClose={() => {}} thread={{ id: 7, subject: 'Rate request', sender_email: 'r@example.com' }}
+        insight={{ id: 5, confidence: 0.9, missing_fields: '[]', extracted_entities: JSON.stringify({ transport_mode: 'AIR', origin: 'DEL', destination: 'FRA', weight_kg: 180, pieces: 3 }) }} />,
+    );
+    expect(await screen.findByText('Origin airport')).toBeInTheDocument();
+    expect(screen.queryByText('Equipment')).not.toBeInTheDocument();
+    expect(screen.getByText('Pieces')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('3')).toBeInTheDocument();
+    expect(screen.getByText('Not in email')).toBeInTheDocument();
   });
 });

@@ -61,7 +61,8 @@
   flex-direction: column;
   gap: 1.125rem;
   background-color: #ffffff;
-  max-height: calc(88vh - 140px);
+  flex: 1;
+  min-height: 0;
 }
 
 /* Provenance Card */
@@ -279,3 +280,6 @@
   }
 }
 
+
+/* The form holds the body and the footer: the body scrolls, the Create button stays in view. */
+.rfq-review-modal-card > form { display: flex; flex-direction: column; flex: 1; min-height: 0; }

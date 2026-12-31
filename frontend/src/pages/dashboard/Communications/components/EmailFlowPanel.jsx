@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Check, Sparkles, User, FileText, Plane, Send, Loader2, ExternalLink, Link2, Plus, AlertTriangle, MessageSquareReply } from 'lucide-react';
 import api from '../../../../services/api';
 import { createLead } from '../../../../services/leadsService';
@@ -29,7 +30,8 @@ function Step({ done, icon: Icon, title, children, testId }) {
 function Chip({ href, label, onRemove }) {
   return (
     <span className="flow-chip">
-      <a href={href}>{label} <ExternalLink size={11} aria-hidden="true" /></a>
+      {/* An in-app link keeps the history, so the Back button returns to this email. */}
+      <Link to={href}>{label} <ExternalLink size={11} aria-hidden="true" /></Link>
       {onRemove && <button type="button" className="flow-chip-x" onClick={onRemove} aria-label={`Unlink ${label}`}>×</button>}
     </span>
   );
@@ -169,7 +171,7 @@ export default function EmailFlowPanel({
 
         <Step done={!!rfqId} icon={FileText} title="RFQ" testId="flow-step-rfq">
           {rfqId ? (
-            <Chip href={`/dashboard/rfqs/${rfqId}`} label={`RFQ #${rfqId}`} onRemove={onRemove && (() => onRemove(thread.id, 'RFQ', rfqId))} />
+            <Chip href={`/dashboard/rfqs/${rfqId}?tab=quotes`} label={`RFQ #${rfqId}`} onRemove={onRemove && (() => onRemove(thread.id, 'RFQ', rfqId))} />
           ) : (
             <div className="flow-actions">
               {isRequest && onOpenRfqReview && <button type="button" className="flow-btn flow-btn-primary" onClick={onOpenRfqReview}>Create RFQ</button>}

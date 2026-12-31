@@ -1,3 +1,5 @@
+import { createPortal } from 'react-dom';
+import { OCEAN_CARRIERS_ENABLED } from '../../../../config/features';
 import React, { useState, useEffect } from 'react';
 import { 
   FileSpreadsheet, Sparkles, CheckCircle2, AlertCircle, X, 
@@ -19,8 +21,11 @@ export default function ReviewAndCreateRfqModal({
   const [selectedCustomerId, setSelectedCustomerId] = useState('');
   const [origin, setOrigin] = useState('');
   const [destination, setDestination] = useState('');
-  const [incoterms, setIncoterms] = useState('FOB');
-  const [containerType, setContainerType] = useState('40HC');
+  const [incoterms, setIncoterms] = useState('');
+  const [containerType, setContainerType] = useState('');
+  // Which fields the email really gave, so only those are marked "Extracted".
+  const [found, setFound] = useState(() => new Set());
+  const [isAir, setIsAir] = useState(!OCEAN_CARRIERS_ENABLED);
   const [quantity, setQuantity] = useState(1);
   const [weightKg, setWeightKg] = useState('');
   const [volumeCbm, setVolumeCbm] = useState('');
@@ -49,11 +54,14 @@ export default function ReviewAndCreateRfqModal({
         ? JSON.parse(insight.extracted_entities)
         : (insight.extracted_entities || {});
 
+      const air = String(extracted.transport_mode || '').toUpperCase() === 'AIR' || (!extracted.container_type && !OCEAN_CARRIERS_ENABLED);
+      setIsAir(air);
+      setFound(new Set(Object.keys(extracted).filter((k) => extracted[k] !== null && extracted[k] !== undefined && extracted[k] !== '')));
       setOrigin(extracted.origin || '');
       setDestination(extracted.destination || '');
-      setIncoterms(extracted.incoterms || 'FOB');
-      setContainerType(extracted.container_type || '40HC');
-      setQuantity(extracted.container_count || 1);
+      setIncoterms(extracted.incoterms || '');
+      setContainerType(air ? '' : (extracted.container_type || ''));
+      setQuantity((air ? extracted.pieces : extracted.container_count) || 1);
       setWeightKg(extracted.weight_kg ? String(extracted.weight_kg) : '');
       setVolumeCbm(extracted.volume_cbm ? String(extracted.volume_cbm) : '');
       setCargoDescription(extracted.cargo_description || '');
@@ -130,7 +138,7 @@ export default function ReviewAndCreateRfqModal({
       return;
     }
     if (!origin.trim() || !destination.trim()) {
-      setError('Origin and destination ports/locations are mandatory.');
+      setError(isAir ? 'Add the origin and destination airports.' : 'Add the origin and destination ports.');
       return;
     }
 
@@ -143,7 +151,8 @@ export default function ReviewAndCreateRfqModal({
         origin: origin.trim(),
         destination: destination.trim(),
         incoterms: incoterms.trim(),
-        container_type: containerType.trim(),
+        container_type: isAir ? undefined : containerType.trim() || undefined,
+        transport_mode: isAir ? 'AIR' : 'SEA',
         quantity: parseInt(quantity, 10) || 1,
         weight_kg: weightKg ? parseFloat(weightKg) : 0,
         volume_cbm: volumeCbm ? parseFloat(volumeCbm) : 0,
@@ -166,7 +175,7 @@ export default function ReviewAndCreateRfqModal({
   const selectedCustomerObj = customers.find(c => String(c.id) === String(selectedCustomerId));
 
   return (
-    <div className="modal-backdrop" onClick={onClose} style={{ zIndex: 1200 }}>
+    createPortal(<div className="comm-modal-backdrop" onClick={onClose}>
       <div 
         className="rfq-review-modal-card" 
         onClick={(e) => e.stopPropagation()} 
@@ -180,8 +189,8 @@ export default function ReviewAndCreateRfqModal({
               <Sparkles size={20} />
             </div>
             <div>
-              <h2 className="modal-title rfq-review-title">Human-in-the-Loop RFQ Review</h2>
-              <p className="rfq-review-subtitle">Verify AI-extracted freight parameters before creating an official RFQ record</p>
+              <h2 className="modal-title rfq-review-title">Check the details, then create the RFQ</h2>
+              <p className="rfq-review-subtitle">Read from the email. Correct anything that is wrong before you create it.</p>
             </div>
           </div>
           <button type="button" className="close-btn" onClick={onClose} aria-label="Close modal">×</button>
@@ -282,16 +291,16 @@ export default function ReviewAndCreateRfqModal({
                   <div className="rfq-field-header">
                     <label className="rfq-field-label required">
                       <Anchor size={13} className="text-muted" />
-                      Origin (Port / Place of Receipt)
+                      {isAir ? 'Origin airport' : 'Origin (Port / Place of Receipt)'}
                     </label>
-                    {origin && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
+                    {found.has('origin') && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
                   </div>
                   <input
                     type="text"
                     className="rfq-input"
                     value={origin}
                     onChange={(e) => setOrigin(e.target.value)}
-                    placeholder="e.g. Rotterdam (NLRTM), Shanghai"
+                    placeholder={isAir ? "e.g. BOM or Mumbai" : "e.g. Rotterdam (NLRTM), Shanghai"}
                     data-testid="rfq-origin-input"
                     required
                   />
@@ -300,16 +309,16 @@ export default function ReviewAndCreateRfqModal({
                   <div className="rfq-field-header">
                     <label className="rfq-field-label required">
                       <MapPin size={13} className="text-muted" />
-                      Destination (Port / Delivery)
+                      {isAir ? 'Destination airport' : 'Destination (Port / Delivery)'}
                     </label>
-                    {destination && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
+                    {found.has('destination') && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
                   </div>
                   <input
                     type="text"
                     className="rfq-input"
                     value={destination}
                     onChange={(e) => setDestination(e.target.value)}
-                    placeholder="e.g. Jebel Ali (AEJEA), Hamburg"
+                    placeholder={isAir ? "e.g. DXB or Dubai" : "e.g. Jebel Ali (AEJEA), Hamburg"}
                     data-testid="rfq-destination-input"
                     required
                   />
@@ -321,13 +330,15 @@ export default function ReviewAndCreateRfqModal({
                 <div className="rfq-form-field">
                   <div className="rfq-field-header">
                     <label className="rfq-field-label">Incoterms</label>
-                    {incoterms && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
+                    {found.has('incoterms') ? <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>
+                      : <span className="rfq-param-badge ai-missing">Not in email</span>}
                   </div>
                   <select
                     className="rfq-select"
                     value={incoterms}
                     onChange={(e) => setIncoterms(e.target.value)}
                   >
+                    <option value="">Not stated: ask the customer</option>
                     <option value="FOB">FOB (Free On Board)</option>
                     <option value="CIF">CIF (Cost, Insurance & Freight)</option>
                     <option value="CFR">CFR (Cost and Freight)</option>
@@ -335,12 +346,16 @@ export default function ReviewAndCreateRfqModal({
                     <option value="DDP">DDP (Delivered Duty Paid)</option>
                     <option value="DAP">DAP (Delivered at Place)</option>
                     <option value="FCA">FCA (Free Carrier)</option>
+                    <option value="CPT">CPT (Carriage Paid To)</option>
+                    <option value="CIP">CIP (Carriage and Insurance Paid To)</option>
+                    <option value="DPU">DPU (Delivered at Place Unloaded)</option>
                   </select>
                 </div>
+                {!isAir && (
                 <div className="rfq-form-field">
                   <div className="rfq-field-header">
                     <label className="rfq-field-label">Equipment</label>
-                    {containerType && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
+                    {found.has('container_type') && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
                   </div>
                   <select
                     className="rfq-select"
@@ -355,10 +370,11 @@ export default function ReviewAndCreateRfqModal({
                     <option value="40RF">40' Reefer (40RF)</option>
                   </select>
                 </div>
+                )}
                 <div className="rfq-form-field">
                   <div className="rfq-field-header">
-                    <label className="rfq-field-label">Quantity</label>
-                    {quantity > 0 && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
+                    <label className="rfq-field-label">{isAir ? 'Pieces' : 'Containers'}</label>
+                    {found.has(isAir ? 'pieces' : 'container_count') && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
                   </div>
                   <input
                     type="number"
@@ -375,7 +391,7 @@ export default function ReviewAndCreateRfqModal({
                 <div className="rfq-form-field">
                   <div className="rfq-field-header">
                     <label className="rfq-field-label">Weight (kg)</label>
-                    {weightKg && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
+                    {found.has('weight_kg') && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
                   </div>
                   <input
                     type="number"
@@ -383,12 +399,13 @@ export default function ReviewAndCreateRfqModal({
                     className="rfq-input"
                     value={weightKg}
                     onChange={(e) => setWeightKg(e.target.value)}
-                    placeholder="e.g. 24500"
+                    placeholder={isAir ? "e.g. 310" : "e.g. 24500"}
                   />
                 </div>
                 <div className="rfq-form-field">
                   <div className="rfq-field-header">
                     <label className="rfq-field-label">Volume (CBM)</label>
+                    {found.has('volume_cbm') && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
                   </div>
                   <input
                     type="number"
@@ -396,7 +413,7 @@ export default function ReviewAndCreateRfqModal({
                     className="rfq-input"
                     value={volumeCbm}
                     onChange={(e) => setVolumeCbm(e.target.value)}
-                    placeholder="e.g. 55"
+                    placeholder={isAir ? "e.g. 2.4" : "e.g. 55"}
                   />
                 </div>
                 <div className="rfq-form-field">
@@ -405,7 +422,7 @@ export default function ReviewAndCreateRfqModal({
                       <Calendar size={13} className="text-muted" />
                       Ready Date
                     </label>
-                    {targetDate && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
+                    {found.has('cargo_ready_date') && <span className="rfq-param-badge ai-extracted"><CheckCircle2 size={10} /> Extracted</span>}
                   </div>
                   <input
                     type="date"
@@ -464,7 +481,7 @@ export default function ReviewAndCreateRfqModal({
                 ) : (
                   <>
                     <CheckCircle2 size={15} />
-                    <span>Approve &amp; Create Official RFQ</span>
+                    <span>Create RFQ</span>
                   </>
                 )}
               </button>
@@ -472,6 +489,6 @@ export default function ReviewAndCreateRfqModal({
           </form>
         )}
       </div>
-    </div>
+    </div>, document.body)
   );
 }

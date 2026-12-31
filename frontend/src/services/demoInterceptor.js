@@ -737,7 +737,8 @@ export function handleMockRequest(path, opts = {}) {
           currency: c.currency || quote.currency,
           discount_amount: 0,
           tax_amount: 0,
-          is_optional: false,
+          is_optional: Boolean(c.is_optional),
+          notes: c.notes || '',
         };
       });
       const byCat = (cat) => items.filter((it) => it.charge_category === cat).reduce((a, it) => a + it.total_sell, 0);
@@ -5682,6 +5683,21 @@ export function handleMockRequest(path, opts = {}) {
         ],
       },
     };
+  }
+
+  // Email workspace: find a lead, customer or RFQ to link a conversation to.
+  if (cleanPath === '/api/v1/communications/crm/search') {
+    const q = new URLSearchParams(path.split('?')[1] || '');
+    const type = (q.get('type') || 'LEAD').toUpperCase();
+    const term = (q.get('q') || '').toLowerCase();
+    const limit = Number(q.get('limit')) || 10;
+    const rows = type === 'CUSTOMER'
+      ? customersStore.map((c) => ({ entity_type: 'CUSTOMER', entity_id: c.id, name: c.name, subtitle: c.customer_code || c.domain || '' }))
+      : type === 'RFQ'
+        ? rfqsStore.map((r) => ({ entity_type: 'RFQ', entity_id: r.id, name: r.rfq_number || `RFQ #${r.id}`, subtitle: [r.customer_name, [r.origin_code || r.origin, r.destination_code || r.destination].filter(Boolean).join(' → ')].filter(Boolean).join(' · ') }))
+        : leadsStore.map((l) => ({ entity_type: 'LEAD', entity_id: l.id, name: l.company_name, subtitle: [l.contact_name, l.email].filter(Boolean).join(' · ') }));
+    const hits = term ? rows.filter((r) => `${r.name} ${r.subtitle} ${r.entity_id}`.toLowerCase().includes(term)) : rows;
+    return { success: true, data: hits.slice(0, limit) };
   }
 
   // Fallback for any other API route

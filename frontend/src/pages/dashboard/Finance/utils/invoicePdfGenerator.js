@@ -149,19 +149,19 @@ export function getForwarderProfile(inv = {}) {
 }
 
 // ── Page drawing helpers (A4, points; origin at the bottom left) ────────────
-const PAGE_W = 595.2756;
-const PAGE_H = 841.8898;
-const MARGIN = 44;
-const CONTENT_W = PAGE_W - MARGIN * 2;
-const NAVY = '.078431 .168627 .290196';
-const BLUE = '.145098 .388235 .921569';
-const INK = '.090196 .12549 .2';
-const MUTED = '.392157 .454902 .545098';
-const LINE = '.847059 .878431 .917647';
-const SOFT = '.960784 .968627 .984314';
+export const PAGE_W = 595.2756;
+export const PAGE_H = 841.8898;
+export const MARGIN = 44;
+export const CONTENT_W = PAGE_W - MARGIN * 2;
+export const NAVY = '.078431 .168627 .290196';
+export const BLUE = '.145098 .388235 .921569';
+export const INK = '.090196 .12549 .2';
+export const MUTED = '.392157 .454902 .545098';
+export const LINE = '.847059 .878431 .917647';
+export const SOFT = '.960784 .968627 .984314';
 const fmt = (n) => Number(n).toFixed(2);
 
-function makePage() {
+export function makePage() {
   const ops = [];
   return {
     ops,
@@ -427,7 +427,11 @@ export function buildInvoicePdf(inv = {}) {
     pg.text(right, MARGIN + 3, `Page ${i + 1} of ${pages.length}`, { size: 7, color: MUTED, align: 'right' });
   });
 
-  // ── Assemble the PDF: catalog, pages, one content stream per page, two fonts ──
+  return assemblePdf(pages);
+}
+
+// Catalog, pages, one content stream per page, two fonts (Helvetica, Helvetica-Bold).
+export function assemblePdf(pages) {
   const n = pages.length;
   const fontF1 = 3 + n * 2;
   const fontF2 = fontF1 + 1;

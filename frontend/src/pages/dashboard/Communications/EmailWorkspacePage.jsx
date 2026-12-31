@@ -10,11 +10,10 @@ import MessageReaderColumn from './components/MessageReaderColumn';
 import EmailComposerModal from './EmailComposerModal';
 import {
   DEV_FIXTURE_ACCOUNT,
-  DEV_FIXTURE_FOLDERS,
-  DEV_FIXTURE_THREADS,
   DEV_FIXTURE_THREAD_DETAILS_MAP,
 } from './fixtures/mockEmailData';
 import { isDemoSession } from '../../../services/demoInterceptor';
+import { demoLabels, createDemoLabel, demoFolders, demoThreads, demoThread, updateDemoThread } from './fixtures/demoMailbox';
 import './EmailWorkspacePage.css';
 
 // Text, subject and recipients a step (quote reply, quotation draft) asks the reply to start with.
@@ -33,7 +32,7 @@ function timeAgo(iso) {
 }
 
 export default function EmailWorkspacePage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const urlThreadId = searchParams.get('threadId');
 
   const [accounts, setAccounts] = useState([]);
@@ -112,8 +111,9 @@ export default function EmailWorkspacePage() {
   const loadFolders = async (accountId) => {
     try {
       if (accountId === DEV_FIXTURE_ACCOUNT.id) {
-        setFolders(DEV_FIXTURE_FOLDERS);
-        setActiveFolder(DEV_FIXTURE_FOLDERS[0]);
+        const f = demoFolders();
+        setFolders(f);
+        setActiveFolder(f[0]);
         return;
       }
       const data = await communicationsService.getFolders(accountId);
@@ -148,9 +148,12 @@ export default function EmailWorkspacePage() {
     setIsLoadingThreads(true);
     try {
       if (accountId === DEV_FIXTURE_ACCOUNT.id) {
-        setThreads(DEV_FIXTURE_THREADS);
-        const target = urlThreadId ? (DEV_FIXTURE_THREADS.find(t => String(t.id) === String(urlThreadId)) || DEV_FIXTURE_THREADS[0]) : DEV_FIXTURE_THREADS[0];
-        setSelectedThread(target);
+        const type = demoFolders().find((f) => f.id === folderId)?.folder_type || 'INBOX';
+        const list = demoThreads(type);
+        setThreads(list);
+        const target = urlThreadId ? (list.find(t => String(t.id) === String(urlThreadId)) || list[0]) : list[0];
+        setSelectedThread(target || null);
+        if (!target) setThreadDetail(null);
         return;
       }
       const data = await communicationsService.getThreads(accountId, { folderId });
@@ -230,12 +233,19 @@ export default function EmailWorkspacePage() {
     try {
       const numId = Number(threadId);
       if (accountId === DEV_FIXTURE_ACCOUNT.id && DEV_FIXTURE_THREAD_DETAILS_MAP[numId]) {
-        setThreadDetail(DEV_FIXTURE_THREAD_DETAILS_MAP[numId]);
+        const d = DEV_FIXTURE_THREAD_DETAILS_MAP[numId];
+        setThreadDetail({ ...d, thread: { ...d.thread, ...demoThread(numId) } });
         return;
       }
       const data = await communicationsService.getThreadDetail(accountId, threadId, signal);
       if (data && data.thread) {
         setThreadDetail(data);
+        const unread = (data.messages || []).filter((m) => m.is_read === false);
+        if (unread.length) {
+          Promise.all(unread.map((m) => communicationsService.markMessageRead(accountId, m.id, true)))
+            .then(() => setThreads((prev) => prev.map((t) => (t.id === data.thread.id ? { ...t, unread_count: 0 } : t))))
+            .catch(() => { /* stays unread; the next open tries again */ });
+        }
       } else {
         setThreadDetail({
           thread: selectedThread || { id: numId, subject: '(No subject)' },
@@ -275,6 +285,14 @@ export default function EmailWorkspacePage() {
   const handleSelectThread = (thread) => {
     setSelectedThread(thread);
     setMobileView('reader');
+    // The open email is in the address, so Back from an RFQ or lead returns to it.
+    if (thread?.id) setSearchParams((p) => { const n = new URLSearchParams(p); n.set('threadId', String(thread.id)); return n; }, { replace: true });
+    // Opening an email reads it, as in Gmail.
+    if (thread?.unread_count > 0 && activeAccount?.id === DEV_FIXTURE_ACCOUNT.id) {
+      updateDemoThread(thread.id, { unread_count: 0 });
+      setThreads((prev) => prev.map((t) => (t.id === thread.id ? { ...t, unread_count: 0 } : t)));
+      setFolders(demoFolders());
+    }
   };
 
   // Handlers for CRM Linking
@@ -375,28 +393,85 @@ export default function EmailWorkspacePage() {
     });
   };
 
-  const handleArchiveThread = (threadId, isArchived) => {
-    setThreads((prev) =>
-      prev.map((t) => (t.id === threadId ? { ...t, is_archived: isArchived } : t))
-    );
-    if (threadDetail && threadDetail.thread.id === threadId) {
-      setThreadDetail((prev) => ({
-        ...prev,
-        thread: { ...prev.thread, is_archived: isArchived },
-      }));
+  const isDemoMailbox = activeAccount?.id === DEV_FIXTURE_ACCOUNT.id;
+
+  // Change one conversation in the list and the reader at once.
+  const patchThread = (threadId, change) => {
+    setThreads((prev) => prev.map((t) => (t.id === threadId ? { ...t, ...change } : t)));
+    setThreadDetail((prev) => (prev?.thread?.id === threadId ? { ...prev, thread: { ...prev.thread, ...change } } : prev));
+  };
+
+  // Demo: save the change, then show the folder again (the thread may have left it) with fresh counts.
+  const demoChange = (threadId, change, toast_) => {
+    updateDemoThread(threadId, change);
+    const f = demoFolders();
+    setFolders(f);
+    const type = activeFolder?.folder_type || 'INBOX';
+    const list = demoThreads(type);
+    const stays = list.some((t) => t.id === threadId);
+    if (!stays) {
+      const i = threads.findIndex((t) => t.id === threadId);
+      const next = list[Math.min(Math.max(i, 0), list.length - 1)] || null;
+      setSelectedThread(next);
+      if (!next) setThreadDetail(null);
+    } else {
+      patchThread(threadId, demoThread(threadId));
+    }
+    setThreads(list);
+    if (toast_) toast.success(toast_);
+  };
+
+  const handleArchiveThread = async (threadId, isArchived) => {
+    if (isDemoMailbox) return demoChange(threadId, { folder: isArchived ? 'ARCHIVE' : 'INBOX' }, isArchived ? 'Archived' : 'Moved to Inbox');
+    try {
+      await communicationsService.archiveThread(activeAccount.id, threadId, isArchived);
+      patchThread(threadId, { is_archived: isArchived });
+      toast.success(isArchived ? 'Archived' : 'Moved to Inbox');
+    } catch (err) {
+      toast.error(err?.message || 'Could not archive this conversation.');
     }
   };
 
-  const handleStarThread = (threadId, isStarred) => {
-    setThreads((prev) =>
-      prev.map((t) => (t.id === threadId ? { ...t, is_starred: isStarred } : t))
-    );
-    if (threadDetail && threadDetail.thread.id === threadId) {
-      setThreadDetail((prev) => ({
-        ...prev,
-        thread: { ...prev.thread, is_starred: isStarred },
-      }));
+  const handleTrashThread = (threadId, toTrash) =>
+    demoChange(threadId, { folder: toTrash ? 'TRASH' : 'INBOX' }, toTrash ? 'Moved to Trash' : 'Moved to Inbox');
+
+  const handleStarThread = async (threadId, isStarred) => {
+    if (isDemoMailbox) return demoChange(threadId, { is_starred: isStarred });
+    patchThread(threadId, { is_starred: isStarred });
+    try {
+      await communicationsService.starThread(activeAccount.id, threadId, isStarred);
+    } catch (err) {
+      patchThread(threadId, { is_starred: !isStarred });
+      toast.error(err?.message || 'Could not star this conversation.');
     }
+  };
+
+  const handleMarkRead = async (threadId, markRead) => {
+    const unread = markRead ? 0 : 1;
+    if (isDemoMailbox) return demoChange(threadId, { unread_count: unread });
+    patchThread(threadId, { unread_count: unread });
+    const msgs = threadDetail?.thread?.id === threadId ? threadDetail.messages || [] : [];
+    try {
+      // Reading marks every message; unread marks only the newest, as mail apps do.
+      await Promise.all((markRead ? msgs : msgs.slice(-1)).map((m) => communicationsService.markMessageRead(activeAccount.id, m.id, markRead)));
+    } catch (err) {
+      toast.error(err?.message || 'Could not change read state.');
+    }
+  };
+
+  const [labels, setLabels] = useState(demoLabels);
+  // Demo: a new label is made, added to this email, and listed in the left bar.
+  const handleCreateLabel = (threadId, name) => {
+    const label = createDemoLabel(name);
+    if (!label) return;
+    setLabels(demoLabels());
+    const cur = demoThread(threadId)?.labels || [];
+    if (!cur.includes(label.id)) demoChange(threadId, { labels: [...cur, label.id] }, `Label "${label.name}" added`);
+  };
+
+  const handleToggleLabel = (threadId, labelId) => {
+    const cur = demoThread(threadId)?.labels || [];
+    demoChange(threadId, { labels: cur.includes(labelId) ? cur.filter((l) => l !== labelId) : [...cur, labelId] });
   };
 
   // Composer Handlers
@@ -529,6 +604,7 @@ export default function EmailWorkspacePage() {
             folderName={activeFolder?.display_name || 'Inbox'}
             isLoading={isLoadingThreads}
             onRefresh={() => loadThreads(activeAccount?.id, activeFolder?.id)}
+            labels={isDemoMailbox ? labels : []}
             onBackToFolders={() => setMobileView('folders')}
           />
         </div>
@@ -544,6 +620,11 @@ export default function EmailWorkspacePage() {
             onRemoveAssociation={handleRemoveAssociation}
             onArchiveThread={handleArchiveThread}
             onStarThread={handleStarThread}
+            onMarkRead={handleMarkRead}
+            onTrashThread={isDemoMailbox ? handleTrashThread : undefined}
+            labels={isDemoMailbox ? labels : []}
+            onToggleLabel={isDemoMailbox ? handleToggleLabel : undefined}
+            onCreateLabel={isDemoMailbox ? handleCreateLabel : undefined}
             onReply={handleReply}
             onReplyAll={handleReplyAll}
             onForward={handleForward}

@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, Paperclip, Star, Tag, RefreshCw, MessageSquare, Sparkles } from 'lucide-react';
+import { Search, Paperclip, Star, Tag, RefreshCw, MessageSquare, Sparkles, ChevronLeft, ChevronRight } from 'lucide-react';
+
+const PAGE_SIZE = 15;
 
 const QUOTE_WORDS = /rfq|quot|rate request|freight rate|container rate|air freight|airfreight|\bkg\b|cbm|pallet/i;
 const isQuoteRequest = (t) => t.intent === 'RFQ_REQUEST' || t.has_rfq || QUOTE_WORDS.test(`${t.subject || ''} ${t.snippet || ''}`);
@@ -17,7 +19,9 @@ export default function ConversationListColumn({
   onLoadMore,
   hasMore = false,
   isLoadingMore = false,
+  labels = [],
 }) {
+  const [pageState, setPageState] = useState({ key: '', page: 0 });
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [activeFilter, setActiveFilter] = useState('ALL'); // ALL, RFQ, UNREAD, ATTACHMENTS, STARRED
@@ -84,6 +88,12 @@ export default function ConversationListColumn({
 
     return list;
   }, [threads, searchQuery, activeFilter, sortBy]);
+
+  // The page belongs to one list: a new folder, search or filter starts again at page 1.
+  const listKey = `${threads.length}:${threads[0]?.id}:${debouncedSearch}:${activeFilter}:${sortBy}`;
+  const page = pageState.key === listKey ? pageState.page : 0;
+  const setPage = (fn) => setPageState({ key: listKey, page: typeof fn === 'function' ? fn(page) : fn });
+  const pageCount = Math.ceil(filteredThreads.length / PAGE_SIZE);
 
   const formatTimestamp = (dateString) => {
     if (!dateString) return '';
@@ -187,6 +197,13 @@ export default function ConversationListColumn({
       </div>
 
       {/* Threads List */}
+      {pageCount > 1 && (
+        <div className="comm-pager" data-testid="thread-pager">
+          <span>{page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, filteredThreads.length)} of {filteredThreads.length}</span>
+          <button type="button" aria-label="Newer conversations" disabled={page === 0} onClick={() => setPage((p) => p - 1)} data-testid="pager-prev"><ChevronLeft size={16} /></button>
+          <button type="button" aria-label="Older conversations" disabled={page >= pageCount - 1} onClick={() => setPage((p) => p + 1)} data-testid="pager-next"><ChevronRight size={16} /></button>
+        </div>
+      )}
       <div className="comm-thread-list">
         {isLoading && threads.length === 0 ? (
           <div className="thread-loading-state">
@@ -202,7 +219,7 @@ export default function ConversationListColumn({
             </p>
           </div>
         ) : (
-          filteredThreads.map((thread) => {
+          filteredThreads.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((thread) => {
             const isSelected = selectedThread?.id === thread.id;
             const isUnread = thread.unread_count > 0;
 
@@ -234,6 +251,9 @@ export default function ConversationListColumn({
                       <Sparkles size={10} aria-hidden="true" /> Quote request
                     </span>
                   )}
+                  {labels.filter((l) => (thread.labels || []).includes(l.id)).map((l) => (
+                    <span key={l.id} className="mail-label" style={{ '--label': l.color }}>{l.name}</span>
+                  ))}
                   {thread.has_attachments && (
                     <span className="thread-badge-chip" title="Contains attachments">
                       <Paperclip size={11} />

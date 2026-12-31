@@ -343,14 +343,23 @@ function encodeBody(body) {
   return isFormData(body) ? body : JSON.stringify(body);
 }
 
+// Adds { params } to the URL as a query string; empty values are left out.
+export function withQuery(path, params) {
+  if (!params) return path;
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== '') q.append(k, String(v));
+  const qs = q.toString();
+  return qs ? `${path}${path.includes('?') ? '&' : '?'}${qs}` : path;
+}
+
 const api = {
   /**
    * GET request.
    * @param {string} path
    * @param {RequestInit} [opts]
    */
-  get: (path, opts = {}) =>
-    request(path, { ...opts, method: 'GET' }),
+  get: (path, { params, ...opts } = {}) =>
+    request(withQuery(path, params), { ...opts, method: 'GET' }),
 
   /**
    * POST request.

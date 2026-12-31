@@ -34,6 +34,8 @@ describe('EmailWorkspacePage Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     demoMode = true;
+    localStorage.removeItem('lhq_demo_mailbox_v1');
+    localStorage.removeItem('lhq_demo_labels_v1');
   });
 
   it('with a real account and no mailbox, asks to connect one instead of showing sample emails', async () => {
@@ -72,7 +74,7 @@ describe('EmailWorkspacePage Component', () => {
 
     // Wait for async state to settle and populate folders and threads
     await waitFor(() => {
-      expect(screen.getByText('Sent Items')).toBeInTheDocument();
+      expect(screen.getByTestId('folder-SENT')).toBeInTheDocument();
     });
 
     expect(screen.getByText(/Sample emails:/i)).toBeInTheDocument();
@@ -276,5 +278,81 @@ describe('EmailWorkspacePage Component', () => {
     await waitFor(() => expect(communicationsService.downloadAttachment).toHaveBeenCalledWith(701, 55));
     await waitFor(() => expect(click).toHaveBeenCalled());
     click.mockRestore();
+  });
+
+  it('demo: Archive, Trash and labels move conversations between folders, and the list pages', async () => {
+    communicationsService.getAccounts.mockResolvedValueOnce([]);
+    renderWithRouter(<EmailWorkspacePage />);
+    await waitFor(() => expect(screen.getByTestId('email-flow-panel')).toBeInTheDocument());
+
+    // Inbox has more than one page of sample emails.
+    expect(screen.getByTestId('thread-pager')).toHaveTextContent('1–15 of 18');
+    fireEvent.click(screen.getByTestId('pager-next'));
+    expect(screen.getByTestId('thread-pager')).toHaveTextContent('16–18 of 18');
+    fireEvent.click(screen.getByTestId('pager-prev'));
+
+    // Archive the open email: it leaves the inbox and shows in Archive.
+    fireEvent.click(screen.getByRole('button', { name: 'Archive conversation' }));
+    await waitFor(() => expect(screen.queryByTestId('thread-card-101')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('folder-ARCHIVE'));
+    await waitFor(() => expect(screen.getByTestId('thread-card-101')).toBeInTheDocument());
+
+    // Trash it from there, and it shows in Trash.
+    fireEvent.click(screen.getByTestId('thread-card-101'));
+    await waitFor(() => expect(screen.getByTestId('reader-trash-btn')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('reader-trash-btn'));
+    fireEvent.click(screen.getByTestId('folder-TRASH'));
+    await waitFor(() => expect(screen.getByTestId('thread-card-101')).toBeInTheDocument());
+
+    // Sent has the team's own emails.
+    fireEvent.click(screen.getByTestId('folder-SENT'));
+    await waitFor(() => expect(screen.getByText(/Quotation QT-2026-0012/)).toBeInTheDocument());
+
+    // Label an email Urgent from the reader; the Urgent label lists it.
+    fireEvent.click(screen.getByTestId('thread-card-222'));
+    await waitFor(() => expect(screen.getByTestId('reader-label-btn')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('reader-label-btn'));
+    fireEvent.click(screen.getByTestId('label-option-urgent'));
+    expect(screen.getByTestId('reader-label-urgent')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('label-folder-urgent'));
+    await waitFor(() => expect(screen.getByTestId('thread-card-222')).toBeInTheDocument());
+  });
+
+  it('a real mailbox archives and stars on the server, and shows no Trash or labels', async () => {
+    demoMode = false;
+    communicationsService.getAccounts.mockResolvedValueOnce([{ id: 701, email_address: 'ops@x.com', display_name: 'Ops', status: 'CONNECTED' }]);
+    communicationsService.getFolders.mockResolvedValueOnce([{ id: 801, account_id: 701, display_name: 'Inbox', folder_type: 'INBOX' }]);
+    communicationsService.getThreads.mockResolvedValue([{ id: 9, account_id: 701, subject: 'Rate request', sender_email: 'a@example.com', unread_count: 0 }]);
+    communicationsService.getThreadDetail.mockResolvedValue({ thread: { id: 9, account_id: 701, subject: 'Rate request' }, messages: [] });
+    communicationsService.archiveThread = vi.fn().mockResolvedValue({});
+    communicationsService.starThread = vi.fn().mockResolvedValue({});
+    renderWithRouter(<EmailWorkspacePage />);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Archive conversation' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Star conversation' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Archive conversation' }));
+    await waitFor(() => expect(communicationsService.archiveThread).toHaveBeenCalledWith(701, 9, true));
+    expect(communicationsService.starThread).toHaveBeenCalledWith(701, 9, true);
+    expect(screen.queryByTestId('reader-trash-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('reader-label-btn')).not.toBeInTheDocument();
+  });
+
+  it('demo: opening an unread email marks it read', async () => {
+    communicationsService.getAccounts.mockResolvedValueOnce([]);
+    renderWithRouter(<EmailWorkspacePage />);
+    await waitFor(() => expect(screen.getByTestId('thread-card-102')).toBeInTheDocument());
+    expect(screen.getByTestId('thread-card-102')).toHaveClass('unread');
+    fireEvent.click(screen.getByTestId('thread-card-102'));
+    await waitFor(() => expect(screen.getByTestId('thread-card-102')).not.toHaveClass('unread'));
+  });
+
+  it('demo: a new label can be created from the reader and shows in the left bar', async () => {
+    communicationsService.getAccounts.mockResolvedValueOnce([]);
+    renderWithRouter(<EmailWorkspacePage />);
+    await waitFor(() => expect(screen.getByTestId('reader-label-btn')).toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('reader-label-btn'));
+    fireEvent.change(screen.getByTestId('new-label-input'), { target: { value: 'Pharma' } });
+    fireEvent.click(screen.getByTestId('new-label-save'));
+    await waitFor(() => expect(screen.getAllByText('Pharma').length).toBeGreaterThan(1));
+    expect(screen.getByRole('menuitemcheckbox', { name: /Pharma/ })).toHaveAttribute('aria-checked', 'true');
   });
 });
