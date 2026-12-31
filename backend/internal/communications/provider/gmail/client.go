@@ -473,30 +473,7 @@ func (c *Client) FetchMessageDetail(ctx context.Context, account *domain.EmailAc
 		Snippet      string   `json:"snippet"`
 		HistoryID    string   `json:"historyId"`
 		InternalDate string   `json:"internalDate"`
-		Payload      struct {
-			MimeType string `json:"mimeType"`
-			Headers  []struct {
-				Name  string `json:"name"`
-				Value string `json:"value"`
-			} `json:"headers"`
-			Body struct {
-				Data string `json:"data"`
-			} `json:"body"`
-			Parts []struct {
-				PartID   string `json:"partId"`
-				MimeType string `json:"mimeType"`
-				Filename string `json:"filename"`
-				Headers  []struct {
-					Name  string `json:"name"`
-					Value string `json:"value"`
-				} `json:"headers"`
-				Body struct {
-					AttachmentID string `json:"attachmentId"`
-					Size         int    `json:"size"`
-					Data         string `json:"data"`
-				} `json:"body"`
-			} `json:"parts"`
-		} `json:"payload"`
+		Payload      gmailPart `json:"payload"`
 	}
 
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
@@ -516,7 +493,12 @@ func (c *Client) FetchMessageDetail(ctx context.Context, account *domain.EmailAc
 	ccAddresses := parseAddressList(headers["cc"])
 	bccAddresses := parseAddressList(headers["bcc"])
 
-	bodyText, bodyHTML := extractBody(raw.Payload.MimeType, raw.Payload.Body.Data, raw.Payload.Parts)
+	var bodyText, bodyHTML string
+	var attachments []domain.EmailAttachment
+	walkParts(raw.Payload, &bodyText, &bodyHTML, &attachments)
+	for i := range attachments {
+		attachments[i].OrgID = account.OrgID
+	}
 
 	var receivedAt time.Time
 	if ms, err := strconv.ParseInt(raw.InternalDate, 10, 64); err == nil && ms > 0 {
@@ -532,7 +514,12 @@ func (c *Client) FetchMessageDetail(ctx context.Context, account *domain.EmailAc
 		}
 	}
 
-	hasAttachments := len(raw.Payload.Parts) > 1
+	hasAttachments := false
+	for _, a := range attachments {
+		if !a.IsInline {
+			hasAttachments = true
+		}
+	}
 	var sentAt *time.Time = &receivedAt
 
 	return &domain.EmailMessage{
@@ -552,6 +539,7 @@ func (c *Client) FetchMessageDetail(ctx context.Context, account *domain.EmailAc
 		IsRead:            isRead,
 		IsDraft:           false,
 		HasAttachments:    hasAttachments,
+		Attachments:       attachments,
 		SentAt:            sentAt,
 		ReceivedAt:        receivedAt,
 		CreatedAt:         receivedAt,
@@ -859,7 +847,9 @@ func parseAddressList(raw string) []domain.EmailAddressPair {
 	return res
 }
 
-func extractBody(rootMime string, rootData string, parts []struct {
+// gmailPart is one MIME part of a Gmail message. Parts nest: an email with a file is
+// multipart/mixed holding a multipart/alternative (text + HTML) and the file.
+type gmailPart struct {
 	PartID   string `json:"partId"`
 	MimeType string `json:"mimeType"`
 	Filename string `json:"filename"`
@@ -872,27 +862,116 @@ func extractBody(rootMime string, rootData string, parts []struct {
 		Size         int    `json:"size"`
 		Data         string `json:"data"`
 	} `json:"body"`
-}) (text string, html string) {
-	if rootData != "" {
-		decoded, _ := base64.URLEncoding.DecodeString(rootData)
-		if strings.Contains(rootMime, "html") {
-			html = string(decoded)
-		} else {
-			text = string(decoded)
-		}
-	}
+	Parts []gmailPart `json:"parts"`
+}
 
-	for _, p := range parts {
-		if p.Body.Data != "" {
-			decoded, _ := base64.URLEncoding.DecodeString(p.Body.Data)
-			if p.MimeType == "text/html" {
-				html = string(decoded)
-			} else if p.MimeType == "text/plain" {
-				text = string(decoded)
-			}
+func (p gmailPart) header(name string) string {
+	for _, h := range p.Headers {
+		if strings.EqualFold(h.Name, name) {
+			return h.Value
 		}
 	}
-	return text, html
+	return ""
+}
+
+// decodeGmailData reads Gmail's base64url body data, padded or not.
+func decodeGmailData(data string) []byte {
+	if b, err := base64.URLEncoding.DecodeString(data); err == nil {
+		return b
+	}
+	b, _ := base64.RawURLEncoding.DecodeString(data)
+	return b
+}
+
+// walkParts collects the first plain-text and HTML bodies and every file part.
+// A file's provider id is its partId: Gmail's attachmentId changes between fetches.
+func walkParts(p gmailPart, text, html *string, atts *[]domain.EmailAttachment) {
+	if p.Filename != "" && (p.Body.AttachmentID != "" || p.Body.Data != "") {
+		cid := strings.Trim(p.header("Content-ID"), "<> ")
+		att := domain.EmailAttachment{
+			ProviderAttachmentID: p.PartID,
+			FileName:             p.Filename,
+			ContentType:          p.MimeType,
+			SizeBytes:            int64(p.Body.Size),
+			IsInline:             cid != "" && strings.HasPrefix(strings.ToLower(p.header("Content-Disposition")), "inline"),
+		}
+		if cid != "" {
+			att.ContentID = &cid
+		}
+		*atts = append(*atts, att)
+		return
+	}
+	if p.Body.Data != "" {
+		switch {
+		case strings.HasPrefix(p.MimeType, "text/html") && *html == "":
+			*html = string(decodeGmailData(p.Body.Data))
+		case strings.HasPrefix(p.MimeType, "text/plain") && *text == "":
+			*text = string(decodeGmailData(p.Body.Data))
+		}
+	}
+	for _, child := range p.Parts {
+		walkParts(child, text, html, atts)
+	}
+}
+
+// findPart returns the part with the given partId.
+func findPart(p gmailPart, partID string) (gmailPart, bool) {
+	if p.PartID == partID {
+		return p, true
+	}
+	for _, child := range p.Parts {
+		if found, ok := findPart(child, partID); ok {
+			return found, true
+		}
+	}
+	return gmailPart{}, false
+}
+
+// maxAttachmentBytes: Gmail's own limit is 25 MB; anything bigger is refused.
+const maxAttachmentBytes = 35 << 20
+
+// GetAttachmentContent downloads one received file. It re-reads the message to find the
+// part's current attachmentId, then fetches the file itself.
+func (c *Client) GetAttachmentContent(ctx context.Context, msgID, partID, accessToken string) ([]byte, error) {
+	var msg struct {
+		Payload gmailPart `json:"payload"`
+	}
+	if err := c.getJSON(ctx, fmt.Sprintf("%s/me/messages/%s?format=full", c.config.GmailBaseURL, url.PathEscape(msgID)), accessToken, &msg); err != nil {
+		return nil, err
+	}
+	part, ok := findPart(msg.Payload, partID)
+	if !ok {
+		return nil, domain.ErrAttachmentNotFound
+	}
+	if part.Body.AttachmentID == "" {
+		return decodeGmailData(part.Body.Data), nil
+	}
+	var body struct {
+		Data string `json:"data"`
+	}
+	if err := c.getJSON(ctx, fmt.Sprintf("%s/me/messages/%s/attachments/%s", c.config.GmailBaseURL, url.PathEscape(msgID), url.PathEscape(part.Body.AttachmentID)), accessToken, &body); err != nil {
+		return nil, err
+	}
+	return decodeGmailData(body.Data), nil
+}
+
+func (c *Client) getJSON(ctx context.Context, urlStr, accessToken string, out any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, urlStr, nil)
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Authorization", "Bearer "+accessToken)
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+		return fmt.Errorf("gmail request failed (HTTP %d): %s", resp.StatusCode, string(b))
+	}
+	// base64 makes the JSON about a third bigger than the file.
+	return json.NewDecoder(io.LimitReader(resp.Body, maxAttachmentBytes*4/3+4096)).Decode(out)
 }
 
 // headerValue drops line breaks so a value cannot add headers of its own.

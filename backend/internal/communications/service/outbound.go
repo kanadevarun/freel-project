@@ -758,7 +758,28 @@ func (s *communicationsService) DownloadAttachment(ctx context.Context, accountI
 		}
 	}
 
-	return nil, nil, domain.ErrAttachmentNotFound
+	// Received files are not stored at sync: fetch this one from the mailbox now.
+	// shortcut: fetched on every download; cache to storage if downloads get heavy.
+	if att.ProviderAttachmentID == "" || msg.ProviderMessageID == "" {
+		return nil, nil, domain.ErrAttachmentNotFound
+	}
+	p, err := s.providerRegistry.Get(account.Provider)
+	if err != nil {
+		return nil, nil, err
+	}
+	fetcher, ok := p.(provider.AttachmentContentProvider)
+	if !ok {
+		return nil, nil, domain.ErrAttachmentNotFound
+	}
+	accessToken, err := s.GetValidAccessToken(ctx, account)
+	if err != nil {
+		return nil, nil, err
+	}
+	data, err := fetcher.GetAttachmentContent(ctx, account, msg.ProviderMessageID, att.ProviderAttachmentID, accessToken)
+	if err != nil {
+		return nil, nil, err
+	}
+	return att, data, nil
 }
 
 // DownloadAttachmentStream retrieves an attachment file handle for high-efficiency streaming.

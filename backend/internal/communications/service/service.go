@@ -468,6 +468,22 @@ func (s *communicationsService) GetThreadDetail(ctx context.Context, accountID i
 	if err != nil {
 		return nil, err
 	}
+	// Files sent with each message; inline images (signatures, logos) stay out of the list.
+	// shortcut: one query per message with files; threads are short, batch it if they grow.
+	for i := range messages {
+		if !messages[i].HasAttachments {
+			continue
+		}
+		atts, err := s.repo.ListAttachmentsByMessage(ctx, account.OrgID, messages[i].ID)
+		if err != nil {
+			continue
+		}
+		for _, a := range atts {
+			if !a.IsInline {
+				messages[i].Attachments = append(messages[i].Attachments, a)
+			}
+		}
+	}
 
 	leadAssocs, err := s.repo.ListLeadAssociationsByThread(ctx, account.OrgID, threadID)
 	if err != nil {

@@ -1396,6 +1396,11 @@ func (h *CommunicationsHandler) HandleDownloadAttachment(w http.ResponseWriter, 
 		return
 	}
 
+	if att.ContentType == "" {
+		att.ContentType = "application/octet-stream"
+	}
+	// A file from a customer's email is never shown as a page on our domain.
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Type", att.ContentType)
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", att.FileName))
 	w.Header().Set("Content-Length", strconv.Itoa(len(data)))

@@ -223,3 +223,8 @@ func (p *GmailProvider) RenewMailboxSubscription(ctx context.Context, subscripti
 func (p *GmailProvider) DeleteMailboxSubscription(ctx context.Context, subscriptionID string, accessToken string) error {
 	return p.client.StopWatch(ctx, accessToken)
 }
+
+// GetAttachmentContent downloads a received file; providerAttachmentID is the Gmail partId.
+func (p *GmailProvider) GetAttachmentContent(ctx context.Context, account *domain.EmailAccount, providerMessageID, providerAttachmentID, accessToken string) ([]byte, error) {
+	return p.client.GetAttachmentContent(ctx, providerMessageID, providerAttachmentID, accessToken)
+}

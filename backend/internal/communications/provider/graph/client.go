@@ -466,6 +466,34 @@ func (c *GraphClient) GetMessageAttachments(ctx context.Context, messageID strin
 	return list.Value, nil
 }
 
+// maxAttachmentBytes: Outlook's own limit for a message is 150 MB, but email files are small;
+// anything past this is refused rather than held in memory.
+const maxAttachmentBytes = 35 << 20
+
+// GetAttachmentContent returns a file attachment's raw bytes ($value).
+func (c *GraphClient) GetAttachmentContent(ctx context.Context, messageID, attachmentID, accessToken string) ([]byte, error) {
+	if messageID == "" || attachmentID == "" {
+		return nil, errors.New("messageID and attachmentID are required")
+	}
+	requestURL := fmt.Sprintf("%s/me/messages/%s/attachments/%s/$value", c.baseURL, url.PathEscape(messageID), url.PathEscape(attachmentID))
+	resp, err := c.executeRequest(ctx, http.MethodGet, requestURL, accessToken, nil)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, c.normalizeError(resp)
+	}
+	defer resp.Body.Close()
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxAttachmentBytes+1))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) > maxAttachmentBytes {
+		return nil, errors.New("attachment is too large to download")
+	}
+	return data, nil
+}
+
 // -----------------------------------------------------------------------------
 // Delta Synchronization & Webhooks (Task 5)
 // -----------------------------------------------------------------------------

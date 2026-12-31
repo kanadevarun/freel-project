@@ -577,3 +577,45 @@ func TestEditedReplyStaysInTheConversation(t *testing.T) {
 		t.Fatalf("a new email was attached to a conversation: %+v", mockP.lastInput)
 	}
 }
+
+// fetchingProvider is an Outlook-like provider that also serves received files.
+type fetchingProvider struct {
+	mockOutboundProvider
+	gotMessage, gotAttachment string
+}
+
+func (f *fetchingProvider) GetAttachmentContent(ctx context.Context, account *domain.EmailAccount, providerMessageID, providerAttachmentID, accessToken string) ([]byte, error) {
+	f.gotMessage, f.gotAttachment = providerMessageID, providerAttachmentID
+	return []byte("%PDF-1.4 packing list"), nil
+}
+
+// A file saved at sync has no local copy: the download fetches it from the mailbox.
+func TestDownloadAttachment_FetchesReceivedFileFromMailbox(t *testing.T) {
+	_, repo, _, account, ctx := setupOutboundService(t)
+	reg := provider.NewRegistry()
+	fp := &fetchingProvider{}
+	reg.Register(fp)
+	svc := service.NewService(repo, reg, service.NewTokenCipher("test-outbound-cipher-secret-32b!!"))
+
+	msg := &domain.EmailMessage{AccountID: account.ID, OrgID: account.OrgID, ProviderMessageID: "AAMk-msg-1", HasAttachments: true}
+	_ = repo.UpsertMessage(ctx, msg)
+	att := &domain.EmailAttachment{MessageID: msg.ID, OrgID: account.OrgID, ProviderAttachmentID: "att-7", FileName: "Packing_List.pdf", ContentType: "application/pdf"}
+	_ = repo.CreateAttachment(ctx, att)
+
+	got, data, err := svc.DownloadAttachment(ctx, account.ID, att.ID)
+	if err != nil {
+		t.Fatalf("DownloadAttachment failed: %v", err)
+	}
+	if string(data) != "%PDF-1.4 packing list" || got.FileName != "Packing_List.pdf" {
+		t.Errorf("unexpected download: %q %q", got.FileName, data)
+	}
+	if fp.gotMessage != "AAMk-msg-1" || fp.gotAttachment != "att-7" {
+		t.Errorf("fetched the wrong file: message %q attachment %q", fp.gotMessage, fp.gotAttachment)
+	}
+
+	// Another company cannot reach it.
+	other := context.WithValue(context.Background(), middleware.UserContextKey, &middleware.UserContext{OrgID: 9999, UserID: 2001})
+	if _, _, err := svc.DownloadAttachment(other, account.ID, att.ID); err == nil {
+		t.Error("expected another company's download to be refused")
+	}
+}

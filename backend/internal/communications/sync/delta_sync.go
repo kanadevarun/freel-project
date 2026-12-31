@@ -134,16 +134,25 @@ func (ds *DeltaSynchronizer) SyncFolder(ctx context.Context, account *domain.Ema
 				continue
 			}
 
-			// Upsert attachments if present
+			// Save attachment details (not the files: those are fetched when opened).
+			// A message synced again keeps the attachments it already has.
 			if len(msg.Attachments) > 0 {
+				known := map[string]bool{}
+				if existingAtts, err := ds.repo.ListAttachmentsByMessage(ctx, account.OrgID, msg.ID); err == nil {
+					for _, a := range existingAtts {
+						known[a.ProviderAttachmentID] = true
+					}
+				}
 				for j := range msg.Attachments {
 					att := &msg.Attachments[j]
+					if known[att.ProviderAttachmentID] {
+						continue
+					}
 					att.MessageID = msg.ID
 					att.OrgID = account.OrgID
-					if att.StoragePath == "" {
-						att.StoragePath = fmt.Sprintf("accounts/%d/messages/%d/att_%s", account.ID, msg.ID, att.ProviderAttachmentID)
+					if err := ds.repo.CreateAttachment(ctx, att); err != nil {
+						log.Printf("[COMM_SYNC] Failed to save attachment %q of message %s: %v", att.FileName, msg.ProviderMessageID, err)
 					}
-					_ = ds.repo.CreateAttachment(ctx, att)
 				}
 			}
 

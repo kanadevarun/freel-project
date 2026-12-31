@@ -74,7 +74,7 @@
   <tr><td>Reading the teammate's Gmail, sorting freight emails</td><td>Needs step 1</td><td>Google Cloud project with the Gmail API.</td></tr>
   <tr><td>RFQ, rate sheet pricing, quotation PDF, booking, shipment, invoice</td><td>Works</td><td>Nothing.</td></tr>
   <tr><td>Live airline tracking</td><td>Not yet</td><td>Airline API keys (see the earlier Airline Setup Steps PDF). Steps can be updated by hand meanwhile.</td></tr>
-  <tr><td>Gmail attachments (packing lists sent by customers)</td><td>Not yet</td><td>Server work on my side. Attachments are not saved during Gmail sync today.</td></tr>
+  <tr><td>Gmail attachments (packing lists sent by customers)</td><td>Needs step 1</td><td>Shown on the email and downloaded straight from the mailbox when someone clicks them.</td></tr>
 </table>
 
 <h2>2. Your test people: use your own emails</h2>
@@ -218,6 +218,7 @@
   <tr><td>3</td><td>As B, open the link, set name and password.</td><td>B lands on the dashboard and sees only the menus their role allows.</td><td class="tick">☐</td></tr>
   <tr><td>4</td><td>As B: <strong>Connected Accounts → Connect Gmail</strong>, sign in with B's Google account, allow access.</td><td>B's mailbox shows as Connected, with a last-synced time.</td><td class="tick">☐</td></tr>
   <tr><td>5</td><td>From C, email B: "Quote needed: 2 pallets garments, 310 kg, 2.4 CBM, Mumbai to Dubai, ready Monday."</td><td>Within a few minutes it appears in <strong>Email Workspace</strong>, marked as a quote request.</td><td class="tick">☐</td></tr>
+  <tr><td>5b</td><td>From C, send B another quote email with a PDF attached (any packing list).</td><td>The email shows the file under Attachments. Clicking it downloads the same PDF.</td><td class="tick">☐</td></tr>
   <tr><td>6</td><td>From C (or anyone), send B a non-freight email.</td><td>It does <strong>not</strong> appear in the Email Workspace inbox.</td><td class="tick">☐</td></tr>
   <tr><td>7</td><td>Open C's email. Look at the right-hand panel.</td><td>Route, weight and volume are read from the email. "Missing for a quote" lists what C didn't say (for example Incoterms).</td><td class="tick">☐</td></tr>
   <tr><td>8</td><td>Click <strong>Ask customer for these</strong> and send.</td><td>C receives the reply inside the same Gmail conversation.</td><td class="tick">☐</td></tr>
@@ -296,7 +297,6 @@
 
 <h2>9. Known gaps before the online pilot</h2>
 <ul>
-  <li><strong>Gmail attachments:</strong> files that customers attach (packing lists) are not saved during Gmail sync yet. I'll build this next if you want it before the demo.</li>
   <li><strong>Live flight tracking:</strong> needs the airline sign-ups from the Airline Setup Steps PDF. Until then, steps are updated by hand.</li>
   <li><strong>Labels and Trash</strong> stay inside LogisticsHQ and are not copied back into Gmail.</li>
   <li><strong>Gmail app verification:</strong> while the Google project is in Testing, only listed test users can connect. Before real customers, Google must review the app (they ask for a privacy policy and a short video). Plan 2–6 weeks.</li>

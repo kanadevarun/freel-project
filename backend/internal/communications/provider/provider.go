@@ -90,6 +90,12 @@ type OutboundMessageInput struct {
 	ProviderThreadID string // Gmail thread id; Outlook threads through createReply
 }
 
+// AttachmentContentProvider downloads a received attachment's file on demand.
+// Files are not stored at sync; they are fetched from the mailbox when someone opens them.
+type AttachmentContentProvider interface {
+	GetAttachmentContent(ctx context.Context, account *domain.EmailAccount, providerMessageID, providerAttachmentID, accessToken string) ([]byte, error)
+}
+
 // OutboundEmailProvider defines capabilities for drafts, outbound sending, replies, and forwards.
 type OutboundEmailProvider interface {
 	EmailProvider

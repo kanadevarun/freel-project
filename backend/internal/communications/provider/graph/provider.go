@@ -650,3 +650,8 @@ func (p *MicrosoftGraphProvider) mapGraphMessageToDomain(account *domain.EmailAc
 	}
 }
 
+
+// GetAttachmentContent downloads a received file from Outlook.
+func (p *MicrosoftGraphProvider) GetAttachmentContent(ctx context.Context, account *domain.EmailAccount, providerMessageID, providerAttachmentID, accessToken string) ([]byte, error) {
+	return p.client.GetAttachmentContent(ctx, providerMessageID, providerAttachmentID, accessToken)
+}
