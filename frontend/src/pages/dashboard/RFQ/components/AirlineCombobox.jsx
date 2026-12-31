@@ -1,6 +1,7 @@
-import { useId, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
 import { AIRLINES, AIRLINE_CODES } from '../../../../utils/air';
+import useFloatingList from './useFloatingList';
 
 // Type an airline or pick one from the list under the field; picking also gives its IATA code.
 // Any other name can still be typed, for airlines not on the list.
@@ -8,6 +9,9 @@ export default function AirlineCombobox({ value, onChange, onPick, required, tes
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
+  const inputRef = useRef(null);
+  const close = useCallback(() => setOpen(false), []);
+  const listStyle = useFloatingList(inputRef, open, close, 256);
   const q = value.trim().toLowerCase();
   const matches = AIRLINES.filter((a) => !q || a.toLowerCase().includes(q) || AIRLINE_CODES[a].toLowerCase() === q);
   const pick = (a) => { onPick(a, AIRLINE_CODES[a]); setOpen(false); };
@@ -22,6 +26,7 @@ export default function AirlineCombobox({ value, onChange, onPick, required, tes
   return (
     <div className="relative">
       <input
+        ref={inputRef}
         type="text"
         role="combobox"
         aria-expanded={open && matches.length > 0}
@@ -39,15 +44,16 @@ export default function AirlineCombobox({ value, onChange, onPick, required, tes
         data-testid={testId}
       />
       <ChevronDown size={15} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
-      {open && matches.length > 0 && (
-        <ul id={listId} role="listbox" className="absolute z-20 mt-1 w-full max-h-48 overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg" data-testid="airline-options">
+      {open && matches.length > 0 && listStyle && (
+        <ul id={listId} role="listbox" style={listStyle} className="overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg" data-testid="airline-options">
           {matches.map((a, i) => (
             <li
               key={a}
               role="option"
               aria-selected={a === value}
-              // mousedown, not click, so the choice lands before the field loses focus
-              onMouseDown={(e) => { e.preventDefault(); pick(a); }}
+              // keep focus in the field; pick on click so the release lands on the list, not the backdrop
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => pick(a)}
               onMouseEnter={() => setActive(i)}
               className={`flex items-center gap-2.5 px-3 py-2 text-xs cursor-pointer ${i === active ? 'bg-indigo-50' : ''}`}
             >

@@ -29,6 +29,7 @@ import { rfqService } from '../../../../services/rfqService';
 import AirOffersPanel from '../AirOffersPanel';
 import { isAir } from '../../../../utils/air';
 import AirlineCombobox from './AirlineCombobox';
+import ChoiceSelect from './ChoiceSelect';
 
 const STATUS_CONFIG = {
   APPROVED: {
@@ -1278,17 +1279,19 @@ export default function RFQQuotes({
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Quotation Currency
                     </label>
-                    <select
+                    <ChoiceSelect
+                      ariaLabel="Quotation currency"
                       value={formData.currency}
-                      onChange={(e) => setFormData(prev => ({ ...prev, currency: e.target.value }))}
-                      className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs focus:outline-none focus:border-indigo-500 bg-white"
-                    >
-                      <option value="USD">USD ($)</option>
-                      <option value="EUR">EUR (€)</option>
-                      <option value="GBP">GBP (£)</option>
-                      <option value="SGD">SGD (S$)</option>
-                      <option value="INR">INR (₹)</option>
-                    </select>
+                      onChange={(v) => setFormData(prev => ({ ...prev, currency: v }))}
+                      options={[
+                        { value: 'USD', label: 'USD ($)' },
+                        { value: 'EUR', label: 'EUR (€)' },
+                        { value: 'GBP', label: 'GBP (£)' },
+                        { value: 'SGD', label: 'SGD (S$)' },
+                        { value: 'INR', label: 'INR (₹)' },
+                      ]}
+                      testId="select-quote-currency"
+                    />
                   </div>
                 </div>
               )}
@@ -1357,15 +1360,14 @@ export default function RFQQuotes({
 
                     {formData.charges.map((charge, idx) => (
                       <div key={idx} className="flex items-center gap-2 mb-2">
-                        <select
+                        <ChoiceSelect
+                          ariaLabel="Charge type"
+                          className="w-1/3"
                           value={charge.type}
-                          onChange={(e) => handleUpdateChargeItem(idx, 'type', e.target.value)}
-                          className="px-2 py-1.5 border border-slate-300 rounded text-xs w-1/3 bg-white"
-                        >
-                          {chargeTypes.map(t => (
-                            <option key={t.value} value={t.value}>{t.label}</option>
-                          ))}
-                        </select>
+                          onChange={(v) => handleUpdateChargeItem(idx, 'type', v)}
+                          options={chargeTypes}
+                          testId={`select-charge-type-${idx}`}
+                        />
                         <input
                           type="text"
                           placeholder="Description"
