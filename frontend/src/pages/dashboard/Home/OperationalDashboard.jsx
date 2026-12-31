@@ -26,6 +26,10 @@ import WorkloadCapacityPredictiveCard from '../../../components/predictions/Work
 import ResourceBottleneckPredictiveCard from '../../../components/predictions/ResourceBottleneckPredictiveCard';
 import './OperationalDashboard.css';
 import { roleCode } from '../../../utils/userRole';
+import { DOCUMENTS_LIBRARY_ENABLED } from '../../../config/features';
+
+// With the Documents page hidden, document links open Shipments, where each shipment keeps its papers.
+const DOCS_PATH = DOCUMENTS_LIBRARY_ENABLED ? '/dashboard/documents' : '/dashboard/shipments';
 
 // Helper to render real database trend percentage or grounded operational status
 function renderKpiStatus(trendPct, trendDirection, compLabel, fallbackText, fallbackType = 'neutral') {
@@ -1258,17 +1262,17 @@ export default function OperationalDashboard({ data, user }) {
               ) : (
                 <span
                   className="view-all-link"
-                  onClick={() => navigate('/dashboard/documents')}
+                  onClick={() => navigate(DOCS_PATH)}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault();
-                      navigate('/dashboard/documents');
+                      navigate(DOCS_PATH);
                     }
                   }}
                 >
-                  Documents →
+                  {DOCUMENTS_LIBRARY_ENABLED ? 'Documents →' : 'Shipments →'}
                 </span>
               )}
             </div>
@@ -1329,13 +1333,13 @@ export default function OperationalDashboard({ data, user }) {
                     <div
                       key={doc.id ? `doc-${doc.id}` : `doc-idx-${idx}`}
                       className="activity-item-row"
-                      onClick={() => navigate('/dashboard/documents')}
+                      onClick={() => navigate(DOCS_PATH)}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          navigate('/dashboard/documents');
+                          navigate(DOCS_PATH);
                         }
                       }}
                     >
@@ -1356,7 +1360,7 @@ export default function OperationalDashboard({ data, user }) {
                       <button
                         className="btn-quick-pill upload"
                         style={{ margin: '0 auto' }}
-                        onClick={() => navigate('/dashboard/documents')}
+                        onClick={() => navigate(DOCS_PATH)}
                       >
                         <Upload size={11} /> Upload Document
                       </button>
@@ -1368,17 +1372,17 @@ export default function OperationalDashboard({ data, user }) {
 
             <div
               className="card-footer-link"
-              onClick={() => navigate(activityTab === 'activity' ? '/dashboard/settings/audit-logs' : '/dashboard/documents')}
+              onClick={() => navigate(activityTab === 'activity' ? '/dashboard/settings/audit-logs' : DOCS_PATH)}
               role="button"
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  navigate(activityTab === 'activity' ? '/dashboard/settings/audit-logs' : '/dashboard/documents');
+                  navigate(activityTab === 'activity' ? '/dashboard/settings/audit-logs' : DOCS_PATH);
                 }
               }}
             >
-              {activityTab === 'activity' ? 'View activity audit ledger →' : 'Open document center →'}
+              {activityTab === 'activity' ? 'View activity audit ledger →' : (DOCUMENTS_LIBRARY_ENABLED ? 'Open document center →' : 'Open shipments →')}
             </div>
           </div>
 

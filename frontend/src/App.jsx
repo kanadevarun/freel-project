@@ -1,7 +1,7 @@
 import React, { useState, Suspense } from 'react';
 import lazyWithRetry from './utils/lazyWithRetry';
 import RouteFallback from './components/RouteFallback';
-import { OCEAN_CARRIERS_ENABLED, ADJUSTMENT_NOTES_ENABLED } from './config/features';
+import { OCEAN_CARRIERS_ENABLED, ADJUSTMENT_NOTES_ENABLED, DOCUMENTS_LIBRARY_ENABLED } from './config/features';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import SplashScreen from './components/Splash/SplashScreen';
 import PublicLayout from './layouts/PublicLayout/PublicLayout';
@@ -358,7 +358,7 @@ export default function App() {
                 <Route path="/dashboard/companies" element={<RequirePermission module="COMPANIES"><CustomersPage /></RequirePermission>} />
 
                 {/* ── 3. DOCUMENTS ── */}
-                <Route path="/dashboard/documents" element={<RequirePermission module="DOCUMENTS"><DocumentsPage /></RequirePermission>} />
+                <Route path="/dashboard/documents" element={DOCUMENTS_LIBRARY_ENABLED ? <RequirePermission module="DOCUMENTS"><DocumentsPage /></RequirePermission> : <Navigate to="/dashboard/shipments" replace />} />
                 <Route path="/dashboard/approvals" element={<RequirePermission module="DOCUMENTS"><ApprovalsPage /></RequirePermission>} />
                 <Route path="/dashboard/recommendations" element={<Navigate to="/dashboard/documents" replace />} />
                 <Route path="/dashboard/automations" element={<Navigate to="/dashboard" replace />} />

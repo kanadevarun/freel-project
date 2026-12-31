@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useContext } from 'react';
 import { isAir } from '../../../utils/air';
+import { OCEAN_CARRIERS_ENABLED } from '../../../config/features';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
   Ship, Zap, ShieldCheck, RefreshCw, ArrowRight, Anchor, MapPin, 
@@ -544,15 +545,18 @@ export default function BookingDetailPage() {
               </button>
             )}
 
-            <button
-              type="button"
-              className="btn-detail-action"
-              style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
-              onClick={() => setIsSiModalOpen(true)}
-              title="Prepare or edit electronic Shipping Instructions"
-            >
-              <FileText size={14} /> Shipping Instructions
-            </button>
+            {/* Shipping instructions are sea freight paperwork for shipping lines */}
+            {OCEAN_CARRIERS_ENABLED && (
+              <button
+                type="button"
+                className="btn-detail-action"
+                style={{ background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                onClick={() => setIsSiModalOpen(true)}
+                title="Prepare or edit electronic Shipping Instructions"
+              >
+                <FileText size={14} /> Shipping Instructions
+              </button>
+            )}
 
             {booking.status === 'DRAFT' && (
               <button className="btn-detail-action" onClick={() => handleOpenStatusModal('REQUESTED')}>
@@ -954,12 +958,14 @@ export default function BookingDetailPage() {
             </div>
           </div>
 
-          {/* Card: Carrier Transport Documents */}
-          <CarrierDocumentsCard
-            bookingId={booking.id}
-            carrierName={booking.carrier_name}
-            carrierBookingRef={booking.carrier_booking_reference || booking.booking_number}
-          />
+          {/* Card: Carrier Transport Documents (shipping-line papers: B/L, shipping instructions) */}
+          {OCEAN_CARRIERS_ENABLED && (
+            <CarrierDocumentsCard
+              bookingId={booking.id}
+              carrierName={booking.carrier_name}
+              carrierBookingRef={booking.carrier_booking_reference || booking.booking_number}
+            />
+          )}
         </div>
 
         {/* RIGHT COLUMN: Cargo & Upstream Quotation Details */}

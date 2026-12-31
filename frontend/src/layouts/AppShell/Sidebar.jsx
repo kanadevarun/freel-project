@@ -39,7 +39,7 @@ import LogisticsHQLogo from '../../components/Brand/LogisticsHQLogo';
 import { dashboardService } from '../../services/dashboardService';
 import { notificationCenterService } from '../../services/notificationCenterService';
 import './Sidebar.css';
-import { OCEAN_CARRIERS_ENABLED, ADJUSTMENT_NOTES_ENABLED } from '../../config/features';
+import { OCEAN_CARRIERS_ENABLED, ADJUSTMENT_NOTES_ENABLED, DOCUMENTS_LIBRARY_ENABLED } from '../../config/features';
 
 // In the order a forwarder works: mail comes in, sales prices it, operations moves it, finance bills it.
 const NAV_GROUPS = [
@@ -67,7 +67,7 @@ const NAV_GROUPS = [
       { path: '/dashboard/shipments', label: 'Shipments', Icon: Ship, badgeKey: 'active_shipments', module: 'SHIPMENTS', action: 'READ' },
       { path: '/dashboard/tracking', label: 'Tracking', Icon: MapPin, module: 'SHIPMENTS', action: 'READ' },
       ...(OCEAN_CARRIERS_ENABLED ? [{ path: '/dashboard/schedules', label: 'Schedules', Icon: Compass, module: 'SHIPMENTS', action: 'READ' }] : []),
-      { path: '/dashboard/documents', label: 'Documents', Icon: Folder, module: 'DOCUMENTS', action: 'READ' },
+      ...(DOCUMENTS_LIBRARY_ENABLED ? [{ path: '/dashboard/documents', label: 'Documents', Icon: Folder, module: 'DOCUMENTS', action: 'READ' }] : []),
     ],
   },
   {

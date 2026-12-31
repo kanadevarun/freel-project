@@ -6,3 +6,7 @@ export const OCEAN_CARRIERS_ENABLED = import.meta.env.VITE_FEATURE_OCEAN_CARRIER
 // hidden unless VITE_FEATURE_ADJUSTMENT_NOTES=true; a wrong invoice is cancelled and issued again.
 // Credit notes have no server API yet, so turn this on only once that exists.
 export const ADJUSTMENT_NOTES_ENABLED = import.meta.env.VITE_FEATURE_ADJUSTMENT_NOTES === 'true';
+
+// First release: documents live on each RFQ and shipment. The separate Documents page (a list of
+// every file) is hidden unless VITE_FEATURE_DOCUMENTS_LIBRARY=true; its address opens Shipments.
+export const DOCUMENTS_LIBRARY_ENABLED = import.meta.env.VITE_FEATURE_DOCUMENTS_LIBRARY === 'true';

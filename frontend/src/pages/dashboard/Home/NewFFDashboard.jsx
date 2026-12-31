@@ -115,11 +115,11 @@ export default function NewFFDashboard({ data, user }) {
       url: '/dashboard/shipments',
     },
     {
-      title: 'Upload Document',
-      subtitle: 'Upload important docs',
+      title: 'Shipment documents',
+      subtitle: 'Add papers on each shipment',
       icon: <Upload size={18} className="text-rose-600" />,
       bgColor: '#FFE4E6',
-      url: '/dashboard/documents',
+      url: '/dashboard/shipments',
     },
   ];
 
