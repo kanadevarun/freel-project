@@ -764,7 +764,16 @@ export const DEMO_SHIPMENTS = [
     has_exception: false,
     active_exceptions_count: 0,
     created_at: '2026-12-30T05:30:00Z',
-    milestones: [],
+    chargeable_weight_kg: 400,
+    etd: new Date(Date.now() + 2 * 86400000).toISOString(),
+    eta: new Date(Date.now() + 2 * 86400000 + 3.5 * 3600000).toISOString(),
+    hawb: 'APX-HAWB-0001',
+    milestones: [
+      { id: 1, milestone_code: 'BOOKED', name: 'Booked with airline', status: 'COMPLETED', location: 'BOM', timestamp: '2026-12-30T05:30:00Z' },
+      { id: 2, milestone_code: 'DEPARTED', name: 'Flight departed', status: 'PLANNED', location: 'BOM', timestamp: new Date(Date.now() + 2 * 86400000).toISOString() },
+      { id: 3, milestone_code: 'ARRIVED', name: 'Arrived at destination airport', status: 'PLANNED', location: 'DXB', timestamp: new Date(Date.now() + 2 * 86400000 + 3.5 * 3600000).toISOString() },
+      { id: 4, milestone_code: 'DELIVERED', name: 'Cargo delivered', status: 'PLANNED', location: 'DXB', timestamp: new Date(Date.now() + 3 * 86400000).toISOString() },
+    ],
   },
   {
     id: 101,

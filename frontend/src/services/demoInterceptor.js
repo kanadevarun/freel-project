@@ -100,7 +100,7 @@ let rfqCarrierQuotesStore = loadStore('rfq_carrier_quotes', []);
 const QUOTATIONS_STORE_KEY = 'quotations_v3';
 let quotationsStore = loadStore(QUOTATIONS_STORE_KEY, DEMO_QUOTATIONS);
 let bookingsStore = loadStore('bookings_v2', DEMO_BOOKINGS);
-let shipmentsStore = loadStore('shipments', DEMO_SHIPMENTS);
+let shipmentsStore = loadStore('shipments_v2', DEMO_SHIPMENTS);
 let customersStore = loadStore('customers', DEMO_CUSTOMERS);
 let leadsStore = loadStore('leads', DEMO_LEADS);
 // Outreach starts empty in demo mode; what you create is kept like the other demo records.
@@ -969,7 +969,7 @@ export function handleMockRequest(path, opts = {}) {
         quote.converted_shipment_id = createdShipment.id;
 
         shipmentsStore = [createdShipment, ...shipmentsStore];
-        saveStore('shipments', shipmentsStore);
+        saveStore('shipments_v2', shipmentsStore);
       }
 
       // 5. Update Quotation Conversion Status
@@ -1227,7 +1227,7 @@ export function handleMockRequest(path, opts = {}) {
       }
 
       shipmentsStore = [newShipment, ...shipmentsStore];
-      saveStore('shipments', shipmentsStore);
+      saveStore('shipments_v2', shipmentsStore);
 
       return { success: true, shipment: newShipment, data: newShipment, ...newShipment };
     }
@@ -1341,7 +1341,7 @@ export function handleMockRequest(path, opts = {}) {
       // Ensure store has full demo dataset
       if (!shipmentsStore || shipmentsStore.length < DEMO_SHIPMENTS.length) {
         shipmentsStore = [...DEMO_SHIPMENTS];
-        saveStore('shipments', shipmentsStore);
+        saveStore('shipments_v2', shipmentsStore);
       }
 
       const queryParams = new URLSearchParams(path.includes('?') ? path.split('?')[1] : '');
@@ -1580,6 +1580,24 @@ export function handleMockRequest(path, opts = {}) {
       };
     }
 
+    // Air waybills and flights, from the shipment's own fields (the real API keeps them in its own table).
+    if (subRoute === 'air-details') {
+      if (method === 'PUT') {
+        let body = {};
+        try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch { /* keep {} */ }
+        shipment.mbl_number = body.mawb || '';
+        shipment.hawb = body.hawb || '';
+        shipment.air_legs = body.legs || [];
+        if (shipment.air_legs[0]?.flight_number) shipment.flight_number = shipment.air_legs[0].flight_number;
+        saveStore('shipments_v2', shipmentsStore);
+      }
+      const legs = shipment.air_legs || (shipment.flight_number ? [{
+        flight_number: shipment.flight_number, origin_airport: shipment.origin_port, destination_airport: shipment.destination_port,
+        etd: shipment.etd, eta: shipment.eta,
+      }] : []);
+      return { success: true, data: { mawb: shipment.mbl_number || '', hawb: shipment.hawb || '', legs } };
+    }
+
     if (subRoute === 'exceptions') {
       if (method === 'POST') {
         let body = {};
@@ -1597,7 +1615,7 @@ export function handleMockRequest(path, opts = {}) {
           created_at: new Date().toISOString(),
         };
         shipment.exceptions = [newExc, ...(shipment.exceptions || [])];
-        saveStore('shipments', shipmentsStore);
+        saveStore('shipments_v2', shipmentsStore);
         return { success: true, data: newExc };
       }
       return { success: true, data: defaultExceptions };
@@ -1650,7 +1668,7 @@ export function handleMockRequest(path, opts = {}) {
             shipment.closure_status = 'READY_FOR_CLOSURE';
           }
 
-          saveStore('shipments', shipmentsStore);
+          saveStore('shipments_v2', shipmentsStore);
           return { success: true, data: shipment.milestones[mIdx], milestone: shipment.milestones[mIdx] };
         }
       }

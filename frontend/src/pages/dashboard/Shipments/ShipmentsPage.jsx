@@ -14,6 +14,8 @@ import {
   buildListQuery, containerCount, daysLate, formatDate, formatDateTime, problemSummary,
   progressFor, shipmentsToCsv, statusLabel, trackingState,
 } from './shipmentListModel';
+import { isAir } from '../../../utils/air';
+import { AIRPORTS } from '../../public/trade-intelligence/references/airport-directory/data';
 import './Shipments.css';
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -26,10 +28,12 @@ const PORT_INFO_MAP = {
   JPTYO: 'Tokyo', JPYOK: 'Yokohama', KRPUS: 'Busan',
 };
 
+const AIRPORT_BY_CODE = Object.fromEntries(AIRPORTS.map((a) => [a.iata, a]));
+
 const parsePort = (code) => {
   if (!code) return { code: '—', name: '' };
   const clean = String(code).toUpperCase().trim();
-  return { code: clean, name: PORT_INFO_MAP[clean] || '' };
+  return { code: clean, name: PORT_INFO_MAP[clean] || AIRPORT_BY_CODE[clean]?.city || '' };
 };
 
 // ─── Row Actions Dropdown ────────────────────────────────────────────────────
@@ -403,7 +407,7 @@ export default function ShipmentsPage() {
           <input
             type="text"
             className="sl-search-input"
-            placeholder="Search shipment no., customer, booking, B/L, container or vessel…"
+            placeholder="Search shipment no., customer, booking, AWB or flight…"
             aria-label="Search shipments"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
@@ -520,7 +524,7 @@ export default function ShipmentsPage() {
               <tr>
                 <th>SHIPMENT</th>
                 <th>CUSTOMER</th>
-                <th>CARRIER / VESSEL</th>
+                <th>CARRIER / FLIGHT</th>
                 <th>ROUTE</th>
                 <th>DEPARTURE / ARRIVAL</th>
                 <th>STATUS</th>
@@ -576,7 +580,11 @@ export default function ShipmentsPage() {
                     <td>
                       <div className="sl-carrier-cell">
                         <span className="sl-vessel-name" title={s.carrier_name || ''}>{s.carrier_name || s.carrier_scac || 'Carrier not set'}</span>
-                        {s.vessel_name ? (
+                        {isAir(s.transport_mode) ? (
+                          s.flight_number
+                            ? <span className="sl-voyage-num" title={s.flight_number}>Flight {s.flight_number}{s.mbl_number ? ` · AWB ${s.mbl_number}` : ''}</span>
+                            : <span className="sl-voyage-num sl-muted">Flight not set yet</span>
+                        ) : s.vessel_name ? (
                           <span className="sl-voyage-num" title={s.vessel_name}>{s.vessel_name}{s.voyage_number ? ` · ${s.voyage_number}` : ''}</span>
                         ) : (
                           <span className="sl-voyage-num sl-muted">Vessel not assigned yet</span>
@@ -592,7 +600,7 @@ export default function ShipmentsPage() {
                           <span className="sl-route-arrow" aria-hidden="true">→</span>
                           <span className="sl-route-code">{dest.code || dest.name || '—'}</span>
                         </div>
-                        {(origin.code || dest.code) && (
+                        {(origin.code || dest.code) && (origin.name || dest.name) && (
                           <span className="sl-route-names" title={`${origin.name || ''} → ${dest.name || ''}`}>
                             {origin.name || origin.code} → {dest.name || dest.code}
                           </span>

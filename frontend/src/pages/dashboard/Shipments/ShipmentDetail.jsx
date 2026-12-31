@@ -1173,14 +1173,24 @@ export default function ShipmentDetail() {
                             </div>
                           </div>
                         </div>
+                      ) : milestones.length === 0 ? (
+                        <div className="sd-overview-milestone-highlight">
+                          <div className="sd-overview-ms-icon">
+                            <Clock size={18} />
+                          </div>
+                          <div className="sd-overview-ms-body">
+                            <h4>No steps yet</h4>
+                            <p>Steps appear when the airline sends updates, or when you click Update Milestone.</p>
+                          </div>
+                        </div>
                       ) : (
                         <div className="sd-overview-milestone-highlight" style={{ background: '#f0fdf4', borderColor: '#bbf7d0' }}>
                           <div className="sd-overview-ms-icon" style={{ background: '#dcfce7', color: '#166534' }}>
                             <CheckCircle2 size={18} />
                           </div>
                           <div className="sd-overview-ms-body">
-                            <h4 style={{ color: '#166534' }}>All Milestones Completed</h4>
-                            <p>All {milestones.length} operational journey milestones have been verified and completed.</p>
+                            <h4 style={{ color: '#166534' }}>All steps done</h4>
+                            <p>All {milestones.length} steps of this shipment are complete.</p>
                           </div>
                         </div>
                       )}
@@ -1208,13 +1218,13 @@ export default function ShipmentDetail() {
               <div className="sd-overview-card">
                 <div className="sd-overview-card-header">
                   <h3 className="sd-overview-card-title">
-                    <Package size={18} style={{ color: '#2563eb' }} /> Cargo & Containers
+                    <Package size={18} style={{ color: '#2563eb' }} /> {isAir(shipment.transport_mode) ? 'Cargo' : 'Cargo & Containers'}
                   </h3>
                 </div>
                 <div className="sd-metadata-grid">
                   <div className="sd-meta-item">
                     <div className="sd-meta-label">CARRIER</div>
-                    <div className="sd-meta-val"><span className="sd-scac-tag">{shipment.carrier_scac || '—'}</span></div>
+                    <div className="sd-meta-val">{isAir(shipment.transport_mode) && shipment.carrier_name ? shipment.carrier_name : <span className="sd-scac-tag">{shipment.carrier_scac || '—'}</span>}</div>
                   </div>
                   <div className="sd-meta-item">
                     <div className="sd-meta-label">SPECIAL HANDLING</div>
@@ -1235,7 +1245,7 @@ export default function ShipmentDetail() {
                       {shipment.hbl_number ? ` · ${isAir(shipment.transport_mode) ? 'HAWB' : 'HBL'}: ${shipment.hbl_number}` : ''}
                     </div>
                   </div>
-                  <div className="sd-meta-item sd-meta-full">
+                  {!isAir(shipment.transport_mode) && <div className="sd-meta-item sd-meta-full">
                     <div className="sd-meta-label">CONTAINERS ASSIGNED ({containerCount})</div>
                     <div className="sd-containers-wrap">
                       {containers.length > 0 ? (
@@ -1246,7 +1256,7 @@ export default function ShipmentDetail() {
                         <span className="sd-meta-empty">No containers added yet.</span>
                       )}
                     </div>
-                  </div>
+                  </div>}
                 </div>
               </div>
             </div>
@@ -1336,7 +1346,7 @@ export default function ShipmentDetail() {
                 ) : (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px', padding: '10px 0', color: '#166534', fontSize: '0.8125rem' }}>
                     <CheckCircle2 size={20} color="#16a34a" />
-                    <span>No active anomalies or operational holds on this shipment.</span>
+                    <span>No problems on this shipment.</span>
                   </div>
                 )}
               </div>
