@@ -82,7 +82,7 @@ export const PAGE_CONTENT = {
       { from: 'Reminders sent in a hurry', to: 'Reminders drafted for you, sent only when approved' },
     ],
     spotlights: [
-      { kicker: 'Invoices', title: 'An invoice that matches the job', text: 'Start the invoice from the shipment. Its lines set the total, it begins as a draft, and it is issued properly before any payment can be recorded.', bullets: ['From shipment charges', 'Draft, then issue', 'Debit and credit notes'], image: P('invoices'), alt: 'Invoices and balances in LogisticsHQ (sample data)', shot: true },
+      { kicker: 'Invoices', title: 'An invoice that matches the job', text: 'Start the invoice from the shipment. Its lines set the total, it begins as a draft, and it is issued properly before any payment can be recorded.', bullets: ['From shipment charges', 'Draft, then issue', 'Part or full payments'], image: P('invoices'), alt: 'Invoices and balances in LogisticsHQ (sample data)', shot: true },
       { kicker: 'Payments', title: 'Every rupee accounted for', text: 'Record part payments and full payments. The balance and status update on their own, and paying more than is owed is refused.', bullets: ['Part payments', 'Automatic balances', 'Overpayments refused'], image: S('billing'), alt: 'Reviewing a delivery confirmation on a tablet' },
       { kicker: 'Reports', title: 'Numbers worked out from your own records', text: 'Shipments, revenue, quotes won and contracts, calculated from the data in LogisticsHQ and exportable as CSV.', bullets: ['Revenue and shipments', 'Quotes won', 'CSV export'], image: P('reports'), alt: 'Reports in LogisticsHQ (sample data)', shot: true },
     ],
@@ -207,10 +207,10 @@ export const PAGE_CONTENT = {
       { from: 'Waiting for operations to send job details', to: 'Invoices started from the shipment' },
       { from: 'Balances worked out by hand', to: 'Balances that update with each payment' },
       { from: 'Overdue lists built at month end', to: 'Overdue days visible customer by customer' },
-      { from: 'Corrections by cancelling invoices', to: 'Linked debit and credit notes' },
+      { from: 'Invoices typed up in a spreadsheet', to: 'An invoice PDF ready from the shipment' },
     ],
     spotlights: [
-      { kicker: 'Invoices', title: 'Invoices that match the job', text: 'Start the invoice from the shipment; its lines set the total, and it is issued before payments can be recorded.', bullets: ['From the shipment', 'Draft, then issue', 'Debit and credit notes'], image: P('invoices'), alt: 'Invoices and balances in LogisticsHQ (sample data)', shot: true },
+      { kicker: 'Invoices', title: 'Invoices that match the job', text: 'Start the invoice from the shipment; its lines set the total, and it is issued before payments can be recorded.', bullets: ['From the shipment', 'Draft, then issue', 'Part or full payments'], image: P('invoices'), alt: 'Invoices and balances in LogisticsHQ (sample data)', shot: true },
       { kicker: 'Collections', title: 'Know who owes what, today', text: 'See what is due and overdue, by how many days, for every customer. Reminders are drafted for you and sent only when approved.', bullets: ['Overdue by days', 'Reminders you approve', 'Part payments'], image: S('for-finance'), alt: 'A delivery handover being confirmed' },
       { kicker: 'Reports', title: 'Revenue from your own records', text: 'Revenue and shipment reports calculated from LogisticsHQ data, exportable as CSV.', bullets: ['Revenue', 'Shipments', 'CSV export'], image: P('reports'), alt: 'Reports in LogisticsHQ (sample data)', shot: true },
     ],
@@ -265,7 +265,7 @@ export const USE_CASES = {
   billing: [
     { who: 'Accounts executive', title: 'Invoicing a delivered shipment', moment: 'A shipment has arrived and the customer should be billed today.', steps: ['Start the invoice from the shipment\'s charges', 'Lines and totals worked out for you', 'Issue it and send it to the customer'], outcome: 'Billing the same day, from numbers that match the quote.' },
     { who: 'Finance manager', title: 'Chasing what is overdue', moment: 'Month-end is close and some customers are late.', steps: ['Overdue invoices marked at a glance', 'Part payments recorded as they arrive', 'Balance due shown on every invoice'], outcome: 'Collections follow facts, not guesswork.' },
-    { who: 'Accounts executive', title: 'Correcting a charge after the fact', moment: 'A customer disputes a destination charge on an issued invoice.', steps: ['Raise a debit or credit note against the invoice', 'Keep the original untouched', 'The balance updates'], outcome: 'A clean record of what changed and why.' },
+    { who: 'Accounts executive', title: 'Correcting a wrong charge', moment: 'A customer points out a wrong destination charge on an issued invoice.', steps: ['Cancel the issued invoice', 'Create a new one from the shipment with the right charge', 'Issue it and send the PDF'], outcome: 'One correct invoice, with the cancelled one still on record.' },
   ],
   'team-control': [
     { who: 'Owner', title: 'Onboarding a new branch', moment: 'A second office opens with its own sales and operations people.', steps: ['Invite each person by email', 'Give them a role that fits their desk', 'They see only what their role allows'], outcome: 'A new team working on day one, safely.' },

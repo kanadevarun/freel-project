@@ -194,12 +194,12 @@ export const MODULES = [
     menuDesc: 'Invoices, payments and reports',
     metaTitle: 'Freight Invoicing, Payments & Reports',
     metaDescription:
-      'Invoice shipments, record part and full payments, follow overdue balances, issue debit and credit notes, and see your numbers in reports.',
+      'Invoice shipments, record part and full payments, follow overdue balances, and see your numbers in reports.',
     badge: 'Billing & Finance',
     lead: 'Get paid for',
     accent: 'every shipment',
     subtitle:
-      'Invoice straight from the shipment, record payments as they come in, and see what is overdue at a glance. Debit and credit notes and reports are built in.',
+      'Invoice straight from the shipment, record payments as they come in, and see what is overdue at a glance. Reports are built in.',
     image: '/images/product/invoices.webp',
     imageAlt: 'The LogisticsHQ invoices list with balances and overdue invoices (sample data)',
     secondImage: '/images/product/reports.webp',
@@ -207,13 +207,13 @@ export const MODULES = [
     facts: [
       { label: 'Invoices', value: 'Draft, issued, paid' },
       { label: 'Payments', value: 'Part or full' },
-      { label: 'Adjustments', value: 'Debit and credit notes' },
+      { label: 'Overdue', value: 'Shown by days late' },
     ],
     features: [
       { icon: 'FileSpreadsheet', title: 'Invoices from shipments', text: 'Create an invoice from the shipment\'s charges. Lines set the total, and only issued invoices can be paid.' },
       { icon: 'Banknote', title: 'Payments and balances', text: 'Record part or full payments; the balance and status update on their own, and overpayments are refused.' },
       { icon: 'CalendarClock', title: 'Overdue at a glance', text: 'See what is due, overdue and by how many days, for every customer.' },
-      { icon: 'FileMinus', title: 'Debit and credit notes', text: 'Adjust an invoice after it is issued with a debit or credit note linked to it.' },
+      { icon: 'FileText', title: 'Invoice PDF', text: 'Download a clean invoice PDF with your company details, the shipment and the balance due.' },
       { icon: 'MailCheck', title: 'Reminders you approve', text: 'Payment reminders are drafted for overdue invoices, and nothing is sent until someone approves it.' },
       { icon: 'BarChart3', title: 'Reports from your records', text: 'Shipments, revenue, quotes won and contracts, worked out from your own data and exportable as CSV.' },
     ],
@@ -225,7 +225,7 @@ export const MODULES = [
     ],
     faqs: [
       { q: 'Can I invoice in different currencies?', a: 'Yes. Each invoice has its own currency.' },
-      { q: 'Can an invoice be changed after it is issued?', a: 'Not directly. Issue a debit or credit note against it, so the history stays clear.' },
+      { q: 'Can an invoice be changed after it is issued?', a: 'Not directly. Cancel it and issue a new one, so the history stays clear.' },
       { q: 'Does it send reminders automatically?', a: 'It drafts them for overdue invoices. A person approves each one before it is sent.' },
     ],
     related: ['shipments', 'team-control'],
@@ -460,7 +460,7 @@ export const TEAMS = [
     menuDesc: 'Invoices, payments and overdue',
     metaTitle: 'LogisticsHQ for Freight Finance Teams',
     metaDescription:
-      'Invoice shipments, record payments, follow overdue balances and adjust with debit and credit notes, with every change on record.',
+      'Invoice shipments, record payments and follow overdue balances, with every change on record.',
     badge: 'For finance',
     lead: 'Bill every shipment,',
     accent: 'chase every balance',
@@ -477,7 +477,7 @@ export const TEAMS = [
       { icon: 'FileSpreadsheet', title: 'Invoices from shipments', text: 'Start an invoice from the shipment; its lines set the total.' },
       { icon: 'Banknote', title: 'Payments recorded', text: 'Part and full payments, with overpayments refused.' },
       { icon: 'CalendarClock', title: 'Overdue tracked', text: 'See what is overdue and by how many days, customer by customer.' },
-      { icon: 'FileMinus', title: 'Debit and credit notes', text: 'Adjust an issued invoice with a linked note.' },
+      { icon: 'FileText', title: 'Invoice PDF', text: 'A clean PDF with your details, the shipment and the balance due.' },
       { icon: 'MailCheck', title: 'Reminders you approve', text: 'Reminders are drafted for overdue invoices; nothing is sent without approval.' },
       { icon: 'BarChart3', title: 'Reports and exports', text: 'Revenue and shipment reports from your own records, exportable as CSV.' },
     ],

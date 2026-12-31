@@ -1,7 +1,7 @@
 import React, { useState, Suspense } from 'react';
 import lazyWithRetry from './utils/lazyWithRetry';
 import RouteFallback from './components/RouteFallback';
-import { OCEAN_CARRIERS_ENABLED } from './config/features';
+import { OCEAN_CARRIERS_ENABLED, ADJUSTMENT_NOTES_ENABLED } from './config/features';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import SplashScreen from './components/Splash/SplashScreen';
 import PublicLayout from './layouts/PublicLayout/PublicLayout';
@@ -113,6 +113,7 @@ const CommunicationsQaResultsPage = lazyWithRetry(() => import('./pages/dashboar
 /** Branded workspace access restricted view for unauthorized attempts */
 // Air-first release: shipping-line screens send people to the dashboard unless the ocean switch is on.
 const oceanOnly = (element) => (OCEAN_CARRIERS_ENABLED ? element : <Navigate to="/dashboard" replace />);
+const notesOnly = (element) => (ADJUSTMENT_NOTES_ENABLED ? element : <Navigate to="/dashboard/invoices" replace />);
 
 function WorkspaceUnauthorized() {
   return (
@@ -375,9 +376,9 @@ export default function App() {
                 {/* ── 4. FINANCE ── */}
                 <Route path="/dashboard/invoices" element={<RequirePermission module="FINANCE"><InvoicesPage /></RequirePermission>} />
                 <Route path="/dashboard/finance/invoices" element={<RequirePermission module="FINANCE"><InvoicesPage /></RequirePermission>} />
-                <Route path="/dashboard/debit-notes" element={<RequirePermission module="FINANCE"><DebitNotesPage /></RequirePermission>} />
-                <Route path="/dashboard/credit-notes" element={<RequirePermission module="FINANCE"><CreditNotesPage /></RequirePermission>} />
-                <Route path="/dashboard/finance/credit-notes" element={<RequirePermission module="FINANCE"><CreditNotesPage /></RequirePermission>} />
+                <Route path="/dashboard/debit-notes" element={notesOnly(<RequirePermission module="FINANCE"><DebitNotesPage /></RequirePermission>)} />
+                <Route path="/dashboard/credit-notes" element={notesOnly(<RequirePermission module="FINANCE"><CreditNotesPage /></RequirePermission>)} />
+                <Route path="/dashboard/finance/credit-notes" element={notesOnly(<RequirePermission module="FINANCE"><CreditNotesPage /></RequirePermission>)} />
                 <Route path="/dashboard/payments" element={<Navigate to="/dashboard/invoices" replace />} />
                 <Route path="/dashboard/reports" element={<RequirePermission module="FINANCE"><ReportsPage /></RequirePermission>} />
 

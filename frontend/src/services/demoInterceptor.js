@@ -2497,7 +2497,7 @@ export function handleMockRequest(path, opts = {}) {
               success: false,
               status: 400,
               code: 'IMMUTABLE_RECORD',
-              error: 'Financial line items on an ISSUED or PAID invoice are locked. Please issue a Credit Note or Debit Note to adjust commercial billing.',
+              error: 'An issued or paid invoice cannot be edited. Cancel it and create a new one with the right charges.',
             };
           }
         }

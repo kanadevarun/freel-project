@@ -1260,7 +1260,7 @@ export default function NotificationCenterPage() {
                     </div>
                     <div className="ncp-category-info">
                       <span className="ncp-category-title">Finance, Invoicing & Collections</span>
-                      <span className="ncp-category-desc">Overdue invoices, debtor collection alerts, debit/credit note settlements, and payment syncs.</span>
+                      <span className="ncp-category-desc">Overdue invoices, payment reminders and payments received.</span>
                     </div>
                     <label className="ncp-switch">
                       <input

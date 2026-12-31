@@ -39,7 +39,7 @@ import LogisticsHQLogo from '../../components/Brand/LogisticsHQLogo';
 import { dashboardService } from '../../services/dashboardService';
 import { notificationCenterService } from '../../services/notificationCenterService';
 import './Sidebar.css';
-import { OCEAN_CARRIERS_ENABLED } from '../../config/features';
+import { OCEAN_CARRIERS_ENABLED, ADJUSTMENT_NOTES_ENABLED } from '../../config/features';
 
 const NAV_GROUPS = [
   {
@@ -82,8 +82,10 @@ const NAV_GROUPS = [
     section: 'FINANCE',
     items: [
       { path: '/dashboard/invoices', label: 'Invoices', Icon: CreditCard, module: 'FINANCE', action: 'READ', sensitive: true },
-      { path: '/dashboard/debit-notes', label: 'Debit Notes', Icon: FileWarning, module: 'FINANCE', action: 'READ', sensitive: true },
-      { path: '/dashboard/credit-notes', label: 'Credit Notes', Icon: FileCheck, module: 'FINANCE', action: 'READ', sensitive: true },
+      ...(ADJUSTMENT_NOTES_ENABLED ? [
+        { path: '/dashboard/debit-notes', label: 'Debit Notes', Icon: FileWarning, module: 'FINANCE', action: 'READ', sensitive: true },
+        { path: '/dashboard/credit-notes', label: 'Credit Notes', Icon: FileCheck, module: 'FINANCE', action: 'READ', sensitive: true },
+      ] : []),
       { path: '/dashboard/reports', label: 'Reports', Icon: TrendingUp, module: 'FINANCE', action: 'READ', sensitive: true },
     ],
   },

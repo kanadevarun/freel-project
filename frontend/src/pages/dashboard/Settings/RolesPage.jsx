@@ -53,7 +53,7 @@ const DEFAULT_ROLES = [
   { id: 2, name: 'OPERATIONS_MANAGER', display_name: 'Operations Manager', description: 'Manage freight shipments, bookings, tracking, and carrier assignments.', permission_count: 24, is_system: false },
   { id: 3, name: 'PRICING_LEAD', display_name: 'Pricing & RFQ Lead', description: 'Configure freight rates, respond to RFQs, and issue quotations.', permission_count: 18, is_system: false },
   { id: 4, name: 'SALES', display_name: 'Sales Executive', description: 'Manage leads, customers, and outreach communications.', permission_count: 14, is_system: false },
-  { id: 5, name: 'FINANCE', display_name: 'Finance & Billing', description: 'Handle invoices, payments, credit notes, and billing reports.', permission_count: 16, is_system: false },
+  { id: 5, name: 'FINANCE', display_name: 'Finance & Billing', description: 'Handle invoices, payments and billing reports.', permission_count: 16, is_system: false },
 ];
 
 export default function RolesPage() {
