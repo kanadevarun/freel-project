@@ -87,3 +87,20 @@ export function parseRateSheet(text) {
   });
   return { cards, missing };
 }
+
+// Same rule as the backend (internal/air/ratecard.go): the cheapest weight break,
+// charging a heavier break at its threshold when that is cheaper; never below the
+// minimum charge; fuel and security per chargeable kg on top. Demo mode uses it.
+export function priceRateCard(card, kg) {
+  const breaks = [['N', 0, card.rate_normal], ['45', 45, card.rate_45], ['100', 100, card.rate_100], ['300', 300, card.rate_300], ['500', 500, card.rate_500], ['1000', 1000, card.rate_1000]];
+  let best = { break: 'N', rate: 0, freight: Infinity };
+  breaks.forEach(([name, at, rate]) => {
+    if (!(rate > 0)) return;
+    const freight = Math.max(kg, at) * rate;
+    if (freight < best.freight) best = { break: name, rate, freight };
+  });
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const freight = r2(Math.max(Number.isFinite(best.freight) ? best.freight : 0, card.min_charge || 0));
+  const surcharges = r2(kg * ((card.fuel_per_kg || 0) + (card.security_per_kg || 0)));
+  return { weight_break: best.break, rate_per_kg: best.rate, freight, surcharges, total: r2(freight + surcharges) };
+}

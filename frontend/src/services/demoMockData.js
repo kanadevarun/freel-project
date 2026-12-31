@@ -2588,3 +2588,50 @@ export const DEMO_NOTIFICATIONS = [
   },
 ];
 
+
+// ── Air rate cards (demo) ──────────────────────────────────────────────────────
+// Sample airline rate sheets for the demo; dates are relative to today so they
+// stay valid. Every price here is made up.
+const isoDay = (offsetDays) => new Date(Date.now() + offsetDays * 86400000).toISOString().slice(0, 10) + 'T00:00:00Z';
+const demoCard = (id, code, name, from, to, cur, min, n, b45, b100, b300, b500, b1000, fuel, sec, fromDay, toDay) => ({
+  id, airline_code: code, airline_name: name, origin_airport: from, destination_airport: to, currency: cur,
+  min_charge: min, rate_normal: n, rate_45: b45, rate_100: b100, rate_300: b300, rate_500: b500, rate_1000: b1000,
+  fuel_per_kg: fuel, security_per_kg: sec, valid_from: isoDay(fromDay), valid_to: isoDay(toDay),
+  source: 'Sample rate sheet (demo)', notes: null,
+});
+export const DEMO_AIR_RATE_CARDS = [
+  demoCard(1, 'EK', 'Emirates SkyCargo', 'BOM', 'DXB', 'USD', 75, 3.1, 2.4, 1.95, 1.7, 1.6, 1.5, 0.85, 0.15, -14, 45),
+  demoCard(2, 'QR', 'Qatar Airways Cargo', 'BOM', 'DXB', 'USD', 70, 3.0, 2.35, 2.05, 1.8, null, null, 0.9, 0.15, -14, 45),
+  demoCard(3, 'AI', 'Air India Cargo', 'BOM', 'DXB', 'USD', 60, 2.8, 2.2, 1.9, null, null, null, 0.8, 0.1, -14, 20),
+  demoCard(4, 'LH', 'Lufthansa Cargo', 'DEL', 'FRA', 'EUR', 90, 4.2, 3.4, 2.9, 2.5, 2.3, 2.1, 1.1, 0.2, -10, 80),
+  demoCard(5, 'SQ', 'Singapore Airlines Cargo', 'MAA', 'SIN', 'USD', 65, 2.6, 2.0, 1.7, 1.5, 1.4, null, 0.7, 0.1, -7, 50),
+  demoCard(6, 'EK', 'Emirates SkyCargo', 'BOM', 'DXB', 'USD', 75, 3.3, 2.6, 2.1, 1.85, 1.75, 1.65, 0.85, 0.15, -60, -15),
+];
+
+// One air RFQ whose lane has rate cards, so "Airline offers" shows them priced.
+export const DEMO_AIR_RFQ = {
+  id: 190,
+  org_id: 1,
+  rfq_number: 'RFQ-2026-DEV-AIR-01',
+  customer_id: 101,
+  customer_name: 'Apex Global Logistics Corp',
+  origin: 'BOM',
+  origin_code: 'BOM',
+  destination: 'DXB',
+  destination_code: 'DXB',
+  incoterms: 'FCA',
+  stage: 'STAGE_PRICING_ASSIGNED',
+  status: 'STAGE_PRICING_ASSIGNED',
+  health_score: 82,
+  transport_mode: 'AIR',
+  quantity: 20,
+  weight_kg: 310,
+  volume_cbm: 2.4,
+  commodity: 'Frozen seafood cartons (sample)',
+  sales_assignee: 'Varun Kanade',
+  pricing_assignee: 'Pricing Desk Lead',
+  quotes_count: 0,
+  created_at: isoDay(-1),
+  updated_at: isoDay(-1),
+  items: [{ id: 1901, description: 'Frozen seafood cartons (sample)', quantity: 20, weight_kg: 310, volume_cbm: 2.4 }],
+};

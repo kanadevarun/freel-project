@@ -24,6 +24,8 @@ import {
   DEMO_INVOICES,
   DEMO_MISSION_CONTROL,
   DEMO_RATES,
+  DEMO_AIR_RATE_CARDS,
+  DEMO_AIR_RFQ,
   DEMO_CONTRACTS,
   DEMO_DOCUMENTS,
   DEMO_DEBIT_NOTES,
@@ -46,6 +48,8 @@ import { contractOverview, effectiveContractStatus } from '../pages/dashboard/Co
 import { approvalStats, decide as decideApproval } from '../pages/dashboard/Approvals/approvalModel';
 import { applyInvoiceQuery, effectiveInvoiceStatus, invoiceKpis, withEffectiveStatus } from '../pages/dashboard/Finance/invoiceModel';
 import { buildDemoMissionControl } from './demoMissionControl';
+import { priceRateCard } from '../pages/dashboard/RateManagement/airRateSheet';
+import { chargeableWeightKg, isAir } from '../utils/air';
 import { buildRfqDocuments, canChangeDocStatus } from './demoRfqDocuments';
 import { buildShipmentDocuments } from './demoShipmentDocuments';
 import { buildReport } from '../pages/dashboard/Reports/reportModel';
@@ -85,6 +89,11 @@ function saveStore(key, data) {
 
 // Mutable store for interactive demo session (persisted in browser localStorage)
 let rfqsStore = loadStore('rfqs', DEMO_RFQS);
+// The demo air RFQ is added to saved demo sessions that predate it.
+if (!rfqsStore.some((r) => r.id === DEMO_AIR_RFQ.id)) rfqsStore = [DEMO_AIR_RFQ, ...rfqsStore];
+let airRateCardsStore = loadStore('air_rate_cards', DEMO_AIR_RATE_CARDS);
+// Carrier quotes added on an RFQ's Quotes tab in demo mode.
+let rfqCarrierQuotesStore = loadStore('rfq_carrier_quotes', []);
 // v2: demo quotes now have validity dates relative to today; older saved
 // copies had fixed 2026 dates that would all show as expired.
 const QUOTATIONS_STORE_KEY = 'quotations_v2';
@@ -400,7 +409,55 @@ export function handleMockRequest(path, opts = {}) {
       return { success: true, data: rfq };
     }
 
+    if (subRoute === 'air-offers') {
+      if (!isAir(rfq.transport_mode)) return { success: false, status: 400, error: 'airline offers are only for air RFQs' };
+      const items = rfq.items || [];
+      const kg = chargeableWeightKg(items.reduce((t, i) => t + (Number(i.weight_kg) || 0), 0), items.reduce((t, i) => t + (Number(i.volume_cbm) || 0), 0));
+      if (!kg) return { success: false, status: 400, error: "add the cargo's weight or volume to the RFQ to get airline offers" };
+      const ready = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+      const offers = airRateCardsStore
+        .filter((c) => c.origin_airport === rfq.origin_code && c.destination_airport === rfq.destination_code
+          && c.valid_from.slice(0, 10) <= ready && c.valid_to.slice(0, 10) >= ready)
+        .map((c) => {
+          const p = priceRateCard(c, kg);
+          return {
+            airline: c.airline_name, airline_code: c.airline_code, flights: [], currency: c.currency,
+            rate_per_kg: p.rate_per_kg, total: p.total, surcharges: p.surcharges, weight_break: p.weight_break,
+            valid_until: `${c.valid_to.slice(0, 10)}T12:00:00Z`, source: 'RATE_CARD', rate_card_id: c.id,
+          };
+        })
+        .sort((a, b) => a.total - b.total);
+      if (!offers.length) {
+        return { success: false, status: 400, error: `no air rate card for ${rfq.origin_code} → ${rfq.destination_code} is valid on that date, and live airline offers are not connected yet. Add a rate card under Rate Management, or enter the airline's price as a manual quote.` };
+      }
+      return { success: true, data: { provider: '', simulated: false, chargeable_weight_kg: kg, offers } };
+    }
+
     if (subRoute === 'quotes') {
+      if (method === 'POST' && !parts[6]) {
+        let body;
+        try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch { body = {}; }
+        const buy = Number(body.buy_price) || 0;
+        const sell = Number(body.sell_price) || 0;
+        const quote = {
+          ...body,
+          id: Date.now(),
+          rfq_id: rfqId,
+          status: 'RECEIVED',
+          buy_price: buy,
+          sell_price: sell,
+          margin_amount: Math.round((sell - buy) * 100) / 100,
+          margin_percentage: sell > 0 ? Math.round(((sell - buy) / sell) * 1000) / 10 : 0,
+          created_at: new Date().toISOString(),
+        };
+        rfqCarrierQuotesStore = [...rfqCarrierQuotesStore, quote];
+        saveStore('rfq_carrier_quotes', rfqCarrierQuotesStore);
+        return { success: true, data: quote };
+      }
+      if (method === 'GET' && !parts[6]) {
+        // The Quotes tab reads { quotes, summary }, like the server's carrier quote list.
+        return { success: true, data: { quotes: rfqCarrierQuotesStore.filter((q) => q.rfq_id === rfqId) } };
+      }
       return { success: true, data: quotationsStore.filter((q) => q.rfq_id === rfqId) };
     }
 
@@ -2702,7 +2759,7 @@ export function handleMockRequest(path, opts = {}) {
       const idx = debitNotesStore.findIndex((d) => String(d.id) === String(id) || d.debit_note_number === id);
       if (idx !== -1) {
         let body = {};
-        try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch {}
+        try { body = typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch { body = {}; }
         if (debitNotesStore[idx].status === 'ISSUED' && body.status !== 'VOID') {
           return {
             success: false,
@@ -2909,6 +2966,69 @@ export function handleMockRequest(path, opts = {}) {
       credit_notes: creditNotesStore,
       total: creditNotesStore.length,
     };
+  }
+
+  // ── Air rate cards (same rules as internal/airrates) ───────────────────────
+  if (cleanPath.startsWith('/api/v1/air-rate-cards')) {
+    const parts = cleanPath.replace(/\/+$/, '').split('/');
+    const sub = parts[4];
+    const readBody = () => {
+      try { return typeof opts.body === 'string' ? JSON.parse(opts.body) : opts.body || {}; } catch { return {}; }
+    };
+    const toDay = (d) => (/^\d{4}-\d{2}-\d{2}/.test(String(d || '')) ? `${String(d).slice(0, 10)}T00:00:00Z` : null);
+    const check = (c) => {
+      const code = (v) => String(v || '').trim().toUpperCase();
+      const card = { ...c, origin_airport: code(c.origin_airport), destination_airport: code(c.destination_airport), airline_code: code(c.airline_code), currency: code(c.currency) || 'USD', airline_name: String(c.airline_name || '').trim(), valid_from: toDay(c.valid_from), valid_to: toDay(c.valid_to) };
+      if (!/^[A-Z]{3}$/.test(card.origin_airport) || !/^[A-Z]{3}$/.test(card.destination_airport)) return [card, 'origin and destination must be 3-letter airport codes, like BOM and DXB'];
+      if (card.origin_airport === card.destination_airport) return [card, 'origin and destination must be different airports'];
+      if (!/^[A-Z0-9]{2,3}$/.test(card.airline_code)) return [card, 'airline code must be the 2-letter IATA code, like EK or QR'];
+      if (!card.airline_name) return [card, 'airline name is required'];
+      if (!(Number(card.rate_normal) > 0)) return [card, 'the normal rate (under 45 kg) must be more than 0'];
+      if (!card.valid_from || !card.valid_to) return [card, 'valid from and valid to dates are required; use YYYY-MM-DD, like 2027-01-31'];
+      if (card.valid_to < card.valid_from) return [card, 'valid to must be on or after valid from'];
+      return [card, null];
+    };
+    const nextId = () => Math.max(0, ...airRateCardsStore.map((c) => c.id)) + 1;
+    const save = () => saveStore('air_rate_cards', airRateCardsStore);
+
+    if (!sub && method === 'GET') {
+      const q = new URLSearchParams(path.split('?')[1] || '');
+      const today = new Date().toISOString().slice(0, 10);
+      const data = airRateCardsStore.filter((c) => (!q.get('origin') || c.origin_airport === q.get('origin').toUpperCase())
+        && (!q.get('destination') || c.destination_airport === q.get('destination').toUpperCase())
+        && (!q.get('airline') || c.airline_code === q.get('airline').toUpperCase())
+        && (q.get('status') !== 'valid' || (c.valid_from.slice(0, 10) <= today && c.valid_to.slice(0, 10) >= today))
+        && (q.get('status') !== 'expired' || c.valid_to.slice(0, 10) < today))
+        .sort((a, b) => `${a.origin_airport}${a.destination_airport}${a.airline_name}`.localeCompare(`${b.origin_airport}${b.destination_airport}${b.airline_name}`));
+      return { success: true, data };
+    }
+    if (!sub && method === 'POST') {
+      const [card, err] = check(readBody());
+      if (err) return { success: false, status: 400, error: err };
+      card.id = nextId();
+      airRateCardsStore = [...airRateCardsStore, card];
+      save();
+      return { success: true, data: card };
+    }
+    if (sub === 'import' && method === 'POST') {
+      const body = readBody();
+      const rows = Array.isArray(body.cards) ? body.cards : [];
+      if (!rows.length || rows.length > 2000) return { success: false, status: 400, error: 'a rate sheet needs 1 to 2000 rows' };
+      const checked = rows.map(check);
+      const problems = checked.map(([, err], i) => (err ? { row: i + 1, error: err } : null)).filter(Boolean);
+      if (problems.length) return { success: false, status: 400, error: 'some rows need fixing; nothing was saved', problems };
+      let id = nextId();
+      airRateCardsStore = [...airRateCardsStore, ...checked.map(([card]) => ({ ...card, id: id++, source: card.source || body.source || null }))];
+      save();
+      return { success: true, data: { imported: rows.length } };
+    }
+    if (sub && method === 'DELETE') {
+      const before = airRateCardsStore.length;
+      airRateCardsStore = airRateCardsStore.filter((c) => c.id !== Number(sub));
+      if (airRateCardsStore.length === before) return { success: false, status: 404, error: 'rate card not found' };
+      save();
+      return { success: true };
+    }
   }
 
   // ── Rate Management Endpoints ───────────────────────────────────────────────
