@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { parseShipmentText } from './utils/parseShipmentText';
 import { useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import toast from 'react-hot-toast';
@@ -110,29 +111,46 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
 
     setIsExtracting(true);
     try {
-      const response = await rfqService.parseShipmentRequest(rawText);
-      const { data, confidence_score, missing_fields } = response.data;
-      
-      setExtractedData({
-        confidence_score,
-        missing_fields: missing_fields || [],
-      });
+      const local = parseShipmentText(rawText);
+      let data = local.data;
+      // The AI service is optional: when it answers, it fills what the built-in reader missed.
+      try {
+        const response = await rfqService.parseShipmentRequest(rawText);
+        const ai = response?.data?.data || {};
+        const n = v => { const x = parseFloat(String(v ?? '').replace(/,/g, '')); return x > 0 ? x : undefined; };
+        data = {
+          ...data,
+          origin: data.origin || ai.origin || undefined,
+          destination: data.destination || ai.destination || undefined,
+          incoterms: data.incoterms || ai.incoterms || undefined,
+          weight_kg: data.weight_kg ?? n(ai.weight_kg ?? ai.weight),
+          volume_cbm: data.volume_cbm ?? n(ai.volume_cbm ?? ai.volume),
+          commodity: data.commodity || ai.commodity || undefined,
+        };
+      } catch {
+        // No AI service here: the built-in reader's result stands.
+      }
+      const missing = ['origin', 'destination'].filter(k => !data[k])
+        .concat(!data.weight_kg && !data.volume_cbm ? ['weight'] : [], !data.incoterms ? ['incoterms'] : []);
+      const found = 4 - missing.length;
+      setExtractedData({ confidence_score: Math.round((found / 4) * 100), missing_fields: missing });
 
-      // Pre-fill form with extracted data
+      if (found === 0 && !data.pieces && !data.commodity) {
+        toast.error('No route, weight or terms found. Fill in the form below.');
+        return;
+      }
       setFormData(prev => ({
         ...prev,
-        origin: data?.origin || '',
-        destination: data?.destination || '',
-        incoterms: data?.incoterms || '',
-        weight_kg: data?.weight_kg ?? prev.weight_kg,
-        volume_cbm: data?.volume_cbm ?? prev.volume_cbm,
-        commodity: data?.commodity || prev.commodity,
+        origin: data.origin || prev.origin,
+        destination: data.destination || prev.destination,
+        incoterms: data.incoterms || prev.incoterms,
+        weight_kg: data.weight_kg ?? prev.weight_kg,
+        volume_cbm: data.volume_cbm ?? prev.volume_cbm,
+        pieces: data.pieces ?? prev.pieces,
+        commodity: data.commodity || prev.commodity,
+        transport_mode: data.transport_mode && (data.transport_mode === 'AIR' || OCEAN_CARRIERS_ENABLED) ? data.transport_mode : prev.transport_mode,
       }));
-      
-      toast.success('Successfully extracted details');
-    } catch (error) {
-      console.error('Extraction failed:', error);
-      toast.error('Failed to extract details from text');
+      toast.success(missing.length ? `Details filled in. Still needed: ${missing.join(', ')}` : 'Details filled in. Check them before saving.');
     } finally {
       setIsExtracting(false);
     }
