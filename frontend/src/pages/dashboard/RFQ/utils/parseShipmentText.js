@@ -65,6 +65,23 @@ export function parseShipmentText(text) {
   const pieces = t.match(/(\d+)\s*(pallets?|cartons?|boxes|box|pieces|pcs|packages|pkgs|crates|drums|cases)\b/i);
   if (pieces) out.pieces = parseInt(pieces[1], 10);
 
+  // "120 x 100 x 100 cm" per piece: volume when none is stated.
+  const dims = t.match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(cm|mm|m|in(?:ch(?:es)?)?)\b/i);
+  if (dims) {
+    out.dimensions = dims[0].replace(/\s+/g, ' ');
+    if (!out.volume_cbm) {
+      const toM = { cm: 0.01, mm: 0.001, m: 1, in: 0.0254 }[dims[4].toLowerCase().slice(0, 2) === 'in' ? 'in' : dims[4].toLowerCase()];
+      const each = dims[1] * dims[2] * dims[3] * toM ** 3;
+      out.volume_cbm = Math.round(each * (out.pieces || 1) * 100) / 100;
+    }
+  }
+
+  const ready = t.match(/\bready\s+(?:on|by|from|date\s*[:-]?)?\s*((?:mon|tue|wed|thu|fri|sat|sun)[a-z]*|today|tomorrow|next week|\d{1,2}[\s/.-][A-Za-z0-9]{2,9}(?:[\s/.-]\d{2,4})?)/i);
+  if (ready) out.ready_date = ready[1];
+
+  if (/\b(non[\s-]?(dg|hazardous|haz|dangerous)|general cargo|not dangerous)\b/i.test(t)) out.dangerous_goods = false;
+  else if (/\b(dg cargo|dangerous goods|hazardous|un\s?\d{4}|class\s?[1-9]\b|lithium|batter(y|ies)|msds)\b/i.test(t)) out.dangerous_goods = true;
+
   const term = t.match(new RegExp(`\\b(${INCOTERMS.join('|')})\\b`));
   if (term) out.incoterms = term[1];
 

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
-import { Check, Sparkles, User, FileText, Plane, Send, Loader2, ExternalLink, Link2, Plus } from 'lucide-react';
+import { Check, Sparkles, User, FileText, Plane, Send, Loader2, ExternalLink, Link2, Plus, AlertTriangle, MessageSquareReply } from 'lucide-react';
 import api from '../../../../services/api';
 import { createLead } from '../../../../services/leadsService';
-import { MARGIN, money, hours, parseEntities, companyFromEmail, tagOffers, quoteReplyText } from '../emailFlow';
+import { MARGIN, money, hours, parseEntities, companyFromEmail, tagOffers, quoteReplyText, quoteDetails, askMissingText } from '../emailFlow';
+import { parseShipmentText } from '../../RFQ/utils/parseShipmentText';
 
 const INTENT_TITLES = {
   SHIPMENT_UPDATE: 'Shipment update',
@@ -58,7 +59,11 @@ export default function EmailFlowPanel({
   const customerMsg = [...messages].reverse().find((m) => !own(m)) || messages[messages.length - 1];
   const lastIsOurs = messages.length > 0 && own(messages[messages.length - 1]);
   const e = parseEntities(insight);
-  const route = [e.origin, e.destination].filter(Boolean).join(' → ') || e.corridor || '';
+  // The customer's own words fill what the email reader did not store (sizes, terms, dangerous goods).
+  const customerText = messages.filter((m) => !own(m))
+    .map((m) => m.body_text || (m.body_html || '').replace(/<[^>]+>/g, ' ') || m.body_snippet || '').join('\n');
+  const { details: q, missing } = quoteDetails(e, parseShipmentText(`${thread.subject || ''}\n${customerText}`).data);
+  const route = [e.origin || q.origin, e.destination || q.destination].filter(Boolean).join(' → ') || e.corridor || '';
   const notFreight = insight && insight.is_logistics_related === false;
   const isRequest = !!insight && !notFreight && (!insight.intent || insight.intent === 'RFQ_REQUEST');
   const otherTitle = INTENT_TITLES[insight?.intent] || 'Freight email';
@@ -108,13 +113,34 @@ export default function EmailFlowPanel({
       <ol className="flow-steps">
         <Step done={!!isRequest} icon={Sparkles} title={isRequest ? 'Quote request found' : notFreight ? 'Not a freight email' : insight ? otherTitle : 'Check this email'} testId="flow-step-request">
           {isRequest && (
-            <dl className="flow-facts">
-              {route && <><dt>Route</dt><dd>{route}</dd></>}
-              {(e.weight_kg || e.gross_weight_kg) && <><dt>Weight</dt><dd>{Number(e.weight_kg || e.gross_weight_kg).toLocaleString()} kg</dd></>}
-              {e.pieces && <><dt>Pieces</dt><dd>{e.pieces}</dd></>}
-              {(e.cargo_description || e.commodity) && <><dt>Cargo</dt><dd>{e.cargo_description || e.commodity}</dd></>}
-              {(e.ready_date || e.target_date) && <><dt>Ready</dt><dd>{e.ready_date || e.target_date}</dd></>}
-            </dl>
+            <>
+              <dl className="flow-facts">
+                {route && <><dt>Route</dt><dd>{route}</dd></>}
+                {q.weight_kg && <><dt>Weight</dt><dd>{Number(q.weight_kg).toLocaleString()} kg</dd></>}
+                {q.volume_cbm && <><dt>Volume</dt><dd>{q.volume_cbm} CBM{q.dimensions && !e.volume_cbm ? <span className="flow-fact-note"> from {q.dimensions}</span> : null}</dd></>}
+                {q.pieces && <><dt>Pieces</dt><dd>{q.pieces}</dd></>}
+                {q.commodity && <><dt>Cargo</dt><dd>{q.commodity}</dd></>}
+                {q.ready_date && <><dt>Ready</dt><dd>{q.ready_date}</dd></>}
+                {q.incoterms && <><dt>Incoterms</dt><dd>{q.incoterms}</dd></>}
+                {typeof q.dangerous_goods === 'boolean' && <><dt>DG</dt><dd>{q.dangerous_goods ? 'Dangerous goods' : 'Not dangerous goods'}</dd></>}
+              </dl>
+              {missing.length > 0 ? (
+                <div className="flow-missing" role="note" data-testid="flow-missing">
+                  <p className="flow-missing-title"><AlertTriangle size={14} aria-hidden="true" /> Missing for a quote ({missing.length})</p>
+                  <ul className="flow-missing-list">
+                    {missing.map((m) => <li key={m.key}>{m.label}</li>)}
+                  </ul>
+                  {customerMsg && (
+                    <button type="button" className="flow-btn flow-btn-warn" data-testid="flow-ask-missing"
+                      onClick={() => onReply(customerMsg, { prefilledBody: askMissingText({ name: customerMsg?.sender_name?.split(' ')[0], route, missing }) })}>
+                      <MessageSquareReply size={13} aria-hidden="true" /> Ask customer for these
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <p className="flow-complete" data-testid="flow-complete"><Check size={13} aria-hidden="true" /> Everything needed for a quote is here</p>
+              )}
+            </>
           )}
           {!insight && (
             <button type="button" className="flow-btn flow-btn-primary" onClick={onTriage} disabled={isTriaging}>

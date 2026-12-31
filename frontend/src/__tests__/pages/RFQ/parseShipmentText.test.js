@@ -48,3 +48,18 @@ Apex Global Logistics Corp`);
     expect(r.missing_fields).toEqual(['origin', 'destination', 'weight', 'incoterms']);
   });
 });
+
+describe('parseShipmentText: pallet sizes, ready date, dangerous goods', () => {
+  it('works out volume from per-piece sizes', () => {
+    const r = parseShipmentText('2 pallets, each pallet is 120 x 100 x 100 cm. Ready on Monday.');
+    expect(r.data).toMatchObject({ volume_cbm: 2.4, pieces: 2, ready_date: 'Monday', dimensions: '120 x 100 x 100 cm' });
+  });
+  it('keeps a stated volume over sizes', () => {
+    expect(parseShipmentText('3 cartons 50x40x30 cm, total 0.5 cbm').data.volume_cbm).toBe(0.5);
+  });
+  it('reads dangerous goods both ways', () => {
+    expect(parseShipmentText('Lithium batteries UN3480').data.dangerous_goods).toBe(true);
+    expect(parseShipmentText('Non-DG general cargo').data.dangerous_goods).toBe(false);
+    expect(parseShipmentText('Auto parts').data.dangerous_goods).toBeUndefined();
+  });
+});

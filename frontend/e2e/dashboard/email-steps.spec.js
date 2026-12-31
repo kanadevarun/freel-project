@@ -50,4 +50,21 @@ test.describe('Email step panel', () => {
     await page.getByRole('button', { name: /^Reply$/ }).click();
     await expect(page.getByTestId('email-composer-modal').getByLabel(/^To$/i)).toHaveValue(/priya\.shah@/);
   });
+
+  test('missing quote details are flagged and can be asked for in one click', async ({ page }) => {
+    await page.goto('/dashboard/communications/email');
+    await settle(page);
+    await page.getByRole('button', { name: /Priya Shah.*Air freight quote/ }).click();
+    const box = page.getByTestId('flow-missing');
+    await expect(box).toContainText('Incoterms');
+    await expect(box).toContainText('Dangerous goods?');
+    await expect(page.getByTestId('flow-step-request')).toContainText('2.4 CBM');
+    await page.getByTestId('flow-ask-missing').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('input').first()).toHaveValue(/priya\.shah@/);
+    const body = await dialog.locator('textarea, [contenteditable=true]').first().evaluate((el) => el.value || el.innerText);
+    expect(body).toContain('• Incoterms');
+    expect(body).toContain('dangerous goods');
+    await dialog.getByRole('button', { name: 'Discard' }).click();
+  });
 });

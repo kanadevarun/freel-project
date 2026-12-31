@@ -43,3 +43,49 @@ export function quoteReplyText({ name, route, weightKg, offers }) {
   ].join('\n');
 }
 
+
+// What an air quote needs, and how to ask the customer for each missing one.
+const NEEDED = [
+  { key: 'origin', label: 'Origin', ask: 'Pickup city or origin airport' },
+  { key: 'destination', label: 'Destination', ask: 'Destination city or airport' },
+  { key: 'weight_kg', label: 'Weight', ask: 'Total gross weight (kg)' },
+  { key: 'volume_cbm', label: 'Size', ask: 'Dimensions of each piece (L x W x H cm) or total volume (CBM)' },
+  { key: 'pieces', label: 'Pieces', ask: 'Number of pieces and packing type (pallets, cartons)' },
+  { key: 'commodity', label: 'Cargo', ask: 'What the cargo is' },
+  { key: 'ready_date', label: 'Ready date', ask: 'Date the cargo is ready for pickup' },
+  { key: 'incoterms', label: 'Incoterms', ask: 'Incoterms (for example FCA, CPT or DAP), so we know which costs to include' },
+  { key: 'dangerous_goods', label: 'Dangerous goods?', ask: 'Whether the cargo is dangerous goods (if yes, the UN number and an MSDS)' },
+];
+
+// Joins the read details with what the customer's own messages say, and lists what is still missing.
+export function quoteDetails(entities = {}, read = {}) {
+  const e = entities;
+  const d = {
+    origin: e.origin || read.origin,
+    destination: e.destination || read.destination,
+    weight_kg: Number(e.weight_kg || e.gross_weight_kg) || read.weight_kg,
+    volume_cbm: Number(e.volume_cbm) || read.volume_cbm,
+    dimensions: e.dimensions || read.dimensions,
+    pieces: e.pieces || read.pieces,
+    commodity: e.cargo_description || e.commodity || read.commodity,
+    ready_date: e.ready_date || e.target_date || read.ready_date,
+    incoterms: e.incoterms || read.incoterms,
+    dangerous_goods: typeof e.dangerous_goods === 'boolean' ? e.dangerous_goods : read.dangerous_goods,
+  };
+  const missing = NEEDED.filter(({ key }) => (key === 'dangerous_goods' ? typeof d[key] !== 'boolean' : !d[key]));
+  return { details: d, missing };
+}
+
+export function askMissingText({ name, route, missing }) {
+  return [
+    `Dear ${name || 'Customer'},`,
+    '',
+    `Thank you for your request${route ? ` for ${route}` : ''}. To send you accurate air freight offers, please confirm:`,
+    '',
+    ...missing.map((m) => `• ${m.ask}`),
+    '',
+    'As soon as we have these, we will share our offers.',
+    '',
+    'Best regards,',
+  ].join('\n');
+}
