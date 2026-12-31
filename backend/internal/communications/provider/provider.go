@@ -84,6 +84,10 @@ type OutboundMessageInput struct {
 	CCRecipients  []domain.EmailAddressPair
 	BCCRecipients []domain.EmailAddressPair
 	Attachments   []domain.AttachmentInput
+	// Set on replies so the email lands in the customer's original conversation.
+	InReplyTo        string // Message-ID of the email being answered
+	References       string // its References header plus its Message-ID
+	ProviderThreadID string // Gmail thread id; Outlook threads through createReply
 }
 
 // OutboundEmailProvider defines capabilities for drafts, outbound sending, replies, and forwards.

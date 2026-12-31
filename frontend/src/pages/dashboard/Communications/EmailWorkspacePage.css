@@ -1439,3 +1439,177 @@
 .email-composer-modal .btn-primary:hover,
 .reply-action-bar .btn-primary:hover { background: #1d4ed8; }
 .email-composer-modal .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* ── Inbox look: Gmail-style list and reader, cargo.one-style step panel ── */
+.email-workspace-container { background: #f6f8fc; }
+
+.mail-bar {
+  display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;
+  padding: 0.625rem 1rem; background: #fff; border-bottom: 1px solid #e5e7eb;
+}
+.mail-bar-box { display: inline-flex; align-items: center; gap: 0.5rem; color: #0f172a; font-size: 0.9375rem; min-width: 0; }
+.mail-bar-addr { color: #64748b; font-size: 0.8125rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mail-bar-sync { display: inline-flex; align-items: center; gap: 0.375rem; color: #15803d; font-size: 0.8125rem; margin-left: auto; }
+.mail-bar-sync.has-error { color: #b91c1c; }
+.mail-bar-btn {
+  display: inline-flex; align-items: center; gap: 0.375rem; min-height: 36px; padding: 0 0.875rem;
+  border: 1px solid #cbd5e1; border-radius: 999px; background: #fff; color: #1e293b; font-size: 0.875rem; font-weight: 600; cursor: pointer;
+}
+.mail-bar-btn:hover:not(:disabled) { background: #f1f5f9; }
+.mail-bar-btn:disabled { opacity: 0.6; cursor: default; }
+
+/* Folders */
+.email-workspace-container .comm-folder-column { background: #f6f8fc; border-right: none; }
+.email-workspace-container .btn-compose {
+  justify-content: flex-start; gap: 0.75rem; min-height: 52px; padding: 0 1.25rem; border-radius: 16px;
+  background: #c2e7ff; color: #001d35; font-size: 0.9375rem; font-weight: 600; box-shadow: none;
+}
+.email-workspace-container .btn-compose:hover { background: #b1dcf6; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18); }
+.email-workspace-container .comm-folder-item { border-radius: 0 999px 999px 0; min-height: 36px; font-size: 0.875rem; color: #1f2937; }
+.email-workspace-container .comm-folder-item.active { background: #d3e3fd; color: #001d35; font-weight: 700; }
+.email-workspace-container .comm-folder-item:hover:not(.active) { background: #eaeef5; }
+
+/* List */
+.email-workspace-container .comm-thread-column { border-radius: 16px 0 0 0; border: 1px solid #e5e7eb; border-bottom: 0; }
+.comm-thread-folder-title-bar { display: flex; align-items: center; justify-content: space-between; padding: 0.875rem 1rem 0.25rem; }
+.comm-list-title { margin: 0; font-size: 1.0625rem; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 0.5rem; }
+.comm-list-count { font-size: 0.75rem; font-weight: 600; background: #e2e8f0; color: #475569; padding: 1px 8px; border-radius: 999px; }
+.comm-list-tools { display: flex; align-items: center; gap: 0.375rem; }
+.comm-list-sort { font-size: 0.8125rem; padding: 4px 6px; border-radius: 6px; border: 1px solid #cbd5e1; color: #334155; background: #fff; }
+.email-workspace-container .comm-thread-card {
+  flex-direction: row; align-items: flex-start; gap: 0.75rem; padding: 0.75rem 1rem;
+  background: #f8fafc; border-bottom: 1px solid #eef0f3; border-left: 3px solid transparent;
+}
+.email-workspace-container .comm-thread-card.unread { background: #fff; }
+.email-workspace-container .comm-thread-card:hover { background: #f1f5f9; box-shadow: inset 0 -1px 0 #e2e8f0; }
+.email-workspace-container .comm-thread-card.selected { background: #e8f0fe; border-left-color: #1a73e8; }
+.thread-avatar {
+  width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; font-size: 0.8125rem; font-weight: 700;
+}
+.thread-card-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.email-workspace-container .thread-card-top { display: flex; justify-content: space-between; gap: 0.5rem; }
+.email-workspace-container .thread-sender { font-size: 0.875rem; color: #334155; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.email-workspace-container .thread-time { font-size: 0.75rem; color: #64748b; flex-shrink: 0; }
+.thread-line { font-size: 0.8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #64748b; }
+.email-workspace-container .thread-line .thread-subject { display: inline; color: #1f2937; font-size: 0.8125rem; }
+.email-workspace-container .thread-line .thread-snippet { display: inline; -webkit-line-clamp: unset; color: #64748b; font-size: 0.8125rem; }
+.email-workspace-container .comm-thread-card.unread .thread-sender,
+.email-workspace-container .comm-thread-card.unread .thread-subject,
+.email-workspace-container .comm-thread-card.unread .thread-time { font-weight: 700; color: #0f172a; }
+.thread-badge-chip.quote-chip { display: inline-flex; align-items: center; gap: 3px; background: #ede9fe; color: #6d28d9; font-weight: 600; padding: 2px 7px; border-radius: 999px; font-size: 11px; }
+
+/* Reader + step panel */
+.reader-split { display: flex; flex: 1; min-height: 0; }
+.reader-main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: #fff; }
+.email-workspace-container .comm-message-card { border: 1px solid #e5e7eb; border-radius: 12px; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+.email-workspace-container .reader-subject { font-size: 1.25rem; font-weight: 600; }
+
+.flow-panel { width: 320px; flex-shrink: 0; overflow-y: auto; background: #fbfcfe; border-left: 1px solid #e5e7eb; padding: 1rem; }
+.flow-panel-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.flow-brand { display: inline-flex; align-items: center; gap: 0.375rem; font-weight: 700; color: #0f172a; font-size: 1rem; }
+.flow-brand svg { color: #7c3aed; }
+.flow-status { font-size: 0.75rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: #e2e8f0; color: #334155; }
+.flow-status-new-request { background: #fef3c7; color: #92400e; }
+.flow-status-pricing { background: #dbeafe; color: #1e40af; }
+.flow-status-quoted { background: #dcfce7; color: #166534; }
+.flow-steps { list-style: none; margin: 0; padding: 0; }
+.flow-step { position: relative; display: flex; gap: 0.75rem; padding-bottom: 1.125rem; }
+.flow-step:not(:last-child)::before { content: ''; position: absolute; left: 13px; top: 28px; bottom: 0; width: 2px; background: #e2e8f0; }
+.flow-step.is-done:not(:last-child)::before { background: #86efac; }
+.flow-step-mark {
+  width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 2px solid #cbd5e1; background: #fff; color: #64748b;
+}
+.flow-step.is-done .flow-step-mark { border-color: #22c55e; background: #f0fdf4; color: #16a34a; }
+.flow-step-body { flex: 1; min-width: 0; }
+.flow-step-title { margin: 3px 0 0.375rem; font-size: 0.9375rem; font-weight: 700; color: #0f172a; }
+.flow-muted { margin: 0; font-size: 0.8125rem; color: #64748b; display: flex; align-items: center; gap: 0.375rem; }
+.flow-error { margin: 0.375rem 0 0; font-size: 0.8125rem; color: #b91c1c; }
+.flow-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 0.75rem; margin: 0; font-size: 0.8125rem; }
+.flow-facts dt { color: #64748b; }
+.flow-facts dd { margin: 0; color: #0f172a; font-weight: 600; }
+.flow-actions, .flow-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.flow-btn {
+  display: inline-flex; align-items: center; gap: 0.375rem; min-height: 34px; padding: 0 0.75rem; border-radius: 8px;
+  border: 1px solid #cbd5e1; background: #fff; color: #1e293b; font-size: 0.8125rem; font-weight: 600; cursor: pointer;
+}
+.flow-btn:hover:not(:disabled) { background: #f1f5f9; }
+.flow-btn-primary { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+.flow-btn-primary:hover:not(:disabled) { background: #1765cc; }
+.flow-btn:disabled { opacity: 0.6; cursor: default; }
+.flow-link { margin-top: 0.375rem; padding: 0; border: 0; background: none; color: #1a73e8; font-size: 0.8125rem; font-weight: 600; cursor: pointer; }
+.flow-chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 3px 4px 3px 10px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: 0.8125rem; font-weight: 600; }
+.flow-chip a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; gap: 0.25rem; }
+.flow-chip a:hover { text-decoration: underline; }
+.flow-chip-x { width: 22px; height: 22px; border: 0; border-radius: 50%; background: transparent; color: #4338ca; cursor: pointer; font-size: 0.9375rem; line-height: 1; }
+.flow-chip-x:hover { background: #e0e7ff; }
+.flow-offers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.flow-offer {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 0.625rem; row-gap: 2px; align-items: center;
+  padding: 0.625rem 0.75rem; border: 1px solid #e5e7eb; border-radius: 10px; background: #fff;
+}
+.flow-offer.is-best { border-color: #86efac; box-shadow: 0 0 0 1px #bbf7d0; }
+.flow-airline-logo {
+  grid-row: span 2; width: 34px; height: 34px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
+  background: #0f172a; color: #fff; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.02em;
+}
+.flow-offer-head { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0.5rem; }
+.flow-offer-name { color: #0f172a; font-size: 0.875rem; line-height: 1.3; }
+.flow-offer-route { font-size: 0.8125rem; color: #64748b; }
+.flow-offer-sell { color: #0f172a; font-size: 0.9375rem; white-space: nowrap; text-align: right; }
+.flow-offer-buy { grid-column: 2 / -1; font-size: 0.6875rem; color: #64748b; }
+.flow-tag { white-space: nowrap; font-style: normal; font-size: 0.6875rem; font-weight: 800; letter-spacing: 0.03em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; }
+.flow-tag-cheapest { background: #dcfce7; color: #166534; }
+.flow-tag-fastest { background: #dbeafe; color: #1e40af; }
+
+@media (max-width: 1400px) {
+  .column-wrapper.col-folders { width: 196px; min-width: 180px; }
+  .column-wrapper.col-conversations { width: 330px; min-width: 280px; }
+  .flow-panel { width: 280px; }
+}
+@media (max-width: 1180px) {
+  .reader-split { flex-direction: column; overflow-y: auto; }
+  .reader-main { min-height: 70%; }
+  .flow-panel { width: auto; border-left: 0; border-top: 1px solid #e5e7eb; overflow: visible; }
+}
+.flow-panel .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+/* Laptop widths: folders become an icon rail so the email itself has room. */
+@media (max-width: 1599px) and (min-width: 1025px) {
+  .column-wrapper.col-folders { width: 76px; min-width: 76px; }
+  .email-workspace-container .comm-folder-column .comm-account-selector-wrapper,
+  .email-workspace-container .comm-folder-column .comm-nav-section-title,
+  .email-workspace-container .comm-folder-column .folder-name,
+  .email-workspace-container .comm-folder-column .comm-settings-link span { display: none; }
+  .email-workspace-container .comm-compose-wrapper { padding: 0.75rem 0.5rem; }
+  .email-workspace-container .btn-compose { width: 56px; min-height: 56px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  .email-workspace-container .comm-folder-item { position: relative; justify-content: center; border-radius: 999px; width: 52px; margin: 0 auto; padding: 0; }
+  .email-workspace-container .folder-unread-pill { position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; font-size: 10px; padding: 0 4px; }
+  .email-workspace-container .comm-folder-footer { padding: 0.5rem; display: flex; justify-content: center; }
+  .column-wrapper.col-conversations { width: 340px; min-width: 300px; }
+  .flow-panel { width: 300px; }
+}
+.email-workspace-container .col-folders .comm-folder-column { width: 100%; min-width: 0; }
+.email-workspace-container .message-sender-info { flex: 1; min-width: 0; }
+.email-workspace-container .sender-row { display: flex; align-items: baseline; gap: 0.375rem; min-width: 0; }
+.email-workspace-container .sender-name { white-space: nowrap; color: #0f172a; }
+.email-workspace-container .sender-email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: #64748b; }
+.email-workspace-container .message-timestamp { white-space: nowrap; }
+@media (max-width: 1599px) and (min-width: 1025px) {
+  .email-workspace-container .comm-folders-nav { padding: 0.5rem 0; }
+  .email-workspace-container .comm-folder-item { margin: 0 auto 2px; }
+}
+.email-workspace-container .col-conversations .comm-thread-column { width: 100%; min-width: 0; }
+/* Smaller laptops: a slimmer inbox list leaves the step panel and the email room to breathe. */
+@media (max-width: 1400px) and (min-width: 1181px) {
+  .column-wrapper.col-conversations { width: 290px; min-width: 260px; }
+  .flow-panel { width: 300px; padding: 1rem 0.875rem; }
+}
+/* Filter chips stay on one line; the row scrolls sideways if the list is narrow. */
+.email-workspace-container .comm-filter-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.email-workspace-container .comm-filter-chips .filter-chip { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 1400px) {
+  .email-workspace-container .comm-filter-chips { gap: 4px; }
+  .email-workspace-container .comm-filter-chips .filter-chip { padding: 4px 8px; }
+}

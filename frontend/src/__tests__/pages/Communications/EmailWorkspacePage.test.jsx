@@ -41,7 +41,7 @@ describe('EmailWorkspacePage Component', () => {
     renderWithRouter(<EmailWorkspacePage />);
     await waitFor(() => expect(screen.getByTestId('email-no-mailbox')).toBeInTheDocument());
     expect(screen.getByRole('link', { name: /Connect a mailbox/i })).toHaveAttribute('href', '/dashboard/communications/accounts');
-    expect(screen.queryByText(/Booking Confirmation: MSC ULYSSES/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Air freight quote: 2 pallets Mumbai to Dubai/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Sample emails:/i)).not.toBeInTheDocument();
   });
 
@@ -81,16 +81,16 @@ describe('EmailWorkspacePage Component', () => {
     // Check middle column search & threads
     expect(screen.getByPlaceholderText(/search emails, cargo, shippers/i)).toBeInTheDocument();
     await waitFor(() => {
-      expect(screen.getAllByText(/Booking Confirmation: MSC ULYSSES/i)[0]).toBeInTheDocument();
+      expect(screen.getAllByText(/Air freight quote: 2 pallets Mumbai to Dubai/i)[0]).toBeInTheDocument();
     });
 
-    // Check right column message reader & CRM context (wait for async thread detail load)
+    // Check the message reader and its LogisticsHQ step panel (wait for async thread detail load)
     await waitFor(() => {
-      expect(screen.getByText(/CRM Context:/i)).toBeInTheDocument();
+      expect(screen.getByTestId('email-flow-panel')).toBeInTheDocument();
     });
-    expect(screen.getAllByText(/Lead #104/i)[0]).toBeInTheDocument();
-    expect(screen.getAllByText(/MSC Booking Desk/i)[0]).toBeInTheDocument();
-    expect(screen.getByText(/MSC_Booking_Confirmation_MSCBK8849201.pdf/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Apex Global Logistics Corp/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/Priya Shah/i)[0]).toBeInTheDocument();
+    expect(screen.getByText(/Packing_List_Apex_BOM_DXB.pdf/i)).toBeInTheDocument();
   });
 
   it('filters conversation list when searching', async () => {
@@ -99,7 +99,7 @@ describe('EmailWorkspacePage Component', () => {
     renderWithRouter(<EmailWorkspacePage />);
 
     await waitFor(() => {
-      expect(screen.getAllByText(/Booking Confirmation: MSC ULYSSES/i)[0]).toBeInTheDocument();
+      expect(screen.getAllByText(/Air freight quote: 2 pallets Mumbai to Dubai/i)[0]).toBeInTheDocument();
     });
 
     const searchInput = screen.getByPlaceholderText(/search emails, cargo, shippers/i);
@@ -111,7 +111,7 @@ describe('EmailWorkspacePage Component', () => {
     const clearBtn = screen.getByRole('button', { name: /clear search/i });
     fireEvent.click(clearBtn);
 
-    expect(screen.getAllByText(/Booking Confirmation: MSC ULYSSES/i)[0]).toBeInTheDocument();
+    expect(screen.getAllByText(/Air freight quote: 2 pallets Mumbai to Dubai/i)[0]).toBeInTheDocument();
   });
 
   it('opens compose modal when clicking New Message', async () => {

@@ -9,6 +9,7 @@ vi.mock('../../../services/communicationsService', () => ({
     createDraft: vi.fn(),
     updateDraft: vi.fn(),
     sendDraft: vi.fn(),
+    replyToMessage: vi.fn(),
     deleteDraft: vi.fn(),
     downloadAttachment: vi.fn(),
   },
@@ -198,6 +199,21 @@ describe('EmailComposerModal Component', () => {
     expect(screen.getByLabelText(/^To$/i)).toHaveValue('Maersk Operations <ops@maersk.com>');
     expect(screen.getByLabelText(/^Subject$/i)).toHaveValue('Re: Container Release Authorization');
     expect(screen.getByPlaceholderText(/type your freight correspondence/i).value).toContain('Maersk Operations wrote:');
+  });
+
+  it('sends a reply inside the original conversation, not as a new email', async () => {
+    communicationsService.replyToMessage.mockResolvedValueOnce({ id: 77 });
+    communicationsService.updateDraft.mockResolvedValueOnce({ id: 77 });
+    communicationsService.sendDraft.mockResolvedValueOnce({ status: 'SENT' });
+    const originalMsg = { id: 10, subject: 'Air freight quote', sender_email: 'priya@example.com', sender_name: 'Priya Shah', body_text: 'Please quote', received_at: '2026-12-31T10:00:00Z' };
+
+    render(<EmailComposerModal isOpen onClose={vi.fn()} accounts={mockAccounts} defaultAccountId={1} mode="reply" originalMessage={originalMsg} />);
+    fireEvent.click(screen.getByRole('button', { name: /^send/i }));
+
+    await waitFor(() => expect(communicationsService.sendDraft).toHaveBeenCalledWith(1, 77, expect.any(String)));
+    expect(communicationsService.replyToMessage).toHaveBeenCalledWith(1, 10, expect.objectContaining({ to_recipients: [{ name: 'Priya Shah', email: 'priya@example.com' }] }), false);
+    expect(communicationsService.updateDraft).toHaveBeenCalledWith(1, 77, expect.objectContaining({ subject: 'Re: Air freight quote' }));
+    expect(communicationsService.sendEmail).not.toHaveBeenCalled();
   });
 
   it('pre-populates subject and quotes in forward mode', () => {

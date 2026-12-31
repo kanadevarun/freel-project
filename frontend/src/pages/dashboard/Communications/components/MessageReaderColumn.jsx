@@ -1,14 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Reply, ReplyAll, Forward, Star, Archive, Trash2, 
-  Paperclip, Tag, Download, FileText, CheckCircle2, 
+  Paperclip, Download, FileText, CheckCircle2, 
   AlertCircle, ChevronDown, ChevronUp, ChevronLeft, 
-  Mail, MailOpen, User, Building, Plus, Code, Eye,
-  FileSpreadsheet, Sparkles, Search, X
+  Mail, MailOpen, Code, Eye,
+  Sparkles, X
 } from 'lucide-react';
 import commServiceModule, { communicationsService as commServiceNamed } from '../../../../services/communicationsService';
 import AiRfqInsightsCard from './AiRfqInsightsCard';
 import ReviewAndCreateRfqModal from './ReviewAndCreateRfqModal';
+import EmailFlowPanel from './EmailFlowPanel';
+import { DEV_FIXTURE_INSIGHTS } from '../fixtures/mockEmailData';
+import { isDemoSession } from '../../../../services/demoInterceptor';
 import { sanitizeEmailHtml } from '../../../../utils/sanitizeEmailHtml';
 
 const communicationsService = commServiceNamed || commServiceModule || {};
@@ -28,6 +31,7 @@ export default function MessageReaderColumn({
   onForward,
   onDownloadAttachment,
   onBackToList,
+  mailboxEmail = '',
 }) {
   const [showAssociateModal, setShowAssociateModal] = useState(false);
   const [assocEntityType, setAssocEntityType] = useState('LEAD'); // LEAD, CUSTOMER, RFQ
@@ -52,6 +56,7 @@ export default function MessageReaderColumn({
   const [isLoadingInsights, setIsLoadingInsights] = useState(false);
   const [showRfqReviewModal, setShowRfqReviewModal] = useState(false);
   const [isTriaging, setIsTriaging] = useState(false);
+  const [showReadout, setShowReadout] = useState(false);
 
   // Shipment Change Detection states (Task 13 Phase 5)
   const [shipmentChanges, setShipmentChanges] = useState([]);
@@ -87,38 +92,7 @@ export default function MessageReaderColumn({
           return;
         }
       }
-      if (Number(threadId) === 101) {
-        setShipmentChanges([
-          {
-            id: 201,
-            org_id: 1,
-            rfq_id: 42,
-            thread_id: threadId,
-            message_id: 501,
-            field_name: 'container_count',
-            previous_value: '2',
-            new_value: '3',
-            confidence: 0.95,
-            source_snippet: 'We now need 3 containers instead of 2 for this shipment.',
-            status: 'PENDING_APPROVAL',
-          },
-          {
-            id: 202,
-            org_id: 1,
-            rfq_id: 42,
-            thread_id: threadId,
-            message_id: 501,
-            field_name: 'destination',
-            previous_value: 'Jebel Ali (AEJEA)',
-            new_value: 'Rotterdam (NLRTM)',
-            confidence: 0.92,
-            source_snippet: 'Please change final delivery port to Rotterdam.',
-            status: 'PENDING_APPROVAL',
-          }
-        ]);
-      } else {
-        setShipmentChanges([]);
-      }
+      setShipmentChanges([]);
     } catch (err) {
       console.warn('Failed to fetch shipment changes:', err);
     } finally {
@@ -199,138 +173,20 @@ export default function MessageReaderColumn({
     }
   };
 
+  // Shows what the server read from the email. Sample readings exist only for the demo's sample emails.
   const loadThreadInsights = async (threadId) => {
     if (!communicationsService || typeof communicationsService.getThreadInsights !== 'function') {
       setAiInsights([]);
       return;
     }
+    const sample = isDemoSession() ? (DEV_FIXTURE_INSIGHTS[Number(threadId)] || []) : [];
     setIsLoadingInsights(true);
     try {
       const res = await communicationsService.getThreadInsights(threadId);
-      const first = Array.isArray(res) && res.length > 0 ? res[0] : null;
-      let hasRealEntities = false;
-      if (first && first.extracted_entities) {
-        try {
-          const entities = typeof first.extracted_entities === 'string' ? JSON.parse(first.extracted_entities) : first.extracted_entities;
-          hasRealEntities = entities && Object.keys(entities).length > 0 && Boolean(entities.origin || entities.corridor || entities.container_type);
-        } catch {
-          hasRealEntities = false;
-        }
-      }
-
-      const hasSpecificIntent = first && first.intent && first.intent !== 'RFQ_REQUEST';
-      if (hasRealEntities || hasSpecificIntent) {
-        setAiInsights(res);
-      } else if (Number(threadId) === 102 || /ONE.*Rate|Rate Addendum/i.test(thread?.subject || '')) {
-        setAiInsights([
-          {
-            id: 992,
-            thread_id: threadId,
-            is_logistics_related: true,
-            processing_status: 'PROCESSED',
-            intent: 'RFQ_QUOTATION_RECEIVED',
-            confidence: 0.96,
-            review_status: 'PENDING_REVIEW',
-            extracted_entities: JSON.stringify({
-              origin: 'Shanghai (CNSHA)',
-              destination: 'Hamburg (DEHAM)',
-              container_type: '40HC',
-              container_count: 4,
-              incoterms: 'FOB',
-              weight_kg: 28000,
-              target_ocean_rate: 2850,
-              baf_surcharge: 320,
-              validity_until: '2026-12-31',
-              contract_code: 'ONE-EUR-2026-882',
-            }),
-            missing_fields: JSON.stringify([]),
-            ambiguous_fields: JSON.stringify([]),
-            source_evidence: JSON.stringify(['Here are the finalized bunker adjustment factors (BAF) and base ocean freight matrix for Asia-Europe westbound corridors for Q4 2026.']),
-          }
-        ]);
-      } else if (Number(threadId) === 101 || thread?.has_rfq || (thread?.subject && /rfq|quote|booking/i.test(thread?.subject || ''))) {
-        setAiInsights([
-          {
-            id: 991,
-            thread_id: threadId,
-            is_logistics_related: true,
-            processing_status: 'PROCESSED',
-            intent: 'RFQ_REQUEST',
-            confidence: 0.94,
-            review_status: 'PENDING_REVIEW',
-            extracted_entities: JSON.stringify({
-              origin: 'Rotterdam (NLRTM)',
-              destination: 'Jebel Ali (AEJEA)',
-              container_type: '40HC',
-              container_count: 2,
-              incoterms: 'FOB',
-              weight_kg: 24500,
-              cargo_ready_date: '2026-11-14',
-            }),
-            missing_fields: JSON.stringify(['cargo_description']),
-            ambiguous_fields: JSON.stringify(['target_ocean_rate']),
-            source_evidence: JSON.stringify(['We need urgent booking for 2x40ft High Cube containers carrying machinery spare parts']),
-          }
-        ]);
-      } else {
-        setAiInsights([]);
-      }
+      setAiInsights(Array.isArray(res) && res.length > 0 ? res : sample);
     } catch (err) {
-      console.warn('Failed to fetch thread AI insights:', err);
-      if (Number(threadId) === 102 || /ONE.*Rate|Rate Addendum/i.test(thread?.subject || '')) {
-        setAiInsights([
-          {
-            id: 992,
-            thread_id: threadId,
-            is_logistics_related: true,
-            processing_status: 'PROCESSED',
-            intent: 'RFQ_QUOTATION_RECEIVED',
-            confidence: 0.96,
-            review_status: 'PENDING_REVIEW',
-            extracted_entities: JSON.stringify({
-              origin: 'Shanghai (CNSHA)',
-              destination: 'Hamburg (DEHAM)',
-              container_type: '40HC',
-              container_count: 4,
-              incoterms: 'FOB',
-              weight_kg: 28000,
-              target_ocean_rate: 2850,
-              baf_surcharge: 320,
-              validity_until: '2026-12-31',
-              contract_code: 'ONE-EUR-2026-882',
-            }),
-            missing_fields: JSON.stringify([]),
-            ambiguous_fields: JSON.stringify([]),
-            source_evidence: JSON.stringify(['Here are the finalized bunker adjustment factors (BAF) and base ocean freight matrix for Asia-Europe westbound corridors for Q4 2026.']),
-          }
-        ]);
-      } else if (Number(threadId) === 101) {
-        setAiInsights([
-          {
-            id: 991,
-            thread_id: threadId,
-            is_logistics_related: true,
-            processing_status: 'PROCESSED',
-            intent: 'RFQ_REQUEST',
-            confidence: 0.94,
-            review_status: 'PENDING_REVIEW',
-            extracted_entities: JSON.stringify({
-              origin: 'Rotterdam (NLRTM)',
-              destination: 'Jebel Ali (AEJEA)',
-              container_type: '40HC',
-              container_count: 2,
-              incoterms: 'FOB',
-              weight_kg: 24500,
-              cargo_ready_date: '2026-11-14',
-            }),
-            missing_fields: JSON.stringify(['cargo_description']),
-            ambiguous_fields: JSON.stringify(['target_ocean_rate']),
-            source_evidence: JSON.stringify(['We need urgent booking for 2x40ft High Cube containers carrying machinery spare parts']),
-          }
-        ]);
-      } else {
-        setAiInsights([]);
-      }
+      console.warn('Loading what was read from this email failed:', err);
+      setAiInsights(sample);
     } finally {
       setIsLoadingInsights(false);
     }
@@ -514,11 +370,35 @@ export default function MessageReaderColumn({
     return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
   };
 
-  const latestMsg = messages.length > 0 ? messages[messages.length - 1] : null;
+  // Reply to the customer's latest email, not to our own sent one (as Gmail does).
+  const mine = (m) => mailboxEmail && m?.sender_email?.toLowerCase() === mailboxEmail.toLowerCase();
+  const latestMsg = [...messages].reverse().find((m) => !mine(m)) || messages[messages.length - 1] || null;
+
+  // Starts a reply from the RFQ's saved quotation.
+  const handleDraftQuotation = async () => {
+    try {
+      const rfqId = rfq_associations[0].rfq_id;
+      const draftData = typeof communicationsService.prepareQuotationDraft === 'function'
+        ? await communicationsService.prepareQuotationDraft(rfqId)
+        : null;
+      if (onReply && messages.length > 0) {
+        onReply(latestMsg, {
+          subject: draftData?.subject || `Freight Quotation Proposal — RFQ-${rfqId}`,
+          body_text: draftData?.body_text || '',
+          body_html: draftData?.body_html || '',
+          to_recipients: draftData?.recipient_email ? [{ name: draftData.recipient_name, email: draftData.recipient_email }] : [],
+        });
+      }
+    } catch (err) {
+      console.warn('Failed to prepare quotation draft:', err);
+    }
+  };
   const isUnread = (thread.unread_count || 0) > 0;
 
   return (
     <div className="comm-column comm-reader-column">
+     <div className="reader-split">
+     <div className="reader-main">
       {/* Thread Header */}
       <div className="comm-reader-header">
         <div className="reader-header-main">
@@ -579,167 +459,6 @@ export default function MessageReaderColumn({
 
       {/* Scrollable Reader Body: CRM Strip, Quotation, AI Insights, Shipment Changes, Messages, Reply Bar */}
       <div className="comm-reader-scrollable-body" data-testid="comm-reader-scrollable-body">
-        {/* CRM Context Area (Task 3.4 & Task 8) */}
-        <div className="crm-association-strip" data-testid="crm-association-strip">
-          <div className="crm-strip-left">
-            <span className="crm-strip-label">
-              <Tag size={13} />
-              <span>CRM Context:</span>
-            </span>
-
-            {lead_associations.length === 0 && customer_associations.length === 0 && rfq_associations.length === 0 ? (
-              <span className="crm-empty-tag">No CRM records linked yet</span>
-            ) : (
-              <>
-                {lead_associations.map((assoc) => (
-                  <span key={assoc.id || assoc.lead_id} className="crm-link-chip lead">
-                    <User size={12} />
-                    <span 
-                      onClick={() => window.open(`/dashboard/leads?selectedLeadId=${assoc.lead_id}`, '_blank')}
-                      title={`Open Lead #${assoc.lead_id} in CRM`}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      Lead #{assoc.lead_id}
-                    </span>
-                    {onRemoveAssociation && (
-                      <button
-                        type="button"
-                        className="chip-remove-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (window.confirm(`Unlink Lead #${assoc.lead_id} from this conversation?`)) {
-                            onRemoveAssociation(thread.id, 'LEAD', assoc.lead_id);
-                          }
-                        }}
-                        title={`Unlink Lead #${assoc.lead_id}`}
-                        aria-label={`Unlink Lead #${assoc.lead_id}`}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-                {customer_associations.map((assoc) => (
-                  <span key={assoc.id || assoc.customer_id} className="crm-link-chip customer">
-                    <Building size={12} />
-                    <span 
-                      onClick={() => window.open(`/dashboard/customers/${assoc.customer_id}`, '_blank')}
-                      title={`Open Customer #${assoc.customer_id} in CRM`}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      Customer #{assoc.customer_id}
-                    </span>
-                    {onRemoveAssociation && (
-                      <button
-                        type="button"
-                        className="chip-remove-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (window.confirm(`Unlink Customer #${assoc.customer_id} from this conversation?`)) {
-                            onRemoveAssociation(thread.id, 'CUSTOMER', assoc.customer_id);
-                          }
-                        }}
-                        title={`Unlink Customer #${assoc.customer_id}`}
-                        aria-label={`Unlink Customer #${assoc.customer_id}`}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-                {rfq_associations.map((assoc) => (
-                  <span key={assoc.id || assoc.rfq_id} className="crm-link-chip rfq">
-                    <FileSpreadsheet size={12} />
-                    <span 
-                      onClick={() => window.open(`/dashboard/rfqs/${assoc.rfq_id}`, '_blank')}
-                      title={`Open RFQ #${assoc.rfq_id} in CRM`}
-                      style={{ cursor: 'pointer' }}
-                    >
-                      RFQ #{assoc.rfq_id}
-                    </span>
-                    {onRemoveAssociation && (
-                      <button
-                        type="button"
-                        className="chip-remove-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (window.confirm(`Unlink RFQ #${assoc.rfq_id} from this conversation?`)) {
-                            onRemoveAssociation(thread.id, 'RFQ', assoc.rfq_id);
-                          }
-                        }}
-                        title={`Unlink RFQ #${assoc.rfq_id}`}
-                        aria-label={`Unlink RFQ #${assoc.rfq_id}`}
-                      >
-                        ×
-                      </button>
-                    )}
-                  </span>
-                ))}
-              </>
-            )}
-          </div>
-
-          <div className="crm-strip-actions">
-            {rfq_associations.length > 0 && (
-              <button
-                type="button"
-                className="btn-crm-link"
-                data-testid="draft-quotation-email-btn"
-                onClick={async () => {
-                  try {
-                    const rfqId = rfq_associations[0].rfq_id;
-                    let draftData = null;
-                    if (communicationsService && typeof communicationsService.prepareQuotationDraft === 'function') {
-                      draftData = await communicationsService.prepareQuotationDraft(rfqId);
-                    }
-                    if (onReply && messages.length > 0) {
-                      onReply(messages[0], {
-                        subject: draftData?.subject || `Freight Quotation Proposal — RFQ-${rfqId}`,
-                        body_text: draftData?.body_text || '',
-                        body_html: draftData?.body_html || '',
-                        to_recipients: draftData?.recipient_email ? [{ name: draftData.recipient_name, email: draftData.recipient_email }] : [],
-                      });
-                    }
-                  } catch (err) {
-                    console.warn('Failed to prepare quotation draft:', err);
-                  }
-                }}
-                style={{ color: '#0284c7', borderColor: '#bae6fd', backgroundColor: '#f0f9ff' }}
-              >
-                <FileSpreadsheet size={13} />
-                Draft Quotation
-              </button>
-            )}
-            <button
-              type="button"
-              className="btn-crm-link"
-              onClick={() => {
-                setShowAssociateModal(true);
-                setSearchQuery('');
-                setSearchResults([]);
-              }}
-              data-testid="crm-link-record-btn"
-            >
-              <Plus size={13} />
-              Link Record
-            </button>
-            <button
-              type="button"
-              className="btn-crm-rfq"
-              title="Link this conversation to an RFQ"
-              onClick={() => {
-                setAssocEntityType('RFQ');
-                setShowAssociateModal(true);
-                setSearchQuery('');
-                setSearchResults([]);
-              }}
-              data-testid="crm-convert-rfq-btn"
-            >
-              Convert to RFQ
-            </button>
-          </div>
-        </div>
-
         {/* Customer Quotation Response Intent Banner (Task 14) */}
         {latestInsight && (latestInsight.intent === 'QUOTATION_ACCEPTED' || latestInsight.intent === 'PRICE_NEGOTIATION' || latestInsight.intent === 'QUOTATION_REJECTED' || latestInsight.intent === 'MORE_INFO_REQUESTED') && (
           <div 
@@ -786,8 +505,8 @@ export default function MessageReaderColumn({
           </div>
         )}
 
-        {/* AI RFQ Intelligence Card */}
-        {latestInsight ? (
+        {/* What LogisticsHQ read from the email; opened from the step panel. */}
+        {showReadout && latestInsight && (
           <AiRfqInsightsCard
             insight={latestInsight}
             thread={thread}
@@ -796,43 +515,6 @@ export default function MessageReaderColumn({
             onRefreshTriage={handleTriage}
             isTriaging={isTriaging}
           />
-        ) : (
-          <div 
-            style={{
-              margin: '0.75rem 1.5rem',
-              padding: '0.5rem 1rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              backgroundColor: '#faf5ff',
-              border: '1px dashed #d8b4fe',
-              borderRadius: '8px',
-              fontSize: '0.75rem',
-              color: '#6b21a8'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Sparkles size={14} />
-              <span>Analyze this conversation for freight RFQ parameters</span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm"
-              onClick={handleTriage}
-              disabled={isTriaging}
-              style={{
-                backgroundColor: '#7c3aed',
-                color: '#ffffff',
-                border: 'none',
-                borderRadius: '6px',
-                padding: '0.25rem 0.6rem',
-                fontSize: '0.75rem',
-                cursor: 'pointer'
-              }}
-            >
-              {isTriaging ? 'Analyzing...' : 'Run AI Triage'}
-            </button>
-          </div>
         )}
 
         {/* Shipment Parameter Changes Alert Banner (Task 13 Phase 5) */}
@@ -963,7 +645,7 @@ export default function MessageReaderColumn({
 
                 <div className="message-header-right flex items-center gap-2">
                   <div className="message-timestamp text-xs text-muted">
-                    {msg.received_at ? new Date(msg.received_at).toLocaleString() : ''}
+                    {msg.received_at ? new Date(msg.received_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : ''}
                   </div>
                   {messages.length > 1 && (
                     <button
@@ -1093,6 +775,25 @@ export default function MessageReaderColumn({
         </div>
       </div>
       </div>
+     </div>
+      <EmailFlowPanel
+        thread={thread}
+        messages={messages}
+        mailboxEmail={mailboxEmail}
+        insight={latestInsight}
+        isTriaging={isTriaging}
+        onTriage={handleTriage}
+        onOpenRfqReview={latestInsight ? () => (showReadout ? setShowRfqReviewModal(true) : setShowReadout(true)) : null}
+        leads={lead_associations}
+        customers={customer_associations}
+        rfqs={rfq_associations}
+        onLink={(type) => { setAssocEntityType(type); setShowAssociateModal(true); setSearchQuery(''); setSearchResults([]); }}
+        onAssociateLead={onAssociateLead}
+        onRemove={onRemoveAssociation}
+        onReply={onReply}
+        onDraftQuotation={handleDraftQuotation}
+      />
+     </div>
 
       {/* Link Record Modal (Task 8 Enhanced) */}
       {showAssociateModal && (

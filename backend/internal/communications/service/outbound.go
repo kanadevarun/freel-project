@@ -298,6 +298,28 @@ func (s *communicationsService) ListDrafts(ctx context.Context, accountID int64,
 }
 
 // UpdateDraft modifies an existing draft message.
+// keepReplyThreading copies a reply draft's In-Reply-To, References and Gmail thread id
+// into the rewritten draft, so editing the reply does not split it from its conversation.
+func (s *communicationsService) keepReplyThreading(ctx context.Context, orgID int64, draft *domain.EmailMessage, input *provider.OutboundMessageInput) {
+	if draft.InReplyTo == nil || *draft.InReplyTo == "" {
+		return
+	}
+	input.InReplyTo = *draft.InReplyTo
+	input.References = derefStr(draft.ReferencesHeader)
+	if draft.ThreadID > 0 {
+		if t, err := s.repo.GetThreadByID(ctx, orgID, draft.ThreadID); err == nil && t != nil {
+			input.ProviderThreadID = t.ProviderThreadID
+		}
+	}
+}
+
+func derefStr(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
 func (s *communicationsService) UpdateDraft(ctx context.Context, accountID int64, draftID int64, req domain.DraftRequest) (*domain.EmailMessage, error) {
 	account, err := s.AuthorizeAccountAccess(ctx, accountID, ActionWrite)
 	if err != nil {
@@ -335,6 +357,7 @@ func (s *communicationsService) UpdateDraft(ctx context.Context, accountID int64
 						CCRecipients:  req.CCRecipients,
 						BCCRecipients: req.BCCRecipients,
 					}
+					s.keepReplyThreading(ctx, account.OrgID, existingDraft, &input)
 					_, _ = outboundP.UpdateDraft(ctx, account, existingDraft.ProviderMessageID, input, accessToken)
 				}
 			}
@@ -607,6 +630,10 @@ func (s *communicationsService) ReplyToMessage(ctx context.Context, accountID in
 	replyDraft.OrgID = account.OrgID
 	replyDraft.ThreadID = origMsg.ThreadID
 	replyDraft.InReplyTo = origMsg.InternetMessageID
+	if origMsg.InternetMessageID != nil {
+		refs := strings.TrimSpace(derefStr(origMsg.ReferencesHeader) + " " + *origMsg.InternetMessageID)
+		replyDraft.ReferencesHeader = &refs
+	}
 	replyDraft.IsDraft = true
 
 	// Link folder to local Drafts

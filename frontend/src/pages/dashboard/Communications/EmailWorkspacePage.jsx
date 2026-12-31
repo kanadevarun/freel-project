@@ -1,9 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { 
-  Mail, RefreshCw, AlertCircle, Plus, Send, X, 
-  Paperclip, Info, CheckCircle2 
-} from 'lucide-react';
+import { Mail, RefreshCw, AlertCircle, Info, CheckCircle2 } from 'lucide-react';
 import { communicationsService } from '../../../services/communicationsService';
 import FolderNavColumn from './components/FolderNavColumn';
 import ConversationListColumn from './components/ConversationListColumn';
@@ -17,6 +14,21 @@ import {
 } from './fixtures/mockEmailData';
 import { isDemoSession } from '../../../services/demoInterceptor';
 import './EmailWorkspacePage.css';
+
+// Text, subject and recipients a step (quote reply, quotation draft) asks the reply to start with.
+function replyDraft(o = {}) {
+  const body = o.prefilledBody || o.body_text || (o.body_html || '').replace(/<[^>]+>/g, '');
+  if (!body && !o.subject) return null;
+  return { subject: o.subject || undefined, body_text: body, to_recipients: o.to_recipients?.length ? o.to_recipients : undefined };
+}
+
+function timeAgo(iso) {
+  const min = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000));
+  if (min < 1) return 'just now';
+  if (min < 60) return `${min} min ago`;
+  const h = Math.round(min / 60);
+  return h < 24 ? `${h} h ago` : new Date(iso).toLocaleDateString([], { day: 'numeric', month: 'short' });
+}
 
 export default function EmailWorkspacePage() {
   const [searchParams] = useSearchParams();
@@ -123,7 +135,14 @@ export default function EmailWorkspacePage() {
     loadThreads(activeAccount.id, activeFolder.id);
   }, [activeAccount, activeFolder]);
 
-  const loadThreads = async (accountId, folderId) => {
+  const loadThreads = async (accountId, folderId, { silent = false } = {}) => {
+    if (silent) {
+      try {
+        const data = await communicationsService.getThreads(accountId, { folderId });
+        if (Array.isArray(data)) setThreads(data);
+      } catch { /* the next check tries again */ }
+      return;
+    }
     setIsLoadingThreads(true);
     try {
       if (accountId === DEV_FIXTURE_ACCOUNT.id) {
@@ -150,6 +169,36 @@ export default function EmailWorkspacePage() {
       setIsLoadingThreads(false);
     }
   };
+
+  // New mail arrives through the server's mailbox sync; check the list every minute.
+  useEffect(() => {
+    if (!activeAccount || !activeFolder || isUsingDevFixtures) return undefined;
+    const id = setInterval(() => loadThreads(activeAccount.id, activeFolder.id, { silent: true }), 60000);
+    return () => clearInterval(id);
+  }, [activeAccount, activeFolder, isUsingDevFixtures]);
+
+  const [checking, setChecking] = useState(false);
+  // The server queues a check; re-read the mailbox afterwards for its real sync time and error.
+  const [syncInfo, setSyncInfo] = useState(null);
+  const handleCheckNow = async () => {
+    if (!activeAccount) return;
+    setChecking(true);
+    try {
+      if (!isUsingDevFixtures) {
+        await communicationsService.triggerSync(activeAccount.id);
+        await new Promise((r) => setTimeout(r, 4000));
+        const fresh = await communicationsService.getAccount(activeAccount.id);
+        if (fresh) setSyncInfo({ id: activeAccount.id, last_synced_at: fresh.last_synced_at, last_sync_error: fresh.last_sync_error });
+      }
+      if (activeFolder) await loadThreads(activeAccount.id, activeFolder.id, { silent: true });
+    } catch (err) {
+      setLoadError(err?.message || 'Could not check for new mail. Please try again.');
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const sync = syncInfo?.id === activeAccount?.id ? syncInfo : activeAccount;
 
   const detailAbortRef = useRef(null);
 
@@ -227,7 +276,7 @@ export default function EmailWorkspacePage() {
   };
 
   // Handlers for CRM Linking
-  const handleAssociateLead = async (threadId, leadId) => {
+  const handleAssociateLead = async (threadId, leadId, leadName) => {
     if (!isUsingDevFixtures) {
       await communicationsService.associateLead(threadId, leadId);
     }
@@ -241,6 +290,7 @@ export default function EmailWorkspacePage() {
             id: Date.now(),
             thread_id: threadId,
             lead_id: Number(leadId),
+            lead_name: leadName,
             association_type: 'MANUAL_LINK',
             created_at: new Date().toISOString(),
           },
@@ -362,7 +412,7 @@ export default function EmailWorkspacePage() {
       isOpen: true,
       mode: 'reply',
       originalMessage: message,
-      initialDraft: options?.prefilledBody ? { body_text: options.prefilledBody } : null,
+      initialDraft: replyDraft(options),
     });
   };
 
@@ -371,7 +421,7 @@ export default function EmailWorkspacePage() {
       isOpen: true,
       mode: 'reply-all',
       originalMessage: message,
-      initialDraft: options?.prefilledBody ? { body_text: options.prefilledBody } : null,
+      initialDraft: replyDraft(options),
     });
   };
 
@@ -436,6 +486,22 @@ export default function EmailWorkspacePage() {
           <a className="email-connect-btn" href="/dashboard/communications/accounts">Connect a mailbox</a>
         </div>
       ) : (
+      <>
+      <div className="mail-bar" data-testid="mail-bar">
+        <span className="mail-bar-box">
+          <Mail size={15} aria-hidden="true" />
+          <strong>{activeAccount?.display_name || 'Mailbox'}</strong>
+          <span className="mail-bar-addr">{activeAccount?.email_address}</span>
+        </span>
+        <span className={`mail-bar-sync ${sync?.last_sync_error ? 'has-error' : ''}`} role="status">
+          {sync?.last_sync_error
+            ? <><AlertCircle size={13} aria-hidden="true" /> Sync problem: {sync.last_sync_error}</>
+            : <><CheckCircle2 size={13} aria-hidden="true" /> {sync?.last_synced_at ? `Synced ${timeAgo(sync.last_synced_at)}` : 'Waiting for first sync'} · new mail comes in automatically</>}
+        </span>
+        <button type="button" className="mail-bar-btn" onClick={handleCheckNow} disabled={checking || !activeAccount}>
+          <RefreshCw size={14} className={checking ? 'spin-icon' : ''} aria-hidden="true" /> {checking ? 'Checking…' : 'Check now'}
+        </button>
+      </div>
       <div className={`email-workspace-columns view-mode-${mobileView}`}>
         {/* Left Column: Accounts & Folders */}
         <div className="column-wrapper col-folders">
@@ -479,9 +545,11 @@ export default function EmailWorkspacePage() {
             onForward={handleForward}
             onDownloadAttachment={handleDownloadAttachment}
             onBackToList={() => setMobileView('conversations')}
+            mailboxEmail={activeAccount?.email_address}
           />
         </div>
       </div>
+      </>
       )}
 
       {/* Full Outbound Email & Draft Composer Modal */}

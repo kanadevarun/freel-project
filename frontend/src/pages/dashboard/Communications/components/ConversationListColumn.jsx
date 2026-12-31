@@ -1,8 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { 
-  Search, Paperclip, Star, Tag, Filter, CheckCircle2, 
-  Clock, RefreshCw, AlertCircle, MessageSquare, Sparkles, Mail, AtSign
-} from 'lucide-react';
+import { Search, Paperclip, Star, Tag, RefreshCw, MessageSquare, Sparkles } from 'lucide-react';
+
+const QUOTE_WORDS = /rfq|quot|rate request|freight rate|container rate|air freight|airfreight|\bkg\b|cbm|pallet/i;
+const isQuoteRequest = (t) => t.intent === 'RFQ_REQUEST' || t.has_rfq || QUOTE_WORDS.test(`${t.subject || ''} ${t.snippet || ''}`);
+const AVATAR_COLORS = ['#2563eb', '#7c3aed', '#db2777', '#ea580c', '#059669', '#0891b2', '#4f46e5', '#ca8a04'];
+const initials = (t) => (t.sender_name || t.sender_email || '?').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+const avatarColor = (t) => AVATAR_COLORS[[...(t.sender_email || t.sender_name || '')].reduce((n, c) => n + c.charCodeAt(0), 0) % AVATAR_COLORS.length];
 
 export default function ConversationListColumn({
   threads = [],
@@ -55,11 +58,7 @@ export default function ConversationListColumn({
     // Filter by chip
     switch (activeFilter) {
       case 'RFQ':
-        list = list.filter((t) => 
-          t.intent === 'RFQ_REQUEST' || 
-          t.has_rfq || 
-          (t.subject && /rfq|quote|freight rate|container rate/i.test(t.subject))
-        );
+        list = list.filter(isQuoteRequest);
         break;
       case 'UNREAD':
         list = list.filter((t) => t.unread_count > 0);
@@ -99,34 +98,17 @@ export default function ConversationListColumn({
 
   return (
     <div className="comm-column comm-thread-column">
-      <p className="comm-freight-only-note" style={{ margin: '0.6rem 1rem 0', padding: '6px 10px', fontSize: '0.72rem', lineHeight: 1.4, color: '#0f766e', background: '#f0fdfa', border: '1px solid #ccfbf1', borderRadius: '8px' }}>
-        Only freight emails are shown here: RFQs, quotes, bookings and shipment updates. Personal and other mail is skipped and its content is not kept.
-      </p>
       {/* Folder Title and Stats Header */}
-      <div className="comm-thread-folder-title-bar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.75rem 1rem 0.25rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <h2 style={{ fontSize: '1rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>{folderName}</h2>
-          <span style={{ fontSize: '0.75rem', backgroundColor: '#e2e8f0', color: '#475569', padding: '1px 8px', borderRadius: '9999px', fontWeight: 600 }}>{threads.length}</span>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <select
-            aria-label="Sort conversations"
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value)}
-            style={{ fontSize: '0.75rem', padding: '2px 6px', borderRadius: '4px', border: '1px solid #cbd5e1', color: '#475569', backgroundColor: '#fff' }}
-          >
+      <div className="comm-thread-folder-title-bar">
+        <h2 className="comm-list-title">{folderName} <span className="comm-list-count">{threads.length}</span></h2>
+        <div className="comm-list-tools">
+          <select aria-label="Sort conversations" value={sortBy} onChange={(e) => setSortBy(e.target.value)} className="comm-list-sort">
             <option value="NEWEST">Newest</option>
             <option value="OLDEST">Oldest</option>
             <option value="UNREAD">Unread</option>
           </select>
-          <button
-            type="button"
-            className="btn-icon-subtle"
-            onClick={onRefresh}
-            title="Refresh conversations"
-            aria-label="Refresh conversations"
-          >
-            <RefreshCw size={13} className={isLoading ? 'spin-icon' : ''} />
+          <button type="button" className="btn-icon-subtle" onClick={onRefresh} title="Refresh conversations" aria-label="Refresh conversations">
+            <RefreshCw size={14} className={isLoading ? 'spin-icon' : ''} />
           </button>
         </div>
       </div>
@@ -172,10 +154,9 @@ export default function ConversationListColumn({
               data-testid="filter-chip-RFQ"
               className={`filter-chip ${activeFilter === 'RFQ' ? 'active' : ''}`}
               onClick={() => setActiveFilter('RFQ')}
-              style={activeFilter === 'RFQ' ? { backgroundColor: '#7c3aed', color: '#fff' } : {}}
+              aria-label="Quote requests"
             >
-              <Sparkles size={11} style={{ marginRight: '3px' }} />
-              RFQs
+              Quotes
             </button>
             <button
               type="button"
@@ -237,35 +218,20 @@ export default function ConversationListColumn({
                   if (e.key === 'Enter' || e.key === ' ') onSelectThread(thread);
                 }}
               >
+                <span className="thread-avatar" style={{ backgroundColor: avatarColor(thread) }} aria-hidden="true">{initials(thread)}</span>
+                <div className="thread-card-main">
                 <div className="thread-card-top">
-                  <div className="thread-sender-group">
-                    {isUnread && <span className="unread-dot" />}
-                    <span className={`thread-sender ${isUnread ? 'font-bold' : ''}`}>
-                      {thread.sender_name || thread.sender_email || 'Freight Contact'}
-                    </span>
-                  </div>
-                  <span className="thread-time">
-                    {formatTimestamp(thread.last_message_at)}
-                  </span>
+                  <span className="thread-sender">{thread.sender_name || thread.sender_email || 'Freight contact'}</span>
+                  <span className="thread-time">{formatTimestamp(thread.last_message_at)}</span>
                 </div>
-
-                <div className={`thread-subject ${isUnread ? 'font-bold' : ''}`}>
-                  {thread.subject || '(No subject)'}
+                <div className="thread-line">
+                  <span className="thread-subject">{thread.subject || '(No subject)'}</span>
+                  <span className="thread-snippet"> — {thread.snippet || 'No preview'}</span>
                 </div>
-
-                <div className="thread-snippet">
-                  {thread.snippet || 'No message preview available'}
-                </div>
-
                 <div className="thread-card-badges">
-                  {(thread.intent === 'RFQ_REQUEST' || thread.has_rfq || (thread.subject && /rfq|quote|freight rate/i.test(thread.subject))) && (
-                    <span 
-                      className="thread-badge-chip" 
-                      style={{ backgroundColor: '#f3e8ff', color: '#7c3aed', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '3px', padding: '2px 6px', borderRadius: '4px', fontSize: '11px' }}
-                      title="AI Detected Freight RFQ"
-                    >
-                      <Sparkles size={10} />
-                      RFQ {thread.confidence ? `${Math.round(thread.confidence * 100)}%` : ''}
+                  {isQuoteRequest(thread) && (
+                    <span className="thread-badge-chip quote-chip" title="Looks like a quote request">
+                      <Sparkles size={10} aria-hidden="true" /> Quote request
                     </span>
                   )}
                   {thread.has_attachments && (
@@ -290,6 +256,7 @@ export default function ConversationListColumn({
                       {thread.customer_name}
                     </span>
                   )}
+                </div>
                 </div>
               </div>
             );

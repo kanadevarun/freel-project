@@ -139,8 +139,20 @@ func (p *GmailProvider) CreateReplyDraft(ctx context.Context, account *domain.Em
 		BodyHTML:     fmt.Sprintf("<p>%s</p><blockquote>%s</blockquote>", comment, bodyHTML),
 		ToRecipients: toRecipients,
 		CCRecipients: ccRecipients,
+		ProviderThreadID: orig.ProviderThreadID,
+	}
+	if orig.InternetMessageID != nil {
+		input.InReplyTo = *orig.InternetMessageID
+		input.References = strings.TrimSpace(deref(orig.ReferencesHeader) + " " + *orig.InternetMessageID)
 	}
 	return p.client.CreateDraft(ctx, account, input, accessToken)
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 // CreateForwardDraft creates a forward draft

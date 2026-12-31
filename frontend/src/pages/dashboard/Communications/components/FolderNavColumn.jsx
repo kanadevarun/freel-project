@@ -1,9 +1,5 @@
 import React from 'react';
-import { 
-  Inbox, Send, FileEdit, Archive, Trash2, Folder, 
-  Settings, Plus, ChevronDown, CheckCircle2, AlertCircle, RefreshCw,
-  FolderTree
-} from 'lucide-react';
+import { Inbox, Send, FileEdit, Archive, Trash2, Folder, Settings, Plus, ChevronDown, FolderTree } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 
 export default function FolderNavColumn({
@@ -14,8 +10,6 @@ export default function FolderNavColumn({
   activeFolder,
   onSelectFolder,
   onOpenCompose,
-  isSyncing = false,
-  onTriggerSync = null,
 }) {
   const getFolderIcon = (folderType) => {
     switch (folderType) {
@@ -34,17 +28,6 @@ export default function FolderNavColumn({
     }
   };
 
-  const formatSyncTime = (dateStr) => {
-    if (!dateStr) return 'Never';
-    const d = new Date(dateStr);
-    const now = new Date();
-    const diffSec = Math.floor((now - d) / 1000);
-    if (diffSec < 60) return 'Just now';
-    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
-    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
-    return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
-  };
-
   const standardFolderTypes = ['INBOX', 'SENT', 'DRAFTS', 'ARCHIVE', 'TRASH'];
   const standardFolders = folders.filter((f) => standardFolderTypes.includes(f.folder_type));
   const customFolders = folders.filter((f) => !standardFolderTypes.includes(f.folder_type));
@@ -53,6 +36,19 @@ export default function FolderNavColumn({
 
   return (
     <div className="comm-column comm-folder-column">
+      {/* Compose Button */}
+      <div className="comm-compose-wrapper">
+        <button 
+          type="button" 
+          className="btn-compose"
+          onClick={onOpenCompose}
+          aria-label="New Message"
+        >
+          <Plus size={18} aria-hidden="true" />
+          Compose
+        </button>
+      </div>
+
       {/* Mailbox Selector */}
       <div className="comm-account-selector-wrapper">
         <label htmlFor="mailbox-account-select" className="comm-selector-label">Mailbox</label>
@@ -90,55 +86,8 @@ export default function FolderNavColumn({
               </span>
             </div>
 
-            {/* Sync Telemetry Badge & Manual Trigger */}
-            <div className="comm-sync-status-row">
-              <div className="sync-status-indicator">
-                {isSyncing || activeAccount.status === 'SYNCING' ? (
-                  <>
-                    <RefreshCw size={11} className="spin-icon text-primary" />
-                    <span className="text-primary font-medium">Syncing...</span>
-                  </>
-                ) : activeAccount.last_sync_error ? (
-                  <span className="text-danger flex items-center gap-1" title={activeAccount.last_sync_error}>
-                    <AlertCircle size={11} />
-                    <span>Sync Error</span>
-                  </span>
-                ) : (
-                  <>
-                    <CheckCircle2 size={11} className="text-success" />
-                    <span>{activeAccount.last_synced_at ? `Synced ${formatSyncTime(activeAccount.last_synced_at)}` : 'Not synced yet'}</span>
-                  </>
-                )}
-              </div>
-
-              {onTriggerSync && (
-                <button
-                  type="button"
-                  className="btn-sync-trigger"
-                  onClick={onTriggerSync}
-                  disabled={isSyncing}
-                  title="Force Delta Sync with Microsoft Outlook"
-                  aria-label="Synchronize mailbox now"
-                >
-                  <RefreshCw size={11} className={isSyncing ? 'spin-icon' : ''} />
-                </button>
-              )}
-            </div>
           </div>
         )}
-      </div>
-
-      {/* Compose Button */}
-      <div className="comm-compose-wrapper">
-        <button 
-          type="button" 
-          className="btn-compose"
-          onClick={onOpenCompose}
-          aria-label="New Message"
-        >
-          <Plus size={16} />
-          New Message
-        </button>
       </div>
 
       {/* Standard Folder Navigation */}
@@ -153,6 +102,8 @@ export default function FolderNavColumn({
                   type="button"
                   className={`comm-folder-item ${isSelected ? 'active' : ''}`}
                   onClick={() => onSelectFolder(folder)}
+                  title={folder.display_name}
+                  aria-current={isSelected ? 'page' : undefined}
                 >
                   <span className="folder-icon">{getFolderIcon(folder.folder_type)}</span>
                   <span className="folder-name">{folder.display_name}</span>
@@ -195,7 +146,7 @@ export default function FolderNavColumn({
 
       {/* Footer / Account Settings Link */}
       <div className="comm-folder-footer">
-        <NavLink to="/dashboard/communications/accounts" className="comm-settings-link">
+        <NavLink to="/dashboard/communications/accounts" className="comm-settings-link" title="Connected Accounts">
           <Settings size={15} />
           <span>Connected Accounts</span>
         </NavLink>

@@ -203,8 +203,21 @@ export default function EmailComposerModal({
       };
 
       let result;
-      if (draftId) {
-        result = await communicationsService.updateDraft(selectedAccountId, draftId, payload);
+      let sendDraftId = draftId;
+      // A reply is created inside the customer's conversation first (Outlook createReply,
+      // Gmail thread + In-Reply-To), then given the edited text and recipients, then sent.
+      if (!sendDraftId && (mode === 'reply' || mode === 'reply-all') && originalMessage?.id) {
+        const replyDraftMsg = await communicationsService.replyToMessage(
+          selectedAccountId,
+          originalMessage.id,
+          { comment: bodyText, body_html: payload.body_html, to_recipients: payload.to_recipients, cc_recipients: payload.cc_recipients },
+          mode === 'reply-all',
+        );
+        sendDraftId = replyDraftMsg?.id || null; // the demo has no mail server and returns none
+      }
+      if (sendDraftId) {
+        result = await communicationsService.updateDraft(selectedAccountId, sendDraftId, payload);
+        if (sendDraftId !== draftId) setDraftId(sendDraftId);
       } else {
         result = await communicationsService.createDraft(selectedAccountId, payload);
         if (result?.id) {
@@ -262,10 +275,22 @@ export default function EmailComposerModal({
       };
 
       let result;
-      if (draftId) {
+      let sendDraftId = draftId;
+      // A reply is created inside the customer's conversation first (Outlook createReply,
+      // Gmail thread + In-Reply-To), then given the edited text and recipients, then sent.
+      if (!sendDraftId && (mode === 'reply' || mode === 'reply-all') && originalMessage?.id) {
+        const replyDraftMsg = await communicationsService.replyToMessage(
+          selectedAccountId,
+          originalMessage.id,
+          { comment: bodyText, body_html: payload.body_html, to_recipients: payload.to_recipients, cc_recipients: payload.cc_recipients },
+          mode === 'reply-all',
+        );
+        sendDraftId = replyDraftMsg?.id || null; // the demo has no mail server and returns none
+      }
+      if (sendDraftId) {
         // Update draft with latest content then send
-        await communicationsService.updateDraft(selectedAccountId, draftId, payload);
-        result = await communicationsService.sendDraft(selectedAccountId, draftId, idempotencyKey);
+        await communicationsService.updateDraft(selectedAccountId, sendDraftId, payload);
+        result = await communicationsService.sendDraft(selectedAccountId, sendDraftId, idempotencyKey);
       } else {
         result = await communicationsService.sendEmail(selectedAccountId, payload, idempotencyKey);
       }

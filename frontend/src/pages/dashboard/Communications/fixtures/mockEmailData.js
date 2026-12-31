@@ -1,20 +1,25 @@
 /**
- * mockEmailData.js — Development-only fixtures for Email Workspace visual verification.
- * Used exclusively when the connected mailbox has zero synchronized messages or in offline dev.
+ * mockEmailData.js — sample emails for demo mode only (made-up names and prices).
+ * Thread 101 is linked to the demo's air RFQ 190 (BOM → DXB, 400 kg), so its step
+ * panel shows the demo rate card prices; 102 is a new request; 103 is an airline update.
  */
+
+const ago = (min) => new Date(Date.now() - min * 60 * 1000).toISOString();
+const DESK = { name: 'Logistics Operations Desk', email: 'logistics.ops@freel-freight.com' };
+const html = (text) => text.split('\n\n').map((p) => `<p>${p.replace(/\n/g, '<br/>')}</p>`).join('');
 
 export const DEV_FIXTURE_ACCOUNT = {
   id: 9991,
   org_id: 1001,
   user_id: 2001,
   provider: 'OUTLOOK',
-  email_address: 'logistics.ops@freel-freight.com',
-  display_name: 'Logistics Operations Desk',
+  email_address: DESK.email,
+  display_name: DESK.name,
   access_level: 'SHARED_TEAM',
   allowed_roles: ['OPERATIONS', 'PRICING'],
   status: 'CONNECTED',
   is_primary: true,
-  last_synced_at: new Date(Date.now() - 15 * 60 * 1000).toISOString(),
+  last_synced_at: ago(2),
 };
 
 export const DEV_FIXTURE_FOLDERS = [
@@ -29,56 +34,91 @@ export const DEV_FIXTURE_THREADS = [
   {
     id: 101,
     account_id: 9991,
-    provider_thread_id: 'thread-dcsa-booking-4921',
-    subject: 'Booking Confirmation: MSC ULYSSES / 40HC Rotterdam -> Jebel Ali',
-    snippet: 'Dear Customer, Please find attached the official booking confirmation for 2x40HC containers...',
-    first_message_at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
-    last_message_at: new Date(Date.now() - 25 * 60 * 1000).toISOString(),
+    provider_thread_id: 'thread-air-bom-dxb',
+    subject: 'Air freight quote: 2 pallets Mumbai to Dubai, 400 kg',
+    snippet: 'Hi team, please quote air freight for 2 pallets of auto parts from Mumbai (BOM) to Dubai (DXB)...',
+    first_message_at: ago(95),
+    last_message_at: ago(25),
     message_count: 3,
     unread_count: 1,
     has_attachments: true,
     is_archived: false,
     is_starred: true,
-    sender_name: 'MSC Booking Desk',
-    sender_email: 'booking.support@msc.com',
-    lead_id: 104,
-    lead_name: 'Apex Global Trade (Lead #104)',
+    sender_name: 'Priya Shah',
+    sender_email: 'priya.shah@apex-global.example.com',
+    customer_id: 101,
+    customer_name: 'Apex Global Logistics Corp',
   },
   {
     id: 102,
     account_id: 9991,
-    provider_thread_id: 'thread-one-rates-7782',
-    subject: 'ONE Ocean Network Express — Contract Rate Addendum Q4',
-    snippet: 'Hello Freight Team, Here are the finalized bunker adjustment factors (BAF) for Asia-Europe westbound corridors...',
-    first_message_at: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
-    last_message_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+    provider_thread_id: 'thread-air-del-fra',
+    subject: 'Rate request: pharma samples Delhi to Frankfurt',
+    snippet: 'Hello, we need a price for 3 cartons, 180 kg, temperature controlled, Delhi to Frankfurt next week...',
+    first_message_at: ago(140),
+    last_message_at: ago(140),
     message_count: 1,
     unread_count: 1,
-    has_attachments: true,
+    has_attachments: false,
     is_archived: false,
     is_starred: false,
-    sender_name: 'ONE Commercial Pricing',
-    sender_email: 'pricing.eur@one-line.com',
-    customer_id: 202,
-    customer_name: 'Trans-Atlantic Express BV',
+    sender_name: 'Rahul Verma',
+    sender_email: 'rahul.verma@nova-pharma.example.com',
   },
   {
     id: 103,
     account_id: 9991,
-    provider_thread_id: 'thread-maersk-customs-8839',
-    subject: 'Import Manifest Discrepancy Notification — Container MSKU9482910',
-    snippet: 'Attn Documentation Team, Please review the attached customs manifest for terminal discharge clearance...',
-    first_message_at: new Date(Date.now() - 48 * 3600 * 1000).toISOString(),
-    last_message_at: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
+    provider_thread_id: 'thread-awb-update',
+    subject: 'Flight departed: AWB 176-12345675, EK 501 BOM to DXB',
+    snippet: 'Your shipment AWB 176-12345675 departed Mumbai on EK 501 and is due in Dubai at 05:40...',
+    first_message_at: ago(400),
+    last_message_at: ago(400),
     message_count: 1,
     unread_count: 0,
     has_attachments: false,
     is_archived: false,
     is_starred: false,
-    sender_name: 'Maersk Line Ops',
-    sender_email: 'terminal.ops@maersk.com',
+    sender_name: 'Airline Cargo Updates',
+    sender_email: 'cargo-updates@airline.example.com',
   },
 ];
+
+const request101 = `Hi team,
+
+Please quote air freight for 2 pallets of auto parts from Mumbai (BOM) to Dubai (DXB).
+
+Gross weight 310 kg, volume 2.4 CBM. Cargo is ready on Monday. Packing list attached.
+
+Thanks,
+Priya Shah
+Apex Global Logistics Corp`;
+
+const ack101 = `Hi Priya,
+
+Thanks, we are checking space with the airlines. Could you confirm the pallet size?
+
+Regards,
+Logistics Operations Desk`;
+
+const dims101 = `Hi,
+
+Each pallet is 120 x 100 x 100 cm. Packing list attached. Please send your best offers today.
+
+Priya`;
+
+const request102 = `Hello,
+
+We need a price for 3 cartons of pharma samples, 180 kg in total, 1.5 CBM, from Delhi (DEL) to Frankfurt (FRA). They must stay at 2–8 °C.
+
+Ready next Tuesday.
+
+Regards,
+Rahul Verma
+Nova Pharma`;
+
+const update103 = `Your shipment AWB 176-12345675 departed Mumbai (BOM) on EK 501 at 02:10 and is due in Dubai (DXB) at 05:40 local time.
+
+This is an automated message.`;
 
 export const DEV_FIXTURE_THREAD_DETAIL = {
   thread: DEV_FIXTURE_THREADS[0],
@@ -88,125 +128,84 @@ export const DEV_FIXTURE_THREAD_DETAIL = {
       account_id: 9991,
       thread_id: 101,
       provider_message_id: 'msg-01',
-      sender_name: 'Apex Global Trade',
-      sender_email: 'logistics@apex-trade.com',
-      recipients: [{ name: 'Logistics Operations Desk', email: 'logistics.ops@freel-freight.com' }],
-      subject: 'Inquiry: 2x40HC from Rotterdam (NLRTM) to Jebel Ali (AEJEA)',
-      body_snippet: 'Hi Team, We need urgent booking for 2x40ft High Cube containers carrying machinery spare parts...',
-      body_text: `Hi Team,\n\nWe need urgent booking for 2x40ft High Cube containers carrying machinery spare parts. Target departure is early next week out of Rotterdam with discharge at Jebel Ali.\n\nPlease confirm carrier allocation and free days.\n\nBest regards,\nMarkus Van Der Berg\nApex Global Trade`,
-      body_html: `<p>Hi Team,</p><p>We need urgent booking for 2x40ft High Cube containers carrying machinery spare parts. Target departure is early next week out of Rotterdam with discharge at Jebel Ali.</p><p>Please confirm carrier allocation and free days.</p><p>Best regards,<br/><strong>Markus Van Der Berg</strong><br/>Apex Global Trade</p>`,
+      sender_name: 'Priya Shah',
+      sender_email: 'priya.shah@apex-global.example.com',
+      recipients: [DESK],
+      subject: DEV_FIXTURE_THREADS[0].subject,
+      body_snippet: DEV_FIXTURE_THREADS[0].snippet,
+      body_text: request101,
+      body_html: html(request101),
       has_attachments: false,
       is_read: true,
       is_draft: false,
-      received_at: new Date(Date.now() - 3 * 3600 * 1000).toISOString(),
+      received_at: ago(95),
     },
     {
       id: 3002,
       account_id: 9991,
       thread_id: 101,
       provider_message_id: 'msg-02',
-      sender_name: 'Logistics Operations Desk',
-      sender_email: 'logistics.ops@freel-freight.com',
-      recipients: [{ name: 'Apex Global Trade', email: 'logistics@apex-trade.com' }],
-      subject: 'Re: Inquiry: 2x40HC from Rotterdam (NLRTM) to Jebel Ali (AEJEA)',
-      body_snippet: 'Dear Markus, Booking request submitted to MSC. Vessel assignment: MSC ULYSSES...',
-      body_text: `Dear Markus,\n\nBooking request submitted to MSC. Vessel assignment: MSC ULYSSES. Standby for the final booking note shortly.\n\nRegards,\nFreel Logistics Desk`,
-      body_html: `<p>Dear Markus,</p><p>Booking request submitted to MSC. Vessel assignment: MSC ULYSSES. Standby for the final booking note shortly.</p><p>Regards,<br/><strong>Freel Logistics Desk</strong></p>`,
+      sender_name: DESK.name,
+      sender_email: DESK.email,
+      recipients: [{ name: 'Priya Shah', email: 'priya.shah@apex-global.example.com' }],
+      subject: `Re: ${DEV_FIXTURE_THREADS[0].subject}`,
+      body_snippet: 'Thanks, we are checking space with the airlines...',
+      body_text: ack101,
+      body_html: html(ack101),
       has_attachments: false,
       is_read: true,
       is_draft: false,
-      received_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+      received_at: ago(60),
     },
     {
       id: 3003,
       account_id: 9991,
       thread_id: 101,
       provider_message_id: 'msg-03',
-      sender_name: 'MSC Booking Desk',
-      sender_email: 'booking.support@msc.com',
-      recipients: [
-        { name: 'Logistics Operations Desk', email: 'logistics.ops@freel-freight.com' },
-        { name: 'Apex Global Trade', email: 'logistics@apex-trade.com' },
-      ],
-      subject: 'Booking Confirmation: MSC ULYSSES / 40HC Rotterdam -> Jebel Ali',
-      body_snippet: 'Dear Customer, Please find attached the official booking confirmation for 2x40HC containers...',
-      body_text: `Dear Customer,\n\nPlease find attached the official booking confirmation for 2x40HC containers.\n\nBooking Ref: MSCBK-8849201\nVessel: MSC ULYSSES\nETD: 2026-11-14\nETA: 2026-11-28\n\nPlease adhere to cargo cut-off 48 hours prior to vessel departure.\n\nMediterranean Shipping Company`,
-      body_html: `<p>Dear Customer,</p><p>Please find attached the official booking confirmation for 2x40HC containers.</p><table style="border: 1px solid #e2e8f0; border-collapse: collapse; width: 100%;"><tr><td style="padding: 6px; font-weight: bold;">Booking Ref</td><td style="padding: 6px;">MSCBK-8849201</td></tr><tr><td style="padding: 6px; font-weight: bold;">Vessel</td><td style="padding: 6px;">MSC ULYSSES / Voy 241E</td></tr><tr><td style="padding: 6px; font-weight: bold;">ETD Rotterdam</td><td style="padding: 6px;">2026-11-14</td></tr><tr><td style="padding: 6px; font-weight: bold;">ETA Jebel Ali</td><td style="padding: 6px;">2026-11-28</td></tr></table><p style="margin-top: 10px;">Please adhere to cargo cut-off 48 hours prior to vessel departure.</p><p><strong>Mediterranean Shipping Company</strong></p>`,
+      sender_name: 'Priya Shah',
+      sender_email: 'priya.shah@apex-global.example.com',
+      recipients: [DESK],
+      subject: `Re: ${DEV_FIXTURE_THREADS[0].subject}`,
+      body_snippet: 'Each pallet is 120 x 100 x 100 cm. Packing list attached...',
+      body_text: dims101,
+      body_html: html(dims101),
       has_attachments: true,
       is_read: false,
       is_draft: false,
-      received_at: new Date(Date.now() - 25 * 60 * 1000).toISOString(),
+      received_at: ago(25),
       attachments: [
-        {
-          id: 501,
-          message_id: 3003,
-          file_name: 'MSC_Booking_Confirmation_MSCBK8849201.pdf',
-          content_type: 'application/pdf',
-          size_bytes: 348120,
-          is_inline: false,
-        },
+        { id: 7001, message_id: 3003, file_name: 'Packing_List_Apex_BOM_DXB.pdf', content_type: 'application/pdf', size_bytes: 84210 },
       ],
     },
   ],
-  lead_associations: [
-    {
-      id: 801,
-      thread_id: 101,
-      lead_id: 104,
-      lead_name: 'Apex Global Trade (Lead #104)',
-      association_type: 'MANUAL_LINK',
-      created_at: new Date().toISOString(),
-    },
-  ],
-  customer_associations: [],
-  rfq_associations: [],
+  lead_associations: [],
+  customer_associations: [{ id: 1, thread_id: 101, customer_id: 101, customer_name: 'Apex Global Logistics Corp', association_type: 'AUTO_MATCH' }],
+  rfq_associations: [{ id: 1, thread_id: 101, rfq_id: 190, association_type: 'AUTO_MATCH' }],
 };
 
 export const DEV_FIXTURE_THREAD_DETAIL_102 = {
   thread: DEV_FIXTURE_THREADS[1],
   messages: [
     {
-      id: 3004,
+      id: 3101,
       account_id: 9991,
       thread_id: 102,
-      provider_message_id: 'msg-one-01',
-      sender_name: 'ONE Commercial Pricing',
-      sender_email: 'pricing.eur@one-line.com',
-      recipients: [
-        { name: 'Logistics Operations Desk', email: 'logistics.ops@freel-freight.com' },
-        { name: 'Trans-Atlantic Express BV', email: 'pricing@transatlantic-express.com' },
-      ],
-      subject: 'ONE Ocean Network Express — Contract Rate Addendum Q4',
-      body_snippet: 'Hello Freight Team, Here are the finalized bunker adjustment factors (BAF) for Asia-Europe westbound corridors...',
-      body_text: `Hello Freight Team,\n\nHere are the finalized bunker adjustment factors (BAF) and base ocean freight matrix for Asia-Europe westbound corridors for Q4 2026.\n\nRoute: Shanghai (CNSHA) -> Hamburg (DEHAM)\nEquipment: 4x40HC High Cube\nBase Ocean Rate: $2,850 / 40HC\nBAF / Low Sulphur Surcharge: $320 / TEU\nEffective Validity: 2026-11-01 through 2026-12-31\n\nPlease apply contract code ONE-EUR-2026-882 to all booking requests.\n\nKind regards,\nClaire DuPont\nOcean Network Express (Europe) Commercial Pricing Desk`,
-      body_html: `<p>Hello Freight Team,</p><p>Here are the finalized bunker adjustment factors (BAF) and ocean freight matrix for Asia-Europe westbound corridors for Q4 2026.</p><table style="border: 1px solid #e2e8f0; border-collapse: collapse; width: 100%; margin: 12px 0;"><thead><tr style="background-color: #f1f5f9;"><th style="padding: 6px 10px; text-align: left; border: 1px solid #e2e8f0;">Route</th><th style="padding: 6px 10px; text-align: left; border: 1px solid #e2e8f0;">Equipment</th><th style="padding: 6px 10px; text-align: left; border: 1px solid #e2e8f0;">Base Ocean Rate</th><th style="padding: 6px 10px; text-align: left; border: 1px solid #e2e8f0;">BAF Surcharge</th></tr></thead><tbody><tr><td style="padding: 6px 10px; border: 1px solid #e2e8f0;">Shanghai (CNSHA) &rarr; Hamburg (DEHAM)</td><td style="padding: 6px 10px; border: 1px solid #e2e8f0;">4x40HC</td><td style="padding: 6px 10px; border: 1px solid #e2e8f0; font-weight: bold; color: #166534;">$2,850 / FEU</td><td style="padding: 6px 10px; border: 1px solid #e2e8f0;">$320 / TEU</td></tr></tbody></table><p>Please apply contract code <strong>ONE-EUR-2026-882</strong> to all booking requests.</p><p>Kind regards,<br/><strong>Claire DuPont</strong><br/>Ocean Network Express (Europe) Commercial Pricing Desk</p>`,
-      has_attachments: true,
+      provider_message_id: 'msg-11',
+      sender_name: 'Rahul Verma',
+      sender_email: 'rahul.verma@nova-pharma.example.com',
+      recipients: [DESK],
+      subject: DEV_FIXTURE_THREADS[1].subject,
+      body_snippet: DEV_FIXTURE_THREADS[1].snippet,
+      body_text: request102,
+      body_html: html(request102),
+      has_attachments: false,
       is_read: false,
       is_draft: false,
-      received_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-      attachments: [
-        {
-          id: 502,
-          message_id: 3004,
-          file_name: 'ONE_Q4_Rate_Addendum_Asia_Europe.pdf',
-          content_type: 'application/pdf',
-          size_bytes: 412500,
-          is_inline: false,
-        },
-      ],
+      received_at: ago(140),
     },
   ],
   lead_associations: [],
-  customer_associations: [
-    {
-      id: 802,
-      thread_id: 102,
-      customer_id: 202,
-      customer_name: 'Trans-Atlantic Express BV',
-      association_type: 'MANUAL_LINK',
-      created_at: new Date().toISOString(),
-    },
-  ],
+  customer_associations: [],
   rfq_associations: [],
 };
 
@@ -214,23 +213,21 @@ export const DEV_FIXTURE_THREAD_DETAIL_103 = {
   thread: DEV_FIXTURE_THREADS[2],
   messages: [
     {
-      id: 3005,
+      id: 3201,
       account_id: 9991,
       thread_id: 103,
-      provider_message_id: 'msg-maersk-01',
-      sender_name: 'Maersk Line Ops',
-      sender_email: 'terminal.ops@maersk.com',
-      recipients: [
-        { name: 'Logistics Operations Desk', email: 'logistics.ops@freel-freight.com' },
-      ],
-      subject: 'Import Manifest Discrepancy Notification — Container MSKU9482910',
-      body_snippet: 'Attn Documentation Team, Please review the attached customs manifest for terminal discharge clearance...',
-      body_text: `Attn Documentation Team,\n\nPlease review the customs discharge discrepancy notification for container MSKU9482910 discharged at APM Terminals Rotterdam.\n\nVessel / Voyage: MAERSK MC-KINNEY MOLLER / 2408W\nContainer Number: MSKU9482910\nBill of Lading: MAEU928401928\nManifested Seal Number: ML-NL99482\nPhysical Inspected Seal: ML-NL99485 (Seal Mismatch)\n\nPlease submit an amended customs bill of lading or discrepancy letter within 24 hours to avoid terminal storage detention demurrage fees.\n\nMaersk Terminal Operations & Clearance Support`,
-      body_html: `<p>Attn Documentation Team,</p><p>Please review the customs discharge discrepancy notification for container MSKU9482910 discharged at APM Terminals Rotterdam.</p><div style="background-color: #fef2f2; border: 1px solid #fecaca; border-radius: 6px; padding: 12px; margin: 12px 0; color: #991b1b;"><strong>Discrepancy Notice &mdash; Container MSKU9482910:</strong><ul style="margin: 6px 0 0; padding-left: 20px;"><li>Vessel / Voyage: <strong>MAERSK MC-KINNEY MOLLER / 2408W</strong></li><li>Manifested Seal: <code>ML-NL99482</code></li><li>Inspected Seal: <code>ML-NL99485</code> (Mismatch)</li></ul></div><p>Please submit an amended customs bill of lading or discrepancy letter within 24 hours to avoid terminal storage detention demurrage fees.</p><p><strong>Maersk Terminal Operations &amp; Clearance Support</strong></p>`,
+      provider_message_id: 'msg-21',
+      sender_name: 'Airline Cargo Updates',
+      sender_email: 'cargo-updates@airline.example.com',
+      recipients: [DESK],
+      subject: DEV_FIXTURE_THREADS[2].subject,
+      body_snippet: DEV_FIXTURE_THREADS[2].snippet,
+      body_text: update103,
+      body_html: html(update103),
       has_attachments: false,
       is_read: true,
       is_draft: false,
-      received_at: new Date(Date.now() - 12 * 3600 * 1000).toISOString(),
+      received_at: ago(400),
     },
   ],
   lead_associations: [],
@@ -242,4 +239,19 @@ export const DEV_FIXTURE_THREAD_DETAILS_MAP = {
   101: DEV_FIXTURE_THREAD_DETAIL,
   102: DEV_FIXTURE_THREAD_DETAIL_102,
   103: DEV_FIXTURE_THREAD_DETAIL_103,
+};
+
+// What the demo pretends LogisticsHQ read from each sample email.
+const insight = (id, threadId, intent, entities, extra = {}) => ({
+  id, thread_id: threadId, is_logistics_related: true, processing_status: 'PROCESSED', intent,
+  confidence: 0.94, review_status: 'PENDING_REVIEW', extracted_entities: JSON.stringify(entities),
+  missing_fields: '[]', ambiguous_fields: '[]', source_evidence: '[]', ...extra,
+});
+
+export const DEV_FIXTURE_INSIGHTS = {
+  101: [insight(991, 101, 'RFQ_REQUEST', { origin: 'Mumbai (BOM)', destination: 'Dubai (DXB)', weight_kg: 310, pieces: 2, cargo_description: 'Auto parts on 2 pallets', ready_date: 'Monday' })],
+  102: [insight(992, 102, 'RFQ_REQUEST', { origin: 'Delhi (DEL)', destination: 'Frankfurt (FRA)', weight_kg: 180, pieces: 3, cargo_description: 'Pharma samples, 2–8 °C', ready_date: 'Next Tuesday' }, {
+    source_evidence: JSON.stringify(['3 cartons of pharma samples, 180 kg in total, 1.5 CBM, from Delhi (DEL) to Frankfurt (FRA)']),
+  })],
+  103: [{ id: 993, thread_id: 103, is_logistics_related: true, processing_status: 'PROCESSED', intent: 'SHIPMENT_UPDATE', confidence: 0.97, extracted_entities: '{}' }],
 };

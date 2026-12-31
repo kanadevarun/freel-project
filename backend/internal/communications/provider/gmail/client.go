@@ -566,7 +566,7 @@ func (c *Client) SendEmail(ctx context.Context, account *domain.EmailAccount, in
 	}
 
 	encoded := base64.URLEncoding.EncodeToString(mimeBytes)
-	reqBody, _ := json.Marshal(map[string]string{"raw": encoded})
+	reqBody, _ := json.Marshal(gmailMessage(encoded, input))
 
 	urlStr := fmt.Sprintf("%s/me/messages/send", c.config.GmailBaseURL)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, urlStr, bytes.NewReader(reqBody))
@@ -623,7 +623,7 @@ func (c *Client) CreateDraft(ctx context.Context, account *domain.EmailAccount, 
 
 	encoded := base64.URLEncoding.EncodeToString(mimeBytes)
 	reqBody, _ := json.Marshal(map[string]interface{}{
-		"message": map[string]string{"raw": encoded},
+		"message": gmailMessage(encoded, input),
 	})
 
 	urlStr := fmt.Sprintf("%s/me/drafts", c.config.GmailBaseURL)
@@ -683,7 +683,7 @@ func (c *Client) UpdateDraft(ctx context.Context, account *domain.EmailAccount, 
 
 	encoded := base64.URLEncoding.EncodeToString(mimeBytes)
 	reqBody, _ := json.Marshal(map[string]interface{}{
-		"message": map[string]string{"raw": encoded},
+		"message": gmailMessage(encoded, input),
 	})
 
 	urlStr := fmt.Sprintf("%s/me/drafts/%s", c.config.GmailBaseURL, draftID)
@@ -895,6 +895,20 @@ func extractBody(rootMime string, rootData string, parts []struct {
 	return text, html
 }
 
+// headerValue drops line breaks so a value cannot add headers of its own.
+func headerValue(v string) string {
+	return strings.TrimSpace(strings.NewReplacer("\r", " ", "\n", " ").Replace(v))
+}
+
+// gmailMessage is the Gmail API message body; threadId keeps a reply in its conversation.
+func gmailMessage(raw string, input provider.OutboundMessageInput) map[string]string {
+	m := map[string]string{"raw": raw}
+	if input.ProviderThreadID != "" {
+		m["threadId"] = input.ProviderThreadID
+	}
+	return m
+}
+
 func buildRFC2822Message(fromEmail string, input provider.OutboundMessageInput) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString(fmt.Sprintf("From: %s\r\n", fromEmail))
@@ -924,6 +938,14 @@ func buildRFC2822Message(fromEmail string, input provider.OutboundMessageInput) 
 	}
 
 	buf.WriteString(fmt.Sprintf("Subject: %s\r\n", mime.QEncoding.Encode("utf-8", input.Subject)))
+	if id := headerValue(input.InReplyTo); id != "" {
+		buf.WriteString(fmt.Sprintf("In-Reply-To: %s\r\n", id))
+		refs := headerValue(input.References)
+		if refs == "" {
+			refs = id
+		}
+		buf.WriteString(fmt.Sprintf("References: %s\r\n", refs))
+	}
 	buf.WriteString("MIME-Version: 1.0\r\n")
 
 	// Plain text or HTML multipart
