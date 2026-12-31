@@ -26,7 +26,9 @@ export function escapePdfText(str) {
     .replace(/[—–]/g, '-')
     .replace(/➔|→/g, '->')
     .replace(/[“”]/g, '"')
-    .replace(/[‘’]/g, "'");
+    .replace(/[‘’]/g, "'")
+    .replace(/₹/g, 'Rs.')
+    .replace(/[\u0100-\uffff]/g, '?'); // Helvetica (WinAnsi) has no glyphs beyond Latin-1
 
   return cleanStr
     .replace(/\\/g, '\\\\')
@@ -146,484 +148,311 @@ export function getForwarderProfile(inv = {}) {
   return profile;
 }
 
+// ── Page drawing helpers (A4, points; origin at the bottom left) ────────────
+const PAGE_W = 595.2756;
+const PAGE_H = 841.8898;
+const MARGIN = 44;
+const CONTENT_W = PAGE_W - MARGIN * 2;
+const NAVY = '.078431 .168627 .290196';
+const BLUE = '.145098 .388235 .921569';
+const INK = '.090196 .12549 .2';
+const MUTED = '.392157 .454902 .545098';
+const LINE = '.847059 .878431 .917647';
+const SOFT = '.960784 .968627 .984314';
+const fmt = (n) => Number(n).toFixed(2);
+
+function makePage() {
+  const ops = [];
+  return {
+    ops,
+    text(x, y, str, { size = 8.5, bold = false, color = INK, align = 'left', maxW = 0 } = {}) {
+      let t = String(str ?? '');
+      if (maxW) t = fitTextToWidth(t, maxW, size, bold);
+      if (!t) return;
+      const w = getTextWidth(t, size, bold);
+      const tx = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
+      ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${color} rg 1 0 0 1 ${fmt(tx)} ${fmt(y)} Tm (${escapePdfText(t)}) Tj ET`);
+    },
+    rect(x, y, w, h, fill, stroke) {
+      if (fill) ops.push(`${fill} rg ${fmt(x)} ${fmt(y)} ${fmt(w)} ${fmt(h)} re f`);
+      if (stroke) ops.push(`${stroke} RG .6 w ${fmt(x)} ${fmt(y)} ${fmt(w)} ${fmt(h)} re S`);
+    },
+    line(x1, y1, x2, y2, color = LINE, width = 0.6) {
+      ops.push(`${color} RG ${width} w ${fmt(x1)} ${fmt(y1)} m ${fmt(x2)} ${fmt(y2)} l S`);
+    },
+  };
+}
+
+// Status pill colours: what the customer most needs to see at a glance.
+function statusStyle(statusRaw) {
+  const s = statusRaw.replace(/_/g, ' ');
+  if (s === 'DRAFT') return { label: 'SAMPLE \x7f DRAFT', fill: '.580392 .639216 .721569' };
+  if (s === 'PAID') return { label: 'PAID', fill: '.086275 .639216 .290196' };
+  if (s.includes('PARTIAL')) return { label: 'PARTIALLY PAID', fill: '.85098 .466667 .023529' };
+  if (s === 'OVERDUE') return { label: 'OVERDUE', fill: '.862745 .14902 .14902' };
+  if (s === 'CANCELLED' || s === 'VOID') return { label: s, fill: '.392157 .454902 .545098' };
+  return { label: s || 'ISSUED', fill: BLUE };
+}
+
 /**
- * Builds standard-compliant PDF 1.4 binary string for a Commercial Invoice.
+ * Builds a PDF 1.4 document for a customer invoice. Fields that are not set are
+ * left out (no "not set" placeholders on a customer's copy); long charge lists
+ * continue on further pages with the table header repeated.
  * @param {Object} inv Invoice data
- * @returns {string} PDF binary content
+ * @returns {string} PDF content, one character per byte (WinAnsi)
  */
 export function buildInvoicePdf(inv = {}) {
   const currency = inv.currency || 'USD';
-
-  const formatMoney = (val) =>
-    Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-
-  const formatDate = (d, fallback = '—') => {
-    if (!d) return fallback;
-    try {
-      const parsed = new Date(d);
-      if (isNaN(parsed.getTime())) return d;
-      return parsed.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-    } catch (_) {
-      return fallback;
-    }
+  const money = (val) => Number(val || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const formatDate = (d) => {
+    if (!d) return '';
+    const parsed = new Date(d);
+    return isNaN(parsed.getTime()) ? String(d) : parsed.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
   };
+  const present = (v) => v !== undefined && v !== null && String(v).trim() !== '' && String(v).trim() !== '—' && String(v).trim() !== '-';
 
   const invoiceNumber = inv.invoiceNumber || inv.invoice_number || `INV-2026-${String(inv.id || '001').padStart(3, '0')}`;
   const statusRaw = String(inv.status || 'ISSUED').toUpperCase();
-  const statusDisplay = statusRaw === 'DRAFT' ? 'SAMPLE \x7f DRAFT' : `STATUS \x7f ${statusRaw}`;
-
+  const status = statusStyle(statusRaw);
   const ff = getForwarderProfile(inv);
+  const ffName = ff.name === 'COMPANY NAME NOT SET' ? '' : ff.name;
+  const ffAddress = ff.address.startsWith('Company address not set') ? '' : ff.address;
+  const ffTax = ff.tax_id === 'Not set' ? '' : ff.tax_id;
 
-  // Customer resolution
-  const customerName = inv.customer || inv.customer_name || 'Customer not set';
-  const customerAddress = inv.customerAddress || inv.customer_address || (inv.customerCountry && inv.customerCountry !== '—' ? inv.customerCountry : 'Address not set');
-  const customerTaxId = inv.customerTaxId || inv.customer_tax_id || 'Not set';
+  const customerName = inv.customer || inv.customer_name || 'Customer';
+  const customerAddress = inv.customerAddress || inv.customer_address || (present(inv.customerCountry) ? inv.customerCountry : (present(inv.customer_country) ? inv.customer_country : ''));
+  const customerTaxId = inv.customerTaxId || inv.customer_tax_id || '';
 
-  const invoiceDate = formatDate(inv.invoiceDate || inv.invoice_date || inv.created_at, '—');
-  const dueDate = formatDate(inv.dueDate || inv.due_date, '—');
-  const paymentTerms = inv.paymentTerms || inv.payment_terms || '—';
+  const details = [
+    ['Invoice date', formatDate(inv.invoiceDate || inv.invoice_date || inv.created_at)],
+    ['Due date', formatDate(inv.dueDate || inv.due_date)],
+    ['Payment terms', inv.paymentTerms || inv.payment_terms],
+    ['Currency', currency],
+  ].filter(([, v]) => present(v));
 
-  // Shipment references
-  const shipmentRef = inv.shipmentNumber || inv.shipment_number || inv.shipmentId || (inv.shipment_id ? `Shipment #${inv.shipment_id}` : '—');
-  const bookingRef = inv.bookingNumber || inv.booking_number || (inv.booking_id ? `Booking #${inv.booking_id}` : '—');
-  const routeText = inv.route || (inv.origin && inv.destination ? `${inv.origin} -> ${inv.destination}` : '—');
-  const serviceModeText = inv.serviceMode || inv.service_mode || '—';
+  const route = inv.route || (inv.origin && inv.destination ? `${inv.origin} -> ${inv.destination}` : '');
+  const shipmentFacts = [
+    ['Shipment', inv.shipmentNumber || inv.shipment_number || (inv.shipment_id ? `#${inv.shipment_id}` : '')],
+    ['Booking', inv.bookingNumber || inv.booking_number || (inv.booking_id ? `#${inv.booking_id}` : '')],
+    ['Route', route],
+    ['Mode', inv.serviceMode || inv.service_mode || inv.transport_mode],
+    ['MAWB', inv.mawb_number || inv.awb_number],
+    ['HAWB', inv.hawb_number],
+    ['Flight', inv.flight_number],
+    ['Quotation', inv.quote_number],
+  ].filter(([, v]) => present(v)).slice(0, 6);
 
-  // Line items extraction & normalization
-  const rawItems = Array.isArray(inv.lineItems) && inv.lineItems.length > 0
-    ? inv.lineItems
-    : (Array.isArray(inv.line_items) && inv.line_items.length > 0
-      ? inv.line_items
-      : []);
-
-  let lineItems = [];
-  if (rawItems.length > 0) {
-    lineItems = rawItems.map((item) => {
-      const qty = Number(item.quantity || 1);
-      const rate = Number(item.rate !== undefined ? item.rate : (item.unit_price !== undefined ? item.unit_price : (item.amount || 0)));
-      const amt = Number(item.amount !== undefined ? item.amount : (item.total_amount !== undefined ? item.total_amount : (qty * rate)));
-      const taxRate = item.tax_rate !== undefined ? item.tax_rate : (item.tax !== undefined ? item.tax : null);
-      let taxStr = '—';
-      if (taxRate !== null && Number(taxRate) > 0) {
-        taxStr = `${taxRate}%`;
-      }
-      return {
-        description: item.description || 'Freight & Logistics Services',
-        qty: String(qty),
-        rate: formatMoney(rate),
-        tax: taxStr,
-        amount: formatMoney(amt),
-        rawAmount: amt,
-      };
-    });
-  } else {
-    // No itemised charges were saved: show one line for the invoice total
-    // rather than inventing a breakdown.
+  // Charge lines
+  const rawItems = (Array.isArray(inv.lineItems) && inv.lineItems.length ? inv.lineItems : null)
+    || (Array.isArray(inv.line_items) && inv.line_items.length ? inv.line_items : []);
+  let lineItems = rawItems.map((item) => {
+    const qty = Number(item.quantity || 1);
+    const rate = Number(item.rate !== undefined ? item.rate : (item.unit_price !== undefined ? item.unit_price : (item.amount || 0)));
+    const amt = Number(item.amount !== undefined ? item.amount : (item.total_amount !== undefined ? item.total_amount : qty * rate));
+    const taxRate = item.tax_rate !== undefined ? item.tax_rate : (item.tax !== undefined ? item.tax : null);
+    return {
+      description: item.description || 'Freight & logistics services',
+      qty: String(qty),
+      rate: money(rate),
+      tax: taxRate !== null && Number(taxRate) > 0 ? `${taxRate}%` : '-',
+      amount: money(amt),
+      rawAmount: amt,
+    };
+  });
+  if (!lineItems.length) {
+    // No itemised charges were saved: one line for the total rather than an invented breakdown.
     const whole = Number(inv.subtotal || inv.total_amount || inv.amount || inv.total || 0);
-    lineItems = [
-      { description: 'Charges as invoiced (no itemised breakdown saved)', qty: '1', rate: formatMoney(whole), tax: '—', amount: formatMoney(whole), rawAmount: whole },
-    ];
+    lineItems = [{ description: 'Charges as invoiced', qty: '1', rate: money(whole), tax: '-', amount: money(whole), rawAmount: whole }];
   }
 
-  // Totals reconciliation - ensure calculated line items take precedence over zero defaults
-  const calculatedItemsTotal = lineItems.reduce((acc, it) => acc + (it.rawAmount || 0), 0);
-  const subtotal = (Number(inv.subtotal) > 0)
-    ? Number(inv.subtotal)
-    : (calculatedItemsTotal > 0 ? calculatedItemsTotal : Number(inv.total_amount || inv.amount || inv.total || 0));
-  const tax = Number(inv.tax !== undefined ? inv.tax : (inv.tax_amount !== undefined ? inv.tax_amount : 0));
-  const totalAmount = (Number(inv.total_amount) > 0)
-    ? Number(inv.total_amount)
-    : ((Number(inv.amount) > 0) ? Number(inv.amount) : ((Number(inv.total) > 0) ? Number(inv.total) : (subtotal + tax)));
+  const itemsTotal = lineItems.reduce((acc, it) => acc + (it.rawAmount || 0), 0);
+  const subtotal = Number(inv.subtotal) > 0 ? Number(inv.subtotal) : (itemsTotal > 0 ? itemsTotal : Number(inv.total_amount || inv.amount || inv.total || 0));
+  const tax = Number(inv.tax !== undefined ? inv.tax : (inv.tax_amount || 0));
+  const discount = Number(inv.discount_amount || 0);
+  const totalAmount = Number(inv.total_amount) > 0 ? Number(inv.total_amount)
+    : (Number(inv.amount) > 0 ? Number(inv.amount) : (Number(inv.total) > 0 ? Number(inv.total) : subtotal + tax - discount));
   const paidAmount = Number(inv.amountPaid !== undefined ? inv.amountPaid : (inv.paid_amount !== undefined ? inv.paid_amount : (statusRaw === 'PAID' ? totalAmount : 0)));
   const balanceDue = Number(inv.balance !== undefined ? inv.balance : (inv.balance_due !== undefined ? inv.balance_due : Math.max(0, totalAmount - paidAmount)));
 
-  const ops = [];
+  const pages = [];
+  let page;
+  let y;
+  const right = MARGIN + CONTENT_W;
 
-  // Initial graphic state
-  ops.push('1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET');
+  // Table columns: description, qty, unit rate, tax, amount (right edges for numbers)
+  const col = { desc: MARGIN + 10, qty: MARGIN + 300, rate: MARGIN + 395, tax: MARGIN + 440, amount: right - 10 };
+  const tableHeader = () => {
+    page.rect(MARGIN, y - 22, CONTENT_W, 22, NAVY);
+    page.text(col.desc, y - 14.5, 'DESCRIPTION', { size: 7, bold: true, color: '1 1 1' });
+    page.text(col.qty, y - 14.5, 'QTY', { size: 7, bold: true, color: '1 1 1', align: 'right' });
+    page.text(col.rate, y - 14.5, 'UNIT RATE', { size: 7, bold: true, color: '1 1 1', align: 'right' });
+    page.text(col.tax, y - 14.5, 'TAX', { size: 7, bold: true, color: '1 1 1', align: 'right' });
+    page.text(col.amount, y - 14.5, `AMOUNT (${currency})`, { size: 7, bold: true, color: '1 1 1', align: 'right' });
+    y -= 22;
+  };
+  const newPage = (continued) => {
+    page = makePage();
+    pages.push(page);
+    page.rect(0, PAGE_H - 6, PAGE_W, 6, BLUE); // brand strip
+    y = PAGE_H - MARGIN;
+    if (continued) {
+      page.text(MARGIN, y - 10, ffName || 'Invoice', { size: 10, bold: true, color: NAVY });
+      page.text(right, y - 10, `${invoiceNumber} (continued)`, { size: 9, bold: true, align: 'right' });
+      y -= 30;
+      tableHeader();
+    }
+  };
 
-  // ── 1. Top Header Block ───────────────────────────────────────────────
-  ops.push('q');
-  ops.push('1 0 0 1 51.02362 717.2047 cm');
-  ops.push('q');
-  ops.push('0 0 0 rg');
-  ops.push('BT /F1 10 Tf 12 TL ET');
+  // ── Page 1 header ──
+  newPage(false);
+  const headTop = y;
+  const nameLines = ffName ? splitTextToLines(ffName, 290, 15, true).slice(0, 2) : [];
+  nameLines.forEach((ln, i) => page.text(MARGIN, headTop - 14 - i * 17, ln, { size: 15, bold: true, color: NAVY }));
+  let ly = headTop - 14 - nameLines.length * 17 - 2;
+  [ffAddress, [ff.email, ff.phone].filter(Boolean).join('  \x7f  '), ffTax ? `GSTIN / Tax ID: ${ffTax}` : '']
+    .filter(Boolean)
+    .forEach((ln) => { page.text(MARGIN, ly, ln, { size: 8, color: MUTED, maxW: 300 }); ly -= 11; });
 
-  // Left Side: Company Brand Name (Navy #142b4a, 13pt Bold with auto line-wrapping)
-  const maxLeftHeaderW = 280;
-  const nameLines = splitTextToLines(ff.name, maxLeftHeaderW, 13, true);
-  const hasTwoNameLines = nameLines.length > 1;
+  page.text(right, headTop - 16, 'COMMERCIAL INVOICE', { size: 17, bold: true, color: BLUE, align: 'right' });
+  page.text(right, headTop - 31, invoiceNumber, { size: 10, bold: true, align: 'right' });
+  const pillW = getTextWidth(status.label, 7.5, true) + 16;
+  page.rect(right - pillW, headTop - 52, pillW, 15, status.fill);
+  page.text(right - pillW / 2, headTop - 47, status.label, { size: 7.5, bold: true, color: '1 1 1', align: 'center' });
 
-  if (hasTwoNameLines) {
-    ops.push('q 1 0 0 1 0 62 cm q .078431 .168627 .290196 rg');
-    ops.push(`BT 1 0 0 1 0 3 Tm /F2 13 Tf 15 TL (${escapePdfText(nameLines[0])}) Tj T* ET Q Q`);
-    ops.push('q 1 0 0 1 0 49 cm q .078431 .168627 .290196 rg');
-    ops.push(`BT 1 0 0 1 0 3 Tm /F2 13 Tf 15 TL (${escapePdfText(nameLines[1])}) Tj T* ET Q Q`);
-    ops.push('q 1 0 0 1 0 38 cm q .392157 .454902 .545098 rg');
-    ops.push(`BT 1 0 0 1 0 2.5 Tm 10 TL /F1 7.5 Tf (${escapePdfText(fitTextToWidth(ff.tagline, maxLeftHeaderW, 7.5, false))}) Tj T* ET Q Q`);
-    ops.push('q 1 0 0 1 0 26 cm q .090196 .12549 .2 rg');
-    ops.push(`BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (${escapePdfText(fitTextToWidth(ff.address, maxLeftHeaderW, 8, false))}) Tj T* ET Q Q`);
-    ops.push('q 1 0 0 1 0 16 cm q .090196 .12549 .2 rg');
-    ops.push(`BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (${escapePdfText(fitTextToWidth(`${ff.email} \x7f ${ff.phone}`, maxLeftHeaderW, 8, false))}) Tj T* ET Q Q`);
-    ops.push('q 1 0 0 1 0 6 cm q .090196 .12549 .2 rg');
-    ops.push(`BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (Tax / GST ID: ${escapePdfText(ff.tax_id)}) Tj T* ET Q Q`);
-  } else {
-    ops.push('q 1 0 0 1 0 56 cm q .078431 .168627 .290196 rg');
-    ops.push(`BT 1 0 0 1 0 3 Tm /F2 14 Tf 17 TL (${escapePdfText(nameLines[0] || ff.name)}) Tj T* ET Q Q`);
-    ops.push('q 1 0 0 1 0 45 cm q .392157 .454902 .545098 rg');
-    ops.push(`BT 1 0 0 1 0 2.5 Tm 10 TL /F1 7.5 Tf (${escapePdfText(fitTextToWidth(ff.tagline, maxLeftHeaderW, 7.5, false))}) Tj T* ET Q Q`);
-    ops.push('q 1 0 0 1 0 30 cm q .090196 .12549 .2 rg');
-    ops.push(`BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (${escapePdfText(fitTextToWidth(ff.address, maxLeftHeaderW, 8, false))}) Tj T* ET Q Q`);
-    ops.push('q 1 0 0 1 0 19 cm q .090196 .12549 .2 rg');
-    ops.push(`BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (${escapePdfText(fitTextToWidth(`${ff.email} \x7f ${ff.phone}`, maxLeftHeaderW, 8, false))}) Tj T* ET Q Q`);
-    ops.push('q 1 0 0 1 0 8 cm q .090196 .12549 .2 rg');
-    ops.push(`BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (Tax / GST ID: ${escapePdfText(ff.tax_id)}) Tj T* ET Q Q`);
+  y = Math.min(ly, headTop - 60) - 8;
+  page.line(MARGIN, y, right, y, BLUE, 1.2);
+  y -= 14;
+
+  // ── Bill to + invoice details ──
+  const cardH = 70;
+  const half = (CONTENT_W - 12) / 2;
+  page.rect(MARGIN, y - cardH, half, cardH, SOFT, LINE);
+  page.rect(MARGIN + half + 12, y - cardH, half, cardH, SOFT, LINE);
+  page.text(MARGIN + 10, y - 14, 'BILL TO', { size: 7, bold: true, color: MUTED });
+  const custLines = splitTextToLines(customerName, half - 20, 10, true).slice(0, 2);
+  custLines.forEach((ln, i) => page.text(MARGIN + 10, y - 28 - i * 12, ln, { size: 10, bold: true }));
+  let cy = y - 28 - custLines.length * 12 - 1;
+  [customerAddress, customerTaxId ? `Tax ID: ${customerTaxId}` : ''].filter(Boolean)
+    .forEach((ln) => { page.text(MARGIN + 10, cy, ln, { size: 8, color: MUTED, maxW: half - 20 }); cy -= 11; });
+
+  const dx = MARGIN + half + 22;
+  page.text(dx, y - 14, 'INVOICE DETAILS', { size: 7, bold: true, color: MUTED });
+  details.forEach(([k, v], i) => {
+    page.text(dx, y - 28 - i * 11.5, k, { size: 8, color: MUTED });
+    page.text(right - 10, y - 28 - i * 11.5, v, { size: 8, bold: true, align: 'right', maxW: half - 110 });
+  });
+  y -= cardH + 14;
+
+  // ── Shipment facts ──
+  if (shipmentFacts.length) {
+    const cellW = CONTENT_W / shipmentFacts.length;
+    page.rect(MARGIN, y - 36, CONTENT_W, 36, null, LINE);
+    shipmentFacts.forEach(([k, v], i) => {
+      const x = MARGIN + i * cellW;
+      if (i) page.line(x, y - 36, x, y);
+      page.text(x + 9, y - 13, k.toUpperCase(), { size: 6.5, bold: true, color: MUTED });
+      page.text(x + 9, y - 27, v, { size: 8.5, bold: true, maxW: cellW - 16 });
+    });
+    y -= 36 + 16;
   }
 
-  // Right Header: COMMERCIAL INVOICE (Royal Blue #2563eb, 16pt Bold, flush right-aligned)
-  const colRightEnd = 493.2283;
-  const invTitle = 'COMMERCIAL INVOICE';
-  const invTitleW = getTextWidth(invTitle, 16, true);
-  const titleX = Math.max(295, colRightEnd - invTitleW);
+  // ── Charges ──
+  tableHeader();
+  const bottomLimit = MARGIN + 40;
+  lineItems.forEach((it, idx) => {
+    const descLines = splitTextToLines(it.description, col.qty - col.desc - 40, 8.5, false).slice(0, 2);
+    const rowH = descLines.length > 1 ? 30 : 22;
+    if (y - rowH < bottomLimit) newPage(true);
+    if (idx % 2 === 1) page.rect(MARGIN, y - rowH, CONTENT_W, rowH, SOFT);
+    descLines.forEach((ln, i) => page.text(col.desc, y - 14 - i * 10, ln, { size: 8.5 }));
+    page.text(col.qty, y - 14, it.qty, { size: 8.5, align: 'right' });
+    page.text(col.rate, y - 14, it.rate, { size: 8.5, align: 'right' });
+    page.text(col.tax, y - 14, it.tax, { size: 8.5, align: 'right', color: MUTED });
+    page.text(col.amount, y - 14, it.amount, { size: 8.5, bold: true, align: 'right' });
+    y -= rowH;
+    page.line(MARGIN, y, right, y);
+  });
+  y -= 14;
 
-  ops.push('q');
-  ops.push(`1 0 0 1 ${titleX.toFixed(2)} 56 cm`);
-  ops.push('q');
-  ops.push('.145098 .388235 .921569 rg');
-  ops.push(`BT 1 0 0 1 0 3 Tm /F2 16 Tf 20 TL (${invTitle}) Tj T* ET`);
-  ops.push('Q');
-  ops.push('Q');
-
-  // Invoice Number (9pt Bold, flush right-aligned)
-  const numW = getTextWidth(invoiceNumber, 9, true);
-  const numX = Math.max(295, colRightEnd - numW);
-  ops.push('q');
-  ops.push(`1 0 0 1 ${numX.toFixed(2)} 42 cm`);
-  ops.push('q');
-  ops.push('.090196 .12549 .2 rg');
-  ops.push(`BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(invoiceNumber)}) Tj T* ET`);
-  ops.push('Q');
-  ops.push('Q');
-
-  // Status tag (8.5pt Bold, flush right-aligned)
-  const statusW = getTextWidth(statusDisplay, 8.5, true);
-  const statusX = Math.max(295, colRightEnd - statusW);
-  ops.push('q');
-  ops.push(`1 0 0 1 ${statusX.toFixed(2)} 30 cm`);
-  ops.push('q');
-  ops.push('.090196 .12549 .2 rg');
-  ops.push(`BT 1 0 0 1 0 3 Tm /F2 8.5 Tf 11 TL (${escapePdfText(statusDisplay)}) Tj T* ET`);
-  ops.push('Q');
-  ops.push('Q');
-
-  // Separator Blue Accent Line (1.4pt width, #2563eb)
-  ops.push('q');
-  ops.push('1 J 1 j .145098 .388235 .921569 RG 1.4 w');
-  ops.push('n 0 0 m 493.2283 0 l S');
-  ops.push('Q');
-
-  ops.push('Q');
-  ops.push('Q');
-
-  // ── 2. Three-Column Parties & Document Details Card (y = 644.2047) ───────
-  ops.push('q');
-  ops.push('1 0 0 1 51.02362 644.2047 cm');
-  ops.push('q');
-  ops.push('.960784 .968627 .984314 rg'); // Light slate bg #f5f7fb
-  ops.push('n 0 63 493.2283 -63 re f*');
-  ops.push('0 0 0 rg BT /F1 10 Tf 12 TL ET');
-
-  // Col 1: Billed To / Customer (Width ~148 pt max)
-  const col1W = 148;
-  const col1NameLines = splitTextToLines(customerName, col1W, 8.5, true);
-  ops.push('q 1 0 0 1 8 48 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (BILLED TO / CUSTOMER) Tj T* ET Q Q');
-  if (col1NameLines.length > 1) {
-    ops.push(`q 1 0 0 1 8 36 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 2 Tm /F2 8.5 Tf 10 TL (${escapePdfText(col1NameLines[0])}) Tj T* ET Q Q`);
-    ops.push(`q 1 0 0 1 8 26 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 2 Tm /F2 8.5 Tf 10 TL (${escapePdfText(col1NameLines[1])}) Tj T* ET Q Q`);
-    ops.push(`q 1 0 0 1 8 16 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 2 Tm /F1 7.5 Tf 9 TL (${escapePdfText(fitTextToWidth(customerAddress, col1W, 7.5, false))}) Tj T* ET Q Q`);
-    ops.push(`q 1 0 0 1 8 6 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 2 Tm /F1 7.5 Tf 9 TL (Tax ID: ${escapePdfText(customerTaxId)}) Tj T* ET Q Q`);
-  } else {
-    ops.push(`q 1 0 0 1 8 32 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(col1NameLines[0] || customerName)}) Tj T* ET Q Q`);
-    ops.push(`q 1 0 0 1 8 20 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (${escapePdfText(fitTextToWidth(customerAddress, col1W, 8, false))}) Tj T* ET Q Q`);
-    ops.push(`q 1 0 0 1 8 8 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (Tax ID: ${escapePdfText(customerTaxId)}) Tj T* ET Q Q`);
+  // ── Totals (right) and payment instructions (left); keep together on one page ──
+  const totals = [['Subtotal', subtotal], ['Tax', tax]];
+  if (discount > 0) totals.push(['Discount', -discount]);
+  const blockH = totals.length * 15 + 34 + (paidAmount > 0 ? 15 : 0) + 34 + 60;
+  if (y - blockH < bottomLimit) newPage(false);
+  const tw = 220;
+  const tx = right - tw;
+  let ty = y;
+  totals.forEach(([k, v]) => {
+    page.text(tx + 10, ty - 12, k, { size: 8.5, color: MUTED });
+    page.text(right - 10, ty - 12, `${currency} ${money(v)}`, { size: 8.5, align: 'right' });
+    ty -= 15;
+  });
+  page.line(tx, ty - 3, right, ty - 3, BLUE, 1);
+  page.text(tx + 10, ty - 21, 'TOTAL', { size: 9, bold: true });
+  page.text(right - 10, ty - 22, `${currency} ${money(totalAmount)}`, { size: 13, bold: true, color: NAVY, align: 'right' });
+  ty -= 32;
+  if (paidAmount > 0) {
+    page.text(tx + 10, ty - 10, 'Paid', { size: 8.5, color: '.086275 .639216 .290196' });
+    page.text(right - 10, ty - 10, `- ${currency} ${money(paidAmount)}`, { size: 8.5, color: '.086275 .639216 .290196', align: 'right' });
+    ty -= 15;
   }
+  page.rect(tx, ty - 30, tw, 28, balanceDue > 0 ? NAVY : '.086275 .639216 .290196');
+  page.text(tx + 10, ty - 20, 'BALANCE DUE', { size: 8, bold: true, color: '1 1 1' });
+  page.text(right - 10, ty - 21, `${currency} ${money(balanceDue)}`, { size: 12, bold: true, color: '1 1 1', align: 'right' });
+  ty -= 30;
 
-  // Col 2: Issued By / Forwarder (Width ~148 pt max, starts at x = 172.4094, divider at 328.8189)
-  const col2W = 148;
-  const col2NameLines = splitTextToLines(ff.name, col2W, 8, true);
-  ops.push('q 1 0 0 1 172.4094 48 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (ISSUED BY / FORWARDER) Tj T* ET Q Q');
-  if (col2NameLines.length > 1) {
-    ops.push(`q 1 0 0 1 172.4094 36 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 2 Tm /F2 8 Tf 10 TL (${escapePdfText(col2NameLines[0])}) Tj T* ET Q Q`);
-    ops.push(`q 1 0 0 1 172.4094 26 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 2 Tm /F2 8 Tf 10 TL (${escapePdfText(col2NameLines[1])}) Tj T* ET Q Q`);
-    ops.push('q 1 0 0 1 172.4094 16 cm q BT 1 0 0 1 0 2 Tm 9 TL /F1 7.5 Tf .090196 .12549 .2 rg (Billing & Finance Department) Tj T* ET Q Q');
-    ops.push(`q 1 0 0 1 172.4094 6 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 2 Tm /F1 7.5 Tf 9 TL (Tax ID: ${escapePdfText(ff.tax_id)}) Tj T* ET Q Q`);
-  } else {
-    ops.push(`q 1 0 0 1 172.4094 32 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F2 8.5 Tf 11 TL (${escapePdfText(col2NameLines[0] || ff.name)}) Tj T* ET Q Q`);
-    ops.push('q 1 0 0 1 172.4094 20 cm q BT 1 0 0 1 0 3 Tm 11 TL /F1 8 Tf .090196 .12549 .2 rg (Billing & Finance Department) Tj T* ET Q Q');
-    ops.push(`q 1 0 0 1 172.4094 8 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (Tax ID: ${escapePdfText(ff.tax_id)}) Tj T* ET Q Q`);
-  }
+  const pw = CONTENT_W - tw - 16;
+  page.text(MARGIN, y - 12, 'PAYMENT INSTRUCTIONS', { size: 7.5, bold: true, color: NAVY });
+  let py = y - 26;
+  const payLines = [
+    ff.bank_name ? `Bank: ${ff.bank_name}` : '',
+    ff.account_name ? `Account name: ${ff.account_name}` : '',
+    ff.account_details && ff.account_details !== 'Ask us for payment details' ? ff.account_details : '',
+  ].filter(Boolean);
+  if (!payLines.length) payLines.push(ff.email ? `Bank details on request: ${ff.email}` : 'Bank details are available on request.');
+  payLines.push(`Please quote ${invoiceNumber} when paying.`);
+  if (present(inv.notes)) payLines.push(...splitTextToLines(`Note: ${inv.notes}`, pw, 8, false).slice(0, 3));
+  payLines.forEach((ln) => { page.text(MARGIN, py, ln, { size: 8, maxW: pw }); py -= 11; });
 
-  // Col 3: Invoice Details (Starts at x = 336.8189, stays fully within colRightEnd)
-  ops.push('q 1 0 0 1 336.8189 48 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (INVOICE DETAILS) Tj T* ET Q Q');
-  ops.push(`q 1 0 0 1 336.8189 32 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F2 8.5 Tf 11 TL (Invoice date: ${escapePdfText(invoiceDate)}) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 336.8189 20 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (Due date: ${escapePdfText(dueDate)}) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 336.8189 8 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (Currency: ${currency} \x7f Terms: ${escapePdfText(paymentTerms)}) Tj T* ET Q Q`);
+  y = Math.min(ty, py) - 26;
+  page.text(MARGIN, y, 'Thank you for your business.', { size: 8.5, color: MUTED });
+  page.line(right - 170, y - 2, right, y - 2, INK, 0.5);
+  page.text(right, y - 13, ffName ? `For ${ffName}` : 'Authorised signatory', { size: 7.5, color: MUTED, align: 'right', maxW: 170 });
+  if (ffName) page.text(right, y - 23, 'Authorised signatory', { size: 7.5, color: MUTED, align: 'right' });
 
-  // Card Borders & Dividers
-  ops.push('q 1 J 1 j .847059 .878431 .917647 RG .6 w');
-  ops.push('n 0 63 m 493.2283 63 l S');
-  ops.push('n 0 0 m 493.2283 0 l S');
-  ops.push('n 0 0 m 0 63 l S');
-  ops.push('n 493.2283 0 m 493.2283 63 l S');
-  ops.push('n 164.4094 0 m 164.4094 63 l S');
-  ops.push('n 328.8189 0 m 328.8189 63 l S');
-  ops.push('Q');
+  // Footer on every page
+  pages.forEach((pg, i) => {
+    pg.line(MARGIN, MARGIN + 14, right, MARGIN + 14);
+    pg.text(MARGIN, MARGIN + 3, fitTextToWidth(`${ffName ? `${ffName}  \x7f  ` : ''}Invoice ${invoiceNumber}`, 380, 7), { size: 7, color: MUTED });
+    pg.text(right, MARGIN + 3, `Page ${i + 1} of ${pages.length}`, { size: 7, color: MUTED, align: 'right' });
+  });
 
-  ops.push('Q');
-  ops.push('Q');
-
-  // ── 3. Shipment & Route Details Box (y = 558.2047) ───────────────────────
-  ops.push('q 1 0 0 1 57.02362 622.2047 cm q BT 1 0 0 1 0 2 Tm 10 TL /F2 8 Tf .078431 .168627 .290196 rg (SHIPMENT & ROUTE DETAILS) Tj T* ET Q Q');
-
-  ops.push('q');
-  ops.push('1 0 0 1 51.02362 558.2047 cm');
-  ops.push('q');
-  ops.push('.960784 .968627 .984314 rg');
-  ops.push('n 0 59 493.2283 -23 re f*');
-  ops.push('0 0 0 rg BT /F1 10 Tf 12 TL ET');
-
-  // Headers
-  ops.push('q 1 0 0 1 7 43 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (SHIPMENT REFERENCE) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 145.8976 43 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (BOOKING REFERENCE) Tj T* ET Q Q');
-  ops.push('q 1 0 0 1 284.7953 43 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (ROUTE / SERVICE) Tj T* ET Q Q');
-
-  // Values
-  ops.push(`q 1 0 0 1 7 17 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(shipmentRef)}) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 145.8976 17 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (${escapePdfText(bookingRef)}) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 284.7953 7 cm q BT 1 0 0 1 0 14 Tm 11 TL /F1 8 Tf .090196 .12549 .2 rg (${escapePdfText(routeText)}) Tj T* (${escapePdfText(serviceModeText)}) Tj T* ET Q Q`);
-
-  // Borders & Dividers
-  ops.push('q 1 J 1 j .847059 .878431 .917647 RG .6 w');
-  ops.push('n 0 59 m 493.2283 59 l S');
-  ops.push('n 0 0 m 493.2283 0 l S');
-  ops.push('n 0 0 m 0 59 l S');
-  ops.push('n 493.2283 0 m 493.2283 59 l S');
-  ops.push('.5 w');
-  ops.push('n 0 36 m 493.2283 36 l S');
-  ops.push('n 138.8976 0 m 138.8976 59 l S');
-  ops.push('n 277.7953 0 m 277.7953 59 l S');
-  ops.push('Q');
-
-  ops.push('Q');
-  ops.push('Q');
-
-  // ── 4. Itemized Charges Table ─────────────────────────────────────────
-  ops.push('q 1 0 0 1 57.02362 536.2047 cm q BT 1 0 0 1 0 2 Tm 10 TL /F2 8 Tf .078431 .168627 .290196 rg (CHARGES & SERVICES) Tj T* ET Q Q');
-
-  const tableTopY = 525;
-  const rowHeight = 27;
-  const headerHeight = 25;
-  const rowCount = Math.min(lineItems.length, 4); // Keep to clean 1-page A4
-  const tableHeight = headerHeight + rowCount * rowHeight;
-  const tableBaseY = tableTopY - tableHeight;
-
-  ops.push('q');
-  ops.push(`1 0 0 1 53.85827 ${tableBaseY} cm`);
-  ops.push('q');
-
-  // Dark Navy Header Row (#142b4a)
-  ops.push('.078431 .168627 .290196 rg');
-  ops.push(`n 0 ${tableHeight} 487.5591 -${headerHeight} re f*`);
-  ops.push('0 0 0 rg BT /F1 10 Tf 12 TL ET');
-
-  // Header Titles (White text, /F2 7pt)
-  const headerYPos = tableHeight - headerHeight + 8;
-  ops.push(`q 1 0 0 1 6 ${headerYPos} cm q 1 1 1 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (DESCRIPTION / SERVICE) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 227.1024 ${headerYPos} cm q 1 1 1 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (QTY) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 269.622 ${headerYPos} cm q 1 1 1 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (UNIT RATE) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 348.9921 ${headerYPos} cm q 1 1 1 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (TAX) Tj T* ET Q Q`);
-  ops.push(`q 1 0 0 1 405.685 ${headerYPos} cm q 1 1 1 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (AMOUNT) Tj T* ET Q Q`);
-
-  // Line item rows
-  for (let idx = 0; idx < rowCount; idx++) {
-    const item = lineItems[idx];
-    const rowYPos = tableHeight - headerHeight - (idx + 1) * rowHeight + 8;
-
-    // Description
-    ops.push(`q 1 0 0 1 6 ${rowYPos} cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (${escapePdfText(item.description)}) Tj T* ET Q Q`);
-
-    // Qty
-    ops.push(`q 1 0 0 1 227.1024 ${rowYPos} cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (${escapePdfText(item.qty)}) Tj T* ET Q Q`);
-
-    // Unit rate (right-aligned in col x=269.62 to 342.99, width=73.37)
-    const rateW = getTextWidth(item.rate, 8, false);
-    const rateOff = Math.max(0, 73.37 - 6 - rateW);
-    ops.push(`q 1 0 0 1 269.622 ${rowYPos} cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL ${rateOff.toFixed(2)} 0 Td (${escapePdfText(item.rate)}) Tj T* -${rateOff.toFixed(2)} 0 Td ET Q Q`);
-
-    // Tax (center/right aligned in col x=348.99 to 399.68, width=50.69)
-    const taxW = getTextWidth(item.tax, 8, false);
-    const taxOff = Math.max(0, (50.69 - taxW) / 2);
-    ops.push(`q 1 0 0 1 348.9921 ${rowYPos} cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL ${taxOff.toFixed(2)} 0 Td (${escapePdfText(item.tax)}) Tj T* -${taxOff.toFixed(2)} 0 Td ET Q Q`);
-
-    // Amount (right-aligned in col x=405.685 to 487.559, width=81.87)
-    const amtW = getTextWidth(item.amount, 8, false);
-    const amtOff = Math.max(0, 81.87 - 6 - amtW);
-    ops.push(`q 1 0 0 1 405.685 ${rowYPos} cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL ${amtOff.toFixed(2)} 0 Td (${escapePdfText(item.amount)}) Tj T* -${amtOff.toFixed(2)} 0 Td ET Q Q`);
-  }
-
-  // Table Grid Borders
-  ops.push('q 1 J 1 j .847059 .878431 .917647 RG .5 w');
-  ops.push(`n 0 ${tableHeight} m 487.5591 ${tableHeight} l S`);
-  ops.push('n 0 0 m 487.5591 0 l S');
-  ops.push(`n 0 0 m 0 ${tableHeight} l S`);
-  ops.push(`n 487.5591 0 m 487.5591 ${tableHeight} l S`);
-
-  // Horizontal divider lines
-  for (let idx = 0; idx <= rowCount; idx++) {
-    const yLine = tableHeight - headerHeight - idx * rowHeight;
-    ops.push(`n 0 ${yLine} m 487.5591 ${yLine} l S`);
-  }
-
-  // Vertical column lines
-  ops.push(`n 221.1024 0 m 221.1024 ${tableHeight} l S`);
-  ops.push(`n 263.622 0 m 263.622 ${tableHeight} l S`);
-  ops.push(`n 342.9921 0 m 342.9921 ${tableHeight} l S`);
-  ops.push(`n 399.685 0 m 399.685 ${tableHeight} l S`);
-  ops.push('Q');
-
-  ops.push('Q');
-  ops.push('Q');
-
-  // ── 5. Financial Totals Card (Right-aligned) ───────────────────────────
-  const totalsTopY = tableBaseY - 14;
-  const totalsHeight = 92;
-  const totalsBaseY = totalsTopY - totalsHeight;
-
-  ops.push('q');
-  ops.push(`1 0 0 1 51.02362 ${totalsBaseY} cm`);
-  ops.push('q 0 0 0 rg BT /F1 10 Tf 12 TL ET');
-  ops.push('q 1 0 0 1 266.4567 3 cm q');
-
-  // Background rects: upper subtotal (.960784 .968627 .984314) and lower total highlight (.933333 .956863 1)
-  ops.push('.960784 .968627 .984314 rg');
-  ops.push('n 0 92 226.7717 -46 re f*');
-  ops.push('.933333 .956863 1 rg');
-  ops.push('n 0 46 226.7717 -46 re f*');
-  ops.push('0 0 0 rg BT /F1 10 Tf 12 TL ET');
-
-  // Subtotal row
-  const subtotalStr = `${currency} ${formatMoney(subtotal)}`;
-  const subtotalW = getTextWidth(subtotalStr, 8, false);
-  const subtotalOff = Math.max(0, 86 - subtotalW);
-  ops.push('q 1 0 0 1 8 75 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (Subtotal) Tj T* ET Q Q');
-  ops.push(`q 1 0 0 1 132.7244 75 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL ${subtotalOff.toFixed(2)} 0 Td (${escapePdfText(subtotalStr)}) Tj T* -${subtotalOff.toFixed(2)} 0 Td ET Q Q`);
-
-  // Tax row
-  const taxStr = `${currency} ${formatMoney(tax)}`;
-  const taxW = getTextWidth(taxStr, 8, false);
-  const taxOff = Math.max(0, 86 - taxW);
-  ops.push('q 1 0 0 1 8 52 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (Tax) Tj T* ET Q Q');
-  ops.push(`q 1 0 0 1 132.7244 52 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL ${taxOff.toFixed(2)} 0 Td (${escapePdfText(taxStr)}) Tj T* -${taxOff.toFixed(2)} 0 Td ET Q Q`);
-
-  // TOTAL AMOUNT row (14pt Bold, Navy)
-  const totalAmountStr = formatMoney(totalAmount);
-  const currW = getTextWidth(currency, 14, true);
-  const totalNumW = getTextWidth(totalAmountStr, 14, true);
-  const totalRowOff = Math.max(0, 86 - (currW + totalNumW + 6));
-
-  ops.push('q 1 0 0 1 8 16 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F2 9 Tf 12 TL (TOTAL AMOUNT) Tj T* ET Q Q');
-  ops.push(`q 1 0 0 1 132.7244 16 cm q .078431 .168627 .290196 rg BT 1 0 0 1 0 3 Tm /F2 14 Tf 17 TL ${totalRowOff.toFixed(2)} 0 Td (${escapePdfText(currency)} ${escapePdfText(totalAmountStr)}) Tj T* -${totalRowOff.toFixed(2)} 0 Td ET Q Q`);
-
-  // Borders & Divider
-  ops.push('q 1 J 1 j .847059 .878431 .917647 RG .6 w');
-  ops.push('n 0 92 m 226.7717 92 l S');
-  ops.push('n 0 0 m 226.7717 0 l S');
-  ops.push('n 0 0 m 0 92 l S');
-  ops.push('n 226.7717 0 m 226.7717 92 l S');
-  ops.push('.145098 .388235 .921569 RG 1 w');
-  ops.push('n 0 46 m 226.7717 46 l S');
-  ops.push('Q');
-
-  ops.push('Q Q Q Q');
-
-  // ── 6. Payment Instructions & Balance Due Box ─────────────────────────
-  const payBoxBaseY = 221.2047;
-  const payBoxHeight = 86;
-
-  ops.push('q');
-  ops.push(`1 0 0 1 51.02362 ${payBoxBaseY} cm`);
-  ops.push('q .960784 .968627 .984314 rg');
-  ops.push(`n 0 ${payBoxHeight} 493.2283 -${payBoxHeight} re f*`);
-  ops.push('0 0 0 rg BT /F1 10 Tf 12 TL ET');
-
-  // Title
-  ops.push('q 1 0 0 1 8 68 cm q .078431 .168627 .290196 rg BT 1 0 0 1 0 2 Tm /F2 8 Tf 10 TL (PAYMENT INSTRUCTIONS) Tj T* ET Q Q');
-
-  // Right banner: BALANCE DUE or AMOUNT DUE
-  const dueLabel = balanceDue > 0 ? (paidAmount > 0 ? 'BALANCE DUE' : 'AMOUNT DUE') : 'PAID IN FULL';
-  ops.push(`q 1 0 0 1 302.8031 69 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F2 7 Tf 9 TL (${dueLabel}) Tj T* ET Q Q`);
-
-  const dueValStr = `${currency} ${formatMoney(balanceDue > 0 ? balanceDue : 0)}`;
-  const dueValW = getTextWidth(dueValStr, 14, true);
-  const dueValOff = Math.max(0, 182 - dueValW);
-  ops.push(`q 1 0 0 1 302.8031 35 cm q .078431 .168627 .290196 rg BT 1 0 0 1 0 3 Tm /F2 14 Tf 17 TL ${dueValOff.toFixed(2)} 0 Td (${escapePdfText(dueValStr)}) Tj T* -${dueValOff.toFixed(2)} 0 Td ET Q Q`);
-
-  // Left Bank & Wire details
-  ops.push('q 1 0 0 1 8 8 cm q');
-  ops.push(`BT 1 0 0 1 0 36 Tm 11 TL /F1 8 Tf .090196 .12549 .2 rg (Bank: ${escapePdfText(ff.bank_name)}) Tj T* (Account name: ${escapePdfText(ff.account_name)}) Tj T* (Account details: ${escapePdfText(ff.account_details)}) Tj T* (Please quote invoice number ${escapePdfText(invoiceNumber)} when paying.) Tj T* ET`);
-  ops.push('Q Q');
-
-  // Borders
-  ops.push('q 1 J 1 j .847059 .878431 .917647 RG .6 w');
-  ops.push(`n 0 ${payBoxHeight} m 493.2283 ${payBoxHeight} l S`);
-  ops.push('n 0 0 m 493.2283 0 l S');
-  ops.push(`n 0 0 m 0 ${payBoxHeight} l S`);
-  ops.push(`n 493.2283 0 m 493.2283 ${payBoxHeight} l S`);
-  ops.push('Q');
-
-  ops.push('Q Q');
-
-  // ── 7. Signatures & Footer ────────────────────────────────────────────
-  // Thank you note
-  ops.push('q 1 0 0 1 57.02362 200.2047 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (Thank you for your business. Contact our billing team if you have questions about this invoice.) Tj T* ET Q Q');
-
-  // Signature line
-  ops.push('q 1 0 0 1 57.02362 179.2047 cm q .090196 .12549 .2 rg BT 1 0 0 1 0 3 Tm /F1 8 Tf 11 TL (Prepared by: ____________________________     Authorized signatory: ____________________________) Tj T* ET Q Q');
-
-  // Subtle statutory line
-  ops.push('q 1 0 0 1 51.02362 152.2047 cm q 0 0 0 rg BT /F1 10 Tf 12 TL ET');
-  ops.push('q 1 0 0 1 6 3 cm q .392157 .454902 .545098 rg BT 1 0 0 1 0 2 Tm /F1 7 Tf 9 TL (${escapePdfText(fitTextToWidth(`${ff.name} \x7f Commercial invoice`, 480, 7))}) Tj T* ET Q Q');
-  ops.push('q 1 J 1 j .847059 .878431 .917647 RG .6 w n 0 19 m 493.2283 19 l S Q');
-  ops.push('Q Q');
-
-  // Compile final PDF stream content
-  const streamContent = ops.join('\n');
-  const streamBytes = new TextEncoder().encode(streamContent);
-  const streamLength = streamBytes.length;
-
+  // ── Assemble the PDF: catalog, pages, one content stream per page, two fonts ──
+  const n = pages.length;
+  const fontF1 = 3 + n * 2;
+  const fontF2 = fontF1 + 1;
   const objects = [];
   objects[1] = '<< /Type /Catalog /Pages 2 0 R >>';
-  objects[2] = '<< /Type /Pages /Kids [3 0 R] /Count 1 >>';
-  objects[3] = '<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 595.2756 841.8898 ] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>';
-  objects[4] = `<< /Length ${streamLength} >>\nstream\n${streamContent}\nendstream`;
-  objects[5] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
-  objects[6] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+  objects[2] = `<< /Type /Pages /Kids [${pages.map((_, i) => `${3 + i * 2} 0 R`).join(' ')}] /Count ${n} >>`;
+  pages.forEach((pg, i) => {
+    const content = pg.ops.join('\n');
+    objects[3 + i * 2] = `<< /Type /Page /Parent 2 0 R /MediaBox [ 0 0 ${PAGE_W} ${PAGE_H} ] /Contents ${4 + i * 2} 0 R /Resources << /Font << /F1 ${fontF1} 0 R /F2 ${fontF2} 0 R >> >> >>`;
+    objects[4 + i * 2] = `<< /Length ${content.length} >>\nstream\n${content}\nendstream`;
+  });
+  objects[fontF1] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+  objects[fontF2] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
 
-  let body = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';
+  // One character per byte, so string lengths are byte offsets.
+  let body = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
   const offsets = [];
-
-  for (let i = 1; i <= 6; i++) {
-    offsets[i] = new TextEncoder().encode(body).length;
+  for (let i = 1; i < objects.length; i++) {
+    offsets[i] = body.length;
     body += `${i} 0 obj\n${objects[i]}\nendobj\n`;
   }
-
-  const startxref = new TextEncoder().encode(body).length;
-  body += 'xref\n0 7\n0000000000 65535 f \n';
-  for (let i = 1; i <= 6; i++) {
-    const offStr = String(offsets[i]).padStart(10, '0');
-    body += `${offStr} 00000 n \n`;
-  }
-  body += `trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${startxref}\n%%EOF\n`;
+  const startxref = body.length;
+  body += `xref\n0 ${objects.length}\n0000000000 65535 f \n`;
+  for (let i = 1; i < objects.length; i++) body += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  body += `trailer\n<< /Size ${objects.length} /Root 1 0 R >>\nstartxref\n${startxref}\n%%EOF\n`;
   return body;
 }
 
@@ -634,7 +463,8 @@ export function buildInvoicePdf(inv = {}) {
  */
 export function buildInvoicePdfBlob(inv) {
   const pdfString = buildInvoicePdf(inv);
-  const bytes = new TextEncoder().encode(pdfString);
+  // The PDF is WinAnsi: one byte per character (UTF-8 would shift the xref offsets).
+  const bytes = Uint8Array.from(pdfString, (ch) => ch.charCodeAt(0) & 0xff);
   return new Blob([bytes], { type: 'application/pdf' });
 }
 

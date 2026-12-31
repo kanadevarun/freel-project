@@ -273,9 +273,10 @@ export function handleMockRequest(path, opts = {}) {
         customer_id: body.customer_id || 101,
         customer_name: body.customer_name || 'Apex Global Logistics Corp',
         origin: body.origin || 'Nhava Sheva (INNSA)',
-        origin_code: body.origin_code || 'INNSA',
+        // An airport typed in the New RFQ form (BOM) is its own code; rate cards match on it.
+        origin_code: body.origin_code || (/^[A-Za-z]{3}$/.test(body.origin || '') ? body.origin.toUpperCase() : 'INNSA'),
         destination: body.destination || 'Rotterdam (NLRTM)',
-        destination_code: body.destination_code || 'NLRTM',
+        destination_code: body.destination_code || (/^[A-Za-z]{3}$/.test(body.destination || '') ? body.destination.toUpperCase() : 'NLRTM'),
         incoterms: body.incoterms || 'FOB',
         stage: 'STAGE_RFQ_CREATED',
         status: body.status || 'DRAFT',
@@ -285,9 +286,9 @@ export function handleMockRequest(path, opts = {}) {
         transport_mode: body.transport_mode || 'OCEAN_FCL',
         equipment_type: body.equipment_type || '40HC',
         quantity: body.quantity || 1,
-        weight_kg: body.weight_kg || 15000,
-        volume_cbm: body.volume_cbm || 30,
-        commodity: body.commodity || 'General Industrial Cargo',
+        weight_kg: body.weight_kg || body.items?.[0]?.weight_kg || 15000,
+        volume_cbm: body.volume_cbm || body.items?.[0]?.volume_cbm || 30,
+        commodity: body.commodity || body.items?.[0]?.description || 'General Industrial Cargo',
         items: body.items || [
           {
             id: 1,
@@ -1759,6 +1760,11 @@ export function handleMockRequest(path, opts = {}) {
   }
 
   // ── Customers Endpoints ─────────────────────────────────────────────────────
+  // The New RFQ form lists customers from /companies.
+  if ((cleanPath === '/api/v1/companies' || cleanPath === '/api/v1/companies/') && method === 'GET') {
+    return { success: true, data: customersStore };
+  }
+
   if (cleanPath.startsWith('/api/v1/customers')) {
     if ((cleanPath === '/api/v1/customers' || cleanPath === '/api/v1/customers/') && method === 'GET') {
       const q = Object.fromEntries(new URLSearchParams(path.split('?')[1] || ''));

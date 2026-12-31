@@ -1,6 +1,7 @@
 import toast from 'react-hot-toast';
 import BusinessIntelligenceCard from '../../../../components/common/BusinessIntelligenceCard';
 import { incotermName, portCountry, stageLabel } from '../utils/rfqListModel';
+import { isAir } from '../../../../utils/air';
 
 export default function RFQOverview({
   rfq,
@@ -80,6 +81,7 @@ export default function RFQOverview({
       time: d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
     };
   };
+  const airRfq = isAir(rfq?.transport_mode || rfq?.mode);
   const originCountry = portCountry(rfq?.origin);
   const destCountry = portCountry(rfq?.destination);
 
@@ -544,7 +546,7 @@ export default function RFQOverview({
               <div style={{ position: 'relative', zIndex: 2 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
                   {originCountry && <span style={{ fontSize: '12px' }}>{originCountry.flag}</span>}
-                  <span style={{ fontSize: '10px', color: '#38BDF8', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>Origin Port</span>
+                  <span style={{ fontSize: '10px', color: '#38BDF8', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.04em' }}>{airRfq ? 'Origin airport' : 'Origin port'}</span>
                 </div>
                 <div style={{ fontSize: '14px', fontWeight: 900, color: '#FFFFFF', marginTop: '2px', letterSpacing: '-0.01em' }}>
                   {rfq?.origin || NOT_SET}
@@ -571,7 +573,7 @@ export default function RFQOverview({
                   boxShadow: '0 0 16px rgba(129, 140, 248, 0.6)',
                 }}
               >
-                🚢
+                {airRfq ? '✈️' : '🚢'}
               </div>
 
               {/* Destination Node */}

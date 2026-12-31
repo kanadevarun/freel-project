@@ -5,6 +5,7 @@ import toast from 'react-hot-toast';
 import { rfqService } from '../../../services/rfqService';
 import api from '../../../services/api';
 import { OCEAN_CARRIERS_ENABLED } from '../../../config/features';
+import { chargeableWeightKg } from '../../../utils/air';
 import './RFQPage.css';
 
 /**
@@ -26,6 +27,12 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
     origin: initialData?.origin || '',
     destination: initialData?.destination || '',
     incoterms: '',
+    // Cargo: airline offers and rate cards price the RFQ from its weight and volume.
+    commodity: '',
+    pieces: '',
+    weight_kg: '',
+    volume_cbm: '',
+    ready_date: '',
     // Air-first release: default to air unless ocean screens are switched on.
     transport_mode: initialData?.transport_mode ? (initialData.transport_mode === 'AIR' ? 'AIR' : 'SEA') : (OCEAN_CARRIERS_ENABLED ? 'SEA' : 'AIR'),
   });
@@ -117,6 +124,9 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
         origin: data?.origin || '',
         destination: data?.destination || '',
         incoterms: data?.incoterms || '',
+        weight_kg: data?.weight_kg ?? prev.weight_kg,
+        volume_cbm: data?.volume_cbm ?? prev.volume_cbm,
+        commodity: data?.commodity || prev.commodity,
       }));
       
       toast.success('Successfully extracted details');
@@ -133,6 +143,12 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
     const needsNewCustomer = !formData.customer_id && lead;
     if (!formData.customer_id && !needsNewCustomer) {
       toast.error('Customer ID is required');
+      return;
+    }
+    const kg = parseFloat(formData.weight_kg);
+    const cbm = parseFloat(formData.volume_cbm);
+    if (formData.transport_mode === 'AIR' && !(kg > 0) && !(cbm > 0)) {
+      toast.error('Add the cargo weight or volume, so the RFQ can be priced');
       return;
     }
 
@@ -157,7 +173,13 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
         destination: formData.destination,
         incoterms: formData.incoterms,
         transport_mode: formData.transport_mode,
-        items: [] // For MVP, we skip detailed line items in the builder
+        target_date: formData.ready_date ? `${formData.ready_date}T00:00:00Z` : undefined,
+        items: kg > 0 || cbm > 0 ? [{
+          description: formData.commodity.trim() || 'General cargo',
+          quantity: parseInt(formData.pieces, 10) || 1,
+          weight_kg: kg > 0 ? kg : undefined,
+          volume_cbm: cbm > 0 ? cbm : undefined,
+        }] : [],
       };
       if (lead) {
         payload.lead_id = lead.id;
@@ -347,6 +369,43 @@ export default function RFQBuilder({ onClose, onSuccess, lead, initialData }) {
               />
             </div>
             
+            <fieldset className="rfq-cargo">
+              <legend>Cargo {formData.transport_mode === 'AIR' && <span className="rfq-cargo-req">(weight or volume required)</span>}</legend>
+              <div className="form-group">
+                <label htmlFor="rfqCommodity">What is it?</label>
+                <input id="rfqCommodity" type="text" className="form-control" value={formData.commodity}
+                  onChange={e => setFormData({ ...formData, commodity: e.target.value })} placeholder="e.g. Pharmaceuticals, garments" />
+              </div>
+              <div className="rfq-cargo-grid">
+                <div className="form-group">
+                  <label htmlFor="rfqPieces">Pieces</label>
+                  <input id="rfqPieces" type="number" min="1" step="1" className="form-control" value={formData.pieces}
+                    onChange={e => setFormData({ ...formData, pieces: e.target.value })} placeholder="e.g. 20" />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="rfqWeight">Total weight (kg)</label>
+                  <input id="rfqWeight" type="number" min="0" step="0.1" className="form-control" value={formData.weight_kg}
+                    onChange={e => setFormData({ ...formData, weight_kg: e.target.value })} placeholder="e.g. 310" />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="rfqVolume">Total volume (CBM)</label>
+                  <input id="rfqVolume" type="number" min="0" step="0.01" className="form-control" value={formData.volume_cbm}
+                    onChange={e => setFormData({ ...formData, volume_cbm: e.target.value })} placeholder="e.g. 2.4" />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="rfqReady">Cargo ready</label>
+                  <input id="rfqReady" type="date" className="form-control" value={formData.ready_date}
+                    onChange={e => setFormData({ ...formData, ready_date: e.target.value })} />
+                </div>
+              </div>
+              {formData.transport_mode === 'AIR' && (parseFloat(formData.weight_kg) > 0 || parseFloat(formData.volume_cbm) > 0) && (
+                <p className="rfq-cargo-chargeable" aria-live="polite">
+                  Chargeable weight: <strong>{chargeableWeightKg(parseFloat(formData.weight_kg) || 0, parseFloat(formData.volume_cbm) || 0).toLocaleString()} kg</strong>
+                  <span> (the higher of actual weight and volume weight, 1 CBM = 166.67 kg)</span>
+                </p>
+              )}
+            </fieldset>
+
             <div className="modal-footer" style={{ marginTop: '24px' }}>
               <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
               <button type="submit" className="btn-primary" disabled={isSubmitting}>

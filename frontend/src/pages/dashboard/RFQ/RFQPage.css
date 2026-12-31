@@ -888,3 +888,12 @@
   border-color: var(--color-brand-teal-dark); background: var(--color-brand-teal-dark); color: #fff;
 }
 .rfq-builder-modal [role="radiogroup"] button:focus-visible { outline: 2px solid var(--color-brand-indigo); outline-offset: 2px; }
+
+/* New RFQ form: cargo block */
+.rfq-cargo { margin: 16px 0 0; padding: 12px 14px 4px; border: 1px solid #e2e8f0; border-radius: 12px; }
+.rfq-cargo legend { padding: 0 6px; font-size: 13.5px; font-weight: 750; color: #0f172a; }
+.rfq-cargo-req { font-weight: 500; color: #64748b; }
+.rfq-cargo-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.rfq-cargo-chargeable { margin: 0 0 10px; font-size: 13.5px; color: #0f172a; }
+.rfq-cargo-chargeable span { color: #64748b; }
+@media (max-width: 640px) { .rfq-cargo-grid { grid-template-columns: 1fr 1fr; } }

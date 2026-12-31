@@ -148,5 +148,17 @@ describe('Authoritative Invoice and Debit Note PDF Generators', () => {
     expect(pdfStr).toContain('8,450.00');
     expect(pdfStr).not.toContain('undefined');
   });
-});
 
+  it('continues long invoices onto more pages with a valid file layout', () => {
+    const lines = Array.from({ length: 40 }, (_, i) => ({ description: `Charge ${i + 1}`, quantity: 1, rate: 10, amount: 10 }));
+    const pdfStr = buildInvoicePdf({ invoice_number: 'INV-LONG-1', status: 'Issued', customer_name: 'Long Co', line_items: lines });
+    expect(pdfStr).toContain('/Count 2');
+    expect(pdfStr).toContain('Page 2 of 2');
+    expect(pdfStr).toContain('INV-LONG-1 \\(continued\\)');
+    expect(pdfStr).toContain('400.00');
+    expect(pdfStr).not.toContain('NOT SET');
+    // the xref table must point at the real byte where it starts
+    const startxref = Number(pdfStr.match(/startxref\n(\d+)/)[1]);
+    expect(pdfStr.slice(startxref, startxref + 4)).toBe('xref');
+  });
+});

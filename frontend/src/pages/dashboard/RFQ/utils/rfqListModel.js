@@ -83,7 +83,10 @@ export function rfqsToCsv(rfqs) {
 
 // "INNSA" → { code: 'IN', name: 'India', flag: '🇮🇳' }. UN/LOCODEs start with the country code.
 export function portCountry(code) {
-  const cc = String(code || '').trim().toUpperCase().slice(0, 2);
+  const raw = String(code || '').trim().toUpperCase();
+  // Only a 5-letter UN/LOCODE (INNSA) starts with its country; an airport code (BOM) does not.
+  if (!/^[A-Z]{2}[A-Z0-9]{3}$/.test(raw)) return null;
+  const cc = raw.slice(0, 2);
   if (!/^[A-Z]{2}$/.test(cc)) return null;
   let name = cc;
   try {

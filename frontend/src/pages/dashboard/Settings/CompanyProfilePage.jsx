@@ -4,6 +4,7 @@ import api from '../../../services/api';
 import toast from 'react-hot-toast';
 import { COUNTRIES, getFlagEmoji } from '../../../utils/countries';
 import './CompanyProfilePage.css';
+import { refreshCompanyProfile } from '../../../services/companyProfile';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 const toStr = (v) => (v == null ? '' : String(v));
@@ -115,6 +116,7 @@ export default function CompanyProfilePage() {
       const mapped = mapOrg(res ?? {});
       setForm(mapped);
       savedRef.current = mapped;
+      refreshCompanyProfile(); // so the next invoice or quote PDF shows the new details
       toast.success('Company profile saved');
     } catch (err) {
       toast.error(err?.message || 'Failed to save changes');
