@@ -47,9 +47,9 @@ import (
 	"github.com/freel/backend/internal/files"
 	"github.com/freel/backend/internal/finance"
 	"github.com/freel/backend/internal/governance"
+	"github.com/freel/backend/internal/integrations"
 	"github.com/freel/backend/internal/invoices"
 	"github.com/freel/backend/internal/invoices/collections_automation"
-	"github.com/freel/backend/internal/integrations"
 	"github.com/freel/backend/internal/jobs"
 	"github.com/freel/backend/internal/leads"
 	"github.com/freel/backend/internal/memory"
@@ -360,8 +360,6 @@ func main() {
 
 	// Initialize Billing (Customer Invoicing & Margins) Module
 	billingRepo := billing.NewRepository(db)
-	billingSvc := billing.NewService(billingRepo)
-	billingHandler := billing.NewHandler(billingSvc)
 
 	// Initialize Quotations Module (Task 18)
 	quotationRepo := quotations.NewRepository(db)
@@ -428,6 +426,8 @@ func main() {
 	invoicesRepo := invoices.NewRepository(db)
 	invoicesSvc := invoices.NewService(invoicesRepo)
 	invoicesHandler := invoices.NewHandler(invoicesSvc)
+	billingSvc := billing.NewService(billingRepo, invoicesSvc)
+	billingHandler := billing.NewHandler(billingSvc)
 
 	// Initialize Carrier Integrations Module (Foundation Architecture)
 	carrierIntegrationRepo := carrierRepoPkg.NewCarrierRepository(db)

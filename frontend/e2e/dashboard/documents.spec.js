@@ -36,6 +36,7 @@ async function removeLive(request, name) {
 }
 
 test.describe('Documents', () => {
+  test.skip(process.env.VITE_FEATURE_DOCUMENTS_LIBRARY !== 'true', 'the Documents page is hidden for the air launch (it redirects to Shipments)');
   test('cards add up', async ({ page }) => {
     const crashes = watchCrashes(page);
     await open(page);

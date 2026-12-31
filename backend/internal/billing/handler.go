@@ -1,6 +1,7 @@
 package billing
 
 import (
+	"errors"
 	"net/http"
 	"strconv"
 
@@ -32,8 +33,12 @@ func (h *Handler) GenerateInvoice(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	invoice, err := h.svc.GenerateInvoiceFromShipment(r.Context(), userCtx.OrgID, shipmentID)
+	invoice, err := h.svc.GenerateInvoiceFromShipment(r.Context(), userCtx.OrgID, userCtx.UserID, shipmentID)
 	if err != nil {
+		if errors.Is(err, ErrNothingToBill) || errors.Is(err, ErrNoCustomer) {
+			utils.Error(w, http.StatusBadRequest, err.Error(), "NOTHING_TO_BILL")
+			return
+		}
 		utils.Error(w, http.StatusInternalServerError, err.Error(), "SERVICE_ERROR")
 		return
 	}

@@ -11,6 +11,7 @@ const LIVE = { Authorization: 'Bearer test-token-org2' };
 const money = (s) => Number(String(s).replace(/[^\d.]/g, '')) || 0;
 
 test.describe('Debit notes', () => {
+  test.skip(process.env.VITE_FEATURE_ADJUSTMENT_NOTES !== 'true', 'debit and credit notes are hidden for the air launch (they redirect to Invoices)');
   test('cards and the sender block show real details only', async ({ page }) => {
     const crashes = watchCrashes(page);
     await page.goto('/dashboard/debit-notes');
@@ -45,6 +46,7 @@ test.describe('Debit notes', () => {
 });
 
 test.describe('Credit notes', () => {
+  test.skip(process.env.VITE_FEATURE_ADJUSTMENT_NOTES !== 'true', 'debit and credit notes are hidden for the air launch (they redirect to Invoices)');
   test('cards add up from the notes, with no fixed amounts', async ({ page }, testInfo) => {
     const crashes = watchCrashes(page);
     await page.goto('/dashboard/credit-notes');

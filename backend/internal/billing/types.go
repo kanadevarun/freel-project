@@ -30,6 +30,39 @@ type CustomerInvoiceItem struct {
 	CreatedAt   time.Time `json:"created_at" db:"created_at"`
 }
 
+// ShipmentQuotation is the customer quotation a shipment was booked from, with the lines to bill.
+type ShipmentQuotation struct {
+	ID        int64           `db:"id"`
+	Number    string          `db:"quotation_number"`
+	Currency  string          `db:"currency"`
+	TotalSell float64         `db:"total_sell"`
+	TotalCost float64         `db:"total_cost"`
+	Lines     []QuotationLine `db:"-"`
+}
+
+// ShipmentBillingInfo is what an invoice needs to know about the shipment it bills.
+type ShipmentBillingInfo struct {
+	ShipmentID     int64  `db:"id"`
+	ShipmentNumber string `db:"shipment_number"`
+	BookingID      *int64 `db:"booking_id"`
+	BookingNumber  string `db:"booking_number"`
+	Origin         string `db:"origin"`
+	Destination    string `db:"destination"`
+	CustomerID     int64  `db:"customer_id"`
+	CustomerName   string `db:"customer_name"`
+	QuotationID    *int64 `db:"-"`
+	QuoteNumber    string `db:"-"`
+}
+
+type QuotationLine struct {
+	ChargeCode string  `db:"charge_code"`
+	ChargeName string  `db:"charge_name"`
+	Quantity   float64 `db:"quantity"`
+	UnitPrice  float64 `db:"unit_price"`
+	TotalSell  float64 `db:"total_sell"`
+	Currency   string  `db:"currency"`
+}
+
 type Profitability struct {
 	ID                  int64     `json:"id" db:"id"`
 	OrgID               int64     `json:"org_id" db:"org_id"`

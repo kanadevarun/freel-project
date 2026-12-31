@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { RotateCw, CheckCircle2, XCircle, AlertCircle, FileText, DollarSign, Lock } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { RotateCw, CheckCircle2, XCircle, AlertCircle, FileText, Lock } from 'lucide-react';
 import api from '../../../services/api';
 import './Shipments.css';
 
@@ -21,8 +22,12 @@ export default function BillingWorkspace({ shipmentId, onRefreshShipment }) {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.get(`/api/v1/shipments/${shipmentId}/billing`);
-      setInvoices(data?.invoices || []);
+      // The shipment's invoices live in Finance → Invoices; margins and closure checks come from billing.
+      const [list, data] = await Promise.all([
+        api.get(`/api/v1/invoices?shipment_id=${shipmentId}&page_size=50`),
+        api.get(`/api/v1/shipments/${shipmentId}/billing`).catch(() => null),
+      ]);
+      setInvoices((list?.invoices || []).filter((inv) => inv.status !== 'Cancelled'));
       setProfitability(data?.profitability || null);
       setClosureAudit(data?.closure_audit || null);
     } catch (err) {
@@ -44,31 +49,7 @@ export default function BillingWorkspace({ shipmentId, onRefreshShipment }) {
       await api.post(`/api/v1/shipments/${shipmentId}/billing/invoices/generate`);
       await fetchBillingWorkspace();
     } catch (err) {
-      setError(err.message || 'Failed to generate customer invoice');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handleApproveInvoice = async (invoiceId) => {
-    setActionLoading(true);
-    try {
-      await api.post(`/api/v1/billing/invoices/${invoiceId}/approve`);
-      await fetchBillingWorkspace();
-    } catch (err) {
-      setError(err.message || 'Failed to approve customer invoice');
-    } finally {
-      setActionLoading(false);
-    }
-  };
-
-  const handlePayInvoice = async (invoiceId) => {
-    setActionLoading(true);
-    try {
-      await api.post(`/api/v1/billing/invoices/${invoiceId}/pay`);
-      await fetchBillingWorkspace();
-    } catch (err) {
-      setError(err.message || 'Failed to process payment');
+      setError(err.response?.data?.message || err.message || 'Failed to generate customer invoice');
     } finally {
       setActionLoading(false);
     }
@@ -89,15 +70,16 @@ export default function BillingWorkspace({ shipmentId, onRefreshShipment }) {
 
   const getStatusBadgeStyle = (status) => {
     switch (status) {
-      case 'PAID':
+      case 'Paid':
         return { bg: '#dcfce7', fg: '#15803d', border: '#bbf7d0' };
-      case 'APPROVED':
+      case 'Issued':
         return { bg: '#dbeafe', fg: '#1d4ed8', border: '#bfdbfe' };
-      case 'SENT':
+      case 'Partially Paid':
+      case 'Pending Approval':
         return { bg: '#fef3c7', fg: '#b45309', border: '#fde68a' };
-      case 'OVERDUE':
+      case 'Overdue':
         return { bg: '#fee2e2', fg: '#dc2626', border: '#fecaca' };
-      case 'DRAFT':
+      case 'Draft':
       default:
         return { bg: '#f1f5f9', fg: '#475569', border: '#e2e8f0' };
     }
@@ -193,7 +175,7 @@ export default function BillingWorkspace({ shipmentId, onRefreshShipment }) {
               onClick={handleGenerateInvoice}
               disabled={actionLoading}
             >
-              Generate Bill from Quote
+              Create invoice from quotation
             </button>
           )}
         </div>
@@ -202,7 +184,7 @@ export default function BillingWorkspace({ shipmentId, onRefreshShipment }) {
           <div className="sd-panel-empty-box">
             <FileText size={24} className="sd-empty-icon-muted" />
             <span className="sd-empty-title">No customer invoices issued yet</span>
-            <span className="sd-empty-desc">Invoices generated from confirmed customer quotations will appear here.</span>
+            <span className="sd-empty-desc">Create the invoice from the accepted quotation. It opens as a draft under Finance → Invoices, where you issue it and record payments.</span>
           </div>
         ) : (
           <div style={{ overflowX: 'auto', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
@@ -227,29 +209,16 @@ export default function BillingWorkspace({ shipmentId, onRefreshShipment }) {
                           {inv.status}
                         </span>
                       </td>
-                      <td style={{ padding: '10px 12px', fontWeight: 750, color: '#0f172a' }}>${inv.total_amount?.toFixed(2)}</td>
+                      <td style={{ padding: '10px 12px', fontWeight: 750, color: '#0f172a' }}>{inv.currency || 'USD'} {Number(inv.total_amount || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                       <td style={{ padding: '10px 12px', color: '#64748b' }}>{inv.due_date ? new Date(inv.due_date).toLocaleDateString() : '—'}</td>
                       <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                        {inv.status === 'DRAFT' && (
-                          <button 
-                            className="sd-action-btn sd-action-primary"
-                            style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                            onClick={() => handleApproveInvoice(inv.id)}
-                            disabled={actionLoading}
-                          >
-                            Approve
-                          </button>
-                        )}
-                        {inv.status === 'APPROVED' && (
-                          <button 
-                            className="sd-action-btn sd-action-success"
-                            style={{ padding: '3px 9px', fontSize: '0.72rem' }}
-                            onClick={() => handlePayInvoice(inv.id)}
-                            disabled={actionLoading}
-                          >
-                            Mark Paid
-                          </button>
-                        )}
+                        <Link
+                          to={`/dashboard/invoices?invoice_id=${inv.id}`}
+                          className="sd-action-btn sd-action-primary"
+                          style={{ padding: '3px 9px', fontSize: '0.72rem', textDecoration: 'none' }}
+                        >
+                          Open in Invoices
+                        </Link>
                       </td>
                     </tr>
                   );

@@ -100,7 +100,7 @@ let rfqCarrierQuotesStore = loadStore('rfq_carrier_quotes', []);
 const QUOTATIONS_STORE_KEY = 'quotations_v3';
 let quotationsStore = loadStore(QUOTATIONS_STORE_KEY, DEMO_QUOTATIONS);
 let bookingsStore = loadStore('bookings_v2', DEMO_BOOKINGS);
-let shipmentsStore = loadStore('shipments_v2', DEMO_SHIPMENTS);
+let shipmentsStore = loadStore('shipments_v3', DEMO_SHIPMENTS);
 let customersStore = loadStore('customers', DEMO_CUSTOMERS);
 let leadsStore = loadStore('leads', DEMO_LEADS);
 // Outreach starts empty in demo mode; what you create is kept like the other demo records.
@@ -969,7 +969,7 @@ export function handleMockRequest(path, opts = {}) {
         quote.converted_shipment_id = createdShipment.id;
 
         shipmentsStore = [createdShipment, ...shipmentsStore];
-        saveStore('shipments_v2', shipmentsStore);
+        saveStore('shipments_v3', shipmentsStore);
       }
 
       // 5. Update Quotation Conversion Status
@@ -1227,7 +1227,7 @@ export function handleMockRequest(path, opts = {}) {
       }
 
       shipmentsStore = [newShipment, ...shipmentsStore];
-      saveStore('shipments_v2', shipmentsStore);
+      saveStore('shipments_v3', shipmentsStore);
 
       return { success: true, shipment: newShipment, data: newShipment, ...newShipment };
     }
@@ -1336,12 +1336,33 @@ export function handleMockRequest(path, opts = {}) {
   }
 
   // ── Shipments Endpoints ─────────────────────────────────────────────────────
+  // A shipment's invoice, made from the customer quotation it was booked from (as the backend does).
+  const billMatch = cleanPath.match(/^\/api\/v1\/shipments\/(\d+)\/billing\/invoices\/generate$/);
+  if (billMatch && method === 'POST') {
+    const shipmentId = Number(billMatch[1]);
+    const shp = shipmentsStore.find((s) => s.id === shipmentId);
+    const quote = quotationsStore.find((q) => q.status !== 'CANCELLED'
+      && (q.converted_shipment_id === shipmentId || (shp?.booking_id && q.converted_booking_id === shp.booking_id)
+        || q.id === shp?.source_quotation_id || (shp?.rfq_id && q.rfq_id === shp.rfq_id)));
+    const lines = (quote?.charges || quote?.charge_items || [])
+      .filter((c) => !c.is_optional && Number(c.total_sell ?? c.sell_amount ?? 0) > 0)
+      .map((c) => ({ description: c.charge_name, service_category: c.charge_code || 'CHARGE', quantity: 1, unit_price: Number(c.total_sell ?? c.sell_amount) }));
+    if (!shp || !lines.length) {
+      return { success: false, status: 400, error: { message: 'this shipment has no accepted quotation to bill from: create the invoice under Finance → Invoices' } };
+    }
+    return handleMockRequest('/api/v1/invoices', {
+      method: 'POST',
+      body: JSON.stringify({ shipment_id: shipmentId, shipment_number: shp.shipment_number, customer_id: quote.customer_id, customer_name: quote.customer_name,
+        quotation_id: quote.id, quote_number: quote.quotation_number, currency: quote.currency || 'USD', status: 'Draft', line_items: lines }),
+    });
+  }
+
   if (cleanPath.startsWith('/api/v1/shipments')) {
     if (cleanPath === '/api/v1/shipments' || cleanPath === '/api/v1/shipments/') {
       // Ensure store has full demo dataset
       if (!shipmentsStore || shipmentsStore.length < DEMO_SHIPMENTS.length) {
         shipmentsStore = [...DEMO_SHIPMENTS];
-        saveStore('shipments_v2', shipmentsStore);
+        saveStore('shipments_v3', shipmentsStore);
       }
 
       const queryParams = new URLSearchParams(path.includes('?') ? path.split('?')[1] : '');
@@ -1589,7 +1610,7 @@ export function handleMockRequest(path, opts = {}) {
         shipment.hawb = body.hawb || '';
         shipment.air_legs = body.legs || [];
         if (shipment.air_legs[0]?.flight_number) shipment.flight_number = shipment.air_legs[0].flight_number;
-        saveStore('shipments_v2', shipmentsStore);
+        saveStore('shipments_v3', shipmentsStore);
       }
       const legs = shipment.air_legs || (shipment.flight_number ? [{
         flight_number: shipment.flight_number, origin_airport: shipment.origin_port, destination_airport: shipment.destination_port,
@@ -1615,7 +1636,7 @@ export function handleMockRequest(path, opts = {}) {
           created_at: new Date().toISOString(),
         };
         shipment.exceptions = [newExc, ...(shipment.exceptions || [])];
-        saveStore('shipments_v2', shipmentsStore);
+        saveStore('shipments_v3', shipmentsStore);
         return { success: true, data: newExc };
       }
       return { success: true, data: defaultExceptions };
@@ -1668,7 +1689,7 @@ export function handleMockRequest(path, opts = {}) {
             shipment.closure_status = 'READY_FOR_CLOSURE';
           }
 
-          saveStore('shipments_v2', shipmentsStore);
+          saveStore('shipments_v3', shipmentsStore);
           return { success: true, data: shipment.milestones[mIdx], milestone: shipment.milestones[mIdx] };
         }
       }
@@ -2594,11 +2615,7 @@ export function handleMockRequest(path, opts = {}) {
       const numStr = String(nextId).padStart(3, '0');
       const invoiceNumber = body.invoice_number || body.invoiceNumber || `INV-2026-${numStr}`;
 
-      const lineItems = (body.line_items || [
-        { description: 'Ocean Freight Standard Container Transport', quantity: 2, unit_price: 1100.0 },
-        { description: 'Origin Terminal Handling Charges (OTHC)', quantity: 2, unit_price: 180.0 },
-        { description: 'Destination Terminal Handling Charges (DTHC)', quantity: 2, unit_price: 145.0 },
-      ]).map((it, idx) => ({
+      const lineItems = (body.line_items || []).map((it, idx) => ({
         id: idx + 1,
         description: it.description || 'Freight Services',
         service_category: it.service_category || 'Freight',
@@ -2696,7 +2713,8 @@ export function handleMockRequest(path, opts = {}) {
 
     // 8. List Invoices: GET /api/v1/invoices (same status rule, search and paging as the backend)
     const listParams = new URLSearchParams(path.split('?')[1] || '');
-    const listed = applyInvoiceQuery(invoicesStore, {
+    const forShipment = listParams.get('shipment_id');
+    const listed = applyInvoiceQuery(forShipment ? invoicesStore.filter((inv) => String(inv.shipment_id) === forShipment) : invoicesStore, {
       status: listParams.get('status') || '',
       search: listParams.get('search') || '',
       page: listParams.get('page') || 1,

@@ -17,6 +17,8 @@ type Repository interface {
 	SaveProfitability(ctx context.Context, p *Profitability) error
 	GetProfitability(ctx context.Context, orgID int64, shipmentID int64) (*Profitability, error)
 	GetShipmentQuoteAndRateEntry(ctx context.Context, orgID int64, shipmentID int64) (buyPrice float64, sellPrice float64, rateEntrySurcharges string, oceanFreight float64, err error)
+	GetShipmentQuotation(ctx context.Context, orgID int64, shipmentID int64) (*ShipmentQuotation, error)
+	GetShipmentBillingInfo(ctx context.Context, orgID int64, shipmentID int64) (*ShipmentBillingInfo, error)
 	GetClosureChecksData(ctx context.Context, orgID int64, shipmentID int64) (shipmentStatus string, docCount int, unverifiedDocs int, carrierInvCount int, unapprovedCarrierInvs int, err error)
 	UpdateShipmentStatus(ctx context.Context, orgID int64, shipmentID int64, status string) error
 	GetApprovedCarrierInvoiceTotal(ctx context.Context, orgID int64, shipmentID int64) (float64, error)
@@ -184,6 +186,60 @@ func (r *repository) GetShipmentQuoteAndRateEntry(ctx context.Context, orgID int
 	return
 }
 
+// GetShipmentBillingInfo reads the shipment's numbers, route and customer (from its RFQ).
+func (r *repository) GetShipmentBillingInfo(ctx context.Context, orgID int64, shipmentID int64) (*ShipmentBillingInfo, error) {
+	var info ShipmentBillingInfo
+	err := r.db.GetContext(ctx, &info, `
+		SELECT s.id, CONCAT('SH-', s.id) AS shipment_number, s.booking_id,
+		       COALESCE(s.booking_number, '') AS booking_number,
+		       COALESCE(s.origin_port, '') AS origin, COALESCE(s.destination_port, '') AS destination,
+		       COALESCE(rq.customer_id, 0) AS customer_id, COALESCE(c.name, '') AS customer_name
+		FROM shipments s
+		LEFT JOIN rfqs rq ON rq.id = s.rfq_id AND rq.org_id = s.org_id
+		LEFT JOIN customers c ON c.id = rq.customer_id
+		WHERE s.id = ? AND s.org_id = ?
+	`, shipmentID, orgID)
+	if err != nil {
+		return nil, err
+	}
+	return &info, nil
+}
+
+// GetShipmentQuotation returns the customer quotation this shipment was booked from (through
+// its booking) with its billable lines, or nil when the shipment did not come from one.
+func (r *repository) GetShipmentQuotation(ctx context.Context, orgID int64, shipmentID int64) (*ShipmentQuotation, error) {
+	var q ShipmentQuotation
+	err := r.db.GetContext(ctx, &q, `
+		SELECT q.id, COALESCE(q.quotation_number, '') AS quotation_number, q.currency, COALESCE(q.total_amount, 0) AS total_sell, COALESCE(q.total_cost, 0) AS total_cost
+		FROM shipments s
+		JOIN quotations q ON q.org_id = s.org_id
+			AND (q.converted_shipment_id = s.id OR (s.booking_id IS NOT NULL AND q.converted_booking_id = s.booking_id))
+		WHERE s.id = ? AND s.org_id = ? AND q.status <> 'CANCELLED'
+		ORDER BY q.id DESC
+		LIMIT 1
+	`, shipmentID, orgID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	// Optional ("not included") lines and lines still without a price are not billed.
+	err = r.db.SelectContext(ctx, &q.Lines, `
+		SELECT COALESCE(charge_code, '') AS charge_code, charge_name, COALESCE(quantity, 1) AS quantity,
+		       COALESCE(unit_price, 0) AS unit_price, COALESCE(total_sell, sell_amount, 0) AS total_sell,
+		       COALESCE(NULLIF(currency, ''), ?) AS currency
+		FROM quotation_charge_items
+		WHERE quotation_id = ? AND org_id = ? AND COALESCE(is_optional, 0) = 0
+		  AND COALESCE(charge_type, 'SELL') = 'SELL' AND COALESCE(total_sell, sell_amount, 0) > 0
+		ORDER BY display_order, id
+	`, q.Currency, q.ID, orgID)
+	if err != nil {
+		return nil, err
+	}
+	return &q, nil
+}
+
 func (r *repository) GetClosureChecksData(ctx context.Context, orgID int64, shipmentID int64) (shipmentStatus string, docCount int, unverifiedDocs int, carrierInvCount int, unapprovedCarrierInvs int, err error) {
 	queryShipment := `SELECT status FROM shipments WHERE id = ? AND org_id = ?`
 	err = r.db.QueryRowContext(ctx, queryShipment, shipmentID, orgID).Scan(&shipmentStatus)
@@ -257,8 +313,8 @@ func (r *repository) GetApprovedCustomerInvoiceTotal(ctx context.Context, orgID 
 	var total sql.NullFloat64
 	query := `
 		SELECT SUM(total_amount)
-		FROM shipment_customer_invoices
-		WHERE org_id = ? AND shipment_id = ? AND status IN ('APPROVED', 'SENT', 'PAID')
+		FROM customer_invoices
+		WHERE org_id = ? AND shipment_id = ? AND status IN ('Issued', 'Partially Paid', 'Paid', 'Overdue')
 	`
 	err := r.db.QueryRowContext(ctx, query, orgID, shipmentID).Scan(&total)
 	if err != nil {

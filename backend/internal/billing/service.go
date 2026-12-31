@@ -2,16 +2,16 @@ package billing
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"time"
 
-	"github.com/google/uuid"
+	"github.com/freel/backend/internal/invoices"
 )
 
 type Service interface {
-	GenerateInvoiceFromShipment(ctx context.Context, orgID int64, shipmentID int64) (*CustomerInvoice, error)
+	GenerateInvoiceFromShipment(ctx context.Context, orgID, userID, shipmentID int64) (*invoices.Invoice, error)
 	GetInvoicesByShipment(ctx context.Context, orgID int64, shipmentID int64) ([]*CustomerInvoice, error)
 	GetInvoiceByID(ctx context.Context, orgID int64, id string) (*CustomerInvoice, []*CustomerInvoiceItem, error)
 	ApproveInvoice(ctx context.Context, orgID int64, id string) error
@@ -22,17 +22,48 @@ type Service interface {
 	CloseShipment(ctx context.Context, orgID int64, shipmentID int64) error
 }
 
+// InvoiceCreator is the Invoices module: a shipment's invoice is an ordinary invoice there,
+// numbered, issued and paid under Finance → Invoices.
+type InvoiceCreator interface {
+	CreateInvoice(ctx context.Context, orgID int64, currentUserID int64, creatorName string, input invoices.CreateInvoiceInput) (*invoices.Invoice, error)
+	ResolveUserName(ctx context.Context, userID int64) string
+}
+
 type service struct {
-	repo Repository
+	repo     Repository
+	invoices InvoiceCreator
 }
 
-func NewService(repo Repository) Service {
-	return &service{repo: repo}
+func NewService(repo Repository, inv InvoiceCreator) Service {
+	return &service{repo: repo, invoices: inv}
 }
 
-func (s *service) GenerateInvoiceFromShipment(ctx context.Context, orgID int64, shipmentID int64) (*CustomerInvoice, error) {
-	// 1. Fetch shipment's accepted quote pricing context
+// ErrNothingToBill: the shipment has neither a customer quotation nor a carrier quote to price from.
+var ErrNothingToBill = errors.New("this shipment has no accepted quotation to bill from: create the invoice under Finance → Invoices")
+
+// ErrNoCustomer: the shipment's RFQ names no customer to bill.
+var ErrNoCustomer = errors.New("this shipment has no customer to bill: add the customer on its RFQ first")
+
+func (s *service) GenerateInvoiceFromShipment(ctx context.Context, orgID, userID, shipmentID int64) (*invoices.Invoice, error) {
+	info, err := s.repo.GetShipmentBillingInfo(ctx, orgID, shipmentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read shipment for invoice generation: %w", err)
+	}
+	// 1. A shipment booked from a customer quotation is billed exactly as quoted, line by line.
+	quote, err := s.repo.GetShipmentQuotation(ctx, orgID, shipmentID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch quotation for invoice generation: %w", err)
+	}
+	if quote != nil && len(quote.Lines) > 0 {
+		info.QuotationID, info.QuoteNumber = &quote.ID, quote.Number
+		return s.createInvoice(ctx, orgID, userID, info, quote.Currency, quotationInvoiceItems(orgID, quote))
+	}
+
+	// 2. Otherwise price from the shipment's accepted carrier quote.
 	buyPrice, sellPrice, surchargesJSON, oceanBuyPrice, err := s.repo.GetShipmentQuoteAndRateEntry(ctx, orgID, shipmentID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNothingToBill
+	}
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch quote for invoice generation: %w", err)
 	}
@@ -42,9 +73,6 @@ func (s *service) GenerateInvoiceFromShipment(ctx context.Context, orgID int64, 
 	if buyPrice > 0 {
 		markup = sellPrice / buyPrice
 	}
-
-	invoiceUUID := uuid.New().String()
-	invoiceNumber := fmt.Sprintf("CINV-%d-%d", shipmentID, time.Now().Unix())
 
 	var items []*CustomerInvoiceItem
 
@@ -71,9 +99,8 @@ func (s *service) GenerateInvoiceFromShipment(ctx context.Context, orgID int64, 
 		if baseSell > 0 {
 			items = append(items, &CustomerInvoiceItem{
 				OrgID:       orgID,
-				InvoiceID:   invoiceUUID,
-				ChargeCode:  "OCEAN_FREIGHT",
-				Description: "Ocean Base Freight Charge",
+				ChargeCode:  "FREIGHT",
+				Description: "Base freight charge",
 				Quantity:    1.0,
 				UnitPrice:   baseSell,
 				TotalAmount: baseSell,
@@ -86,7 +113,6 @@ func (s *service) GenerateInvoiceFromShipment(ctx context.Context, orgID int64, 
 			surchSell := surch.Amount * markup
 			items = append(items, &CustomerInvoiceItem{
 				OrgID:       orgID,
-				InvoiceID:   invoiceUUID,
 				ChargeCode:  surch.Code,
 				Description: fmt.Sprintf("Surcharge: %s", surch.Code),
 				Quantity:    1.0,
@@ -99,9 +125,8 @@ func (s *service) GenerateInvoiceFromShipment(ctx context.Context, orgID int64, 
 		// Fallback to single ocean freight item if no breakdown is available
 		items = append(items, &CustomerInvoiceItem{
 			OrgID:       orgID,
-			InvoiceID:   invoiceUUID,
-			ChargeCode:  "OCEAN_FREIGHT",
-			Description: "Ocean Freight Charges (Flat Quoted)",
+			ChargeCode:  "FREIGHT",
+			Description: "Freight charges (as quoted)",
 			Quantity:    1.0,
 			UnitPrice:   sellPrice,
 			TotalAmount: sellPrice,
@@ -109,34 +134,55 @@ func (s *service) GenerateInvoiceFromShipment(ctx context.Context, orgID int64, 
 		})
 	}
 
-	// Calculate total amount
-	total := 0.0
-	for _, item := range items {
-		total += item.TotalAmount
+	return s.createInvoice(ctx, orgID, userID, info, "USD", items)
+}
+
+func quotationInvoiceItems(orgID int64, q *ShipmentQuotation) []*CustomerInvoiceItem {
+	items := make([]*CustomerInvoiceItem, 0, len(q.Lines))
+	for _, l := range q.Lines {
+		qty, unit := l.Quantity, l.UnitPrice
+		if qty <= 0 || unit*qty != l.TotalSell { // a line priced per kg with a minimum, or a discount
+			qty, unit = 1, l.TotalSell
+		}
+		code := l.ChargeCode
+		if code == "" {
+			code = "CHARGE"
+		}
+		items = append(items, &CustomerInvoiceItem{
+			OrgID: orgID, ChargeCode: code, Description: l.ChargeName,
+			Quantity: qty, UnitPrice: unit, TotalAmount: l.TotalSell, Currency: l.Currency,
+		})
 	}
+	return items
+}
 
-	dueDate := time.Now().AddDate(0, 0, 30) // Net 30 terms
-
-	invoice := &CustomerInvoice{
-		ID:            invoiceUUID,
-		OrgID:         orgID,
-		ShipmentID:    shipmentID,
-		InvoiceNumber: invoiceNumber,
-		Status:        "DRAFT",
-		DueDate:       &dueDate,
-		Currency:      "USD",
-		TotalAmount:   total,
+func (s *service) createInvoice(ctx context.Context, orgID, userID int64, info *ShipmentBillingInfo, currency string, items []*CustomerInvoiceItem) (*invoices.Invoice, error) {
+	if info.CustomerID <= 0 && info.CustomerName == "" {
+		return nil, ErrNoCustomer
 	}
-
-	err = s.repo.CreateInvoice(ctx, invoice, items)
+	shipmentID := info.ShipmentID
+	input := invoices.CreateInvoiceInput{
+		CustomerID: info.CustomerID, CustomerName: info.CustomerName,
+		ShipmentID: &shipmentID, ShipmentNumber: info.ShipmentNumber,
+		BookingID: info.BookingID, BookingNumber: info.BookingNumber,
+		QuotationID: info.QuotationID, QuoteNumber: info.QuoteNumber,
+		Origin: info.Origin, Destination: info.Destination, Route: info.Origin + " → " + info.Destination,
+		Currency: currency, Status: "Draft",
+	}
+	for _, it := range items {
+		input.LineItems = append(input.LineItems, invoices.CreateItemInput{
+			Description: it.Description, ServiceCategory: it.ChargeCode, Quantity: it.Quantity, UnitPrice: it.UnitPrice,
+		})
+	}
+	inv, err := s.invoices.CreateInvoice(ctx, orgID, userID, s.invoices.ResolveUserName(ctx, userID), input)
 	if err != nil {
 		return nil, fmt.Errorf("failed to save generated invoice: %w", err)
 	}
 
-	// 3. Recalculate profitability
+	// Recalculate profitability
 	_, _ = s.RecalculateProfitability(ctx, orgID, shipmentID)
 
-	return invoice, nil
+	return inv, nil
 }
 
 func (s *service) GetInvoicesByShipment(ctx context.Context, orgID int64, shipmentID int64) ([]*CustomerInvoice, error) {
@@ -173,9 +219,15 @@ func (s *service) PayInvoice(ctx context.Context, orgID int64, id string) error 
 
 func (s *service) RecalculateProfitability(ctx context.Context, orgID int64, shipmentID int64) (*Profitability, error) {
 	// Fetch expected buy and sell totals from quote record
-	quotedBuy, quotedSell, _, _, err := s.repo.GetShipmentQuoteAndRateEntry(ctx, orgID, shipmentID)
-	if err != nil {
-		return nil, fmt.Errorf("recalculate profitability: %w", err)
+	var quotedBuy, quotedSell float64
+	if quote, qerr := s.repo.GetShipmentQuotation(ctx, orgID, shipmentID); qerr == nil && quote != nil {
+		quotedBuy, quotedSell = quote.TotalCost, quote.TotalSell
+	} else {
+		var err error
+		quotedBuy, quotedSell, _, _, err = s.repo.GetShipmentQuoteAndRateEntry(ctx, orgID, shipmentID)
+		if err != nil {
+			return nil, fmt.Errorf("recalculate profitability: %w", err)
+		}
 	}
 
 	// Fetch actual costs and revenues
