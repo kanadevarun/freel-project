@@ -2576,11 +2576,11 @@ function QuotationDetailPanel({ quotationId, onClose, onQuotationUpdated, onOpen
                 <div className="qt-detail-card">
                   <div className="qt-route-display">
                     <span className="qt-route-port">
-                      {q.origin}{q.origin_code ? ` (${q.origin_code})` : ''}
+                      {q.origin}{q.origin_code && q.origin_code !== q.origin ? ` (${q.origin_code})` : ''}
                     </span>
                     <ArrowRight size={14} className="qt-route-arrow" />
                     <span className="qt-route-port">
-                      {q.destination}{q.destination_code ? ` (${q.destination_code})` : ''}
+                      {q.destination}{q.destination_code && q.destination_code !== q.destination ? ` (${q.destination_code})` : ''}
                     </span>
                   </div>
                   {(q.service_type || q.transport_mode) && (
@@ -3424,7 +3424,8 @@ export default function QuotationsPage() {
   const [limit, setLimit] = useState(10);
 
   const [viewMode, setViewMode] = useState('workspace'); // 'workspace' | 'analytics'
-  const [selectedId, setSelectedId] = useState(null);
+  // ?open=<id> opens that quotation's panel, e.g. a draft just made from an RFQ.
+  const [selectedId, setSelectedId] = useState(() => Number(new URLSearchParams(window.location.search).get('open')) || null);
   const [showNewModal, setShowNewModal] = useState(false);
   const [showTemplatesDrawer, setShowTemplatesDrawer] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);

@@ -1,5 +1,9 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render as rtlRender, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
+
+// RFQQuotes opens the new quotation page, so it needs a router.
+const render = (ui) => rtlRender(ui, { wrapper: MemoryRouter });
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import RFQQuotes from '../../../pages/dashboard/RFQ/components/RFQQuotes';
 import { rfqService } from '../../../services/rfqService';

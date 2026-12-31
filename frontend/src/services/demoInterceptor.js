@@ -587,9 +587,12 @@ export function handleMockRequest(path, opts = {}) {
         calculation_basis: c.calculation_basis || 'PER_CONTAINER',
         quantity: Number(c.quantity || 1),
         unit_price: Number(c.unit_price || 0),
-        cost_amount: Number(c.cost_amount || (Number(c.unit_price || 0) * 0.78)),
+        cost_amount: Number(c.cost_amount ?? (Number(c.unit_price || 0) * 0.78)),
         currency: c.currency || body.currency || 'USD',
         total_amount: Number(c.total_amount || (Number(c.quantity || 1) * Number(c.unit_price || 0))),
+        total_sell: Number(c.total_sell ?? c.total_amount ?? (Number(c.quantity || 1) * Number(c.unit_price || 0))),
+        is_optional: Boolean(c.is_optional),
+        notes: c.notes || '',
       }));
 
       const subtotal = body.subtotal !== undefined
@@ -615,10 +618,10 @@ export function handleMockRequest(path, opts = {}) {
         origin_code: body.origin_code || 'INNSA',
         destination: body.destination || 'Rotterdam (NLRTM)',
         destination_code: body.destination_code || 'NLRTM',
-        service_type: body.service_type || 'FCL',
+        service_type: body.service_type || '',
         transport_mode: body.transport_mode || 'Ocean FCL',
-        carrier_name: body.carrier_name || 'Maersk Line',
-        carrier_scac: body.carrier_scac || 'MAEU',
+        carrier_name: body.carrier_name || '',
+        carrier_scac: body.carrier_scac || '',
         currency: body.currency || 'USD',
         subtotal,
         surcharges,

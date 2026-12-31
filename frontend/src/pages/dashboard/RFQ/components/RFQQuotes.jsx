@@ -26,6 +26,9 @@ import {
   Check
 } from 'lucide-react';
 import { rfqService } from '../../../../services/rfqService';
+import quotationService from '../../../../services/quotationService';
+import { useNavigate } from 'react-router-dom';
+import { quotationFromCarrierQuote } from '../quotationFromCarrierQuote';
 import AirOffersPanel from '../AirOffersPanel';
 import { isAir } from '../../../../utils/air';
 import AirlineCombobox from './AirlineCombobox';
@@ -151,6 +154,7 @@ export default function RFQQuotes({
   onSwitchTab,
   onRefresh,
 }) {
+  const navigate = useNavigate();
   const airRfq = isAir(rfq?.transport_mode);
   const chargeTypes = airRfq ? AIR_CHARGE_TYPES : CHARGE_TYPES;
   const [activeMenuId, setActiveMenuId] = useState(null);
@@ -246,17 +250,24 @@ export default function RFQQuotes({
     }
   };
 
-  const handleSelectForCustomer = async (quoteId) => {
+  // Chosen carrier quote -> draft customer quotation with the RFQ's customer and route.
+  const handleCreateCustomerQuotation = async (quote) => {
     try {
       setActionLoading(true);
-      await rfqService.selectQuoteForCustomer(rfq.id, quoteId);
-      showToast('Quote selected for customer presentation.');
-      if (onMutationSuccess) onMutationSuccess();
-      if (drawerQuote && drawerQuote.id === quoteId) {
-        setDrawerQuote(prev => prev ? { ...prev, status: 'SELECTED_FOR_CUSTOMER' } : null);
+      if (quote.status !== 'SELECTED_FOR_CUSTOMER') await rfqService.selectQuoteForCustomer(rfq.id, quote.id);
+      const { body, charges } = quotationFromCarrierQuote(rfq, quote);
+      const res = await quotationService.createQuotation({ ...body, charges });
+      const created = res?.data || res;
+      if (!created?.id) throw new Error('The quotation was not created. Please try again.');
+      // The server creates the quotation empty, so its lines are added one by one.
+      if (!created.charges?.length) {
+        for (const c of charges) await quotationService.addQuotationCharge(created.id, c);
       }
+      showToast(`Draft quotation ${created.quotation_number || ''} created. Check it and send it to the customer.`);
+      if (onMutationSuccess) onMutationSuccess();
+      navigate(`/dashboard/quotations?open=${created.id}`);
     } catch (err) {
-      showToast(err.response?.data?.error?.message || err.message || 'Failed to select quote', 'error');
+      showToast(err.response?.data?.error?.message || err.message || 'Could not create the quotation', 'error');
     } finally {
       setActionLoading(false);
       setActiveMenuId(null);
@@ -928,13 +939,14 @@ export default function RFQQuotes({
                                   </>
                                 )}
 
-                                {isApproved && (
+                                {(isApproved || quote.status === 'SELECTED_FOR_CUSTOMER') && (
                                   <button
-                                    onClick={() => handleSelectForCustomer(quote.id)}
+                                    disabled={actionLoading}
+                                    onClick={() => handleCreateCustomerQuotation(quote)}
                                     className="w-full px-3.5 py-2 text-xs text-blue-700 hover:bg-blue-50 flex items-center gap-2 font-bold"
                                   >
-                                    <Sparkles className="w-3.5 h-3.5 text-blue-600" />
-                                    <span>Select for Customer</span>
+                                    <FileText className="w-3.5 h-3.5 text-blue-600" />
+                                    <span>Create customer quotation</span>
                                   </button>
                                 )}
 
@@ -1163,14 +1175,15 @@ export default function RFQQuotes({
                 </button>
               )}
 
-              {drawerQuote.status === 'APPROVED' && (
+              {(drawerQuote.status === 'APPROVED' || drawerQuote.status === 'SELECTED_FOR_CUSTOMER') && (
                 <button
                   disabled={actionLoading}
-                  onClick={() => handleSelectForCustomer(drawerQuote.id)}
+                  onClick={() => handleCreateCustomerQuotation(drawerQuote)}
                   className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold shadow-xs transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                  data-testid="create-customer-quotation-btn"
                 >
-                  <Sparkles className="w-4 h-4" />
-                  <span>Select for Customer Quotation</span>
+                  <FileText className="w-4 h-4" />
+                  <span>{actionLoading ? 'Creating…' : 'Create customer quotation'}</span>
                 </button>
               )}
             </div>
